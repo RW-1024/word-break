@@ -71,6 +71,8 @@
     box-shadow: 0 6px 0 rgba(0,0,0,.3); transition: opacity .35s, transform .2s, filter .35s; position: relative; padding: 0; }
   .tile .emoji { line-height: 1; }
   .tile img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .tile img.pic { object-fit: contain; padding: 9%; }
+  .tile.labelled img.pic { padding: 5% 12% 20%; }
   .tile.wrong { opacity: .15; filter: grayscale(1); transform: scale(.92); pointer-events: none; }
   .tile.correct { outline: 8px solid var(--good); transform: scale(1.06); z-index: 2; }
   .tile.nope { outline: 8px solid var(--bad); animation: nope .4s; z-index: 2; }
@@ -124,7 +126,25 @@
   .wcard { display: grid; gap: 8px; }
   .wcard.off { opacity: .55; }
   .wpic { height: 120px; border-radius: 12px; background: #fffaf0; border: 1px solid #e7e0d2; display: grid; place-items: center; overflow: hidden; font-size: 76px; padding: 0; }
-  .wpic img { width: 100%; height: 100%; object-fit: cover; }
+  .wpic img { width: 100%; height: 118px; object-fit: contain; padding: 6px; display: block; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .gcard { background: #fff; border-radius: 14px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); border: 3px solid transparent;
+    display: grid; gap: 6px; text-align: left; cursor: pointer; color: #1f2733; }
+  .gcard.sel { border-color: #1f2733; }
+  .gpics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #fffaf0; border-radius: 10px; padding: 6px; }
+  .gpics img, .gpics span { width: 100%; aspect-ratio: 1; object-fit: contain; display: grid; place-items: center; font-size: 26px; }
+  .gname { font-weight: 700; font-size: 17px; }
+  .gask { font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .gnew { place-items: center; font-weight: 700; min-height: 120px; background: #e3ddd2; }
+  .folder { margin-top: 18px; }
+  .folder h3 { margin: 0; font-size: 17px; }
+  .folder .fhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .folder .fname { font-size: 17px; font-weight: 700; padding: 6px 8px; border: 1px solid #d6cfc2; border-radius: 8px; }
+  .pick { display: flex; gap: 6px; align-items: center; background: #f6f3ee; border-radius: 10px; padding: 8px 12px; }
+  .lines { display: grid; gap: 8px; margin-top: 8px; }
+  .lines .line { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; align-items: center; }
+  .lines input { padding: 8px; border: 1px solid #d6cfc2; border-radius: 8px; width: 100%; }
+  @media (max-width: 640px) { .lines .line { grid-template-columns: 1fr auto; } .lines .line span { grid-column: 1 / -1; } }
   .wcard input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid #d6cfc2; border-radius: 8px; font-size: 17px; }
   .small { font-size: 13px; color: #5b6573; }
   .settings { display: grid; gap: 12px; max-width: 640px; }
@@ -189,7 +209,7 @@
 <section id="parent" class="screen">
   <header>
     <span class="title">Word Break: grown-ups</span>
-    <button class="tab on" data-tab="eps">Episodes</button>
+    <button class="tab on" data-tab="eps">Media library</button>
     <button class="tab" data-tab="words">Words</button>
     <button class="tab" data-tab="set">Settings</button>
     <button class="tab" data-tab="prog">Progress</button>
@@ -197,18 +217,27 @@
   </header>
 
   <div class="pane" data-pane="eps">
-    <h2>Episodes</h2>
-    <p class="note">Pick video files from the tablet (you can select a whole folder's worth at once). They're copied into this app's own storage on this tablet and never uploaded anywhere. Untick "On home screen" to hide one from the picker.</p>
+    <h2>Media library</h2>
+    <p class="note">Video files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, documentaries), then choose below what he can watch.</p>
+    <div class="card" style="margin-bottom:12px">
+      <b>What he can watch</b>
+      <div class="row" id="watchPick" style="margin-top:8px"></div>
+    </div>
     <div class="row">
-      <button class="btn" id="addVideos">＋ Add episodes</button>
+      <button class="btn" id="newFolder">＋ New folder</button>
       <span class="small" id="storageInfo"></span>
     </div>
-    <div class="list" id="videoList"></div>
+    <div id="videoList"></div>
   </div>
 
   <div class="pane hidden" data-pane="words">
     <h2>Words</h2>
-    <p class="note">Each question shows a grid of pictures and asks for one. Record the question in your voice ("Which one's the horse?"), or upload an audio file. With no recording, the tablet's own voice reads it out. Tap a picture to change it (take a photo, choose one, or type an emoji).</p>
+    <p class="note">Words are sorted into groups. Tap a group to see and edit its words. Pick <b>Ask from this group</b> on the one his questions should use. In each word, record the question in your voice or upload an audio file; with no recording, the tablet voice reads it. Tap a picture to change it.</p>
+    <div class="groups" id="groupList"></div>
+    <div class="card" id="groupEditor" style="margin:12px 0"></div>
+    <div class="row"><button class="btn" id="addWord">＋ Add word to this group</button><button class="btn light" id="testQuiz">Try a question now</button></div>
+    <div class="words" id="wordList"></div>
+    <h3 style="margin:26px 0 8px">Recordings used for every group</h3>
     <div class="card" style="margin-bottom:12px">
       <div class="row">
         <b style="margin-right:auto">Praise after a right answer</b>
@@ -229,8 +258,6 @@
         <button class="btn warn" id="nopeClear">✕</button>
       </div>
     </div>
-    <div class="row"><button class="btn" id="addWord">＋ Add word</button><button class="btn light" id="testQuiz">Try a question now</button></div>
-    <div class="words" id="wordList"></div>
   </div>
 
   <div class="pane hidden" data-pane="set">
@@ -321,17 +348,53 @@ let S = { ...DEFAULTS };
 let words = [];
 let videos = [];
 
-const STARTER = [
-  ['horse', '🐎'], ['cow', '🐄'], ['pig', '🐖'], ['sheep', '🐑'], ['dog', '🐕'], ['cat', '🐈'],
-  ['duck', '🦆'], ['chicken', '🐔'], ['rabbit', '🐇'], ['fish', '🐟'], ['frog', '🐸'], ['bird', '🐦'],
-];
+let wordGroups = [];        // [{ id, name, question, praise, nope }]
+let activeGroup = 'animals'; // group the questions are drawn from
+let editingGroup = 'animals'; // group open on the Words tab
+let mediaFolders = [];       // [{ id, name }]
+let activeFolder = 'all';    // what the child can watch: 'all' or a folder id
 
-// Full-body jumping frog (the frog emoji is only a face)
-const FROG_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> <rect width="400" height="400" fill="#fffaf0"/> <ellipse cx="200" cy="352" rx="120" ry="14" fill="#000" opacity=".08"/> <path d="M150 230 C110 240 70 260 40 300 C34 308 40 318 50 314 C85 296 120 278 160 262 Z" fill="#3f9b3a"/> <path d="M44 300 C30 302 18 310 14 320 C26 318 36 318 46 316 C40 324 36 332 36 340 C46 332 54 324 60 312 Z" fill="#3f9b3a"/> <path d="M165 250 C130 275 105 300 92 332 C90 340 98 344 104 338 C124 312 150 290 182 270 Z" fill="#4caf45"/> <path d="M96 330 C84 336 76 346 74 356 C86 352 94 350 102 348 C100 356 100 364 104 370 C110 360 114 350 114 338 Z" fill="#4caf45"/> <ellipse cx="215" cy="215" rx="95" ry="62" transform="rotate(-20 215 215)" fill="#5cc152"/> <ellipse cx="225" cy="232" rx="62" ry="32" transform="rotate(-20 225 232)" fill="#c9ef8a"/> <circle cx="190" cy="185" r="9" fill="#3f9b3a"/> <circle cx="160" cy="210" r="7" fill="#3f9b3a"/> <circle cx="215" cy="170" r="6" fill="#3f9b3a"/> <path d="M270 240 C295 252 318 262 340 262 C348 262 350 254 344 250 C322 246 302 236 284 222 Z" fill="#4caf45"/> <path d="M338 252 C350 246 362 246 372 250 C362 254 356 258 350 262 C358 264 366 270 370 278 C358 276 348 272 340 264 Z" fill="#4caf45"/> <ellipse cx="292" cy="160" rx="58" ry="44" transform="rotate(-20 292 160)" fill="#5cc152"/> <circle cx="272" cy="118" r="24" fill="#5cc152"/> <circle cx="318" cy="104" r="24" fill="#5cc152"/> <circle cx="273" cy="116" r="15" fill="#fff"/> <circle cx="319" cy="102" r="15" fill="#fff"/> <circle cx="277" cy="116" r="8" fill="#1d2633"/> <circle cx="323" cy="102" r="8" fill="#1d2633"/> <circle cx="280" cy="113" r="2.5" fill="#fff"/> <circle cx="326" cy="99" r="2.5" fill="#fff"/> <path d="M290 172 C306 176 326 168 340 152" fill="none" stroke="#2c6e28" stroke-width="5" stroke-linecap="round"/> <path d="M60 180 h50 M40 210 h44 M70 240 h30" stroke="#9fb7c9" stroke-width="7" stroke-linecap="round"/> </svg>';
-const frogBlob = () => new Blob([FROG_SVG], { type: 'image/svg+xml' });
-// Full-body hen (the chicken emoji is only a head)
-const HEN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> <rect width="400" height="400" fill="#fffaf0"/> <ellipse cx="200" cy="352" rx="110" ry="14" fill="#000" opacity=".08"/> <path d="M175 300 L168 345 M168 345 L150 352 M168 345 L170 356 M168 345 L186 352" stroke="#f0a030" stroke-width="8" stroke-linecap="round" fill="none"/> <path d="M225 300 L230 345 M230 345 L212 352 M230 345 L232 356 M230 345 L248 352" stroke="#f0a030" stroke-width="8" stroke-linecap="round" fill="none"/> <path d="M100 150 C70 120 60 170 78 200 C64 190 58 220 82 236 C80 250 110 250 120 240 Z" fill="#c96f3b"/> <path d="M110 220 C100 150 170 120 240 140 C300 150 320 220 290 270 C260 315 150 320 120 280 C110 265 108 245 110 220 Z" fill="#e8955a"/> <path d="M150 230 C175 210 230 212 250 240 C235 275 175 280 150 230 Z" fill="#c96f3b"/> <path d="M160 236 C182 224 222 226 238 244" fill="none" stroke="#a9552a" stroke-width="5" stroke-linecap="round"/> <path d="M245 160 C240 110 260 80 290 80 C325 80 340 110 330 150 C322 175 300 185 280 180 Z" fill="#e8955a"/> <path d="M270 82 C268 62 282 56 290 70 C292 54 310 54 310 72 C320 62 334 70 326 86 Z" fill="#e53935"/> <path d="M328 112 L356 122 L328 132 Z" fill="#f5b52e"/> <path d="M322 135 C330 150 326 166 314 166 C306 160 308 146 318 136 Z" fill="#e53935"/> <circle cx="306" cy="108" r="9" fill="#1d2633"/> <circle cx="309" cy="105" r="3" fill="#fff"/> </svg>';
-const henBlob = () => new Blob([HEN_SVG], { type: 'image/svg+xml' });
+// Ready-made word groups. Pictures are bundled in img/ so they look the same on every device.
+const BUILTIN_GROUPS = [
+  { id: 'animals', name: 'Animals', words: [
+    ['horse', '🐎'], ['cow', '🐄'], ['pig', '🐖'], ['sheep', '🐑'], ['dog', '🐕'], ['cat', '🐈'],
+    ['duck', '🦆'], ['chicken', '🐔', 'img/chicken.svg'], ['rabbit', '🐇'], ['fish', '🐟'], ['frog', '🐸', 'img/frog.svg'], ['bird', '🐦']] },
+  { id: 'foods', name: 'Foods', words: [
+    ['apple', '🍎'], ['banana', '🍌'], ['carrot', '🥕'], ['bread', '🍞'], ['cheese', '🧀'], ['egg', '🥚'],
+    ['grapes', '🍇'], ['strawberry', '🍓'], ['watermelon', '🍉'], ['pizza', '🍕'], ['broccoli', '🥦'], ['milk', '🥛']] },
+  { id: 'colours', name: 'Colours', question: 'Which one is {targetTileName}?', praise: 'Yes! {targetTileName}!', nope: "No, that's {lastClickedTileName}.", words: [
+    ['red', '🔴'], ['orange', '🟠'], ['yellow', '🟡'], ['green', '🟢'], ['blue', '🔵'], ['purple', '🟣'],
+    ['pink', '🩷'], ['brown', '🟤'], ['black', '⚫'], ['white', '⚪']] },
+  { id: 'feelings', name: 'Facial expressions', question: 'Which one is {targetTileName}?', praise: 'Yes! That one is {targetTileName}!', nope: 'No, that one is {lastClickedTileName}.', words: [
+    ['happy', '😀'], ['sad', '😢'], ['angry', '😠'], ['surprised', '😮'], ['scared', '😨'], ['sleepy', '😴'],
+    ['silly', '😜'], ['worried', '😟'], ['crying', '😭']] },
+];
+const builtinPic = (groupDef, label) => {
+  const item = groupDef.words.find(([l]) => l === label);
+  return item ? (item[2] || `img/${label}.png`) : null;
+};
+const groupRecord = g => ({ id: g.id, name: g.name, question: g.question || '', praise: g.praise || '', nope: g.nope || '' });
+async function seedGroupWords(g) {
+  for (const [i, [label, emoji, pic]] of g.words.entries())
+    await put('words', { id: uid(), label, emoji, src: pic || `img/${label}.png`, image: null, audio: null, enabled: true, order: i, groupId: g.id });
+}
+// picture for a word: own photo (Blob) > bundled picture > emoji
+const picUrl = w => w.image ? blobUrl('w' + w.id, w.image) : (w.src || null);
+function picHTML(w, emojiPx) {
+  const u = picUrl(w);
+  if (u) return `<img class="${w.image ? 'photo' : 'pic'}" src="${esc(u)}" alt="">`;
+  return `<span class="emoji" style="font-size:${emojiPx}px">${esc(w.emoji || '❓')}</span>`;
+}
+const groupById = id => wordGroups.find(g => g.id === id);
+let quizGroupOverride = null;   // set by "Try a question now" to test the group being edited
+const quizGroup = () => quizGroupOverride || activeGroup;
+const quizWords = () => words.filter(w => w.enabled && w.groupId === quizGroup());
+// a voice line for the active group: the group's own line, or the one in Settings
+const lineFor = kind => {
+  const g = groupById(quizGroup()), key = { template: 'question', praise: 'praise', nope: 'nope' }[kind];
+  return (g && g[key]) || S[kind];
+};
+const childVideos = () => videos.filter(v => v.visible !== false && (activeFolder === 'all' || v.folderId === activeFolder));
 
 async function loadAll() {
   const saved = await get('kv', 'settings');
@@ -344,18 +407,36 @@ async function loadAll() {
     if (saved.nope === 'No.' || saved.nope === undefined) S.nope = DEFAULTS.nope; // v3: new wrong-tap default
     S.v = 3; await put('kv', S, 'settings');
   }
-  if (!(await get('kv', 'seeded'))) {
-    for (const [i, [label, emoji]] of STARTER.entries())
-      await put('words', { id: uid(), label, emoji, image: null, audio: null, enabled: true, order: i });
-    await put('kv', true, 'seeded');
+  let groups = await get('kv', 'wordGroups');
+  if (!groups) {
+    groups = [];
+    if (await get('kv', 'seeded')) {
+      // older install: its words become the Animals group, with the bundled pictures
+      const animals = BUILTIN_GROUPS[0];
+      groups.push(groupRecord(animals));
+      for (const w of await getAll('words')) {
+        if (!w.groupId) w.groupId = 'animals';
+        const pic = builtinPic(animals, w.label);
+        const oldDrawing = w.image && w.image.type === 'image/svg+xml';   // the frog/hen drawings from v1
+        if (pic && (!w.image || oldDrawing)) { w.src = pic; w.image = null; }
+        await put('words', w);
+      }
+      for (const g of BUILTIN_GROUPS.slice(1)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
+    } else {
+      for (const g of BUILTIN_GROUPS) { groups.push(groupRecord(g)); await seedGroupWords(g); }
+      await put('kv', true, 'seeded');
+    }
+    await put('kv', groups, 'wordGroups');
   }
+  wordGroups = groups;
+  activeGroup = (await get('kv', 'activeGroup')) || 'animals';
+  if (!groupById(activeGroup)) activeGroup = wordGroups[0] ? wordGroups[0].id : 'animals';
+  editingGroup = activeGroup;
   words = (await getAll('words')).sort((a, b) => a.order - b.order);
-  for (const w of words) {
-    if (w.image) continue;
-    if (w.emoji === '🐸') { w.image = frogBlob(); await put('words', w); }
-    if (w.emoji === '🐔') { w.image = henBlob(); await put('words', w); }
-  }
   videos = (await getAll('videos')).sort((a, b) => a.added - b.added);
+  mediaFolders = (await get('kv', 'mediaFolders')) || [];
+  activeFolder = (await get('kv', 'activeFolder')) || 'all';
+  if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
 }
 const saveSettings = () => put('kv', S, 'settings');
@@ -400,7 +481,7 @@ function renderHome() {
   $('#homeStopped').classList.toggle('hidden', !stopped);
   $('#home h1').classList.toggle('hidden', stopped);
   if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
-  const vis = videos.filter(v => v.visible !== false);
+  const vis = childVideos();
   $('#homeEmpty').classList.toggle('hidden', vis.length > 0);
   $('#episodes').innerHTML = vis.map(v => {
     const started = v.position > 5 && v.duration && v.position < v.duration - 10;
@@ -453,7 +534,7 @@ video.addEventListener('timeupdate', () => {
   if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) watched += d; }
   lastT = t;
   if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); }
-  if (watched >= S.interval && words.filter(w => w.enabled).length >= 2) { watched = 0; startBreak(); }
+  if (watched >= S.interval && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
 let episodesWatched = 0, stopped = false;
 function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; }
@@ -470,7 +551,7 @@ video.addEventListener('ended', async () => {
     stopped = true; put('kv', true, 'stopped');
     unloadVideo(); renderHome(); show('home'); return;
   }
-  const vis = videos.filter(v => v.visible !== false);
+  const vis = childVideos();
   if (S.autoNext && vis.length) {
     const i = vis.findIndex(v => v.id === endedId);
     playVideo(vis[(i + 1) % vis.length].id);
@@ -529,12 +610,12 @@ function speak(text) {
 async function sayNope(w) {
   const a = await get('kv', 'nopeAudio');
   const target = quiz ? quiz.target.label : 'horse';
-  return a ? playBlob(a) : speak(fill(S.nope, target, w ? w.label : 'sheep'));
+  return a ? playBlob(a) : speak(fill(lineFor('nope'), target, w ? w.label : 'sheep'));
 }
-const sayPrompt = w => w.audio ? playBlob(w.audio) : speak(fill(S.template, w.label));
+const sayPrompt = w => w.audio ? playBlob(w.audio) : speak(fill(lineFor('template'), w.label));
 async function sayPraise(w) {
   const p = await get('kv', 'praiseAudio');
-  return p ? playBlob(p) : speak(fill(S.praise, w.label));
+  return p ? playBlob(p) : speak(fill(lineFor('praise'), w.label));
 }
 
 /* ---------------- quiz ---------------- */
@@ -556,7 +637,7 @@ function pickTarget(pool) {
   return list[list.length - 1];
 }
 function nextQuestion() {
-  const pool = words.filter(w => w.enabled);
+  const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
   const target = pickTarget(pool);
@@ -580,14 +661,14 @@ function renderGrid() {
   const lab = !!S.showTileLabels;
   g.innerHTML = quiz.options.map(w => `
     <button class="tile ${lab ? 'labelled' : ''}" data-id="${w.id}">
-      ${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : `<span class="emoji" style="font-size:${Math.floor(tile * (lab ? 0.5 : 0.62))}px">${esc(w.emoji || '❓')}</span>`}
+      ${picHTML(w, Math.floor(tile * (lab ? 0.5 : 0.62)))}
       ${lab ? `<span class="tlabel" style="font-size:${Math.max(16, Math.floor(tile * 0.13))}px">${esc(w.label)}</span>` : ''}
     </button>`).join('');
   // the question in writing, with the target word coloured and underlined
   const qt = $('#qText');
   qt.classList.toggle('hidden', !S.showQuestionText);
   if (S.showQuestionText) {
-    qt.innerHTML = String(S.template).split(/\{(?:targetTileName|word)\}/)
+    qt.innerHTML = String(lineFor('template')).split(/\{(?:targetTileName|word)\}/)
       .map(part => esc(part.replace(/\{lastClickedTileName\}/g, '')))
       .join(`<span class="qword">${esc(quiz.target.label)}</span>`);
   }
@@ -675,6 +756,7 @@ function logAnswer() {
 }
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
+  quizGroupOverride = null;
   quiz = null;
   $('#quiz').classList.add('hidden');
   if (current === 'player' && playing) { lastT = video.currentTime; video.play().catch(() => {}); }
@@ -751,24 +833,60 @@ async function storageInfo() {
   } catch (e) {}
 }
 function fmtDur(s) { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
-function renderVideos() {
-  storageInfo();
-  $('#videoList').innerHTML = videos.length ? videos.map(v => `
+const folderName = id => (mediaFolders.find(f => f.id === id) || {}).name || 'Not in a folder';
+function videoRow(v) {
+  const opts = [['', 'Not in a folder'], ...mediaFolders.map(f => [f.id, f.name])]
+    .map(([id, n]) => `<option value="${id}" ${(v.folderId || '') === id ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return `
     <div class="card vrow" data-id="${v.id}">
       <div class="vt" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}"></div>
       <div class="meta">
         <input type="text" class="vname" value="${esc(v.name)}" style="padding:6px 8px;border:1px solid #d6cfc2;border-radius:8px;font-size:16px">
         <div class="small">${fmtDur(v.duration)} long${v.position > 5 ? ` · stopped at ${fmtDur(v.position)}` : ''} · ${(v.size / 1e6).toFixed(0)} MB</div>
         <div class="row">
-          <label class="small"><input type="checkbox" class="vvis" ${v.visible !== false ? 'checked' : ''}> On home screen</label>
+          <label class="small">Folder <select class="vfolder" style="padding:6px;border:1px solid #d6cfc2;border-radius:8px">${opts}</select></label>
+          <label class="small"><input type="checkbox" class="vvis" ${v.visible !== false ? 'checked' : ''}> Show</label>
           <button class="btn light vplay">▶ Play now</button>
-          <button class="btn light vrestart">Start from the beginning</button>
+          <button class="btn light vrestart">Start over</button>
           <button class="btn warn vdel">Delete</button>
         </div>
       </div>
-    </div>`).join('') : '<p class="note">No episodes yet.</p>';
+    </div>`;
 }
-$('#addVideos').addEventListener('click', () => $('#fileVideos').click());
+function renderVideos() {
+  storageInfo();
+  const picks = [['all', 'All media'], ...mediaFolders.map(f => [f.id, f.name])];
+  $('#watchPick').innerHTML = picks.map(([id, n]) => {
+    const count = id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
+    return `<label class="pick"><input type="radio" name="watch" value="${id}" ${activeFolder === id ? 'checked' : ''}> ${esc(n)} <span class="small">(${count})</span></label>`;
+  }).join('');
+  const sections = [...mediaFolders.map(f => f.id), ''];
+  $('#videoList').innerHTML = sections.map(fid => {
+    const list = videos.filter(v => (v.folderId || '') === fid);
+    if (!fid && !list.length && mediaFolders.length) return '';
+    const f = mediaFolders.find(x => x.id === fid);
+    return `
+    <div class="folder" data-fid="${fid}">
+      <div class="fhead">
+        ${f ? `📁 <input type="text" class="fname" value="${esc(f.name)}">` : `<h3>${mediaFolders.length ? 'Not in a folder' : 'All media'}</h3>`}
+        <span class="small">${list.length} item${list.length === 1 ? '' : 's'}</span>
+        <button class="btn fadd">＋ Add media here</button>
+        ${f ? '<button class="btn warn fdel">Delete folder</button>' : ''}
+      </div>
+      <div class="list">${list.map(videoRow).join('') || '<p class="note">Empty.</p>'}</div>
+    </div>`;
+  }).join('');
+}
+let addIntoFolder = null;
+$('#newFolder').addEventListener('click', async () => {
+  const f = { id: uid(), name: 'New folder' };
+  mediaFolders.push(f); await put('kv', mediaFolders, 'mediaFolders'); renderVideos();
+  const inp = $(`.folder[data-fid="${f.id}"] .fname`); inp && (inp.focus(), inp.select());
+});
+$('#watchPick').addEventListener('change', async e => {
+  if (e.target.name !== 'watch') return;
+  activeFolder = e.target.value; await put('kv', activeFolder, 'activeFolder');
+});
 $('#fileVideos').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (err) {}
@@ -778,7 +896,7 @@ $('#fileVideos').addEventListener('change', async e => {
       const id = uid();
       const { thumb, duration } = await makeThumb(f);
       await put('videoBlobs', f, id);
-      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i };
+      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i, folderId: addIntoFolder || null };
       await put('videos', meta); videos.push(meta);
     } catch (err) { alert(`Couldn't add ${f.name}: ${err.message || err}`); }
   }
@@ -806,6 +924,16 @@ function makeThumb(blob) {
   });
 }
 $('#videoList').addEventListener('click', async e => {
+  const folderEl = e.target.closest('.folder');
+  if (e.target.closest('.fadd')) { addIntoFolder = folderEl.dataset.fid || null; $('#fileVideos').click(); return; }
+  if (e.target.closest('.fdel')) {
+    const b = e.target.closest('.fdel'), fid = folderEl.dataset.fid;
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again (videos are kept)'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete folder'; } }, 3000); return; }
+    for (const v of videos.filter(v => v.folderId === fid)) { v.folderId = null; await put('videos', v); }
+    mediaFolders = mediaFolders.filter(f => f.id !== fid); await put('kv', mediaFolders, 'mediaFolders');
+    if (activeFolder === fid) { activeFolder = 'all'; await put('kv', 'all', 'activeFolder'); }
+    renderVideos(); return;
+  }
   const row = e.target.closest('.vrow'); if (!row) return;
   const v = videos.find(x => x.id === row.dataset.id);
   if (e.target.closest('.vplay')) { stopRecording(); resetRun(); goFullscreen(); playVideo(v.id); }
@@ -818,21 +946,51 @@ $('#videoList').addEventListener('click', async e => {
   }
 });
 $('#videoList').addEventListener('change', async e => {
+  if (e.target.classList.contains('fname')) {
+    const f = mediaFolders.find(x => x.id === e.target.closest('.folder').dataset.fid);
+    f.name = e.target.value.trim() || f.name; await put('kv', mediaFolders, 'mediaFolders'); renderVideos(); return;
+  }
   const row = e.target.closest('.vrow'); if (!row) return;
   const v = videos.find(x => x.id === row.dataset.id);
   if (e.target.classList.contains('vvis')) v.visible = e.target.checked;
   if (e.target.classList.contains('vname')) v.name = e.target.value.trim() || v.name;
+  if (e.target.classList.contains('vfolder')) { v.folderId = e.target.value || null; await put('videos', v); renderVideos(); return; }
   await put('videos', v);
 });
 
 /* ----- words ----- */
+function renderGroups() {
+  $('#groupList').innerHTML = wordGroups.map(g => {
+    const gw = words.filter(w => w.groupId === g.id);
+    const pics = gw.slice(0, 4).map(w => { const u = picUrl(w); return u ? `<img src="${esc(u)}" alt="">` : `<span>${esc(w.emoji || '❓')}</span>`; }).join('');
+    return `
+    <div class="gcard ${g.id === editingGroup ? 'sel' : ''}" data-gid="${g.id}">
+      <div class="gpics">${pics}</div>
+      <div class="gname">${esc(g.name)}</div>
+      <div class="small">${gw.filter(w => w.enabled).length} of ${gw.length} words in use</div>
+      <label class="gask"><input type="radio" name="askGroup" value="${g.id}" ${g.id === activeGroup ? 'checked' : ''}> Ask from this group</label>
+    </div>`;
+  }).join('') + `<button class="gcard gnew" id="newGroup">＋ New group</button>`;
+  const g = groupById(editingGroup);
+  $('#groupEditor').innerHTML = g ? `
+    <div class="row">
+      <label style="flex:1">Group name <input type="text" id="gName" value="${esc(g.name)}" style="width:100%;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:17px"></label>
+      <button class="btn warn" id="gDel">Delete group</button>
+    </div>
+    <div class="small" style="margin-top:10px"><i>Voice lines for this group. Leave blank to use the ones in Settings. Variables: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped.</i></div>
+    <div class="lines">
+      ${[['question', 'Question', 'template'], ['praise', 'After a right answer', 'praise'], ['nope', 'After a wrong tap', 'nope']].map(([k, lab, sk]) => `
+      <div class="line"><span>${lab}</span><input type="text" data-gk="${k}" value="${esc(g[k] || '')}" placeholder="${esc(S[sk])}"><button class="btn light" data-gplay="${k}" aria-label="Preview">▶</button></div>`).join('')}
+    </div>` : '';
+}
 function renderWords() {
-  refreshPraise(); refreshNope();
-  $('#wordList').innerHTML = words.map(w => `
+  refreshPraise(); refreshNope(); renderGroups();
+  const list = words.filter(w => w.groupId === editingGroup);
+  $('#wordList').innerHTML = list.map(w => `
     <div class="card wcard ${w.enabled ? '' : 'off'}" data-id="${w.id}">
-      <button class="wpic">${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : esc(w.emoji || '❓')}</button>
+      <button class="wpic">${picHTML(w, 76)}</button>
       <input type="text" class="wlabel" value="${esc(w.label)}" placeholder="word">
-      <div class="small">${w.audio ? '🎙 Your recording' : `🔈 Tablet voice: "${esc(fill(S.template, w.label))}"`}</div>
+      <div class="small">${w.audio ? '🎙 Your recording' : `🔈 Tablet voice: "${esc(fill(groupLine(editingGroup, 'template'), w.label))}"`}</div>
       <div class="row">
         <button class="btn rec wrec">● Record</button>
         <button class="btn light wplay">▶</button>
@@ -843,11 +1001,63 @@ function renderWords() {
         <label class="small" style="margin-right:auto"><input type="checkbox" class="wen" ${w.enabled ? 'checked' : ''}> In use</label>
         <button class="btn warn wdel">Delete</button>
       </div>
-    </div>`).join('');
+    </div>`).join('') || '<p class="note">No words in this group yet. Tap "Add word to this group".</p>';
+}
+// a group's own line, or the Settings line (used on the Words tab, which may show a group other than the active one)
+const groupLine = (gid, kind) => {
+  const g = groupById(gid), key = { template: 'question', praise: 'praise', nope: 'nope' }[kind];
+  return (g && g[key]) || S[kind];
+};
+const saveGroups = () => put('kv', wordGroups, 'wordGroups');
+$('#groupList').addEventListener('click', async e => {
+  if (e.target.closest('#newGroup')) {
+    const g = { id: uid(), name: 'New group', question: '', praise: '', nope: '' };
+    wordGroups.push(g); await saveGroups(); editingGroup = g.id; renderWords();
+    const inp = $('#gName'); inp && (inp.focus(), inp.select());
+    return;
+  }
+  if (e.target.closest('.gask')) return;          // the radio has its own handler
+  const card = e.target.closest('.gcard'); if (!card) return;
+  editingGroup = card.dataset.gid; renderWords();
+});
+$('#groupList').addEventListener('change', async e => {
+  if (e.target.name !== 'askGroup') return;
+  activeGroup = e.target.value; await put('kv', activeGroup, 'activeGroup');
+});
+$('#groupEditor').addEventListener('change', async e => {
+  const g = groupById(editingGroup); if (!g) return;
+  if (e.target.id === 'gName') g.name = e.target.value.trim() || g.name;
+  if (e.target.dataset.gk) g[e.target.dataset.gk] = e.target.value.trim();
+  await saveGroups(); renderWords();
+});
+$('#groupEditor').addEventListener('click', async e => {
+  const g = groupById(editingGroup); if (!g) return;
+  const play = e.target.closest('[data-gplay]');
+  if (play) {
+    const k = play.dataset.gplay, sk = { question: 'template', praise: 'praise', nope: 'nope' }[k];
+    const tpl = $(`[data-gk="${k}"]`).value.trim() || S[sk];
+    const [a, b] = sampleNames(editingGroup);
+    speak(fill(tpl, a, b)); return;
+  }
+  if (e.target.closest('#gDel')) {
+    const b = e.target.closest('#gDel');
+    if (wordGroups.length < 2) { b.textContent = "Can't delete the only group"; return; }
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again: deletes the group and its words'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete group'; } }, 3000); return; }
+    for (const w of words.filter(w => w.groupId === g.id)) await del('words', w.id);
+    words = words.filter(w => w.groupId !== g.id);
+    wordGroups = wordGroups.filter(x => x.id !== g.id); await saveGroups();
+    if (activeGroup === g.id) { activeGroup = wordGroups[0].id; await put('kv', activeGroup, 'activeGroup'); }
+    editingGroup = activeGroup; renderWords();
+  }
+});
+// two example names for previews: the first two words in use in a group
+function sampleNames(gid) {
+  const ws = words.filter(w => w.groupId === gid && w.enabled);
+  return [ws[0] ? ws[0].label : 'horse', ws[1] ? ws[1].label : 'sheep'];
 }
 async function saveWord(w) { await put('words', w); }
 $('#addWord').addEventListener('click', async () => {
-  const w = { id: uid(), label: 'new word', emoji: '❓', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1 };
+  const w = { id: uid(), label: 'new word', emoji: '❓', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1, groupId: editingGroup };
   words.push(w); await saveWord(w); renderWords();
   const inp = $(`.wcard[data-id="${w.id}"] .wlabel`); inp.focus(); inp.select();
 });
@@ -878,7 +1088,7 @@ function pictureMenu(w) {
     <b>Picture for "${esc(w.label)}"</b>
     <button class="btn" data-a="cam">📷 Take a photo</button>
     <button class="btn" data-a="pick">🖼 Choose a picture</button>
-    <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${w.image ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
+    <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${picUrl(w) ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
     <button class="btn light" data-a="x">Cancel</button></div>`;
   document.body.appendChild(m);
   m.addEventListener('click', async e => {
@@ -886,7 +1096,7 @@ function pictureMenu(w) {
     if (!a && e.target !== m) return;
     if (a === 'cam') { pendingWord = w; $('#fileCamera').click(); }
     if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
-    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; await saveWord(w); renderWords(); } }
+    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; await saveWord(w); renderWords(); } }
     m.remove();
   });
 }
@@ -953,7 +1163,7 @@ $('#praiseRec').addEventListener('click', e => toggleRecord(e.currentTarget, asy
 $('#praisePlay').addEventListener('click', () => sayPraise({ label: 'horse' }));
 $('#praiseUp').addEventListener('click', () => { pendingAudioTarget = async b => { await put('kv', b, 'praiseAudio'); refreshPraise(); }; $('#fileAudio').click(); });
 $('#praiseClear').addEventListener('click', async () => { await del('kv', 'praiseAudio'); refreshPraise(); });
-$('#testQuiz').addEventListener('click', () => { show('home'); renderHome(); startBreak(); });
+$('#testQuiz').addEventListener('click', () => { quizGroupOverride = editingGroup; show('home'); renderHome(); startBreak(); });
 
 /* ----- settings ----- */
 const FIELDS = [
@@ -975,7 +1185,7 @@ const FIELDS = [
   ['#', 'Sounds'],
   ['sounds', 'Chime on a right answer', 'check', ''],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
-  ['#', 'Tablet voice', 'Used for any line that has no recording. Variables you can use: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped.'],
+  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own line. Variables you can use: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped. ▶ plays the line with the voice chosen below.'],
   ['template', 'Question', 'text', ''],
   ['praise', 'After a right answer', 'text', ''],
   ['nope', 'After a wrong tap', 'text', ''],
@@ -995,12 +1205,20 @@ function renderSettings() {
       input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
     }
     else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? 'min="0" inputmode="numeric"' : ''}>`;
+    if (['template', 'praise', 'nope'].includes(k))
+      input = `<div style="display:flex;gap:8px">${input.replace('<input ', '<input style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
     const wide = type === 'text' && k !== 'pin';
     return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
   }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>`;
   $('#testVoice').onclick = () => speak(fill(S.template, 'horse'));
   $('#resetSettings').onclick = async () => { const pin = S.pin; S = { ...DEFAULTS, pin }; await saveSettings(); renderSettings(); };
 }
+$('#settingsForm').addEventListener('click', e => {
+  const b = e.target.closest('[data-prev]'); if (!b) return;
+  e.preventDefault();
+  const [a, c] = sampleNames(activeGroup);
+  speak(fill($(`[data-k="${b.dataset.prev}"]`).value, a, c));
+});
 $('#settingsForm').addEventListener('change', async e => {
   const k = e.target.dataset.k; if (!k) return;
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
