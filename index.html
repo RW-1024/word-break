@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16243a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Word Break</title>
+<style>
+  :root {
+    --bg: #16243a; --bg2: #20324f; --ink: #f4f1ea; --muted: #a9b4c4;
+    --accent: #ffb84d; --good: #3ccf7a; --bad: #ff6b6b; --tile: #fffaf0;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  input, select { font: inherit; user-select: text; -webkit-user-select: text; }
+  .hidden { display: none !important; }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.on { display: block; }
+
+  /* ---------- child home ---------- */
+  #home { padding: 28px 32px; overflow-y: auto; }
+  #home h1 { margin: 6px 0 22px; font-size: 34px; letter-spacing: .5px; text-align: center; }
+  #episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
+  .ep { background: var(--bg2); border-radius: var(--radius); overflow: hidden; padding: 0; text-align: left;
+    box-shadow: 0 6px 0 rgba(0,0,0,.25); transition: transform .12s; }
+  .ep:active { transform: scale(.97); }
+  .ep { position: relative; }
+  .ep .thumb { aspect-ratio: 16/9; width: 100%; background: #0d1626 center/cover no-repeat; display: grid; place-items: center; font-size: 64px; position: relative; }
+  .ep .bar { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--accent); }
+  .ep .restart { position: absolute; top: 10px; right: 10px; width: 64px; height: 64px; border-radius: 50%;
+    background: rgba(10,16,28,.8); color: #fff; font-size: 34px; display: grid; place-items: center; line-height: 1;
+    box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .ep .restart:active { transform: scale(.92); }
+  .ep .name { padding: 12px 16px 16px; font-size: 20px; font-weight: 600; }
+  .empty { text-align: center; color: var(--muted); font-size: 20px; margin-top: 18vh; line-height: 1.6; }
+  .empty button { margin-top: 18px; background: var(--accent); color: #1b1b1b; padding: 14px 26px; border-radius: 14px; font-weight: 700; }
+
+  /* ---------- player ---------- */
+  #player { background: #000; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #endcard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.75); font-size: 48px; font-weight: 800; }
+
+  /* ---------- quiz ---------- */
+  #quiz { position: fixed; inset: 0; z-index: 20; background: rgba(8,14,26,.82);
+    display: flex; align-items: center; justify-content: center; gap: 28px; padding: 18px; }
+  #quizSide { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #replay { width: 110px; height: 110px; border-radius: 50%; background: var(--accent); font-size: 52px;
+    box-shadow: 0 6px 0 rgba(0,0,0,.3); position: relative; }
+  #replay:active { transform: scale(.95); }
+  #waitRing { position: absolute; inset: -8px; pointer-events: none; }
+  #waitRing circle { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round;
+    transform: rotate(-90deg); transform-origin: 50% 50%; }
+  #grid { display: grid; gap: 14px; }
+  .tile { background: var(--tile); border-radius: var(--radius); display: grid; place-items: center; overflow: hidden;
+    box-shadow: 0 6px 0 rgba(0,0,0,.3); transition: opacity .35s, transform .2s, filter .35s; position: relative; padding: 0; }
+  .tile .emoji { line-height: 1; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .tile.wrong { opacity: .15; filter: grayscale(1); transform: scale(.92); pointer-events: none; }
+  .tile.correct { outline: 8px solid var(--good); transform: scale(1.06); z-index: 2; }
+  .tile.nope { outline: 8px solid var(--bad); animation: nope .4s; z-index: 2; }
+  @keyframes nope { 20% { transform: translateX(-12px); } 40% { transform: translateX(12px); } 60% { transform: translateX(-8px); } 80% { transform: translateX(6px); } }
+  .tile.hint { animation: pulse 1s ease-in-out infinite; }
+  #grid.locked .tile:not(.correct):not(.nope) { filter: brightness(.55); }
+  #grid.locked .tile.wrong { filter: grayscale(1) brightness(.55); }
+  @keyframes pulse { 0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,184,77,.0);} 50% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(255,184,77,.55);} }
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+  .star { position: absolute; font-size: 44px; animation: fly 1.1s ease-out forwards; }
+  @keyframes fly { from { transform: translate(0,0) scale(.5); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.3); opacity: 0; } }
+
+  /* ---------- parent hotspot ---------- */
+  #hotspot { position: fixed; left: 0; top: 0; width: 90px; height: 90px; z-index: 50; }
+  #hotspot .fill { position: absolute; left: 10px; top: 10px; width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,.08); transition: transform 2.5s linear, background .2s; }
+  #hotspot.holding .fill { transform: scale(7); background: rgba(255,255,255,.25); }
+
+  /* ---------- PIN ---------- */
+  #pin { background: rgba(10,16,28,.96); z-index: 60; }
+  #pin .box { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); text-align: center; }
+  #pinDots { font-size: 40px; letter-spacing: 16px; height: 56px; margin-bottom: 12px; }
+  #pinPad { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; justify-content: center; }
+  #pinPad button { height: 72px; border-radius: 16px; background: var(--bg2); font-size: 28px; }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 25% { transform: translateX(-10px);} 75% { transform: translateX(10px);} }
+
+  /* ---------- parent ---------- */
+  #parent { background: #f6f3ee; color: #1f2733; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+  #parent header { position: sticky; top: 0; background: #1f2733; color: #fff; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; z-index: 5; flex-wrap: wrap; }
+  #parent header .title { font-weight: 700; margin-right: auto; font-size: 18px; }
+  .tab { background: transparent; color: #cfd6e0; padding: 10px 14px; border-radius: 10px; }
+  .tab.on { background: #3a4657; color: #fff; }
+  .go { background: var(--good); color: #082; color: #04210f; font-weight: 700; padding: 10px 16px; border-radius: 10px; }
+  .pane { padding: 18px; max-width: 1100px; margin: 0 auto; }
+  .pane h2 { margin: 6px 0 4px; font-size: 20px; }
+  .pane p.note { color: #5b6573; margin: 4px 0 14px; font-size: 15px; line-height: 1.45; }
+  .btn { background: #1f2733; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 15px; }
+  .btn.light { background: #e3ddd2; color: #1f2733; }
+  .btn.warn { background: #f3d6d6; color: #8a1f1f; }
+  .btn.rec { background: #d93c3c; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .card { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .list { display: grid; gap: 10px; margin-top: 12px; }
+  .vrow { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: center; }
+  .vrow .vt { aspect-ratio: 16/9; border-radius: 10px; background: #0d1626 center/cover; }
+  .vrow .meta { display: grid; gap: 8px; }
+  .vrow .vname { font-weight: 600; }
+  .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px,1fr)); gap: 12px; margin-top: 12px; }
+  .wcard { display: grid; gap: 8px; }
+  .wcard.off { opacity: .55; }
+  .wpic { height: 120px; border-radius: 12px; background: #fffaf0; border: 1px solid #e7e0d2; display: grid; place-items: center; overflow: hidden; font-size: 76px; padding: 0; }
+  .wpic img { width: 100%; height: 100%; object-fit: cover; }
+  .wcard input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid #d6cfc2; border-radius: 8px; font-size: 17px; }
+  .small { font-size: 13px; color: #5b6573; }
+  .settings { display: grid; gap: 12px; max-width: 640px; }
+  .settings label { display: grid; grid-template-columns: 1fr 160px; gap: 12px; align-items: center; background: #fff; padding: 12px 14px; border-radius: 12px; }
+  .settings label span small { display: block; color: #5b6573; font-size: 13px; margin-top: 2px; }
+  .settings input, .settings select { padding: 8px; border: 1px solid #d6cfc2; border-radius: 8px; width: 100%; }
+  table.prog { border-collapse: collapse; width: 100%; background: #fff; border-radius: 12px; overflow: hidden; }
+  table.prog td, table.prog th { padding: 10px 12px; border-bottom: 1px solid #eee; text-align: left; }
+  .ticks { font-family: ui-monospace, monospace; letter-spacing: 2px; }
+  .menu { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 70; display: grid; place-items: center; }
+  .menu .card { display: grid; gap: 10px; min-width: 280px; }
+  .busy { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 80; display: grid; place-items: center; color: #fff; font-size: 22px; }
+</style>
+</head>
+<body>
+
+<!-- Child home: pick an episode -->
+<section id="home" class="screen">
+  <h1>Pick a show</h1>
+  <div id="episodes"></div>
+  <div id="homeStopped" class="empty hidden" style="font-size:40px;color:var(--ink)">All done for now! 🌙<br><span style="font-size:20px;color:var(--muted)">Ask a grown-up for more.</span></div>
+  <div id="homeEmpty" class="empty hidden">
+    No shows yet.<br>Grown-ups: hold the top-left corner for 3 seconds, or
+    <br><button id="setupBtn">Set up</button>
+  </div>
+</section>
+
+<!-- Player -->
+<section id="player" class="screen">
+  <video id="video" playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+  <div id="endcard" class="hidden">The end! 🎉</div>
+</section>
+
+<!-- Quiz overlay -->
+<div id="quiz" class="hidden">
+  <div id="quizSide">
+    <button id="replay" aria-label="Hear it again">🔊
+      <svg id="waitRing" viewBox="0 0 126 126"><circle cx="63" cy="63" r="58" stroke-dasharray="365" stroke-dashoffset="365"/></svg>
+    </button>
+  </div>
+  <div id="grid"></div>
+</div>
+<div class="stars" id="stars"></div>
+
+<!-- Parent hotspot (hold 2.5s) -->
+<div id="hotspot"><div class="fill"></div></div>
+
+<!-- PIN -->
+<section id="pin" class="screen">
+  <div class="box">
+    <div style="color:var(--muted);margin-bottom:8px">Grown-ups only: enter PIN</div>
+    <div id="pinDots"></div>
+    <div id="pinPad"></div>
+  </div>
+</section>
+
+<!-- Parent screen -->
+<section id="parent" class="screen">
+  <header>
+    <span class="title">Word Break: grown-ups</span>
+    <button class="tab on" data-tab="eps">Episodes</button>
+    <button class="tab" data-tab="words">Words</button>
+    <button class="tab" data-tab="set">Settings</button>
+    <button class="tab" data-tab="prog">Progress</button>
+    <button class="go" id="handOver">Done: hand to child ▶</button>
+  </header>
+
+  <div class="pane" data-pane="eps">
+    <h2>Episodes</h2>
+    <p class="note">Pick video files from the tablet (you can select a whole folder's worth at once). They're copied into this app's own storage on this tablet and never uploaded anywhere. Untick "On home screen" to hide one from the picker.</p>
+    <div class="row">
+      <button class="btn" id="addVideos">＋ Add episodes</button>
+      <span class="small" id="storageInfo"></span>
+    </div>
+    <div class="list" id="videoList"></div>
+  </div>
+
+  <div class="pane hidden" data-pane="words">
+    <h2>Words</h2>
+    <p class="note">Each question shows a grid of pictures and asks for one. Record the question in your voice ("Which one's the horse?"), or upload an audio file. With no recording, the tablet's own voice reads it out. Tap a picture to change it (take a photo, choose one, or type an emoji).</p>
+    <div class="card" style="margin-bottom:12px">
+      <div class="row">
+        <b style="margin-right:auto">Praise after a right answer</b>
+        <span class="small" id="praiseState"></span>
+        <button class="btn rec" id="praiseRec">● Record</button>
+        <button class="btn light" id="praisePlay">▶ Play</button>
+        <button class="btn light" id="praiseUp">⬆ Upload</button>
+        <button class="btn warn" id="praiseClear">✕</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="row">
+        <b style="margin-right:auto">Said after a wrong tap</b>
+        <span class="small" id="nopeState"></span>
+        <button class="btn rec" id="nopeRec">● Record</button>
+        <button class="btn light" id="nopePlay">▶ Play</button>
+        <button class="btn light" id="nopeUp">⬆ Upload</button>
+        <button class="btn warn" id="nopeClear">✕</button>
+      </div>
+    </div>
+    <div class="row"><button class="btn" id="addWord">＋ Add word</button><button class="btn light" id="testQuiz">Try a question now</button></div>
+    <div class="words" id="wordList"></div>
+  </div>
+
+  <div class="pane hidden" data-pane="set">
+    <h2>Settings</h2>
+    <div class="settings" id="settingsForm"></div>
+  </div>
+
+  <div class="pane hidden" data-pane="prog">
+    <h2>Progress</h2>
+    <p class="note">Every question asked. "First try" means he picked the right picture with no wrong taps.</p>
+    <div id="progTable"></div>
+    <div class="row" style="margin-top:12px"><button class="btn warn" id="clearLog">Clear progress</button></div>
+  </div>
+</section>
+
+<input type="file" id="fileVideos" accept="video/*" multiple class="hidden">
+<input type="file" id="fileImage" accept="image/*" class="hidden">
+<input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="fileAudio" accept="audio/*" class="hidden">
+
+<script>
+'use strict';
+/* =========================================================
+   Word Break: pauses your own videos for picture-choice word prompts.
+   Everything is stored on this device (IndexedDB). Nothing is uploaded.
+   ========================================================= */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fill = (tpl, word) => tpl.replace(/\{word\}/g, word);
+
+/* ---------------- storage ---------------- */
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('wordbreak', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('videos', { keyPath: 'id' });      // metadata
+      d.createObjectStore('videoBlobs');                     // id -> Blob
+      d.createObjectStore('words', { keyPath: 'id' });
+      d.createObjectStore('kv');
+      d.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const store = (s, mode = 'readonly') => db.transaction(s, mode).objectStore(s);
+const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const getAll = s => rq(store(s).getAll());
+const get = (s, k) => rq(store(s).get(k));
+const put = (s, v, k) => rq(k === undefined ? store(s, 'readwrite').put(v) : store(s, 'readwrite').put(v, k));
+const del = (s, k) => rq(store(s, 'readwrite').delete(k));
+const clearStore = s => rq(store(s, 'readwrite').clear());
+
+const DEFAULTS = {
+  interval: 30,          // seconds of watching between breaks
+  perBreak: 1,           // questions per break
+  gridSize: 9,           // 4, 6 or 9 pictures
+  lockout: 3,            // seconds the grid is locked after a wrong tap
+  hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
+  idleReprompt: 10,      // repeat the question after this many seconds of no tapping
+  maxReprompts: 10,      // stop repeating after this many unanswered repeats
+  v: 2,                  // settings version, for one-off changes to saved settings
+  resume: true,          // carry on from where the episode was left
+  autoNext: true,        // play the next episode when one finishes
+  episodeLimit: 0,       // episodes in a row before it stops (0 = no limit)
+  sounds: true,          // happy chime on right answers
+  wrongSound: false,     // soft low tone on wrong answers
+  template: 'Which one is the {word}?',
+  praise: 'Yes! The {word}!',
+  nope: 'No.',
+  voice: '',
+  pin: '1234',
+};
+let S = { ...DEFAULTS };
+let words = [];
+let videos = [];
+
+const STARTER = [
+  ['horse', '🐎'], ['cow', '🐄'], ['pig', '🐖'], ['sheep', '🐑'], ['dog', '🐕'], ['cat', '🐈'],
+  ['duck', '🦆'], ['chicken', '🐔'], ['rabbit', '🐇'], ['fish', '🐟'], ['frog', '🐸'], ['bird', '🐦'],
+];
+
+// Full-body jumping frog (the frog emoji is only a face)
+const FROG_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> <rect width="400" height="400" fill="#fffaf0"/> <ellipse cx="200" cy="352" rx="120" ry="14" fill="#000" opacity=".08"/> <path d="M150 230 C110 240 70 260 40 300 C34 308 40 318 50 314 C85 296 120 278 160 262 Z" fill="#3f9b3a"/> <path d="M44 300 C30 302 18 310 14 320 C26 318 36 318 46 316 C40 324 36 332 36 340 C46 332 54 324 60 312 Z" fill="#3f9b3a"/> <path d="M165 250 C130 275 105 300 92 332 C90 340 98 344 104 338 C124 312 150 290 182 270 Z" fill="#4caf45"/> <path d="M96 330 C84 336 76 346 74 356 C86 352 94 350 102 348 C100 356 100 364 104 370 C110 360 114 350 114 338 Z" fill="#4caf45"/> <ellipse cx="215" cy="215" rx="95" ry="62" transform="rotate(-20 215 215)" fill="#5cc152"/> <ellipse cx="225" cy="232" rx="62" ry="32" transform="rotate(-20 225 232)" fill="#c9ef8a"/> <circle cx="190" cy="185" r="9" fill="#3f9b3a"/> <circle cx="160" cy="210" r="7" fill="#3f9b3a"/> <circle cx="215" cy="170" r="6" fill="#3f9b3a"/> <path d="M270 240 C295 252 318 262 340 262 C348 262 350 254 344 250 C322 246 302 236 284 222 Z" fill="#4caf45"/> <path d="M338 252 C350 246 362 246 372 250 C362 254 356 258 350 262 C358 264 366 270 370 278 C358 276 348 272 340 264 Z" fill="#4caf45"/> <ellipse cx="292" cy="160" rx="58" ry="44" transform="rotate(-20 292 160)" fill="#5cc152"/> <circle cx="272" cy="118" r="24" fill="#5cc152"/> <circle cx="318" cy="104" r="24" fill="#5cc152"/> <circle cx="273" cy="116" r="15" fill="#fff"/> <circle cx="319" cy="102" r="15" fill="#fff"/> <circle cx="277" cy="116" r="8" fill="#1d2633"/> <circle cx="323" cy="102" r="8" fill="#1d2633"/> <circle cx="280" cy="113" r="2.5" fill="#fff"/> <circle cx="326" cy="99" r="2.5" fill="#fff"/> <path d="M290 172 C306 176 326 168 340 152" fill="none" stroke="#2c6e28" stroke-width="5" stroke-linecap="round"/> <path d="M60 180 h50 M40 210 h44 M70 240 h30" stroke="#9fb7c9" stroke-width="7" stroke-linecap="round"/> </svg>';
+const frogBlob = () => new Blob([FROG_SVG], { type: 'image/svg+xml' });
+// Full-body hen (the chicken emoji is only a head)
+const HEN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> <rect width="400" height="400" fill="#fffaf0"/> <ellipse cx="200" cy="352" rx="110" ry="14" fill="#000" opacity=".08"/> <path d="M175 300 L168 345 M168 345 L150 352 M168 345 L170 356 M168 345 L186 352" stroke="#f0a030" stroke-width="8" stroke-linecap="round" fill="none"/> <path d="M225 300 L230 345 M230 345 L212 352 M230 345 L232 356 M230 345 L248 352" stroke="#f0a030" stroke-width="8" stroke-linecap="round" fill="none"/> <path d="M100 150 C70 120 60 170 78 200 C64 190 58 220 82 236 C80 250 110 250 120 240 Z" fill="#c96f3b"/> <path d="M110 220 C100 150 170 120 240 140 C300 150 320 220 290 270 C260 315 150 320 120 280 C110 265 108 245 110 220 Z" fill="#e8955a"/> <path d="M150 230 C175 210 230 212 250 240 C235 275 175 280 150 230 Z" fill="#c96f3b"/> <path d="M160 236 C182 224 222 226 238 244" fill="none" stroke="#a9552a" stroke-width="5" stroke-linecap="round"/> <path d="M245 160 C240 110 260 80 290 80 C325 80 340 110 330 150 C322 175 300 185 280 180 Z" fill="#e8955a"/> <path d="M270 82 C268 62 282 56 290 70 C292 54 310 54 310 72 C320 62 334 70 326 86 Z" fill="#e53935"/> <path d="M328 112 L356 122 L328 132 Z" fill="#f5b52e"/> <path d="M322 135 C330 150 326 166 314 166 C306 160 308 146 318 136 Z" fill="#e53935"/> <circle cx="306" cy="108" r="9" fill="#1d2633"/> <circle cx="309" cy="105" r="3" fill="#fff"/> </svg>';
+const henBlob = () => new Blob([HEN_SVG], { type: 'image/svg+xml' });
+
+async function loadAll() {
+  const saved = await get('kv', 'settings');
+  S = { ...DEFAULTS, ...(saved || {}) };
+  if (saved && !saved.v) {            // settings saved before v2: hint default moved from 2 to 4
+    if (saved.hintAfter === 2) S.hintAfter = 4;
+    S.v = 2; await put('kv', S, 'settings');
+  }
+  if (!(await get('kv', 'seeded'))) {
+    for (const [i, [label, emoji]] of STARTER.entries())
+      await put('words', { id: uid(), label, emoji, image: null, audio: null, enabled: true, order: i });
+    await put('kv', true, 'seeded');
+  }
+  words = (await getAll('words')).sort((a, b) => a.order - b.order);
+  for (const w of words) {
+    if (w.image) continue;
+    if (w.emoji === '🐸') { w.image = frogBlob(); await put('words', w); }
+    if (w.emoji === '🐔') { w.image = henBlob(); await put('words', w); }
+  }
+  videos = (await getAll('videos')).sort((a, b) => a.added - b.added);
+  stopped = !!(await get('kv', 'stopped'));
+}
+const saveSettings = () => put('kv', S, 'settings');
+
+/* object URLs for stored image blobs */
+const urlCache = new Map();
+function blobUrl(key, blob) {
+  if (!blob) return null;
+  const hit = urlCache.get(key);
+  if (hit && hit.blob === blob) return hit.url;
+  if (hit) URL.revokeObjectURL(hit.url);
+  const url = URL.createObjectURL(blob);
+  urlCache.set(key, { blob, url });
+  return url;
+}
+
+/* ---------------- screens ---------------- */
+let current = 'home';
+function show(name) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === name));
+  current = name;
+  $('#hotspot').classList.toggle('hidden', name === 'parent' || name === 'pin');
+}
+function goFullscreen() {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.onrelease = () => wakeLock = null; } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && current === 'player') keepAwake(); });
+
+/* keep the back button / back gesture inside the app */
+history.pushState({ wb: 1 }, '');
+addEventListener('popstate', () => {
+  history.pushState({ wb: 1 }, '');
+  if (current === 'pin') show(pinReturn);
+});
+document.addEventListener('contextmenu', e => { if (current !== 'parent') e.preventDefault(); });
+
+/* ---------------- child home ---------------- */
+function renderHome() {
+  $('#homeStopped').classList.toggle('hidden', !stopped);
+  $('#home h1').classList.toggle('hidden', stopped);
+  if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
+  const vis = videos.filter(v => v.visible !== false);
+  $('#homeEmpty').classList.toggle('hidden', vis.length > 0);
+  $('#episodes').innerHTML = vis.map(v => {
+    const started = v.position > 5 && v.duration && v.position < v.duration - 10;
+    return `
+    <button class="ep" data-id="${v.id}">
+      <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : '📺'}
+        ${started ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
+        <span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>` : ''}
+      </div>
+      <div class="name">${esc(v.name)}</div>
+    </button>`;
+  }).join('');
+}
+$('#episodes').addEventListener('click', async e => {
+  const b = e.target.closest('.ep'); if (!b) return;
+  if (e.target.closest('[data-restart]')) {
+    const v = videos.find(x => x.id === b.dataset.id);
+    if (v) { v.position = 0; await put('videos', v); }
+  }
+  goFullscreen();
+  playVideo(b.dataset.id);
+});
+$('#setupBtn').addEventListener('click', () => openPin('home'));
+
+/* ---------------- player ---------------- */
+const video = $('#video');
+let playing = null;        // video meta object
+let watched = 0, lastT = null, posSavedAt = 0;
+
+async function playVideo(id) {
+  const meta = videos.find(v => v.id === id); if (!meta) return;
+  const blob = await get('videoBlobs', id); if (!blob) { alert('That episode file is missing. Add it again.'); return; }
+  playing = meta;
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.src = URL.createObjectURL(blob);
+  $('#endcard').classList.add('hidden');
+  show('player');
+  keepAwake();
+  watched = 0; lastT = null;
+  await new Promise(r => { video.onloadedmetadata = r; setTimeout(r, 3000); });
+  if (S.resume && meta.position > 5 && meta.position < (video.duration || meta.duration || 1e9) - 10) video.currentTime = meta.position;
+  try { await video.play(); } catch (e) { /* tap the screen to start */ }
+}
+video.addEventListener('click', () => { if (video.paused && !quiz) video.play().catch(() => {}); });
+video.addEventListener('playing', () => { lastT = video.currentTime; });
+video.addEventListener('seeked', () => { lastT = video.currentTime; });
+video.addEventListener('timeupdate', () => {
+  const t = video.currentTime;
+  if (video.paused || quiz) { lastT = t; return; }
+  if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) watched += d; }
+  lastT = t;
+  if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); }
+  if (watched >= S.interval && words.filter(w => w.enabled).length >= 2) { watched = 0; startBreak(); }
+});
+let episodesWatched = 0, stopped = false;
+function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; }
+video.addEventListener('ended', async () => {
+  const endedId = playing && playing.id;
+  if (playing) { playing.position = 0; put('videos', playing); }
+  episodesWatched++;
+  const limitHit = S.episodeLimit > 0 && episodesWatched >= S.episodeLimit;
+  $('#endcard').textContent = limitHit ? 'All done for now! 🎉' : 'The end! 🎉';
+  $('#endcard').classList.remove('hidden');
+  await sleep(3500);
+  if (current !== 'player') return;
+  if (limitHit) {
+    stopped = true; put('kv', true, 'stopped');
+    unloadVideo(); renderHome(); show('home'); return;
+  }
+  const vis = videos.filter(v => v.visible !== false);
+  if (S.autoNext && vis.length) {
+    const i = vis.findIndex(v => v.id === endedId);
+    playVideo(vis[(i + 1) % vis.length].id);
+    return;
+  }
+  unloadVideo(); renderHome(); show('home');
+});
+
+/* ---------------- sound ---------------- */
+let actx;
+function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = actx.currentTime;
+    for (const f of freqs) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+      t += dur * 0.8;
+    }
+  } catch (e) {}
+}
+const chime = () => S.sounds && tone([660, 880, 1320], 0.15, 'triangle', 0.3);
+const boop = () => S.wrongSound && tone([220], 0.25, 'sine', 0.15);
+
+let curAudio = null;
+function stopSpeech() {
+  if (curAudio) { curAudio.pause(); curAudio = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function playBlob(blob) {
+  return new Promise(res => {
+    stopSpeech();
+    const url = URL.createObjectURL(blob);
+    const a = new Audio(url); curAudio = a;
+    const done = () => { URL.revokeObjectURL(url); res(); };
+    a.onended = done; a.onerror = done;
+    a.play().catch(done);
+  });
+}
+function voices() { return ('speechSynthesis' in window) ? speechSynthesis.getVoices() : []; }
+function speak(text) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    stopSpeech();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices().find(v => v.name === S.voice) || voices().find(v => /en[-_](NZ|AU|GB)/i.test(v.lang)) || voices().find(v => /^en/i.test(v.lang));
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 0.9; u.pitch = 1.05;
+    const t = setTimeout(res, 7000);
+    u.onend = u.onerror = () => { clearTimeout(t); res(); };
+    speechSynthesis.speak(u);
+  });
+}
+async function sayNope(w) {
+  const a = await get('kv', 'nopeAudio');
+  return a ? playBlob(a) : speak(fill(S.nope, w ? w.label : ''));
+}
+const sayPrompt = w => w.audio ? playBlob(w.audio) : speak(fill(S.template, w.label));
+async function sayPraise(w) {
+  const p = await get('kv', 'praiseAudio');
+  return p ? playBlob(p) : speak(fill(S.praise, w.label));
+}
+
+/* ---------------- quiz ---------------- */
+let quiz = null;          // { target, options, wrong, locked, start }
+let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
+
+function startBreak() {
+  video.pause();
+  breakLeft = Math.max(1, S.perBreak | 0);
+  nextQuestion();
+}
+function pickTarget(pool) {
+  // favour words he gets wrong more often, never the same word twice in a row
+  const choices = pool.filter(w => w.id !== lastTargetId);
+  const list = choices.length ? choices : pool;
+  const weights = list.map(w => 1 + (w._misses || 0));
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < list.length; i++) { r -= weights[i]; if (r <= 0) return list[i]; }
+  return list[list.length - 1];
+}
+function nextQuestion() {
+  const pool = words.filter(w => w.enabled);
+  if (pool.length < 2) { endBreak(); return; }
+  const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
+  const target = pickTarget(pool);
+  lastTargetId = target.id;
+  const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
+  quiz = { target, options, wrong: 0, locked: false, start: Date.now(), idle: 0 };
+  renderGrid();
+  $('#quiz').classList.remove('hidden');
+  setTimeout(() => prompt(), 250);
+}
+function renderGrid() {
+  const g = $('#grid'), n = quiz.options.length;
+  const cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const gap = 14, side = 170;
+  const availW = innerWidth - side - 60, availH = innerHeight - 40;
+  const tile = Math.floor(Math.min((availW - gap * (cols - 1)) / cols, (availH - gap * (rows - 1)) / rows));
+  g.style.gridTemplateColumns = `repeat(${cols}, ${tile}px)`;
+  g.style.gridAutoRows = `${tile}px`;
+  g.classList.remove('locked');
+  g.innerHTML = quiz.options.map(w => `
+    <button class="tile" data-id="${w.id}">
+      ${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : `<span class="emoji" style="font-size:${Math.floor(tile * 0.62)}px">${esc(w.emoji || '❓')}</span>`}
+    </button>`).join('');
+}
+async function prompt() {
+  if (!quiz) return;
+  clearTimeout(idleTimer);
+  await sayPrompt(quiz.target);
+  if (!quiz || quiz.locked) return;
+  armIdle();
+}
+// repeat the question after a quiet spell, but only maxReprompts times in a row
+function armIdle() {
+  clearTimeout(idleTimer);
+  if (!quiz || quiz.idle >= S.maxReprompts) return;
+  idleTimer = setTimeout(() => {
+    if (quiz && !quiz.locked) { quiz.idle++; prompt(); }
+  }, Math.max(4, S.idleReprompt) * 1000);
+}
+$('#replay').addEventListener('click', () => { if (quiz && !quiz.locked) prompt(); });
+
+$('#grid').addEventListener('pointerdown', async e => {
+  const tileEl = e.target.closest('.tile');
+  if (!tileEl || !quiz || quiz.locked || tileEl.classList.contains('wrong') || tileEl.classList.contains('nope')) return;
+  e.preventDefault();
+  clearTimeout(idleTimer);
+  quiz.idle = 0;
+  const id = tileEl.dataset.id;
+  if (id === quiz.target.id) {
+    quiz.locked = true;
+    stopSpeech();
+    tileEl.classList.remove('hint'); tileEl.classList.add('correct');
+    $('#grid').classList.add('locked');
+    chime(); burst(tileEl);
+    logAnswer();
+    await sayPraise(quiz.target);
+    await sleep(500);
+    breakLeft--;
+    if (breakLeft > 0) nextQuestion(); else endBreak();
+  } else {
+    quiz.wrong++;
+    quiz.target._misses = (quiz.target._misses || 0) + 1;
+    stopSpeech(); boop();
+    tileEl.classList.add('nope');
+    sayNope(quiz.options.find(w => w.id === id));
+    setTimeout(() => { tileEl.classList.remove('nope'); tileEl.classList.add('wrong'); }, 800);
+    lockFor(S.lockout, () => {
+      if (!quiz) return;
+      if (S.hintAfter > 0 && quiz.wrong >= S.hintAfter)
+        $(`.tile[data-id="${quiz.target.id}"]`)?.classList.add('hint');
+      prompt();
+    });
+  }
+});
+function lockFor(sec, then) {
+  quiz.locked = true;
+  const g = $('#grid'); g.classList.add('locked');
+  const ring = $('#waitRing circle');
+  ring.style.transition = 'none'; ring.style.strokeDashoffset = '0';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    ring.style.transition = `stroke-dashoffset ${sec}s linear`; ring.style.strokeDashoffset = '365';
+  }));
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => {
+    if (!quiz) return;
+    quiz.locked = false; g.classList.remove('locked');
+    then && then();
+  }, sec * 1000);
+}
+function burst(el) {
+  const r = el.getBoundingClientRect(), box = $('#stars');
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('div'); s.className = 'star'; s.textContent = ['⭐', '✨', '🌟'][i % 3];
+    s.style.left = (r.left + r.width / 2 - 22) + 'px'; s.style.top = (r.top + r.height / 2 - 22) + 'px';
+    const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 120;
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    box.appendChild(s); setTimeout(() => s.remove(), 1200);
+  }
+}
+function logAnswer() {
+  if (!playing) return;   // grown-up test questions aren't logged
+  put('log', { t: Date.now(), wordId: quiz.target.id, word: quiz.target.label, wrong: quiz.wrong, ms: Date.now() - quiz.start,
+    episode: playing ? playing.name : null });
+}
+function endBreak() {
+  clearTimeout(idleTimer); clearTimeout(lockTimer);
+  quiz = null;
+  $('#quiz').classList.add('hidden');
+  if (current === 'player' && playing) { lastT = video.currentTime; video.play().catch(() => {}); }
+}
+
+/* ---------------- parent access ---------------- */
+let holdTimer = null;
+const hs = $('#hotspot');
+hs.addEventListener('pointerdown', e => {
+  e.preventDefault(); hs.classList.add('holding');
+  holdTimer = setTimeout(() => { hs.classList.remove('holding'); openPin(current); }, 2500);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => hs.addEventListener(ev, () => { clearTimeout(holdTimer); hs.classList.remove('holding'); }));
+
+let pinReturn = 'home', pinEntry = '';
+function openPin(from) {
+  pinReturn = from === 'pin' ? 'home' : from;
+  if (from === 'player') video.pause();
+  if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
+  pinEntry = ''; drawPin(); show('pin');
+}
+function drawPin() { $('#pinDots').textContent = '●'.repeat(pinEntry.length) + '○'.repeat(Math.max(0, 4 - pinEntry.length)); }
+$('#pinPad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('');
+$('#pinPad').addEventListener('click', e => {
+  const k = e.target.closest('button')?.dataset.k; if (k == null) return;
+  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) $('#quiz').classList.remove('hidden'); return; }
+  if (k === '⌫') { pinEntry = pinEntry.slice(0, -1); drawPin(); return; }
+  pinEntry += k; drawPin();
+  if (pinEntry.length >= String(S.pin).length) {
+    if (pinEntry === String(S.pin)) {
+      if (quiz) { quiz = null; }
+      if (playing) { playing.position = video.currentTime; put('videos', playing); video.pause(); }
+      openParent();
+    } else { const b = $('#pin .box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); pinEntry = ''; setTimeout(drawPin, 300); }
+  }
+});
+
+/* ---------------- parent screen ---------------- */
+function openParent(tab) {
+  show('parent');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  setTab(tab || 'eps');
+}
+function setTab(t) {
+  $$('#parent .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('#parent .pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
+  if (t === 'eps') renderVideos();
+  if (t === 'words') renderWords();
+  if (t === 'set') renderSettings();
+  if (t === 'prog') renderProgress();
+}
+$$('#parent .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+function resetRun() { episodesWatched = 0; stopped = false; put('kv', false, 'stopped'); }
+$('#handOver').addEventListener('click', () => {
+  stopRecording();
+  resetRun();
+  if (playing) unloadVideo();
+  renderHome(); show('home'); goFullscreen();
+});
+
+function busy(msg) {
+  let b = $('.busy');
+  if (msg == null) { b && b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.className = 'busy'; document.body.appendChild(b); }
+  b.textContent = msg;
+}
+
+/* ----- episodes ----- */
+async function storageInfo() {
+  try {
+    const e = await navigator.storage.estimate();
+    const gb = x => (x / 1e9).toFixed(1) + ' GB';
+    $('#storageInfo').textContent = `Using ${gb(e.usage)} of ${gb(e.quota)} available to this app.`;
+  } catch (e) {}
+}
+function fmtDur(s) { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function renderVideos() {
+  storageInfo();
+  $('#videoList').innerHTML = videos.length ? videos.map(v => `
+    <div class="card vrow" data-id="${v.id}">
+      <div class="vt" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}"></div>
+      <div class="meta">
+        <input type="text" class="vname" value="${esc(v.name)}" style="padding:6px 8px;border:1px solid #d6cfc2;border-radius:8px;font-size:16px">
+        <div class="small">${fmtDur(v.duration)} long${v.position > 5 ? ` · stopped at ${fmtDur(v.position)}` : ''} · ${(v.size / 1e6).toFixed(0)} MB</div>
+        <div class="row">
+          <label class="small"><input type="checkbox" class="vvis" ${v.visible !== false ? 'checked' : ''}> On home screen</label>
+          <button class="btn light vplay">▶ Play now</button>
+          <button class="btn light vrestart">Start from the beginning</button>
+          <button class="btn warn vdel">Delete</button>
+        </div>
+      </div>
+    </div>`).join('') : '<p class="note">No episodes yet.</p>';
+}
+$('#addVideos').addEventListener('click', () => $('#fileVideos').click());
+$('#fileVideos').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (err) {}
+  for (const [i, f] of files.entries()) {
+    busy(`Adding ${i + 1} of ${files.length}: ${f.name}`);
+    try {
+      const id = uid();
+      const { thumb, duration } = await makeThumb(f);
+      await put('videoBlobs', f, id);
+      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i };
+      await put('videos', meta); videos.push(meta);
+    } catch (err) { alert(`Couldn't add ${f.name}: ${err.message || err}`); }
+  }
+  busy(null); renderVideos();
+});
+function makeThumb(blob) {
+  return new Promise(res => {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    const url = URL.createObjectURL(blob);
+    let done = false;
+    const finish = (thumb, dur) => { if (done) return; done = true; URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); res({ thumb, duration: dur || 0 }); };
+    v.onloadedmetadata = () => { const d = isFinite(v.duration) ? v.duration : 0; v.currentTime = d ? Math.min(d * 0.2, 90) : 1; };
+    v.onseeked = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 480;
+        c.height = Math.round(480 * (v.videoHeight || 9) / (v.videoWidth || 16));
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        finish(c.toDataURL('image/jpeg', 0.72), v.duration);
+      } catch (e) { finish(null, v.duration); }
+    };
+    v.onerror = () => finish(null, 0);
+    setTimeout(() => finish(null, isFinite(v.duration) ? v.duration : 0), 10000);
+    v.src = url;
+  });
+}
+$('#videoList').addEventListener('click', async e => {
+  const row = e.target.closest('.vrow'); if (!row) return;
+  const v = videos.find(x => x.id === row.dataset.id);
+  if (e.target.closest('.vplay')) { stopRecording(); resetRun(); goFullscreen(); playVideo(v.id); }
+  else if (e.target.closest('.vrestart')) { v.position = 0; await put('videos', v); renderVideos(); }
+  else if (e.target.closest('.vdel')) {
+    const b = e.target.closest('.vdel');
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 3000); return; }
+    await del('videos', v.id); await del('videoBlobs', v.id);
+    videos = videos.filter(x => x.id !== v.id); renderVideos();
+  }
+});
+$('#videoList').addEventListener('change', async e => {
+  const row = e.target.closest('.vrow'); if (!row) return;
+  const v = videos.find(x => x.id === row.dataset.id);
+  if (e.target.classList.contains('vvis')) v.visible = e.target.checked;
+  if (e.target.classList.contains('vname')) v.name = e.target.value.trim() || v.name;
+  await put('videos', v);
+});
+
+/* ----- words ----- */
+function renderWords() {
+  refreshPraise(); refreshNope();
+  $('#wordList').innerHTML = words.map(w => `
+    <div class="card wcard ${w.enabled ? '' : 'off'}" data-id="${w.id}">
+      <button class="wpic">${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : esc(w.emoji || '❓')}</button>
+      <input type="text" class="wlabel" value="${esc(w.label)}" placeholder="word">
+      <div class="small">${w.audio ? '🎙 Your recording' : `🔈 Tablet voice: "${esc(fill(S.template, w.label))}"`}</div>
+      <div class="row">
+        <button class="btn rec wrec">● Record</button>
+        <button class="btn light wplay">▶</button>
+        <button class="btn light wup">⬆</button>
+        ${w.audio ? '<button class="btn warn wclr">✕</button>' : ''}
+      </div>
+      <div class="row">
+        <label class="small" style="margin-right:auto"><input type="checkbox" class="wen" ${w.enabled ? 'checked' : ''}> In use</label>
+        <button class="btn warn wdel">Delete</button>
+      </div>
+    </div>`).join('');
+}
+async function saveWord(w) { await put('words', w); }
+$('#addWord').addEventListener('click', async () => {
+  const w = { id: uid(), label: 'new word', emoji: '❓', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1 };
+  words.push(w); await saveWord(w); renderWords();
+  const inp = $(`.wcard[data-id="${w.id}"] .wlabel`); inp.focus(); inp.select();
+});
+$('#wordList').addEventListener('change', async e => {
+  const card = e.target.closest('.wcard'); if (!card) return;
+  const w = words.find(x => x.id === card.dataset.id);
+  if (e.target.classList.contains('wlabel')) { w.label = e.target.value.trim() || w.label; await saveWord(w); renderWords(); }
+  if (e.target.classList.contains('wen')) { w.enabled = e.target.checked; await saveWord(w); card.classList.toggle('off', !w.enabled); }
+});
+let pendingWord = null, pendingAudioTarget = null;
+$('#wordList').addEventListener('click', async e => {
+  const card = e.target.closest('.wcard'); if (!card) return;
+  const w = words.find(x => x.id === card.dataset.id);
+  if (e.target.closest('.wpic')) pictureMenu(w);
+  else if (e.target.closest('.wrec')) toggleRecord(e.target.closest('.wrec'), async blob => { w.audio = blob; await saveWord(w); renderWords(); });
+  else if (e.target.closest('.wplay')) sayPrompt(w);
+  else if (e.target.closest('.wup')) { pendingAudioTarget = async blob => { w.audio = blob; await saveWord(w); renderWords(); }; $('#fileAudio').click(); }
+  else if (e.target.closest('.wclr')) { w.audio = null; await saveWord(w); renderWords(); }
+  else if (e.target.closest('.wdel')) {
+    const b = e.target.closest('.wdel');
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; } }, 3000); return; }
+    await del('words', w.id); words = words.filter(x => x.id !== w.id); renderWords();
+  }
+});
+function pictureMenu(w) {
+  const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = `<div class="card">
+    <b>Picture for "${esc(w.label)}"</b>
+    <button class="btn" data-a="cam">📷 Take a photo</button>
+    <button class="btn" data-a="pick">🖼 Choose a picture</button>
+    <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${w.image ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
+    <button class="btn light" data-a="x">Cancel</button></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a && e.target !== m) return;
+    if (a === 'cam') { pendingWord = w; $('#fileCamera').click(); }
+    if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
+    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; await saveWord(w); renderWords(); } }
+    m.remove();
+  });
+}
+async function shrinkImage(file, max = 600) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+['#fileImage', '#fileCamera'].forEach(sel => $(sel).addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !pendingWord) return;
+  try { pendingWord.image = await shrinkImage(f); await saveWord(pendingWord); } catch (err) { alert("Couldn't use that picture."); }
+  pendingWord = null; renderWords();
+}));
+$('#fileAudio').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f && pendingAudioTarget) await pendingAudioTarget(f);
+  pendingAudioTarget = null;
+});
+
+/* recording */
+let rec = null;
+async function toggleRecord(btn, onDone) {
+  if (rec) { const same = rec.btn === btn; stopRecording(); if (same) return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const mr = new MediaRecorder(stream);
+    const chunks = [];
+    mr.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+    mr.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+      if (blob.size > 1000) await onDone(blob);
+    };
+    rec = { mr, btn, timer: setTimeout(stopRecording, 6000) };
+    btn.textContent = '■ Stop'; btn.classList.remove('rec');
+    mr.start();
+  } catch (err) { alert('Microphone not available: ' + (err.message || err)); rec = null; }
+}
+function stopRecording() {
+  if (!rec) return;
+  clearTimeout(rec.timer);
+  try { rec.mr.state !== 'inactive' && rec.mr.stop(); } catch (e) {}
+  rec.btn.textContent = '● Record'; rec.btn.classList.add('rec');
+  rec = null;
+}
+async function refreshPraise() {
+  const p = await get('kv', 'praiseAudio');
+  $('#praiseState').textContent = p ? '🎙 Your recording' : `🔈 Tablet voice: "${fill(S.praise, 'horse')}"`;
+  $('#praiseClear').classList.toggle('hidden', !p);
+}
+async function refreshNope() {
+  const a = await get('kv', 'nopeAudio');
+  $('#nopeState').textContent = a ? '🎙 Your recording' : `🔈 Tablet voice: "${S.nope}"`;
+  $('#nopeClear').classList.toggle('hidden', !a);
+}
+$('#nopeRec').addEventListener('click', e => toggleRecord(e.currentTarget, async b => { await put('kv', b, 'nopeAudio'); refreshNope(); }));
+$('#nopePlay').addEventListener('click', () => sayNope(null));
+$('#nopeUp').addEventListener('click', () => { pendingAudioTarget = async b => { await put('kv', b, 'nopeAudio'); refreshNope(); }; $('#fileAudio').click(); });
+$('#nopeClear').addEventListener('click', async () => { await del('kv', 'nopeAudio'); refreshNope(); });
+$('#praiseRec').addEventListener('click', e => toggleRecord(e.currentTarget, async b => { await put('kv', b, 'praiseAudio'); refreshPraise(); }));
+$('#praisePlay').addEventListener('click', () => sayPraise({ label: 'horse' }));
+$('#praiseUp').addEventListener('click', () => { pendingAudioTarget = async b => { await put('kv', b, 'praiseAudio'); refreshPraise(); }; $('#fileAudio').click(); });
+$('#praiseClear').addEventListener('click', async () => { await del('kv', 'praiseAudio'); refreshPraise(); });
+$('#testQuiz').addEventListener('click', () => { show('home'); renderHome(); startBreak(); });
+
+/* ----- settings ----- */
+const FIELDS = [
+  ['interval', 'Seconds of watching between questions', 'number', 'e.g. 20, 30, 60'],
+  ['perBreak', 'Questions each time it stops', 'number', '1 to 5'],
+  ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
+  ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'The wrong picture fades and the rest are locked for this long'],
+  ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
+  ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
+  ['maxReprompts', 'Times to repeat it with no tap', 'number', 'Then it waits quietly. Tapping 🔊 still plays it. Any tap starts the count again'],
+  ['resume', 'Carry on from where the episode stopped', 'check', ''],
+  ['autoNext', 'Play the next episode automatically', 'check', 'Off: it goes back to the show picker after each episode'],
+  ['episodeLimit', 'Episodes in a row before it stops', 'number', '0 = no limit. When reached, an "All done" screen stays until a grown-up opens the corner and taps Done'],
+  ['sounds', 'Chime on a right answer', 'check', ''],
+  ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
+  ['template', 'Tablet voice question', 'text', 'Used when a word has no recording. {word} is replaced'],
+  ['praise', 'Tablet voice praise', 'text', 'Used when there is no praise recording'],
+  ['nope', 'Tablet voice after a wrong tap', 'text', 'Used when there is no recording. {word} is the picture he tapped'],
+  ['voice', 'Tablet voice', 'voice', ''],
+  ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
+];
+function renderSettings() {
+  const f = $('#settingsForm');
+  f.innerHTML = FIELDS.map(([k, label, type, help, opts]) => {
+    let input;
+    if (type === 'check') input = `<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''} style="width:28px;height:28px">`;
+    else if (type === 'select') input = `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    else if (type === 'voice') {
+      const vs = voices().filter(v => /^en/i.test(v.lang));
+      input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
+    }
+    else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? 'min="0" inputmode="numeric"' : ''}>`;
+    return `<label><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
+  }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>`;
+  $('#testVoice').onclick = () => speak(fill(S.template, 'horse'));
+  $('#resetSettings').onclick = async () => { const pin = S.pin; S = { ...DEFAULTS, pin }; await saveSettings(); renderSettings(); };
+}
+$('#settingsForm').addEventListener('change', async e => {
+  const k = e.target.dataset.k; if (!k) return;
+  let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); }
+  if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
+  S[k] = v; await saveSettings();
+});
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (current === 'parent' && !$('[data-pane=set]').classList.contains('hidden')) renderSettings(); };
+
+/* ----- progress ----- */
+async function renderProgress() {
+  const log = await getAll('log');
+  if (!log.length) { $('#progTable').innerHTML = '<p class="note">No questions answered yet.</p>'; return; }
+  const by = {};
+  for (const r of log) (by[r.word] = by[r.word] || []).push(r);
+  const rows = Object.entries(by).map(([word, rs]) => {
+    rs.sort((a, b) => a.t - b.t);
+    const first = rs.filter(r => r.wrong === 0).length;
+    const recent = rs.slice(-10).map(r => r.wrong === 0 ? '✓' : '✗').join('');
+    return { word, n: rs.length, pct: Math.round(100 * first / rs.length), recent };
+  }).sort((a, b) => a.pct - b.pct);
+  const today = new Date().toDateString();
+  const todayN = log.filter(r => new Date(r.t).toDateString() === today).length;
+  $('#progTable').innerHTML = `<p class="note">${log.length} questions so far, ${todayN} today.</p>
+    <table class="prog"><tr><th>Word</th><th>Asked</th><th>Right first try</th><th>Last 10 (oldest → newest)</th></tr>
+    ${rows.map(r => `<tr><td>${esc(r.word)}</td><td>${r.n}</td><td>${r.pct}%</td><td class="ticks">${r.recent}</td></tr>`).join('')}</table>`;
+}
+$('#clearLog').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Clear progress'; }, 3000); return; }
+  await clearStore('log'); delete b.dataset.armed; b.textContent = 'Clear progress'; renderProgress();
+});
+
+/* ---------------- start ---------------- */
+addEventListener('resize', () => { if (quiz) renderGrid(); });
+(async () => {
+  db = await openDB();
+  await loadAll();
+  // rebuild miss counts so tricky words come up more
+  const log = await getAll('log');
+  for (const r of log.slice(-200)) { const w = words.find(x => x.id === r.wordId); if (w && r.wrong) w._misses = (w._misses || 0) + 1; }
+  renderHome(); show('home');
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
