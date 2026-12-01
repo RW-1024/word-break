@@ -267,6 +267,17 @@
         <button class="btn warn" id="nopeClear">✕</button>
       </div>
     </div>
+    <h3 style="margin:26px 0 8px">Recording all the words in one go</h3>
+    <div class="card" style="margin-bottom:12px">
+      <p class="small" style="margin-top:0">Get a script, have someone read it into one recording, cut it into one file per word (send it to Claude, or use an audio editor), then upload the files here. Each file is matched to the word with the same name (<i>horse.m4a</i> goes to "horse"), and <i>praise</i> and <i>nope</i> files go to the two recordings above. A recording always plays instead of the tablet voice.</p>
+      <div class="row">
+        <button class="btn light" id="copyMissing">📋 Copy words without a recording</button>
+        <button class="btn light" id="copyAll">📋 Copy all words</button>
+        <button class="btn light" id="openScript">🖨 Printable script (save as PDF)</button>
+        <button class="btn" id="uploadClips">⬆ Upload audio files</button>
+      </div>
+      <div class="small" id="clipMsg"></div>
+    </div>
   </div>
 
   <div class="pane hidden" data-pane="set">
@@ -286,6 +297,8 @@
 <input type="file" id="fileImage" accept="image/*" class="hidden">
 <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fileAudio" accept="audio/*" class="hidden">
+<input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
+<input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
 <script>
 'use strict';
@@ -1457,8 +1470,15 @@ function renderSettings() {
       input = `<div style="display:flex;gap:8px">${input.replace('<input ', '<input style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
     const wide = type === 'text' && k !== 'pin';
     return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
-  }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>`;
+  }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>
+    <h3 class="sec">Back up and restore</h3>
+    <p class="secnote">Saves a file with these settings and every word group (words, picture lists, voice lines). "With photos and recordings" also includes your own photos and recordings, so the file is bigger. Videos are never included. Importing a file adds its groups and words and updates the ones with the same name; nothing is deleted.</p>
+    <div class="row"><button class="btn light" id="exportLite">⬇ Export settings and words</button><button class="btn light" id="exportFull">⬇ Export with photos and recordings</button><button class="btn" id="importBundle">⬆ Import a file</button></div>
+    <div class="small" id="bundleMsg"></div>`;
   $('#testVoice').onclick = () => speak(fill(S.template, 'horse'));
+  $('#exportLite').onclick = () => exportBundle(false);
+  $('#exportFull').onclick = () => exportBundle(true);
+  $('#importBundle').onclick = () => $('#fileBundle').click();
   $('#resetSettings').onclick = async () => { const pin = S.pin; S = { ...DEFAULTS, pin }; await saveSettings(); renderSettings(); };
 }
 $('#settingsForm').addEventListener('click', e => {
@@ -1513,23 +1533,148 @@ async function importPackFromLink() {
     const buf = new Uint8Array(await res.arrayBuffer());
     const key = await crypto.subtle.importKey('raw', fromB64u(m[2]), 'AES-GCM', false, ['decrypt']);
     const pack = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))));
-    await addPack(pack);
-    alert(`Added the "${pack.group.name}" words (${pack.words.length}). Find them on the Words tab.`);
+    const r = await applyBundle(pack);
+    const names = (pack.groups || [pack.group]).map(g => g && g.name).filter(Boolean).join(', ');
+    alert(`Added ${r.words} words${names ? ` (${names})` : ''}${r.settings ? ' and the settings' : ''}. Find them on the Words tab.`);
   } catch (err) { alert("That word pack link didn't work. Check you're online and try the link again."); }
 }
-async function addPack(pack) {
-  const pg = pack.group;
-  let g = groupById(pg.id);
-  if (!g) { g = { id: pg.id, name: pg.name, question: pg.question || '', praise: pg.praise || '', nope: pg.nope || '' }; wordGroups.push(g); await saveGroups(); }
-  for (const [i, pw] of pack.words.entries()) {
-    let w = words.find(x => x.groupId === g.id && x.label.toLowerCase() === pw.label.toLowerCase());
-    if (!w) { w = { id: uid(), label: pw.label, emoji: pw.emoji || '', image: null, audio: null, enabled: true, order: i, groupId: g.id }; words.push(w); }
-    w.stored = pw.image ? await (await fetch(pw.image)).blob() : null;
-    w.srcs = pw.srcs || []; w.src = w.srcs[0] || null; w.fit = 'cover';
-    await saveWord(w);
+const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+const dataToBlob = async d => (await fetch(d)).blob();
+// one format for exports, imports and private packs:
+// { settings?, activeGroup?, praiseAudio?, nopeAudio?, groups: [{ id, name, question, praise, nope, words: [{ label, emoji, enabled, order, fit, srcs, imported, image?, stored?, audio? }] }] }
+async function applyBundle(b) {
+  if (b.group && b.words) b = { groups: [{ ...b.group, words: b.words.map(w => ({ ...w, stored: w.image, image: undefined })) }] };  // first pack format
+  let nWords = 0;
+  if (b.settings) { S = { ...S, ...b.settings }; await saveSettings(); }
+  for (const pg of b.groups || []) {
+    let g = groupById(pg.id) || wordGroups.find(x => x.name === pg.name);
+    if (!g) { g = { id: pg.id || uid(), name: pg.name || 'Imported', question: '', praise: '', nope: '' }; wordGroups.push(g); }
+    for (const k of ['name', 'question', 'praise', 'nope']) if (typeof pg[k] === 'string') g[k] = pg[k];
+    for (const [i, pw] of (pg.words || []).entries()) {
+      if (!pw.label) continue;
+      let w = words.find(x => x.groupId === g.id && x.label.toLowerCase() === pw.label.toLowerCase());
+      if (!w) { w = { id: uid(), label: pw.label, emoji: '', image: null, audio: null, enabled: true, order: i, groupId: g.id }; words.push(w); }
+      for (const k of ['emoji', 'enabled', 'order', 'fit', 'imported']) if (pw[k] !== undefined) w[k] = pw[k];
+      if (Array.isArray(pw.srcs)) { w.srcs = pw.srcs; w.src = pw.srcs[0] || null; }
+      for (const k of ['image', 'stored', 'audio']) if (pw[k]) w[k] = await dataToBlob(pw[k]);
+      await saveWord(w); nWords++;
+    }
   }
-  words.sort((a, b) => a.order - b.order);
+  await saveGroups();
+  if (b.activeGroup && groupById(b.activeGroup)) { activeGroup = b.activeGroup; await put('kv', activeGroup, 'activeGroup'); }
+  if (b.praiseAudio) await put('kv', await dataToBlob(b.praiseAudio), 'praiseAudio');
+  if (b.nopeAudio) await put('kv', await dataToBlob(b.nopeAudio), 'nopeAudio');
+  words.sort((a, c) => a.order - c.order);
+  return { groups: (b.groups || []).length, words: nWords, settings: !!b.settings };
 }
+const addPack = applyBundle;
+async function exportBundle(full) {
+  const msg = $('#bundleMsg'); msg.textContent = 'Preparing the file…';
+  const b = { app: 'word-break', exported: new Date().toISOString(), settings: S, activeGroup, groups: [] };
+  for (const g of wordGroups) {
+    const ws = [];
+    for (const w of words.filter(w => w.groupId === g.id)) {
+      const o = { label: w.label, emoji: w.emoji || '', enabled: w.enabled, order: w.order, fit: w.fit, srcs: w.srcs, imported: w.imported };
+      if (full) for (const k of ['image', 'stored', 'audio']) if (w[k]) o[k] = await blobToData(w[k]);
+      ws.push(o);
+    }
+    b.groups.push({ id: g.id, name: g.name, question: g.question, praise: g.praise, nope: g.nope, words: ws });
+  }
+  if (full) for (const k of ['praiseAudio', 'nopeAudio']) { const a = await get('kv', k); if (a) b[k] = await blobToData(a); }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+  a.download = `word-break-${full ? 'full' : 'settings'}-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  msg.textContent = 'Saved to the Downloads folder.';
+}
+$('#fileBundle').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const msg = $('#bundleMsg');
+  try {
+    const r = await applyBundle(JSON.parse(await f.text()));
+    msg.textContent = `Imported ${r.words} words in ${r.groups} groups${r.settings ? ', and the settings' : ''}.`;
+    renderSettings(); $('#bundleMsg').textContent = msg.textContent;
+  } catch (err) { msg.textContent = "Couldn't read that file. It needs to be a Word Break export (.json)."; }
+});
+
+/* ----- recording script and audio clips ----- */
+const clipKey = s => String(s).toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/^\d+[\s._-]+/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+// one line per word name (a word in two groups shares one recording)
+function scriptItems(onlyMissing) {
+  const seen = new Map();
+  for (const g of wordGroups) for (const w of words.filter(w => w.groupId === g.id)) {
+    const k = clipKey(w.label); if (!k) continue;
+    if (!seen.has(k)) seen.set(k, { label: w.label, line: fill(groupLine(g.id, 'template'), w.label), group: g.name, missing: !w.audio });
+    else if (!w.audio) seen.get(k).missing = true;
+  }
+  return [...seen.values()].filter(it => !onlyMissing || it.missing);
+}
+const EXTRA_LINES = [{ label: 'praise', line: 'Yes! Well done!', group: 'Every group (after a right answer)' }, { label: 'nope', line: 'Oops! Try again.', group: 'Every group (after a wrong tap)' }];
+function scriptText(onlyMissing) {
+  const items = scriptItems(onlyMissing);
+  const extras = [];
+  if (!onlyMissing || !window.__hasPraise) extras.push(EXTRA_LINES[0]);
+  if (!onlyMissing || !window.__hasNope) extras.push(EXTRA_LINES[1]);
+  return `Word Break recording script (${items.length + extras.length} lines)\nRead each line in order, warm and excited, with a 2-second pause between lines. The file name for each line is the word before the colon.\n\n` +
+    [...extras, ...items].map((it, i) => `${i + 1}. ${it.label}: ${it.line}`).join('\n');
+}
+async function refreshClipFlags() { window.__hasPraise = !!(await get('kv', 'praiseAudio')); window.__hasNope = !!(await get('kv', 'nopeAudio')); }
+async function copyScript(onlyMissing) {
+  await refreshClipFlags();
+  const t = scriptText(onlyMissing);
+  try { await navigator.clipboard.writeText(t); $('#clipMsg').textContent = `Copied ${t.split('\n').length - 3} lines.`; }
+  catch (err) { $('#clipMsg').textContent = "Couldn't copy here. Use the printable script instead."; }
+}
+$('#copyMissing').addEventListener('click', () => copyScript(true));
+$('#copyAll').addEventListener('click', () => copyScript(false));
+$('#openScript').addEventListener('click', async () => {
+  await refreshClipFlags();
+  const all = [...EXTRA_LINES, ...scriptItems(false)];
+  const missing = new Set(scriptItems(true).map(it => clipKey(it.label)));
+  if (!window.__hasPraise) missing.add('praise'); if (!window.__hasNope) missing.add('nope');
+  let n = 0;
+  const rows = all.map(it => `<tr class="${missing.has(clipKey(it.label)) ? '' : 'done'}"><td>${++n}</td><td><b>${esc(it.line)}</b></td><td>${esc(it.label)}</td><td>${esc(it.group)}</td></tr>`).join('');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Word Break recording script</title><style>
+    body{font:15px/1.45 system-ui,sans-serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 6px}h2{font-size:16px;margin:20px 0 6px}
+    table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:6px 8px;vertical-align:top}td:first-child{color:#888;width:34px}
+    td:nth-child(3),td:nth-child(4){color:#666;font-size:13px}tr.done td{color:#aaa}tr.done b{font-weight:400}
+    .box{background:#f5f1e8;border-radius:8px;padding:10px 14px}pre{white-space:pre-wrap;font:13px monospace}button{font-size:15px;padding:8px 14px}
+    @media print{button{display:none}}</style></head><body>
+    <button onclick="print()">Print or save as PDF</button>
+    <h1>Word Break recording script</h1>
+    <div class="box"><b>How to record</b><ul>
+      <li>Read the <b>bold</b> lines in order, in a warm, excited voice, like you're playing with him.</li>
+      <li>Leave a pause of about 2 seconds after each line, so the recording can be cut up by the gaps.</li>
+      <li>Don't read the numbers, the file names or the group names.</li>
+      <li>If you trip over a line, keep going. Fix that one later with the Record button on the word.</li>
+      <li>Greyed-out lines already have a recording; skip them unless you want to replace them.</li>
+    </ul></div>
+    <h2>Cutting it into one file per word</h2>
+    <p>Send the recording and this script to Claude with this message:</p>
+    <pre class="box">Here is a recording of my Word Break script, read in order with a pause between lines. Please cut it into one audio file per line, named with the file name from the script (for example horse.m4a), check the cuts line up with the script, and give me the files back as a zip.</pre>
+    <p>Then on the Words tab, tap <b>Upload audio files</b> and pick all the files at once.</p>
+    <h2>Lines (${all.length})</h2>
+    <table><tr><td>#</td><td>Say this</td><td>File name</td><td>Group</td></tr>${rows}</table></body></html>`;
+  const win = window.open('', '_blank');
+  if (win) { win.document.write(html); win.document.close(); }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'word-break-script.html'; a.click(); }
+});
+$('#uploadClips').addEventListener('click', () => $('#fileClips').click());
+$('#fileClips').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  const matched = [], unmatched = [];
+  for (const f of files) {
+    const k = clipKey(f.name);
+    if (k === 'praise') { await put('kv', f, 'praiseAudio'); matched.push(k); continue; }
+    if (k === 'nope') { await put('kv', f, 'nopeAudio'); matched.push(k); continue; }
+    const ws = words.filter(w => clipKey(w.label) === k);
+    if (!ws.length) { unmatched.push(f.name); continue; }
+    for (const w of ws) { w.audio = f; await saveWord(w); }
+    matched.push(k);
+  }
+  renderWords();
+  $('#clipMsg').textContent = `Matched ${matched.length} file${matched.length === 1 ? '' : 's'}.` + (unmatched.length ? ` No word found for: ${unmatched.join(', ')}.` : '');
+});
 
 /* ---------------- start ---------------- */
 addEventListener('resize', () => { if (quiz) renderGrid(); });
