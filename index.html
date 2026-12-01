@@ -25,7 +25,8 @@
   .screen.on { display: block; }
 
   /* ---------- child home ---------- */
-  #home { padding: 28px 32px; overflow-y: auto; }
+  #home { padding: 28px 32px 130px; overflow-y: auto; touch-action: pan-y; }
+  #player, #quiz, #intro { touch-action: none; }
   #home h1 { margin: 6px 0 22px; font-size: 34px; letter-spacing: .5px; text-align: center; }
   #episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
   .ep { background: var(--bg2); border-radius: var(--radius); overflow: hidden; padding: 0; text-align: left;
@@ -45,6 +46,9 @@
   /* ---------- player ---------- */
   #player { background: #000; }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #audioCard { position: absolute; inset: 0; display: none; place-items: center; text-align: center; color: #8d97a8; font-size: 22px; pointer-events: none; }
+  #audioCard b { display: block; font-size: 110px; margin-bottom: 10px; opacity: .5; }
+  #player.audio #audioCard { display: grid; }
   #endcard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.75); font-size: 48px; font-weight: 800; }
 
   /* ---------- quiz ---------- */
@@ -88,10 +92,22 @@
   @keyframes fly { from { transform: translate(0,0) scale(.5); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.3); opacity: 0; } }
 
   /* ---------- parent hotspot ---------- */
-  #hotspot { position: fixed; left: 0; top: 0; width: 90px; height: 90px; z-index: 50; }
-  #hotspot .fill { position: absolute; left: 10px; top: 10px; width: 10px; height: 10px; border-radius: 50%;
-    background: rgba(255,255,255,.08); transition: transform 2.5s linear, background .2s; }
+  /* bottom middle: where his thumbs rest least (he holds the sides) */
+  #hotspot { position: fixed; left: 50%; bottom: 0; width: 220px; height: 110px; margin-left: -110px; z-index: 50; touch-action: none; }
+  #hotspot .fill { position: absolute; left: 50%; bottom: 14px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+    background: rgba(255,255,255,.1); transition: transform 2.5s linear, background .2s; }
   #hotspot.holding .fill { transform: scale(7); background: rgba(255,255,255,.25); }
+  /* show-it-first: one big picture before the choices */
+  #intro { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #0c1424; transition: opacity .3s; }
+  #intro.out { opacity: 0; }
+  #intro .big { width: min(62vh, 70vw); height: min(62vh, 70vw); background: var(--tile); border-radius: 32px; overflow: hidden;
+    display: grid; place-items: center; box-shadow: 0 8px 0 rgba(0,0,0,.3); }
+  #intro .big img { width: 100%; height: 100%; object-fit: cover; }
+  #intro .big img.pic { object-fit: contain; padding: 8%; }
+  #intro .big img.pic.drawn { padding: 4%; }
+  #intro .iword { margin-top: 18px; font-size: 44px; font-weight: 800; color: var(--accent); text-align: center; }
+  .settings textarea { padding: 8px; border: 1px solid #d6cfc2; border-radius: 8px; width: 100%; min-height: 96px; font: inherit; font-size: 15px; line-height: 1.5; }
+  .settings select.fsel { min-width: 0; }
 
   /* ---------- PIN ---------- */
   #pin { background: rgba(10,16,28,.96); z-index: 60; }
@@ -185,7 +201,7 @@
   <div id="episodes"></div>
   <div id="homeStopped" class="empty hidden" style="font-size:40px;color:var(--ink)">All done for now! 🌙<br><span style="font-size:20px;color:var(--muted)">Ask a grown-up for more.</span></div>
   <div id="homeEmpty" class="empty hidden">
-    No shows on this device yet.<br><span style="font-size:15px">Videos are kept on each device separately, so a computer or another tablet starts empty.</span><br>Grown-ups: hold the top-left corner for 3 seconds, or
+    No shows on this device yet.<br><span style="font-size:15px">Videos are kept on each device separately, so a computer or another tablet starts empty.</span><br>Grown-ups: hold the bottom middle of the screen for 3 seconds, or
     <br><button id="setupBtn">Set up</button>
   </div>
 </section>
@@ -193,6 +209,7 @@
 <!-- Player -->
 <section id="player" class="screen">
   <video id="video" playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+  <div id="audioCard"><div><b>🎵</b><span id="audioName"></span></div></div>
   <div id="endcard" class="hidden">The end! 🎉</div>
 </section>
 
@@ -205,10 +222,11 @@
     </button>
   </div>
   <div id="grid"></div>
+  <div id="intro" class="hidden"><div><div class="big" id="introPic"></div><div class="iword" id="introWord"></div></div></div>
 </div>
 <div class="stars" id="stars"></div>
 
-<!-- Parent hotspot (hold 2.5s) -->
+<!-- Parent hotspot (hold 2.5s, bottom middle) -->
 <div id="hotspot"><div class="fill"></div></div>
 
 <!-- PIN -->
@@ -233,11 +251,12 @@
 
   <div class="pane" data-pane="eps">
     <h2>Media library</h2>
-    <p class="note">Video files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, documentaries), then choose below what he can watch.</p>
+    <p class="note">Video and music files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, songs), then choose below what he can watch.</p>
     <div class="card" style="margin-bottom:12px">
       <b>What he can watch</b>
       <div class="row" id="watchPick" style="margin-top:8px"></div>
     </div>
+    <div class="settings" id="mediaForm" style="max-width:none;margin-bottom:12px"></div>
     <div class="row">
       <button class="btn" id="newFolder">＋ New folder</button>
       <span class="small" id="storageInfo"></span>
@@ -299,7 +318,7 @@
   </div>
 </section>
 
-<input type="file" id="fileVideos" accept="video/*" multiple class="hidden">
+<input type="file" id="fileVideos" accept="video/*,audio/*" multiple class="hidden">
 <input type="file" id="fileImage" accept="image/*" class="hidden">
 <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fileAudio" accept="audio/*" class="hidden">
@@ -358,15 +377,27 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 4,                  // settings version, for one-off changes to saved settings
-  resume: true,          // carry on from where the episode was left
-  autoNext: false,       // play the next episode when one finishes
-  episodeLimit: 0,       // episodes in a row before it stops (0 = no limit)
+  v: 5,                  // settings version, for one-off changes to saved settings
+  resume: true,          // carry on from where a media file was left
+  autoNext: false,       // play the next file when one finishes
+  episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
+  mainMinutes: 0,        // minutes of "What he can watch" before wind-down (0 = no limit)
+  mainFade: false,       // lower the volume during that time too
+  wd1Folder: '', wd1Minutes: 30, wd1Fade: false,   // wind-down step 1 ('' = none)
+  wd2Folder: '', wd2Minutes: 0, wd2Fade: true,     // wind-down step 2 (0 minutes = no limit)
+  fadeEvery: 5,          // minutes between each 10% volume drop (never below 10%)
+  wdBreaks: false,       // word breaks during wind-down
+  introShow: true,       // show the picture and say the word before the choices
+  introHold: 0.5,        // seconds the picture stays after the word is said
+  sayWordFirst: true,    // without the picture first: say the word on its own before the first question
+  stressWord: true,      // say the word to find a little slower and higher
   sounds: true,          // happy chime on right answers
   wrongSound: false,     // soft low tone on wrong answers
-  template: 'Which one is the {targetTileName}?',
-  praise: 'Yes! The {targetTileName}!',
-  nope: "No, that's the {lastClickedTileName}.",
+  // voice lines: one per line; a different one is picked each time
+  intro: '{targetTileName}',
+  template: 'Which one is the {targetTileName}?\nWhere\'s the {targetTileName}?\nCan you find the {targetTileName}?\nShow me the {targetTileName}.',
+  praise: 'Yes! The {targetTileName}!\nYes! That\'s the {targetTileName}!\nGood job! {targetTileName}!\nYou found the {targetTileName}!',
+  nope: "No, that's the {lastClickedTileName}.\nThat's the {lastClickedTileName}. Try again.\nOops, that's the {lastClickedTileName}.",
   showTileLabels: true,  // word under each picture
   showQuestionText: true,// question written above the speaker button
   voice: '',
@@ -584,21 +615,35 @@ const quizWords = () => words.filter(w => w.enabled && w.groupId === quizGroup()
 // a voice line for the active group: the group's own line, or the one in Settings
 const lineFor = kind => {
   const g = groupById(quizGroup()), key = { template: 'question', praise: 'praise', nope: 'nope' }[kind];
-  return (g && g[key]) || S[kind];
+  return (g && key && g[key]) || S[kind];
 };
-const childVideos = () => videos.filter(v => v.visible !== false && (activeFolder === 'all' || v.folderId === activeFolder));
+// a line can hold several versions, one per line; pick one, not the same as last time
+const variants = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+const lastPicked = {};
+function pickLine(kind, text) {
+  const vs = variants(text ?? lineFor(kind)); if (!vs.length) return '';
+  const fresh = vs.filter(v => v !== lastPicked[kind]), list = fresh.length ? fresh : vs;
+  return (lastPicked[kind] = list[Math.floor(Math.random() * list.length)]);
+}
+// what plays now: "What he can watch", or the wind-down step's folder once wind-down has started
+const stageFolder = () => run.stage === 0 ? activeFolder : S[`wd${run.stage}Folder`];
+const folderVideos = fid => videos.filter(v => v.visible !== false && (fid === 'all' || v.folderId === fid));
+const childVideos = () => folderVideos(stageFolder());
 
 async function loadAll() {
   const saved = await get('kv', 'settings');
   S = { ...DEFAULTS, ...(saved || {}) };
   for (const k in DEFAULTS) if (S[k] === undefined || S[k] === null) S[k] = DEFAULTS[k];
-  if (saved && (saved.v || 1) < 4) {  // one-off updates to settings saved by older versions
+  if (saved && (saved.v || 1) < 5) {  // one-off updates to settings saved by older versions
     if (!saved.v && saved.hintAfter === 2) S.hintAfter = 4;           // v2: hint default 2 -> 4
     if ((saved.v || 1) < 3) for (const k of ['template', 'praise', 'nope'])  // v3: {word} -> {targetTileName}
       if (typeof S[k] === 'string') S[k] = S[k].replace(/\{word\}/g, '{targetTileName}');
     if ((saved.v || 1) < 3 && (saved.nope === 'No.' || saved.nope === undefined)) S.nope = DEFAULTS.nope; // v3: new wrong-tap default
     if ((saved.v || 1) < 4) S.autoNext = false;                        // v4: auto-play next now off by default
-    S.v = 4; await put('kv', S, 'settings');
+    // v5: voice lines get several versions; lines still on the old single default get the new set
+    const OLD = { template: 'Which one is the {targetTileName}?', praise: 'Yes! The {targetTileName}!', nope: "No, that's the {lastClickedTileName}." };
+    for (const k in OLD) if (S[k] === OLD[k]) S[k] = DEFAULTS[k];
+    S.v = 5; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -655,6 +700,7 @@ async function loadAll() {
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
+  run = { ...NEW_RUN, ...((await get('kv', 'run')) || {}) };
   // load the web photos once so the service worker keeps a copy for offline use
   setTimeout(warmPictures, 3000);
 }
@@ -715,7 +761,7 @@ function renderHome() {
     const started = v.position > 5 && v.duration && v.position < v.duration - 10;
     return `
     <button class="ep" data-id="${v.id}">
-      <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : '📺'}
+      <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : v.audio ? '🎵' : '📺'}
         ${started ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
         <span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>` : ''}
       </div>
@@ -723,14 +769,14 @@ function renderHome() {
     </button>`;
   }).join('');
 }
-$('#episodes').addEventListener('click', async e => {
-  const b = e.target.closest('.ep'); if (!b) return;
-  if (e.target.closest('[data-restart]')) {
+onTap($('#episodes'), async target => {
+  const b = target.closest('.ep'); if (!b) return;
+  if (target.closest('[data-restart]')) {
     const v = videos.find(x => x.id === b.dataset.id);
     if (v) { v.position = 0; await put('videos', v); }
   }
   goFullscreen();
-  playVideo(b.dataset.id);
+  playVideo(b.dataset.id, run.stage > 0);
 });
 $('#setupBtn').addEventListener('click', () => openPin('home'));
 
@@ -738,47 +784,100 @@ $('#setupBtn').addEventListener('click', () => openPin('home'));
 const video = $('#video');
 let playing = null;        // video meta object
 let watched = 0, lastT = null, posSavedAt = 0;
+/* the run: one hand-over. stage 0 = "What he can watch"; 1 and 2 = wind-down steps.
+   secs = seconds played in this stage; count = files finished in this stage */
+const NEW_RUN = { stage: 0, secs: 0, count: 0 };
+let run = { ...NEW_RUN }, windList = [], windIdx = 0;
+const stageMins = i => i === 0 ? +S.mainMinutes || 0 : +S[`wd${i}Minutes`] || 0;
+const stageFade = i => i === 0 ? !!S.mainFade : !!S[`wd${i}Fade`];
+const stageDone = () => run.stage === 0
+  ? (stageMins(0) > 0 && run.secs >= stageMins(0) * 60) || (S.episodeLimit > 0 && run.count >= S.episodeLimit)
+  : stageMins(run.stage) > 0 && run.secs >= stageMins(run.stage) * 60;
+// the next wind-down step that has a folder with something in it, or -1
+function nextStage(i) {
+  for (let j = i + 1; j <= 2; j++) if (S[`wd${j}Folder`] && folderVideos(S[`wd${j}Folder`]).length) return j;
+  return -1;
+}
+const saveRun = () => put('kv', run, 'run');
+function applyVolume() {
+  if (!stageFade(run.stage)) { video.volume = 1; return; }
+  const steps = Math.floor(run.secs / 60 / Math.max(1, +S.fadeEvery || 5));
+  video.volume = Math.max(0.1, 1 - 0.1 * steps);
+}
+const breaksOn = () => run.stage === 0 || S.wdBreaks;
 
-async function playVideo(id) {
+async function playVideo(id, fromStart) {
   const meta = videos.find(v => v.id === id); if (!meta) return;
-  const blob = await get('videoBlobs', id); if (!blob) { alert('That episode file is missing. Add it again.'); return; }
+  const blob = await get('videoBlobs', id); if (!blob) { alert('That file is missing. Add it again.'); return; }
   playing = meta;
   if (video.src) URL.revokeObjectURL(video.src);
   video.src = URL.createObjectURL(blob);
   $('#endcard').classList.add('hidden');
+  $('#player').classList.toggle('audio', !!meta.audio);
+  $('#audioName').textContent = meta.name;
   show('player');
   keepAwake();
   watched = 0; lastT = null;
+  applyVolume();
   await new Promise(r => { video.onloadedmetadata = r; setTimeout(r, 3000); });
-  if (S.resume && meta.position > 5 && meta.position < (video.duration || meta.duration || 1e9) - 10) video.currentTime = meta.position;
+  if (!meta.audio && video.videoWidth === 0 && video.duration) $('#player').classList.add('audio');
+  if (!fromStart && S.resume && meta.position > 5 && meta.position < (video.duration || meta.duration || 1e9) - 10) video.currentTime = meta.position;
   try { await video.play(); } catch (e) { /* tap the screen to start */ }
 }
-video.addEventListener('click', () => { if (video.paused && !quiz) video.play().catch(() => {}); });
+// a tap that still works while a thumb rests on the screen: each finger is tracked on its own, and a finger
+// that stays down a long time (a resting thumb) never counts as a tap
+const TAP_MS = 700, TAP_MOVE = 30;
+function onTap(el, handler) {
+  const downs = new Map();
+  el.addEventListener('pointerdown', e => downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), target: e.target }));
+  el.addEventListener('pointerup', e => {
+    const d = downs.get(e.pointerId); downs.delete(e.pointerId);
+    if (!d || Date.now() - d.t > TAP_MS || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_MOVE) return;
+    handler(d.target, e);
+  });
+  el.addEventListener('pointercancel', e => downs.delete(e.pointerId));
+}
+onTap(video, () => { if (video.paused && !quiz) video.play().catch(() => {}); });
 video.addEventListener('playing', () => { lastT = video.currentTime; });
 video.addEventListener('seeked', () => { lastT = video.currentTime; });
 video.addEventListener('timeupdate', () => {
   const t = video.currentTime;
   if (video.paused || quiz) { lastT = t; return; }
-  if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) watched += d; }
+  if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) { watched += d; run.secs += d; } }
   lastT = t;
-  if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); }
-  if (watched >= S.interval && quizWords().length >= 2) { watched = 0; startBreak(); }
+  applyVolume();
+  if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); saveRun(); }
+  if (watched >= S.interval && breaksOn() && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
-let episodesWatched = 0, stopped = false;
-function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; }
+let stopped = false;
+function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
+function playWindDown() {
+  if (!windList.length || windIdx >= windList.length) { windList = shuffle(childVideos()); windIdx = 0; }
+  const v = windList[windIdx++];
+  if (v) playVideo(v.id, true); else { unloadVideo(); renderHome(); show('home'); }
+}
 video.addEventListener('ended', async () => {
   const endedId = playing && playing.id;
   if (playing) { playing.position = 0; put('videos', playing); }
-  episodesWatched++;
-  const limitHit = S.episodeLimit > 0 && episodesWatched >= S.episodeLimit;
-  $('#endcard').textContent = limitHit ? 'All done for now! 🎉' : 'The end! 🎉';
-  $('#endcard').classList.remove('hidden');
-  await sleep(3500);
+  run.count++;
+  const prevStage = run.stage;
+  let next = run.stage;
+  if (stageDone()) next = nextStage(run.stage);
+  const allDone = next === -1;
+  if (next !== run.stage && !allDone) { run = { stage: next, secs: 0, count: 0 }; windList = []; }
+  saveRun();
+  if (prevStage === 0 || allDone) {   // no end card between wind-down files
+
+    $('#endcard').textContent = allDone ? 'All done for now! 🎉' : 'The end! 🎉';
+    $('#endcard').classList.remove('hidden');
+    await sleep(3500);
+  }
   if (current !== 'player') return;
-  if (limitHit) {
+  if (allDone) {
     stopped = true; put('kv', true, 'stopped');
     unloadVideo(); renderHome(); show('home'); return;
   }
+  if (run.stage > 0) { playWindDown(); return; }
   const vis = childVideos();
   if (S.autoNext && vis.length) {
     const i = vis.findIndex(v => v.id === endedId);
@@ -806,8 +905,9 @@ function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
 const chime = () => S.sounds && tone([660, 880, 1320], 0.15, 'triangle', 0.3);
 const boop = () => S.wrongSound && tone([220], 0.25, 'sine', 0.15);
 
-let curAudio = null;
+let curAudio = null, speechGen = 0;
 function stopSpeech() {
+  speechGen++;
   if (curAudio) { curAudio.pause(); curAudio = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
@@ -822,29 +922,43 @@ function playBlob(blob) {
   });
 }
 function voices() { return ('speechSynthesis' in window) ? speechSynthesis.getVoices() : []; }
-function speak(text) {
+function speakRaw(text, stress) {
   return new Promise(res => {
-    if (!('speechSynthesis' in window)) return res();
-    stopSpeech();
+    if (!('speechSynthesis' in window) || !String(text).trim()) return res();
     const u = new SpeechSynthesisUtterance(text);
     const v = voices().find(v => v.name === S.voice) || voices().find(v => /en[-_](NZ|AU|GB)/i.test(v.lang)) || voices().find(v => /^en/i.test(v.lang));
     if (v) { u.voice = v; u.lang = v.lang; }
-    u.rate = 0.9; u.pitch = 1.05;
+    u.rate = stress ? 0.78 : 0.9; u.pitch = stress ? 1.25 : 1.05;
     const t = setTimeout(res, 7000);
     u.onend = u.onerror = () => { clearTimeout(t); res(); };
     speechSynthesis.speak(u);
   });
 }
+function speak(text) { stopSpeech(); return speakRaw(text); }
+// say a line, with the word to find said on its own, slower and higher, when "stress the word" is on
+async function sayLine(tpl, target, last = '') {
+  stopSpeech();
+  const gen = speechGen;
+  const parts = S.stressWord ? String(tpl).split(/(\{(?:targetTileName|word)\})/) : [String(tpl)];
+  for (const part of parts) {
+    if (gen !== speechGen) return;
+    const isWord = /^\{(targetTileName|word)\}$/.test(part);
+    const text = isWord ? target : fill(part, target, last);
+    if (/[a-z0-9]/i.test(text)) await speakRaw(text, isWord);
+  }
+}
 async function sayNope(w) {
   const a = await get('kv', 'nopeAudio');
   const target = quiz ? quiz.target.label : 'horse';
-  return a ? playBlob(a) : speak(fill(lineFor('nope'), target, w ? w.label : 'sheep'));
+  return a ? playBlob(a) : sayLine(pickLine('nope'), target, w ? w.label : 'sheep');
 }
-const sayPrompt = w => w.audio ? playBlob(w.audio) : speak(fill(lineFor('template'), w.label));
+// the question: his recording if there is one, otherwise this question's version of the line
+const sayPrompt = w => w.audio ? playBlob(w.audio) : sayLine((quiz && quiz.target === w && quiz.qline) || pickLine('template'), w.label);
 async function sayPraise(w) {
   const p = await get('kv', 'praiseAudio');
-  return p ? playBlob(p) : speak(fill(lineFor('praise'), w.label));
+  return p ? playBlob(p) : sayLine(pickLine('praise'), w.label);
 }
+const sayWordAlone = w => sayLine(pickLine('intro', S.intro) || '{targetTileName}', w.label);
 
 /* ---------------- quiz ---------------- */
 let quiz = null;          // { target, options, wrong, locked, start }
@@ -871,10 +985,32 @@ function nextQuestion() {
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0 };
+  quiz = { target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0, qline: pickLine('template'), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
-  setTimeout(() => prompt(), 250);
+  if (quiz.intro) showIntro(quiz);
+  else setTimeout(() => prompt(true), 250);
+}
+// show-it-first: the picture on its own and the word, then it fades away (in place, so it doesn't point
+// at the right tile) and the choices appear
+async function showIntro(q) {
+  q.locked = true;
+  const el = $('#intro');
+  $('#introPic').innerHTML = picHTML(q.target, Math.floor(Math.min(innerHeight * 0.62, innerWidth * 0.7) * 0.6));
+  $('#introWord').textContent = S.showTileLabels ? q.target.label : '';
+  el.classList.remove('hidden', 'out');
+  await sleep(300);
+  if (quiz !== q) return;
+  await sayWordAlone(q.target);
+  await sleep(Math.max(0, +S.introHold || 0) * 1000);
+  if (quiz !== q) return;
+  el.classList.add('out');
+  await sleep(320);
+  el.classList.add('hidden'); el.classList.remove('out');
+  if (quiz !== q) return;
+  q.locked = false; q.start = Date.now();
+  if (current === 'pin') return;   // a grown-up is in the corner; the question is asked when they cancel
+  prompt();
 }
 function renderGrid() {
   const g = $('#grid'), n = quiz.options.length;
@@ -896,16 +1032,19 @@ function renderGrid() {
   const qt = $('#qText');
   qt.classList.toggle('hidden', !S.showQuestionText);
   if (S.showQuestionText) {
-    qt.innerHTML = String(lineFor('template')).split(/\{(?:targetTileName|word)\}/)
+    qt.innerHTML = String(quiz.qline || variants(lineFor('template'))[0] || '').split(/\{(?:targetTileName|word)\}/)
       .map(part => esc(part.replace(/\{lastClickedTileName\}/g, '')))
       .join(`<span class="qword">${esc(quiz.target.label)}</span>`);
   }
 }
-async function prompt() {
+// first = the first time this question is asked with no picture shown first: say the word on its own before it
+async function prompt(first) {
   if (!quiz) return;
+  const q = quiz;
   clearTimeout(idleTimer);
-  await sayPrompt(quiz.target);
-  if (!quiz || quiz.locked) return;
+  if (first && S.sayWordFirst) { await sayWordAlone(q.target); if (quiz !== q) return; await sleep(250); if (quiz !== q) return; }
+  await sayPrompt(q.target);
+  if (quiz !== q || q.locked) return;
   armIdle();
 }
 // repeat the question after a quiet spell, but only maxReprompts times in a row
@@ -916,7 +1055,7 @@ function armIdle() {
     if (quiz && !quiz.locked) { quiz.idle++; prompt(); }
   }, Math.max(4, S.idleReprompt) * 1000);
 }
-$('#replay').addEventListener('click', () => { if (quiz && !quiz.locked) prompt(); });
+$('#replay').addEventListener('pointerdown', e => { e.preventDefault(); if (quiz && !quiz.locked) prompt(); });
 
 $('#grid').addEventListener('pointerdown', async e => {
   const tileEl = e.target.closest('.tile');
@@ -994,7 +1133,7 @@ async function logAnswer() {
   if (!session) beginSession();
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
-    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null });
+    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -1002,6 +1141,7 @@ async function logAnswer() {
 }
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
+  $('#intro').classList.add('hidden');
   quizGroupOverride = null;
   quiz = null;
   $('#quiz').classList.add('hidden');
@@ -1028,7 +1168,7 @@ function drawPin() { $('#pinDots').textContent = '●'.repeat(pinEntry.length) +
 $('#pinPad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('');
 $('#pinPad').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k; if (k == null) return;
-  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) $('#quiz').classList.remove('hidden'); return; }
+  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) { $('#quiz').classList.remove('hidden'); if (!quiz.locked) prompt(); } return; }
   if (k === '⌫') { pinEntry = pinEntry.slice(0, -1); drawPin(); return; }
   pinEntry += k; drawPin();
   if (pinEntry.length >= String(S.pin).length) {
@@ -1056,7 +1196,7 @@ function setTab(t) {
   if (t === 'prog') renderProgress();
 }
 $$('#parent .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
-function resetRun() { episodesWatched = 0; stopped = false; put('kv', false, 'stopped'); }
+function resetRun() { run = { ...NEW_RUN }; windList = []; saveRun(); video.volume = 1; stopped = false; put('kv', false, 'stopped'); }
 $('#handOver').addEventListener('click', () => {
   stopRecording();
   resetRun();
@@ -1087,10 +1227,10 @@ function videoRow(v) {
     .map(([id, n]) => `<option value="${id}" ${(v.folderId || '') === id ? 'selected' : ''}>${esc(n)}</option>`).join('');
   return `
     <div class="card vrow" data-id="${v.id}">
-      <div class="vt" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}"></div>
+      <div class="vt" style="${v.thumb ? `background-image:url(${v.thumb})` : ''};display:grid;place-items:center;font-size:40px">${v.thumb ? '' : v.audio ? '🎵' : ''}</div>
       <div class="meta">
         <input type="text" class="vname" value="${esc(v.name)}" style="padding:6px 8px;border:1px solid #d6cfc2;border-radius:8px;font-size:16px">
-        <div class="small">${fmtDur(v.duration)} long${v.position > 5 ? ` · stopped at ${fmtDur(v.position)}` : ''} · ${(v.size / 1e6).toFixed(0)} MB</div>
+        <div class="small">${v.audio ? '🎵 Music · ' : ''}${fmtDur(v.duration)} long${v.position > 5 ? ` · stopped at ${fmtDur(v.position)}` : ''} · ${(v.size / 1e6).toFixed(0)} MB</div>
         <div class="row">
           <label class="small">Folder <select class="vfolder" style="padding:6px;border:1px solid #d6cfc2;border-radius:8px">${opts}</select></label>
           <label class="small"><input type="checkbox" class="vvis" ${v.visible !== false ? 'checked' : ''}> Show</label>
@@ -1103,6 +1243,7 @@ function videoRow(v) {
 }
 function renderVideos() {
   storageInfo();
+  renderMediaSettings();
   const picks = [['all', 'All media'], ...mediaFolders.map(f => [f.id, f.name])];
   $('#watchPick').innerHTML = picks.map(([id, n]) => {
     const count = id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
@@ -1144,7 +1285,7 @@ $('#fileVideos').addEventListener('change', async e => {
       const id = uid();
       const { thumb, duration } = await makeThumb(f);
       await put('videoBlobs', f, id);
-      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i, folderId: addIntoFolder || null };
+      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i, folderId: addIntoFolder || null, audio: /^audio\//.test(f.type) || undefined };
       await put('videos', meta); videos.push(meta);
     } catch (err) { alert(`Couldn't add ${f.name}: ${err.message || err}`); }
   }
@@ -1225,10 +1366,10 @@ function renderGroups() {
       <label style="flex:1">Group name <input type="text" id="gName" value="${esc(g.name)}" style="width:100%;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:17px"></label>
       <button class="btn warn" id="gDel">Delete group</button>
     </div>
-    <div class="small" style="margin-top:10px"><i>Voice lines for this group. Leave blank to use the ones in Settings. Variables: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped.</i></div>
+    <div class="small" style="margin-top:10px"><i>Voice lines for this group, one version per line (a different one is picked each time). Leave blank to use the ones in Settings. Variables: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped.</i></div>
     <div class="lines">
       ${[['question', 'Question', 'template'], ['praise', 'After a right answer', 'praise'], ['nope', 'After a wrong tap', 'nope']].map(([k, lab, sk]) => `
-      <div class="line"><span>${lab}</span><input type="text" data-gk="${k}" value="${esc(g[k] || '')}" placeholder="${esc(S[sk])}"><button class="btn light" data-gplay="${k}" aria-label="Preview">▶</button></div>`).join('')}
+      <div class="line"><span>${lab}</span><textarea data-gk="${k}" rows="3" placeholder="${esc(S[sk])}" style="padding:8px;border:1px solid #d6cfc2;border-radius:8px;width:100%;font:inherit;font-size:15px">${esc(g[k] || '')}</textarea><button class="btn light" data-gplay="${k}" aria-label="Preview">▶</button></div>`).join('')}
     </div>
     <details class="import"><summary>Import pictures (paste a list)</summary>
       <div class="small" style="margin:6px 0">One word per line: the word, a comma, then the picture's web address. A word already in this group gets the new picture (your own photos stay on top); a new word is added.</div>
@@ -1270,7 +1411,7 @@ function renderWords() {
     <div class="card wcard ${w.enabled ? '' : 'off'}" data-id="${w.id}">
       <button class="wpic">${picHTML(w, 76)}</button>
       <input type="text" class="wlabel" value="${esc(w.label)}" placeholder="word">
-      <div class="small">${w.audio ? '🎙 Your recording' : `🔈 Tablet voice: "${esc(fill(groupLine(editingGroup, 'template'), w.label))}"`}</div>
+      <div class="small">${w.audio ? '🎙 Your recording' : `🔈 Tablet voice: "${esc(fill(variants(groupLine(editingGroup, 'template'))[0] || '', w.label))}"`}</div>
       <div class="row">
         <button class="btn rec wrec">● Record</button>
         <button class="btn light wplay">▶</button>
@@ -1307,7 +1448,7 @@ $('#groupList').addEventListener('change', async e => {
 $('#groupEditor').addEventListener('change', async e => {
   const g = groupById(editingGroup); if (!g) return;
   if (e.target.id === 'gName') g.name = e.target.value.trim() || g.name;
-  if (e.target.dataset.gk) g[e.target.dataset.gk] = e.target.value.trim();
+  if (e.target.dataset.gk) g[e.target.dataset.gk] = variants(e.target.value).join('\n');
   await saveGroups(); renderWords();
 });
 $('#groupEditor').addEventListener('click', async e => {
@@ -1317,7 +1458,7 @@ $('#groupEditor').addEventListener('click', async e => {
     const k = play.dataset.gplay, sk = { question: 'template', praise: 'praise', nope: 'nope' }[k];
     const tpl = $(`[data-gk="${k}"]`).value.trim() || S[sk];
     const [a, b] = sampleNames(editingGroup);
-    speak(fill(tpl, a, b)); return;
+    sayLine(pickLine('preview', tpl), a, b); return;
   }
   if (e.target.closest('#impGo')) {
     const msg = await importPictureList($('#impText').value, g.id);
@@ -1434,12 +1575,12 @@ function stopRecording() {
 }
 async function refreshPraise() {
   const p = await get('kv', 'praiseAudio');
-  $('#praiseState').textContent = p ? '🎙 Your recording' : `🔈 Tablet voice: "${fill(S.praise, 'horse')}"`;
+  $('#praiseState').textContent = p ? '🎙 Your recording (used every time)' : `🔈 Tablet voice, e.g. "${fill(variants(S.praise)[0] || '', 'horse')}"`;
   $('#praiseClear').classList.toggle('hidden', !p);
 }
 async function refreshNope() {
   const a = await get('kv', 'nopeAudio');
-  $('#nopeState').textContent = a ? '🎙 Your recording' : `🔈 Tablet voice: "${fill(S.nope, 'horse', 'sheep')}"`;
+  $('#nopeState').textContent = a ? '🎙 Your recording (used every time)' : `🔈 Tablet voice, e.g. "${fill(variants(S.nope)[0] || '', 'horse', 'sheep')}"`;
   $('#nopeClear').classList.toggle('hidden', !a);
 }
 $('#nopeRec').addEventListener('click', e => toggleRecord(e.currentTarget, async b => { await put('kv', b, 'nopeAudio'); refreshNope(); }));
@@ -1459,49 +1600,75 @@ const FIELDS = [
   ['perBreak', 'Questions each time it stops', 'number', '1 to 5'],
   ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
   ['maxReprompts', 'Times to repeat it with no tap', 'number', 'Then it waits quietly. Tapping 🔊 still plays it. Any tap starts the count again'],
+  ['#', 'Showing the word first', 'While he is learning words: before the choices, the picture is shown on its own and the word is said. Then it fades and the choices appear. Turn it off once he knows the words.'],
+  ['introShow', 'Show the picture first', 'check', 'Big picture and the word, then the choices'],
+  ['introHold', 'Seconds the picture stays after the word', 'number', 'e.g. 0.5'],
+  ['intro', 'What is said with the picture', 'lines', 'One version per line. e.g. {targetTileName} or This is a {targetTileName}.'],
+  ['sayWordFirst', 'With the picture-first off: say the word on its own before the first question', 'check', 'e.g. "Sheep. Which one is the sheep?" Repeats just ask the question'],
+  ['stressWord', 'Say the word to find slower and higher', 'check', 'The tablet voice says it as its own word so it stands out'],
   ['#', 'Pictures and answers'],
   ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
   ['showTileLabels', 'Show the word under each picture', 'check', ''],
   ['showQuestionText', 'Show the question in writing', 'check', 'Above the 🔊 button, with the word to find coloured and underlined'],
   ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'The wrong picture flashes red, fades, and the rest are locked for this long'],
   ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
-  ['#', 'Episodes'],
-  ['resume', 'Carry on from where the episode stopped', 'check', 'Partly watched episodes also get a ↺ button to start over'],
-  ['autoNext', 'Play the next episode automatically', 'check', 'Off: it goes back to the show picker after each episode'],
-  ['episodeLimit', 'Limit how many episodes can be watched in a row', 'number', '0 = no limit. When the limit is reached, an "All done" screen stays until a grown-up opens the corner and taps Done'],
   ['#', 'Sounds'],
   ['sounds', 'Chime on a right answer', 'check', ''],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
-  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own line. Variables you can use: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped. ▶ plays the line with the voice chosen below.'],
-  ['template', 'Question', 'text', ''],
-  ['praise', 'After a right answer', 'text', ''],
-  ['nope', 'After a wrong tap', 'text', ''],
+  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Put one version per line: a different one is picked each time. Variables: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped. ▶ plays one version with the voice chosen below.'],
+  ['template', 'Question', 'lines', ''],
+  ['praise', 'After a right answer', 'lines', ''],
+  ['nope', 'After a wrong tap', 'lines', ''],
   ['voice', 'Voice', 'voice', ''],
   ['#', 'Grown-ups'],
   ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
 ];
-function renderSettings() {
-  const f = $('#settingsForm');
-  f.innerHTML = FIELDS.map(([k, label, type, help, opts]) => {
+// settings shown on the Media library page
+const MEDIA_FIELDS = [
+  ['#', 'Playing media files'],
+  ['resume', 'Carry on from where a file stopped', 'check', 'Partly watched files also get a ↺ button to start over'],
+  ['autoNext', 'Play the next file automatically', 'check', 'Off: it goes back to the picker after each file'],
+  ['episodeLimit', 'Limit how many files can be watched in a row', 'number', '0 = no limit. When it is reached, wind-down starts, or an "All done" screen stays until a grown-up opens the corner and taps Done'],
+  ['#', 'Wind-down', 'Moves him on to calmer media over time so he puts the tablet down himself. Times count only while something is playing. Each step starts when the current file finishes. Word breaks stop during wind-down unless ticked below.'],
+  ['mainMinutes', 'Minutes of "What he can watch" before wind-down', 'number', '0 = no limit (wind-down only starts if the file limit above is reached)'],
+  ['mainFade', 'Lower the volume during this time', 'check', ''],
+  ['wd1Folder', 'Wind-down step 1: play this folder', 'folder', 'e.g. animated songs'],
+  ['wd1Minutes', 'Step 1 minutes', 'number', '0 = no limit (stays on this step)'],
+  ['wd1Fade', 'Lower the volume during step 1', 'check', ''],
+  ['wd2Folder', 'Wind-down step 2: then play this folder', 'folder', 'e.g. songs with no animation'],
+  ['wd2Minutes', 'Step 2 minutes', 'number', '0 = no limit. When the last step with a limit ends, an "All done" screen shows'],
+  ['wd2Fade', 'Lower the volume during step 2', 'check', ''],
+  ['fadeEvery', 'Lower the volume 10% every (minutes)', 'number', 'Never below 10%, so it ends very quiet, not silent'],
+  ['wdBreaks', 'Word breaks during wind-down', 'check', ''],
+];
+function fieldsHTML(list) {
+  return list.map(([k, label, type, help, opts]) => {
     if (k === '#') return `<h3 class="sec">${esc(label)}</h3>${type ? `<p class="secnote">${esc(type)}</p>` : ''}`;
     let input;
     if (type === 'check') input = `<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''} style="width:28px;height:28px">`;
     else if (type === 'select') input = `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    else if (type === 'folder') input = `<select class="fsel" data-k="${k}"><option value="">None</option>${mediaFolders.map(f => `<option value="${f.id}" ${S[k] === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
     else if (type === 'voice') {
       const vs = voices().filter(v => /^en/i.test(v.lang));
       input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
     }
-    else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? 'min="0" inputmode="numeric"' : ''}>`;
-    if (['template', 'praise', 'nope'].includes(k))
-      input = `<div style="display:flex;gap:8px">${input.replace('<input ', '<input style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
-    const wide = type === 'text' && k !== 'pin';
+    else if (type === 'lines') input = `<textarea data-k="${k}" rows="4">${esc(S[k])}</textarea>`;
+    else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? `min="0" step="${k === 'introHold' ? '0.1' : '1'}" inputmode="decimal"` : ''}>`;
+    if (['template', 'praise', 'nope', 'intro'].includes(k))
+      input = `<div style="display:flex;gap:8px;align-items:flex-start">${input.replace(/^<(input|textarea) /, '<$1 style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
+    const wide = (type === 'text' && k !== 'pin') || type === 'lines';
     return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
-  }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>
+  }).join('');
+}
+function renderMediaSettings() { $('#mediaForm').innerHTML = fieldsHTML(MEDIA_FIELDS); }
+function renderSettings() {
+  const f = $('#settingsForm');
+  f.innerHTML = fieldsHTML(FIELDS) + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>
     <h3 class="sec">Back up and restore</h3>
     <p class="secnote">Saves a file with these settings and every word group (words, picture lists, voice lines). "With photos and recordings" also includes your own photos and recordings, so the file is bigger. Videos are never included. Importing a file adds its groups and words and updates the ones with the same name; nothing is deleted.</p>
     <div class="row"><button class="btn light" id="exportLite">⬇ Export settings and words</button><button class="btn light" id="exportFull">⬇ Export with photos and recordings</button><button class="btn" id="importBundle">⬆ Import a file</button></div>
     <div class="small" id="bundleMsg"></div>`;
-  $('#testVoice').onclick = () => speak(fill(S.template, 'horse'));
+  $('#testVoice').onclick = () => sayLine(pickLine('template', S.template), 'horse');
   $('#exportLite').onclick = () => exportBundle(false);
   $('#exportFull').onclick = () => exportBundle(true);
   $('#importBundle').onclick = () => $('#fileBundle').click();
@@ -1511,15 +1678,18 @@ $('#settingsForm').addEventListener('click', e => {
   const b = e.target.closest('[data-prev]'); if (!b) return;
   e.preventDefault();
   const [a, c] = sampleNames(activeGroup);
-  speak(fill($(`[data-k="${b.dataset.prev}"]`).value, a, c));
+  sayLine(pickLine('preview', $(`#settingsForm [data-k="${b.dataset.prev}"]`).value) || '', a, c);
 });
-$('#settingsForm').addEventListener('change', async e => {
+async function onSettingChange(e) {
   const k = e.target.dataset.k; if (!k) return;
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); }
+  if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
+  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
-});
+}
+$('#settingsForm').addEventListener('change', onSettingChange);
+$('#mediaForm').addEventListener('change', onSettingChange);
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (current === 'parent' && !$('[data-pane=set]').classList.contains('hidden')) renderSettings(); };
 
 /* ----- progress ----- */
@@ -1569,7 +1739,7 @@ async function renderProgress() {
     const mix = {}; for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
     const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
     return { word: ws[0].word, group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
-      taps: avg(ws, r => r.wrong + 1), recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
+      taps: avg(ws, r => r.wrong + 1), secs: avg(ws, r => r.ms) / 1000, recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
   }).sort((a, b) => a.first - b.first || b.n - a.n);
   // mix-ups, both directions counted together
   const pairs = {};
@@ -1588,9 +1758,9 @@ async function renderProgress() {
       <div><b>${(avg(rs, r => r.ms) / 1000).toFixed(1)}s</b><span>average time to answer</span></div>
     </div>
     <h3 class="sec">By word</h3>
-    <p class="secnote">Hardest first. "Mixed up with" is what he tapped instead.</p>
-    <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Mixed up with</th><th>Last 10</th></tr>
-    ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('')}</table>
+    <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what he tapped instead.</p>
+    <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Seconds</th><th>Mixed up with</th><th>Last 10</th></tr>
+    ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.secs.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('')}</table>
     ${pairRows.length ? `<h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('')}</table>` : ''}
     <div class="row" style="margin-top:12px"><button class="btn" id="exportProg">⬇ Export ticked sessions (CSV)</button></div>`;
 }
@@ -1608,10 +1778,10 @@ $('#progTable').addEventListener('click', async e => {
   if (e.target.id === 'exportProg') {
     const { log, ss } = progData; const sel = new Map(ss.filter(x => !x.excluded).map(x => [x.id, x]));
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'episode'].join(',')];
+    const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file'].join(',')];
     for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
       lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
-        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.episode].map(q).join(','));
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode].map(q).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -1707,7 +1877,7 @@ function scriptItems(onlyMissing) {
   const seen = new Map();
   for (const g of wordGroups) for (const w of words.filter(w => w.groupId === g.id)) {
     const k = clipKey(w.label); if (!k) continue;
-    if (!seen.has(k)) seen.set(k, { label: w.label, line: fill(groupLine(g.id, 'template'), w.label), group: g.name, missing: !w.audio });
+    if (!seen.has(k)) seen.set(k, { label: w.label, line: fill(variants(groupLine(g.id, 'template'))[0] || '', w.label), group: g.name, missing: !w.audio });
     else if (!w.audio) seen.get(k).missing = true;
   }
   return [...seen.values()].filter(it => !onlyMissing || it.missing);
