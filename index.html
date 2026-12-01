@@ -50,7 +50,16 @@
   /* ---------- quiz ---------- */
   #quiz { position: fixed; inset: 0; z-index: 20; background: rgba(8,14,26,.82);
     display: flex; align-items: center; justify-content: center; gap: 28px; padding: 18px; }
-  #quizSide { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #quizSide { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 230px; }
+  #qText { font-size: 30px; font-weight: 700; line-height: 1.25; text-align: center; color: var(--ink); }
+  #qText .qword { color: var(--accent); text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 7px; }
+  .tile .tlabel { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px 7px; color: #111; font-weight: 800;
+    text-align: center; line-height: 1.1; background: rgba(255,250,240,.92); }
+  .tile.labelled .emoji { transform: translateY(-9%); }
+  @media (orientation: portrait) {
+    #quiz { flex-direction: column; }
+    #quizSide { flex-direction: row; width: auto; max-width: 92vw; }
+  }
   #replay { width: 110px; height: 110px; border-radius: 50%; background: var(--accent); font-size: 52px;
     box-shadow: 0 6px 0 rgba(0,0,0,.3); position: relative; }
   #replay:active { transform: scale(.95); }
@@ -120,6 +129,9 @@
   .small { font-size: 13px; color: #5b6573; }
   .settings { display: grid; gap: 12px; max-width: 640px; }
   .settings label { display: grid; grid-template-columns: 1fr 160px; gap: 12px; align-items: center; background: #fff; padding: 12px 14px; border-radius: 12px; }
+  .settings label.wide { grid-template-columns: 1fr; gap: 8px; }
+  .settings h3.sec { margin: 14px 0 -4px; font-size: 17px; }
+  .settings p.secnote { margin: 0; font-style: italic; color: #5b6573; font-size: 14px; line-height: 1.45; }
   .settings label span small { display: block; color: #5b6573; font-size: 13px; margin-top: 2px; }
   .settings input, .settings select { padding: 8px; border: 1px solid #d6cfc2; border-radius: 8px; width: 100%; }
   table.prog { border-collapse: collapse; width: 100%; background: #fff; border-radius: 12px; overflow: hidden; }
@@ -152,6 +164,7 @@
 <!-- Quiz overlay -->
 <div id="quiz" class="hidden">
   <div id="quizSide">
+    <div id="qText"></div>
     <button id="replay" aria-label="Hear it again">🔊
       <svg id="waitRing" viewBox="0 0 126 126"><circle cx="63" cy="63" r="58" stroke-dasharray="365" stroke-dashoffset="365"/></svg>
     </button>
@@ -251,7 +264,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const fill = (tpl, word) => tpl.replace(/\{word\}/g, word);
+// Voice line variables: {targetTileName} = the picture he's asked to find,
+// {lastClickedTileName} = the picture he just tapped. ({word} is the old name for targetTileName.)
+const fill = (tpl, targetTileName, lastClickedTileName = '') => String(tpl)
+  .replace(/\{(targetTileName|word)\}/g, targetTileName)
+  .replace(/\{lastClickedTileName\}/g, lastClickedTileName);
 
 /* ---------------- storage ---------------- */
 let db;
@@ -286,15 +303,17 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 2,                  // settings version, for one-off changes to saved settings
+  v: 3,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where the episode was left
   autoNext: true,        // play the next episode when one finishes
   episodeLimit: 0,       // episodes in a row before it stops (0 = no limit)
   sounds: true,          // happy chime on right answers
   wrongSound: false,     // soft low tone on wrong answers
-  template: 'Which one is the {word}?',
-  praise: 'Yes! The {word}!',
-  nope: 'No.',
+  template: 'Which one is the {targetTileName}?',
+  praise: 'Yes! The {targetTileName}!',
+  nope: "No, that's the {lastClickedTileName}.",
+  showTileLabels: true,  // word under each picture
+  showQuestionText: true,// question written above the speaker button
   voice: '',
   pin: '1234',
 };
@@ -317,9 +336,13 @@ const henBlob = () => new Blob([HEN_SVG], { type: 'image/svg+xml' });
 async function loadAll() {
   const saved = await get('kv', 'settings');
   S = { ...DEFAULTS, ...(saved || {}) };
-  if (saved && !saved.v) {            // settings saved before v2: hint default moved from 2 to 4
-    if (saved.hintAfter === 2) S.hintAfter = 4;
-    S.v = 2; await put('kv', S, 'settings');
+  for (const k in DEFAULTS) if (S[k] === undefined || S[k] === null) S[k] = DEFAULTS[k];
+  if (saved && (saved.v || 1) < 3) {  // one-off updates to settings saved by older versions
+    if (!saved.v && saved.hintAfter === 2) S.hintAfter = 4;           // v2: hint default 2 -> 4
+    for (const k of ['template', 'praise', 'nope'])                   // v3: {word} -> {targetTileName}
+      if (typeof S[k] === 'string') S[k] = S[k].replace(/\{word\}/g, '{targetTileName}');
+    if (saved.nope === 'No.' || saved.nope === undefined) S.nope = DEFAULTS.nope; // v3: new wrong-tap default
+    S.v = 3; await put('kv', S, 'settings');
   }
   if (!(await get('kv', 'seeded'))) {
     for (const [i, [label, emoji]] of STARTER.entries())
@@ -505,7 +528,8 @@ function speak(text) {
 }
 async function sayNope(w) {
   const a = await get('kv', 'nopeAudio');
-  return a ? playBlob(a) : speak(fill(S.nope, w ? w.label : ''));
+  const target = quiz ? quiz.target.label : 'horse';
+  return a ? playBlob(a) : speak(fill(S.nope, target, w ? w.label : 'sheep'));
 }
 const sayPrompt = w => w.audio ? playBlob(w.audio) : speak(fill(S.template, w.label));
 async function sayPraise(w) {
@@ -546,16 +570,27 @@ function nextQuestion() {
 function renderGrid() {
   const g = $('#grid'), n = quiz.options.length;
   const cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
-  const gap = 14, side = 170;
-  const availW = innerWidth - side - 60, availH = innerHeight - 40;
+  const gap = 14, side = 250, portrait = innerHeight > innerWidth;
+  const availW = portrait ? innerWidth - 40 : innerWidth - side - 60;
+  const availH = portrait ? innerHeight - 220 : innerHeight - 40;
   const tile = Math.floor(Math.min((availW - gap * (cols - 1)) / cols, (availH - gap * (rows - 1)) / rows));
   g.style.gridTemplateColumns = `repeat(${cols}, ${tile}px)`;
   g.style.gridAutoRows = `${tile}px`;
   g.classList.remove('locked');
+  const lab = !!S.showTileLabels;
   g.innerHTML = quiz.options.map(w => `
-    <button class="tile" data-id="${w.id}">
-      ${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : `<span class="emoji" style="font-size:${Math.floor(tile * 0.62)}px">${esc(w.emoji || '❓')}</span>`}
+    <button class="tile ${lab ? 'labelled' : ''}" data-id="${w.id}">
+      ${w.image ? `<img src="${blobUrl('w' + w.id, w.image)}" alt="">` : `<span class="emoji" style="font-size:${Math.floor(tile * (lab ? 0.5 : 0.62))}px">${esc(w.emoji || '❓')}</span>`}
+      ${lab ? `<span class="tlabel" style="font-size:${Math.max(16, Math.floor(tile * 0.13))}px">${esc(w.label)}</span>` : ''}
     </button>`).join('');
+  // the question in writing, with the target word coloured and underlined
+  const qt = $('#qText');
+  qt.classList.toggle('hidden', !S.showQuestionText);
+  if (S.showQuestionText) {
+    qt.innerHTML = String(S.template).split(/\{(?:targetTileName|word)\}/)
+      .map(part => esc(part.replace(/\{lastClickedTileName\}/g, '')))
+      .join(`<span class="qword">${esc(quiz.target.label)}</span>`);
+  }
 }
 async function prompt() {
   if (!quiz) return;
@@ -597,7 +632,8 @@ $('#grid').addEventListener('pointerdown', async e => {
     quiz.target._misses = (quiz.target._misses || 0) + 1;
     stopSpeech(); boop();
     tileEl.classList.add('nope');
-    sayNope(quiz.options.find(w => w.id === id));
+    const lastClickedTile = quiz.options.find(w => w.id === id);
+    sayNope(lastClickedTile);
     setTimeout(() => { tileEl.classList.remove('nope'); tileEl.classList.add('wrong'); }, 800);
     lockFor(S.lockout, () => {
       if (!quiz) return;
@@ -906,7 +942,7 @@ async function refreshPraise() {
 }
 async function refreshNope() {
   const a = await get('kv', 'nopeAudio');
-  $('#nopeState').textContent = a ? '🎙 Your recording' : `🔈 Tablet voice: "${S.nope}"`;
+  $('#nopeState').textContent = a ? '🎙 Your recording' : `🔈 Tablet voice: "${fill(S.nope, 'horse', 'sheep')}"`;
   $('#nopeClear').classList.toggle('hidden', !a);
 }
 $('#nopeRec').addEventListener('click', e => toggleRecord(e.currentTarget, async b => { await put('kv', b, 'nopeAudio'); refreshNope(); }));
@@ -921,27 +957,36 @@ $('#testQuiz').addEventListener('click', () => { show('home'); renderHome(); sta
 
 /* ----- settings ----- */
 const FIELDS = [
+  ['#', 'Timing'],
   ['interval', 'Seconds of watching between questions', 'number', 'e.g. 20, 30, 60'],
   ['perBreak', 'Questions each time it stops', 'number', '1 to 5'],
-  ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
-  ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'The wrong picture fades and the rest are locked for this long'],
-  ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
   ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
   ['maxReprompts', 'Times to repeat it with no tap', 'number', 'Then it waits quietly. Tapping 🔊 still plays it. Any tap starts the count again'],
-  ['resume', 'Carry on from where the episode stopped', 'check', ''],
+  ['#', 'Pictures and answers'],
+  ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
+  ['showTileLabels', 'Show the word under each picture', 'check', ''],
+  ['showQuestionText', 'Show the question in writing', 'check', 'Above the 🔊 button, with the word to find coloured and underlined'],
+  ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'The wrong picture flashes red, fades, and the rest are locked for this long'],
+  ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
+  ['#', 'Episodes'],
+  ['resume', 'Carry on from where the episode stopped', 'check', 'Partly watched episodes also get a ↺ button to start over'],
   ['autoNext', 'Play the next episode automatically', 'check', 'Off: it goes back to the show picker after each episode'],
   ['episodeLimit', 'Episodes in a row before it stops', 'number', '0 = no limit. When reached, an "All done" screen stays until a grown-up opens the corner and taps Done'],
+  ['#', 'Sounds'],
   ['sounds', 'Chime on a right answer', 'check', ''],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
-  ['template', 'Tablet voice question', 'text', 'Used when a word has no recording. {word} is replaced'],
-  ['praise', 'Tablet voice praise', 'text', 'Used when there is no praise recording'],
-  ['nope', 'Tablet voice after a wrong tap', 'text', 'Used when there is no recording. {word} is the picture he tapped'],
-  ['voice', 'Tablet voice', 'voice', ''],
+  ['#', 'Tablet voice', 'Used for any line that has no recording. Variables you can use: {targetTileName} = the picture he is asked to find; {lastClickedTileName} = the picture he just tapped.'],
+  ['template', 'Question', 'text', ''],
+  ['praise', 'After a right answer', 'text', ''],
+  ['nope', 'After a wrong tap', 'text', ''],
+  ['voice', 'Voice', 'voice', ''],
+  ['#', 'Grown-ups'],
   ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
 ];
 function renderSettings() {
   const f = $('#settingsForm');
   f.innerHTML = FIELDS.map(([k, label, type, help, opts]) => {
+    if (k === '#') return `<h3 class="sec">${esc(label)}</h3>${type ? `<p class="secnote">${esc(type)}</p>` : ''}`;
     let input;
     if (type === 'check') input = `<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''} style="width:28px;height:28px">`;
     else if (type === 'select') input = `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -950,7 +995,8 @@ function renderSettings() {
       input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
     }
     else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? 'min="0" inputmode="numeric"' : ''}>`;
-    return `<label><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
+    const wide = type === 'text' && k !== 'pin';
+    return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
   }).join('') + `<div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>`;
   $('#testVoice').onclick = () => speak(fill(S.template, 'horse'));
   $('#resetSettings').onclick = async () => { const pin = S.pin; S = { ...DEFAULTS, pin }; await saveSettings(); renderSettings(); };
