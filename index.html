@@ -73,6 +73,8 @@
   .tile img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .tile img.pic { object-fit: contain; padding: 9%; }
   .tile.labelled img.pic { padding: 5% 12% 20%; }
+  .tile img.pic.drawn { padding: 4%; }
+  .tile.labelled img.pic.drawn { padding: 4% 4% 20%; }
   .tile.wrong { opacity: .15; filter: grayscale(1); transform: scale(.92); pointer-events: none; }
   .tile.correct { outline: 8px solid var(--good); transform: scale(1.06); z-index: 2; }
   .tile.nope { outline: 8px solid var(--bad); animation: nope .4s; z-index: 2; }
@@ -131,6 +133,10 @@
   .gcard { background: #fff; border-radius: 14px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); border: 3px solid transparent;
     display: grid; gap: 6px; text-align: left; cursor: pointer; color: #1f2733; }
   .gcard.sel { border-color: #1f2733; }
+  .gpics img.cover { object-fit: cover !important; border-radius: 6px; }
+  .credits { margin-top: 12px; font-size: 14px; }
+  .credits summary { cursor: pointer; font-weight: 600; }
+  .credits ul { margin: 8px 0; padding-left: 20px; }
   .gpics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #fffaf0; border-radius: 10px; padding: 6px; }
   .gpics img, .gpics span { width: 100%; aspect-ratio: 1; object-fit: contain; display: grid; place-items: center; font-size: 26px; }
   .gname { font-weight: 700; font-size: 17px; }
@@ -330,9 +336,9 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 3,                  // settings version, for one-off changes to saved settings
+  v: 4,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where the episode was left
-  autoNext: true,        // play the next episode when one finishes
+  autoNext: false,       // play the next episode when one finishes
   episodeLimit: 0,       // episodes in a row before it stops (0 = no limit)
   sounds: true,          // happy chime on right answers
   wrongSound: false,     // soft low tone on wrong answers
@@ -355,13 +361,49 @@ let mediaFolders = [];       // [{ id, name }]
 let activeFolder = 'all';    // what the child can watch: 'all' or a folder id
 
 // Ready-made word groups. Pictures are bundled in img/ so they look the same on every device.
+// Real photos come from Wikimedia Commons (free licences, credited on the Words tab) and are
+// kept on the tablet by the service worker after the first load, so they work offline too.
+const COMMONS_THUMB = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
+const commonsUrl = path => `${COMMONS_THUMB}${path}/500px-${path.split('/').pop()}`;
 const BUILTIN_GROUPS = [
-  { id: 'animals', name: 'Animals', words: [
+  { id: 'animals-photos', name: 'Animals (photos)', photos: true, words: [
+    ['horse', '🐎', 'a/a8/Horse_-_Pferd_-_Bad_Orb_-_Deutschland_-_02.jpg', 'Norbert Nagel', 'CC BY-SA 3.0'],
+    ['cow', '🐄', '6/60/Cow_and_standing_stones_-_geograph.org.uk_-_1147306.jpg', 'Helen Wilkinson', 'CC BY-SA 2.0'],
+    ['pig', '🐖', 'a/a0/Cochon_domestique_%28Sus_scrofa_domesticus%29_%282%29.jpg', 'Gzen92', 'CC BY-SA 4.0'],
+    ['sheep', '🐑', 'e/e5/Sheep_portrait_-_Flickr_-_stanzebla.jpg', 'stanze', 'CC BY-SA 2.0'],
+    ['dog', '🐕', '4/4a/Fawn_and_white_Welsh_Corgi_puppy_standing_on_rear_legs_and_sticking_out_the_tongue.jpg', 'Huoadg5888', 'CC0'],
+    ['cat', '🐈', '6/68/Orange_tabby_cat_sitting_on_fallen_leaves-Hisashi-01A.jpg', 'Hisashi', 'CC BY-SA 2.0'],
+    ['duck', '🦆', '2/24/Male_mallard_duck_2.jpg', 'Acarpentier', 'CC BY 3.0'],
+    ['chicken', '🐔', 'b/bf/Hen_on_street.jpg', 'Just chaos', 'CC BY 2.0'],
+    ['rabbit', '🐇', '3/31/Heimtier_004_2023_08_26.jpg', 'Friedrich Haag', 'CC BY-SA 4.0'],
+    ['fish', '🐟', '9/96/Carassius_wild_golden_fish_2013_G1.jpg', 'George Chernilevsky', 'Public domain'],
+    ['frog', '🐸', '8/8b/Australia_green_tree_frog_%28Litoria_caerulea%29_crop.jpg', 'LiquidGhoul', 'Public domain'],
+    ['bird', '🐦', 'f/f3/Erithacus_rubecula_with_cocked_head.jpg', 'Francis C. Franklin', 'CC BY-SA 3.0']] },
+  { id: 'animals', name: 'Animals (cartoons)', words: [
     ['horse', '🐎'], ['cow', '🐄'], ['pig', '🐖'], ['sheep', '🐑'], ['dog', '🐕'], ['cat', '🐈'],
     ['duck', '🦆'], ['chicken', '🐔', 'img/chicken.svg'], ['rabbit', '🐇'], ['fish', '🐟'], ['frog', '🐸', 'img/frog.svg'], ['bird', '🐦']] },
-  { id: 'foods', name: 'Foods', words: [
+  { id: 'foods-photos', name: 'Foods (photos)', photos: true, words: [
+    ['apple', '🍎', '1/15/Red_Apple.jpg', 'Abhijit Tembhekar', 'CC BY 2.0'],
+    ['banana', '🍌', 'f/f2/HK_food_%E6%B5%B7%E5%8D%97%E6%9C%AC%E5%9C%B0%E9%A6%99%E8%95%89_Hainan_local_yellow_banana_fruit_October_2026_N13P_01.jpg', 'KingHill Mount Z', 'CC0'],
+    ['snackaball', '🟤', '0/08/Coconut_Balls_National_Bakery_Ooty_Aug25_A7CR_07120.jpg', 'Timothy A. Gonsalves', 'CC BY-SA 4.0'],
+    ['rice cracker', '🍘', '2/22/Senbei_005.jpg', 'Ocdp', 'CC0'],
+    ['sandwich', '🥪', '3/32/Peanut_ButterToast_%2832136852453%29.jpg', 'NIAID', 'CC BY 2.0'],
+    ['bread', '🍞', '4/4b/Slice_of_Bread.jpg', 'Gaurav Dhwaj Khadka', 'CC BY-SA 4.0'],
+    ['chickpeas', '🫘', '4/40/Leblebi.jpg', 'Physicistjedi', 'Public domain'],
+    ['beans', '🫘', 'a/a5/Mixed_beans_in_bowl.jpg', 'Chandapiwa Malema', 'CC BY-SA 4.0'],
+    ['peas', '🫛', 'f/f0/Green_peas_batch.jpg', 'Fd52', 'CC BY-SA 4.0'],
+    ['peanuts', '🥜', 'd/da/Roasted_Peanuts_%282019%29.jpg', 'Augustus Binu', 'CC BY-SA 3.0'],
+    ['pizza', '🍕', 'b/b2/Pizza-Margherita---2024-07-09_02.jpg', 'RuinDig/Yuki Uchida', 'CC BY 4.0']] },
+  { id: 'foods', name: 'Foods (cartoons)', words: [
     ['apple', '🍎'], ['banana', '🍌'], ['carrot', '🥕'], ['bread', '🍞'], ['cheese', '🧀'], ['egg', '🥚'],
     ['grapes', '🍇'], ['strawberry', '🍓'], ['watermelon', '🍉'], ['pizza', '🍕'], ['broccoli', '🥦'], ['milk', '🥛']] },
+  { id: 'dinosaurs', name: 'Dinosaurs', photos: true, drawn: true, words: [
+    ['T. rex', '🦖', 'c/c2/Tyrannosaurus_TD.png', 'TotalDino', 'CC BY-SA 4.0'],
+    ['brontosaurus', '🦕', '7/70/Brontosaurus_TD.png', 'TotalDino', 'CC0'],
+    ['triceratops', '🦕', '4/45/Triceratops_TD.png', 'TotalDino', 'CC BY 4.0'],
+    ['stegosaurus', '🦕', '0/09/Stegosaurus_TD.png', 'TotalDino', 'CC BY 4.0'],
+    ['pterodactyl', '🦅', '9/9b/Pteranodon_TD.png', 'TotalDino', 'CC BY 4.0'],
+    ['ankylosaurus', '🦕', '5/5a/Ankylosaurus_TD.png', 'TotalDino', 'CC BY 4.0']] },
   { id: 'colours', name: 'Colours', question: 'Which one is {targetTileName}?', praise: 'Yes! {targetTileName}!', nope: "No, that's {lastClickedTileName}.", words: [
     ['red', '🔴'], ['orange', '🟠'], ['yellow', '🟡'], ['green', '🟢'], ['blue', '🔵'], ['purple', '🟣'],
     ['pink', '🩷'], ['brown', '🟤'], ['black', '⚫'], ['white', '⚪']] },
@@ -371,18 +413,27 @@ const BUILTIN_GROUPS = [
 ];
 const builtinPic = (groupDef, label) => {
   const item = groupDef.words.find(([l]) => l === label);
-  return item ? (item[2] || `img/${label}.png`) : null;
+  if (!item) return null;
+  return groupDef.photos ? commonsUrl(item[2]) : (item[2] || `img/${label}.png`);
 };
 const groupRecord = g => ({ id: g.id, name: g.name, question: g.question || '', praise: g.praise || '', nope: g.nope || '' });
 async function seedGroupWords(g) {
-  for (const [i, [label, emoji, pic]] of g.words.entries())
-    await put('words', { id: uid(), label, emoji, src: pic || `img/${label}.png`, image: null, audio: null, enabled: true, order: i, groupId: g.id });
+  for (const [i, [label, emoji, pic, by, lic]] of g.words.entries()) {
+    const w = { id: uid(), label, emoji, src: builtinPic(g, label), image: null, audio: null, enabled: true, order: i, groupId: g.id };
+    if (g.photos) {
+      w.fit = g.drawn ? 'contain' : 'cover';
+      w.credit = { by, lic, file: decodeURIComponent(pic.split('/').pop()) };
+    }
+    await put('words', w);
+  }
 }
+const GROUPS_V = 2;   // bump when ready-made groups are added, so older installs get them too
+const builtinOrder = id => { const i = BUILTIN_GROUPS.findIndex(g => g.id === id); return i < 0 ? 999 : i; };
 // picture for a word: own photo (Blob) > bundled picture > emoji
 const picUrl = w => w.image ? blobUrl('w' + w.id, w.image) : (w.src || null);
 function picHTML(w, emojiPx) {
   const u = picUrl(w);
-  if (u) return `<img class="${w.image ? 'photo' : 'pic'}" src="${esc(u)}" alt="">`;
+  if (u) return `<img class="${w.image || w.fit === 'cover' ? 'photo' : w.fit === 'contain' ? 'pic drawn' : 'pic'}" src="${esc(u)}" alt="">`;
   return `<span class="emoji" style="font-size:${emojiPx}px">${esc(w.emoji || '❓')}</span>`;
 }
 const groupById = id => wordGroups.find(g => g.id === id);
@@ -400,19 +451,20 @@ async function loadAll() {
   const saved = await get('kv', 'settings');
   S = { ...DEFAULTS, ...(saved || {}) };
   for (const k in DEFAULTS) if (S[k] === undefined || S[k] === null) S[k] = DEFAULTS[k];
-  if (saved && (saved.v || 1) < 3) {  // one-off updates to settings saved by older versions
+  if (saved && (saved.v || 1) < 4) {  // one-off updates to settings saved by older versions
     if (!saved.v && saved.hintAfter === 2) S.hintAfter = 4;           // v2: hint default 2 -> 4
-    for (const k of ['template', 'praise', 'nope'])                   // v3: {word} -> {targetTileName}
+    if ((saved.v || 1) < 3) for (const k of ['template', 'praise', 'nope'])  // v3: {word} -> {targetTileName}
       if (typeof S[k] === 'string') S[k] = S[k].replace(/\{word\}/g, '{targetTileName}');
-    if (saved.nope === 'No.' || saved.nope === undefined) S.nope = DEFAULTS.nope; // v3: new wrong-tap default
-    S.v = 3; await put('kv', S, 'settings');
+    if ((saved.v || 1) < 3 && (saved.nope === 'No.' || saved.nope === undefined)) S.nope = DEFAULTS.nope; // v3: new wrong-tap default
+    if ((saved.v || 1) < 4) S.autoNext = false;                        // v4: auto-play next now off by default
+    S.v = 4; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];
     if (await get('kv', 'seeded')) {
       // older install: its words become the Animals group, with the bundled pictures
-      const animals = BUILTIN_GROUPS[0];
+      const animals = BUILTIN_GROUPS.find(g => g.id === 'animals');
       groups.push(groupRecord(animals));
       for (const w of await getAll('words')) {
         if (!w.groupId) w.groupId = 'animals';
@@ -421,12 +473,24 @@ async function loadAll() {
         if (pic && (!w.image || oldDrawing)) { w.src = pic; w.image = null; }
         await put('words', w);
       }
-      for (const g of BUILTIN_GROUPS.slice(1)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
+      for (const g of BUILTIN_GROUPS) if (g.id !== 'animals') { groups.push(groupRecord(g)); await seedGroupWords(g); }
     } else {
       for (const g of BUILTIN_GROUPS) { groups.push(groupRecord(g)); await seedGroupWords(g); }
       await put('kv', true, 'seeded');
     }
     await put('kv', groups, 'wordGroups');
+    await put('kv', GROUPS_V, 'groupsV');
+  }
+  if (((await get('kv', 'groupsV')) || 1) < GROUPS_V) {
+    // v2: photo groups and dinosaurs added; the drawn groups get "(cartoons)" unless renamed already
+    for (const [id, old] of [['animals', 'Animals'], ['foods', 'Foods']]) {
+      const g = groups.find(x => x.id === id);
+      if (g && g.name === old) g.name = BUILTIN_GROUPS.find(b => b.id === id).name;
+    }
+    for (const g of BUILTIN_GROUPS) if (!groups.some(x => x.id === g.id)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
+    groups.sort((a, b) => builtinOrder(a.id) - builtinOrder(b.id));
+    await put('kv', groups, 'wordGroups');
+    await put('kv', GROUPS_V, 'groupsV');
   }
   wordGroups = groups;
   activeGroup = (await get('kv', 'activeGroup')) || 'animals';
@@ -434,10 +498,16 @@ async function loadAll() {
   editingGroup = activeGroup;
   words = (await getAll('words')).sort((a, b) => a.order - b.order);
   videos = (await getAll('videos')).sort((a, b) => a.added - b.added);
-  mediaFolders = (await get('kv', 'mediaFolders')) || [];
+  mediaFolders = await get('kv', 'mediaFolders');
+  if (!mediaFolders) {   // starter folders, to give an idea of how to sort things
+    mediaFolders = ['Cartoons', 'Movies', 'Documentaries', 'Songs and music', 'Wind-down'].map(name => ({ id: uid(), name }));
+    await put('kv', mediaFolders, 'mediaFolders');
+  }
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
+  // load the web photos once so the service worker keeps a copy for offline use
+  setTimeout(() => words.forEach(w => { if (!w.image && /^https:/.test(w.src || '')) new Image().src = w.src; }), 3000);
 }
 const saveSettings = () => put('kv', S, 'settings');
 
@@ -962,7 +1032,7 @@ $('#videoList').addEventListener('change', async e => {
 function renderGroups() {
   $('#groupList').innerHTML = wordGroups.map(g => {
     const gw = words.filter(w => w.groupId === g.id);
-    const pics = gw.slice(0, 4).map(w => { const u = picUrl(w); return u ? `<img src="${esc(u)}" alt="">` : `<span>${esc(w.emoji || '❓')}</span>`; }).join('');
+    const pics = gw.slice(0, 4).map(w => { const u = picUrl(w); return u ? `<img class="${w.image || w.fit === 'cover' ? 'cover' : ''}" src="${esc(u)}" alt="">` : `<span>${esc(w.emoji || '❓')}</span>`; }).join('');
     return `
     <div class="gcard ${g.id === editingGroup ? 'sel' : ''}" data-gid="${g.id}">
       <div class="gpics">${pics}</div>
@@ -981,7 +1051,14 @@ function renderGroups() {
     <div class="lines">
       ${[['question', 'Question', 'template'], ['praise', 'After a right answer', 'praise'], ['nope', 'After a wrong tap', 'nope']].map(([k, lab, sk]) => `
       <div class="line"><span>${lab}</span><input type="text" data-gk="${k}" value="${esc(g[k] || '')}" placeholder="${esc(S[sk])}"><button class="btn light" data-gplay="${k}" aria-label="Preview">▶</button></div>`).join('')}
-    </div>` : '';
+    </div>${creditsHTML(g.id)}` : '';
+}
+function creditsHTML(gid) {
+  const cw = words.filter(w => w.groupId === gid && w.credit && !w.image);
+  if (!cw.length) return '';
+  return `<details class="credits"><summary>Picture credits (Wikimedia Commons)</summary><ul>${cw.map(w =>
+    `<li>${esc(w.label)}: ${esc(w.credit.by)}, ${esc(w.credit.lic)} · <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(w.credit.file)}" target="_blank" rel="noopener">source</a></li>`).join('')}</ul>
+    <div class="small">Want his own snacks instead? Tap a picture below and take a photo of the real thing.</div></details>`;
 }
 function renderWords() {
   refreshPraise(); refreshNope(); renderGroups();
@@ -1096,7 +1173,7 @@ function pictureMenu(w) {
     if (!a && e.target !== m) return;
     if (a === 'cam') { pendingWord = w; $('#fileCamera').click(); }
     if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
-    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; await saveWord(w); renderWords(); } }
+    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; w.credit = null; await saveWord(w); renderWords(); } }
     m.remove();
   });
 }
@@ -1110,7 +1187,7 @@ async function shrinkImage(file, max = 600) {
 ['#fileImage', '#fileCamera'].forEach(sel => $(sel).addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !pendingWord) return;
-  try { pendingWord.image = await shrinkImage(f); await saveWord(pendingWord); } catch (err) { alert("Couldn't use that picture."); }
+  try { pendingWord.image = await shrinkImage(f); pendingWord.credit = null; await saveWord(pendingWord); } catch (err) { alert("Couldn't use that picture."); }
   pendingWord = null; renderWords();
 }));
 $('#fileAudio').addEventListener('change', async e => {
@@ -1181,7 +1258,7 @@ const FIELDS = [
   ['#', 'Episodes'],
   ['resume', 'Carry on from where the episode stopped', 'check', 'Partly watched episodes also get a ↺ button to start over'],
   ['autoNext', 'Play the next episode automatically', 'check', 'Off: it goes back to the show picker after each episode'],
-  ['episodeLimit', 'Episodes in a row before it stops', 'number', '0 = no limit. When reached, an "All done" screen stays until a grown-up opens the corner and taps Done'],
+  ['episodeLimit', 'Limit how many episodes can be watched in a row', 'number', '0 = no limit. When the limit is reached, an "All done" screen stays until a grown-up opens the corner and taps Done'],
   ['#', 'Sounds'],
   ['sounds', 'Chime on a right answer', 'check', ''],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
