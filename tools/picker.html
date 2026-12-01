@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Picture picker (temporary)</title>
+<style>body{font:13px system-ui;margin:10px;background:#fff}h2{margin:14px 0 4px;font-size:16px}.g{display:flex;flex-wrap:wrap;gap:6px}.c{width:150px}.c img{width:150px;height:110px;object-fit:cover;display:block;background:#eee}.c span{display:block;font-size:10px;word-break:break-all;height:26px;overflow:hidden}</style>
+<div id="out"></div>
+<script>
+const terms = (new URLSearchParams(location.search).get('q') || '').split('|').filter(Boolean);
+(async () => {
+  for (const t of terms) {
+    const u = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=14&gsrsearch=' +
+      encodeURIComponent(t + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url&iiurlwidth=300&format=json&origin=*';
+    const j = await (await fetch(u)).json();
+    const pages = Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index);
+    const sec = document.createElement('div');
+    sec.innerHTML = `<h2>${t}</h2><div class="g">` + pages.map((p, i) =>
+      `<div class="c"><img src="${p.imageinfo[0].thumburl}"><span>${i}: ${p.title.replace('File:', '')}</span></div>`).join('') + '</div>';
+    document.getElementById('out').appendChild(sec);
+  }
+})();
+</script>
