@@ -370,7 +370,7 @@ let activeFolder = 'all';    // what the child can watch: 'all' or a folder id
 // if a web picture ever disappears, the next one in the list is used.
 const COMMONS_THUMB = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
 const commonsUrl = path => `${COMMONS_THUMB}${path}/500px-${path.split('/').pop()}`;
-const WEB_PICS = {"animals-photos": {"chicken": ["https://cdn.pixabay.com/photo/2026/11/26/19/15/erwinbosman-brown-hen-10589915_1280.jpg", "https://images.unsplash.com/photo-1624818018337-0863fdedcec4?fm=jpg&q=60&w=3000&auto=format&fit=crop"], "cow": ["https://images.unsplash.com/photo-1694253601888-e6c373112aa4?fm=jpg&q=60&w=3000&auto=format&fit=crop", "https://png.pngtree.com/background/20230528/original/pngtree-brown-and-white-cow-standing-in-the-field-picture-image_2778939.jpg"], "dog": ["https://images.pexels.com/photos/4731084/pexels-photo-4731084.jpeg?cs=srgb&dl=pexels-wildlittlethingsphoto-4731084.jpg&fm=jpg", "https://pics.craiyon.com/2023-10-18/55f3743cf48445509336ab40dd3283d0.webp"], "fish": ["https://png.pngtree.com/thumb_back/fw800/background/20250226/pngtree-a-vibrant-goldfish-swimming-gracefully-in-clear-glass-aquarium-image_16967627.jpg", "https://images.pexels.com/photos/35252502/pexels-photo-35252502/free-photo-of-vibrant-goldfish-swimming-in-aquarium.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1"], "horse": ["https://st.focusedcollection.com/23619988/i/1800/focused_266533526-stock-photo-side-view-beautiful-brown-horse.jpg", "https://png.pngtree.com/png-clipart/20240505/original/pngtree-dark-brown-horse-stands-with-head-turned-to-the-side-png-image_15016479.png"], "pig": ["https://i1.wp.com/petpigworld.com/wp-content/uploads/2019/03/large-white.jpg?w=1080&ssl=1", "https://morningchores.com/wp-content/uploads/2021/04/Large-White-Pig.jpg"], "sheep": ["https://images.unsplash.com/photo-1552688230-8220c7063d70?q=80&w=1000&auto=format&fit=crop", "https://www.hdwallpapers.in/download/white_sheep_is_standing_on_green_grass_in_green_blur_forest_background_hd_sheep-1280x720.jpg"]}, "foods-photos": {"apple": ["https://png.pngtree.com/png-clipart/20230930/original/pngtree-small-dark-red-apple-png-image_13024127.png", "https://i5.walmartimages.com/seo/Fresh-Red-Delicious-Apple-Each_7320e63a-de46-4a16-9b8c-526e15219a12_3.e557c1ad9973e1f76f512b34950243a3.jpeg"], "banana": ["https://www.publicdomainpictures.net/pictures/610000/velka/banana-fruit-cutout-png-17168496053Dk.png", "https://cdn.pixabay.com/photo/2024/04/25/06/50/banana-8719086_1280.jpg"], "beans": ["https://ministryofcurry.com/wp-content/uploads/2023/05/crispy-kidney-beans-6.jpg"], "bread": ["https://www.themediterraneandish.com/wp-content/uploads/2024/08/Mediterranean-Dish-Seeded-Whole-Wheat-Bread-LEAD-6.jpg", "https://images.pexels.com/photos/30632214/pexels-photo-30632214/free-photo-of-rustic-seeded-whole-grain-bread-slice.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2"], "chickpeas": ["https://www.wellplated.com/wp-content/uploads/2023/07/Roasted-Chickpeas-Recipe.jpg", "https://cdn.shopify.com/s/files/1/1029/7511/files/crispy_chickpeas_01_1024x1024.png?v=1725930806"], "peanuts": ["https://cdnimg.webstaurantstore.com/images/products/large/852361/3015516.jpg", "https://5.imimg.com/data5/SELLER/Default/2024/4/407939906/JW/AQ/TU/191552480/roasted-blanched-peanut-1000x1000.jpg"], "peas": ["https://png.pngtree.com/png-clipart/20231003/original/pngtree-fresh-green-peas-in-bowl-isolated-top-view-png-image_13243946.png", "https://www.mjandhungryman.com/wp-content/uploads/2022/12/How-to-cook-frozen-peas.jpg"], "pizza": ["https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/margherita_pizza_slice.jpg", "https://saltandbaker.com/wp-content/uploads/2023/03/Margherita-Pizza-Recipe-6.jpg"], "rice cracker": ["https://www.ricecrackersnacks.com/photo/ps142650150-crunchy_seaweed_rice_crackers.jpg", "https://fixmeasnack.com/wp-content/uploads/2023/10/seaweed-rice-crackers.jpg"], "sandwich": ["https://fr.vihaad.com/wp-content/uploads/2025/12/peanut-butter-sandwich.jpg"], "snackaball": ["https://imagedelivery.net/olI9wp0b6luWFB9nPfnqjQ/res/abillionveg/image/upload/kxxhpefzmddhaz0j1pvk/1649827148.jpg/public", "https://i5.walmartimages.com/seo/TOM-LUKE-SNACKA-BALLS-DOUBLE-CHOCOLATE-BERRY-VALUE-PACK-33-BALLS-13-1-OZ_eb71195f-3e4d-4ca8-b466-31d72c4dd673.bb919478835b7d1ab96f9561a2ff561a.jpeg"]}};
+const WEB_PICS = {"animals-photos": {"chicken": ["https://cdn.pixabay.com/photo/2026/11/26/19/15/erwinbosman-brown-hen-10589915_1280.jpg", "https://images.unsplash.com/photo-1624818018337-0863fdedcec4?fm=jpg&q=60&w=3000&auto=format&fit=crop"], "cow": ["https://images.unsplash.com/photo-1694253601888-e6c373112aa4?fm=jpg&q=60&w=3000&auto=format&fit=crop", "https://png.pngtree.com/background/20230528/original/pngtree-brown-and-white-cow-standing-in-the-field-picture-image_2778939.jpg"], "dog": ["https://pics.craiyon.com/2023-10-18/55f3743cf48445509336ab40dd3283d0.webp", "https://images.pexels.com/photos/4731084/pexels-photo-4731084.jpeg?cs=srgb&dl=pexels-wildlittlethingsphoto-4731084.jpg&fm=jpg"], "fish": ["https://png.pngtree.com/thumb_back/fw800/background/20250226/pngtree-a-vibrant-goldfish-swimming-gracefully-in-clear-glass-aquarium-image_16967627.jpg", "https://images.pexels.com/photos/35252502/pexels-photo-35252502/free-photo-of-vibrant-goldfish-swimming-in-aquarium.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1"], "horse": ["https://png.pngtree.com/png-clipart/20240505/original/pngtree-dark-brown-horse-stands-with-head-turned-to-the-side-png-image_15016479.png", "https://st.focusedcollection.com/23619988/i/1800/focused_266533526-stock-photo-side-view-beautiful-brown-horse.jpg"], "pig": ["https://i1.wp.com/petpigworld.com/wp-content/uploads/2019/03/large-white.jpg?w=1080&ssl=1", "https://morningchores.com/wp-content/uploads/2021/04/Large-White-Pig.jpg"], "sheep": ["https://images.unsplash.com/photo-1552688230-8220c7063d70?q=80&w=1000&auto=format&fit=crop", "https://www.hdwallpapers.in/download/white_sheep_is_standing_on_green_grass_in_green_blur_forest_background_hd_sheep-1280x720.jpg"]}, "foods-photos": {"apple": ["https://png.pngtree.com/png-clipart/20230930/original/pngtree-small-dark-red-apple-png-image_13024127.png", "https://i5.walmartimages.com/seo/Fresh-Red-Delicious-Apple-Each_7320e63a-de46-4a16-9b8c-526e15219a12_3.e557c1ad9973e1f76f512b34950243a3.jpeg"], "banana": ["https://www.publicdomainpictures.net/pictures/610000/velka/banana-fruit-cutout-png-17168496053Dk.png", "https://cdn.pixabay.com/photo/2024/04/25/06/50/banana-8719086_1280.jpg"], "beans": ["https://ministryofcurry.com/wp-content/uploads/2023/05/crispy-kidney-beans-6.jpg"], "bread": ["https://www.themediterraneandish.com/wp-content/uploads/2024/08/Mediterranean-Dish-Seeded-Whole-Wheat-Bread-LEAD-6.jpg", "https://images.pexels.com/photos/30632214/pexels-photo-30632214/free-photo-of-rustic-seeded-whole-grain-bread-slice.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2"], "chickpeas": ["https://www.wellplated.com/wp-content/uploads/2023/07/Roasted-Chickpeas-Recipe.jpg", "https://cdn.shopify.com/s/files/1/1029/7511/files/crispy_chickpeas_01_1024x1024.png?v=1725930806"], "peanuts": ["https://cdnimg.webstaurantstore.com/images/products/large/852361/3015516.jpg", "https://5.imimg.com/data5/SELLER/Default/2024/4/407939906/JW/AQ/TU/191552480/roasted-blanched-peanut-1000x1000.jpg"], "peas": ["https://png.pngtree.com/png-clipart/20231003/original/pngtree-fresh-green-peas-in-bowl-isolated-top-view-png-image_13243946.png", "https://www.mjandhungryman.com/wp-content/uploads/2022/12/How-to-cook-frozen-peas.jpg"], "pizza": ["https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/margherita_pizza_slice.jpg", "https://saltandbaker.com/wp-content/uploads/2023/03/Margherita-Pizza-Recipe-6.jpg"], "rice cracker": ["https://www.ricecrackersnacks.com/photo/ps142650150-crunchy_seaweed_rice_crackers.jpg", "https://fixmeasnack.com/wp-content/uploads/2023/10/seaweed-rice-crackers.jpg"], "sandwich": ["https://fr.vihaad.com/wp-content/uploads/2025/12/peanut-butter-sandwich.jpg"], "snackaball": ["https://imagedelivery.net/olI9wp0b6luWFB9nPfnqjQ/res/abillionveg/image/upload/kxxhpefzmddhaz0j1pvk/1649827148.jpg/public", "https://i5.walmartimages.com/seo/TOM-LUKE-SNACKA-BALLS-DOUBLE-CHOCOLATE-BERRY-VALUE-PACK-33-BALLS-13-1-OZ_eb71195f-3e4d-4ca8-b466-31d72c4dd673.bb919478835b7d1ab96f9561a2ff561a.jpeg"]}};
 const BUILTIN_GROUPS = [
   { id: 'animals-photos', name: 'Animals (photos)', photos: true, words: [
     ['horse', '🐎', 'a/a8/Horse_-_Pferd_-_Bad_Orb_-_Deutschland_-_02.jpg', 'Norbert Nagel', 'CC BY-SA 3.0'],
@@ -427,11 +427,11 @@ const BUILTIN_GROUPS = [
     {"l": "bridge", "e": "🌉", "w": ["https://img1.wsimg.com/isteam/ip/a8a03cd4-3bf7-496f-b9f0-2a502763ed3b/IMG-20221104-WA0004.jpg/:/rs=w:600,cg:true,m", "https://www.schoolscapesuk.com/wp-content/uploads/2015/08/Wobbly-bridge-school-playground-equipment.jpg"], "f": "img/fb/bridge.png"},
     {"l": "tunnel", "e": "", "w": ["https://littletikescommercial.com/wp-content/uploads/2020/09/s-crawl-tunnel-200041634.jpg", "https://cdn11.bigcommerce.com/s-deb4f1f4lt/images/stencil/1280x1280/products/4604/16210/ULTR-02-07-0057_1__08135.1713455069.jpg?c=2"]}] },
   { id: "playground-actions", name: "Playground actions", question: "Which one is going {targetTileName}?", praise: "Yes! Going {targetTileName}!", nope: "No, that one is going {lastClickedTileName}.", photos: true, words: [
-    {"l": "up the ladder", "e": "", "w": ["https://images.pexels.com/photos/31855928/pexels-photo-31855928/free-photo-of-child-climbing-playground-ladder-outdoors.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2", "https://xihamontessori.com/wp-content/uploads/2024/02/playground-Vertical-Ladders.webp"]},
+    {"l": "up the ladder", "e": "", "w": ["https://xihamontessori.com/wp-content/uploads/2024/02/playground-Vertical-Ladders.webp", "https://images.pexels.com/photos/31855928/pexels-photo-31855928/free-photo-of-child-climbing-playground-ladder-outdoors.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2"]},
     {"l": "down the slide", "e": "", "w": ["https://i2-prod.hulldailymail.co.uk/incoming/article491245.ece/ALTERNATES/s1200c/1_boy-on-slide.jpg"]},
     {"l": "on the swing", "e": "", "w": ["https://i5.walmartimages.com/seo/Enyopro-Toddler-Swings-Baby-Jumper-2-in-1-Mental-Swing-Set-with-Safety-Bouncer-Seat-Outdoor-Indoor-Playground-for-3-12-Age_6ba7df2a-0cb3-44cf-b30f-f6664a7e68df.f74362f0a898fe62e4f9b12d45b56ed5.jpeg", "https://m.media-amazon.com/images/I/81kEIKptKyL._AC_.jpg"]},
     {"l": "in the sandpit", "e": "", "w": ["https://lll.edu.au/wp-content/uploads/Milestones-Cranbrook-outdoor-toddler-sandpit-play-1-1-1024x683.jpg", "https://milestones.com.au/wp-content/uploads/Milestones-CBD-Children-Sandpit-Play-3010.jpg"]},
-    {"l": "across the bridge", "e": "", "w": ["https://www.blueberryproducts.co.uk/wp-content/uploads/2022/02/20220414_102011-scaled-e1658216537754.jpg", "https://www.schoolscapesuk.com/wp-content/uploads/2015/08/Wobbly-bridge-school-playground-equipment.jpg"]},
+    {"l": "across the bridge", "e": "", "w": ["https://img.archiexpo.com/images_ae/photo-mg/62337-20285143.jpg", "https://www.blueberryproducts.co.uk/wp-content/uploads/2022/02/20220414_102011-scaled-e1658216537754.jpg", "https://www.schoolscapesuk.com/wp-content/uploads/2015/08/Wobbly-bridge-school-playground-equipment.jpg"]},
     {"l": "through the tunnel", "e": "", "w": ["https://www.bedslutonchildrenshealth.nhs.uk/media/gftffdzk/child-in-tunnel.png", "https://constructiveplaythings.com/cdn/shop/files/MTC-627_outdoor.jpg?v=1753318094&width=3000"]}] },
   { id: "actions", name: "Actions", question: "Which one is {targetTileName}?", praise: "Yes! That one is {targetTileName}!", nope: "No, that one is {lastClickedTileName}.", photos: true, words: [
     {"l": "eating", "e": "🍽️", "w": ["https://babysparks.com/wp-content/uploads/2020/10/20466.jpg", "https://st.focusedcollection.com/23619988/i/1800/focused_250842422-stock-photo-adorable-asian-toddler-child-holding.jpg"], "f": "img/fb/eating.png"},
@@ -534,11 +534,11 @@ async function seedGroupWords(g) {
     await put('words', w);
   }
 }
-const GROUPS_V = 4;   // bump when ready-made groups are added, so older installs get them too
+const GROUPS_V = 5;   // bump when ready-made groups are added, so older installs get them too
 const builtinOrder = id => { const i = BUILTIN_GROUPS.findIndex(g => g.id === id); return i < 0 ? 999 : i; };
 // pictures for a word, best first: own photo (Blob), then its list of picture addresses
 const picList = w => [...(w.image ? [blobUrl('w' + w.id, w.image)] : []), ...(w.stored ? [blobUrl('s' + w.id, w.stored)] : []),
-  ...(w.srcs || (w.src ? [w.src] : []))];
+  ...(w.imported || []), ...(w.srcs || (w.src ? [w.src] : []))];
 const picUrl = w => picList(w)[0] || null;
 const noPicHTML = (w, px) => w.emoji ? `<span class="emoji" style="font-size:${px}px">${esc(w.emoji)}</span>`
   : `<span class="wordpic" style="font-size:${Math.max(16, Math.round(px * 0.32))}px">${esc(w.label)}</span>`;
@@ -613,6 +613,7 @@ async function loadAll() {
     }
     for (const g of BUILTIN_GROUPS) if (!groups.some(x => x.id === g.id)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
     // v4: better web photos for Animals/Foods (photos), with the old pictures kept as back-ups
+    // v5: a few photos swapped for better ones (re-applied to every ready-made photo group)
     for (const w of await getAll('words')) {
       const g = BUILTIN_GROUPS.find(b => b.id === w.groupId && b.photos);
       if (g && applyBuiltinPics(g, w)) await put('words', w);
@@ -643,7 +644,7 @@ const saveSettings = () => put('kv', S, 'settings');
 function warmPictures() {
   for (const w of words) {
     if (w.image) continue;
-    const list = (w.srcs || (w.src ? [w.src] : [])).filter(u => /^https:/.test(u));
+    const list = [...(w.imported || []), ...(w.srcs || (w.src ? [w.src] : []))].filter(u => /^https:/.test(u));
     const tryNext = i => { if (i >= list.length) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onerror = () => tryNext(i + 1); im.src = list[i]; };
     tryNext(0);
   }
@@ -1204,12 +1205,13 @@ async function importPictureList(text, gid) {
     if (!m) { skipped++; continue; }
     const label = m[1].trim(), url = m[2];
     let w = words.find(x => x.groupId === gid && x.label.toLowerCase() === label.toLowerCase());
-    if (w) { w.srcs = [url, ...(w.srcs || (w.src ? [w.src] : [])).filter(u => u !== url)]; updated++; }
+    if (w) updated++;
     else {
-      w = { id: uid(), label, emoji: '', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1, groupId: gid, srcs: [url] };
+      w = { id: uid(), label, emoji: '', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1, groupId: gid, srcs: [] };
       words.push(w); added++;
     }
-    w.src = w.srcs[0]; if (!w.fit) w.fit = 'cover';
+    w.imported = [url, ...(w.imported || []).filter(u => u !== url)];   // kept apart from the ready-made list, so updates don't undo it
+    if (!w.fit) w.fit = 'cover';
     await saveWord(w);
   }
   warmPictures();
@@ -1332,7 +1334,7 @@ function pictureMenu(w) {
     <b>Picture for "${esc(w.label)}"</b>
     <button class="btn" data-a="cam">📷 Take a photo</button>
     <button class="btn" data-a="pick">🖼 Choose a picture</button>
-    ${w.image && ((w.srcs || []).length || w.stored) ? '<button class="btn light" data-a="builtin">↩ Remove my photo (use the ready-made picture)</button>' : ''}
+    ${w.image && ((w.srcs || []).length || (w.imported || []).length || w.stored) ? '<button class="btn light" data-a="builtin">↩ Remove my photo (use the ready-made picture)</button>' : ''}
     <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${picUrl(w) ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
     <button class="btn light" data-a="x">Cancel</button></div>`;
   document.body.appendChild(m);
@@ -1342,7 +1344,7 @@ function pictureMenu(w) {
     if (a === 'cam') { pendingWord = w; $('#fileCamera').click(); }
     if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
     if (a === 'builtin') { w.image = null; await saveWord(w); renderWords(); }
-    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; w.srcs = []; w.credit = null; await saveWord(w); renderWords(); } }
+    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.stored = null; w.src = null; w.srcs = []; w.imported = []; w.credit = null; await saveWord(w); renderWords(); } }
     m.remove();
   });
 }
