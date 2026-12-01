@@ -427,7 +427,7 @@ async function seedGroupWords(g) {
     await put('words', w);
   }
 }
-const GROUPS_V = 2;   // bump when ready-made groups are added, so older installs get them too
+const GROUPS_V = 3;   // bump when ready-made groups are added, so older installs get them too
 const builtinOrder = id => { const i = BUILTIN_GROUPS.findIndex(g => g.id === id); return i < 0 ? 999 : i; };
 // picture for a word: own photo (Blob) > bundled picture > emoji
 const picUrl = w => w.image ? blobUrl('w' + w.id, w.image) : (w.src || null);
@@ -474,6 +474,7 @@ async function loadAll() {
         await put('words', w);
       }
       for (const g of BUILTIN_GROUPS) if (g.id !== 'animals') { groups.push(groupRecord(g)); await seedGroupWords(g); }
+      groups.sort((a, b) => builtinOrder(a.id) - builtinOrder(b.id));
     } else {
       for (const g of BUILTIN_GROUPS) { groups.push(groupRecord(g)); await seedGroupWords(g); }
       await put('kv', true, 'seeded');
@@ -483,6 +484,7 @@ async function loadAll() {
   }
   if (((await get('kv', 'groupsV')) || 1) < GROUPS_V) {
     // v2: photo groups and dinosaurs added; the drawn groups get "(cartoons)" unless renamed already
+    // v3: ready-made groups put back in their usual order
     for (const [id, old] of [['animals', 'Animals'], ['foods', 'Foods']]) {
       const g = groups.find(x => x.id === id);
       if (g && g.name === old) g.name = BUILTIN_GROUPS.find(b => b.id === id).name;
