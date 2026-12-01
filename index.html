@@ -166,6 +166,12 @@
   table.prog { border-collapse: collapse; width: 100%; background: #fff; border-radius: 12px; overflow: hidden; }
   table.prog td, table.prog th { padding: 10px 12px; border-bottom: 1px solid #eee; text-align: left; }
   .ticks { font-family: ui-monospace, monospace; letter-spacing: 2px; }
+  table.prog tr.off td { color: #aaa; }
+  .sesswrap { max-height: 340px; overflow: auto; border-radius: 12px; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stats div { background: #fff; border-radius: 12px; padding: 12px 16px; min-width: 140px; }
+  .stats b { display: block; font-size: 26px; }
+  .stats span { color: var(--muted); font-size: 14px; }
   .menu { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 70; display: grid; place-items: center; }
   .menu .card { display: grid; gap: 10px; min-width: 280px; }
   .busy { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 80; display: grid; place-items: center; color: #fff; font-size: 22px; }
@@ -179,7 +185,7 @@
   <div id="episodes"></div>
   <div id="homeStopped" class="empty hidden" style="font-size:40px;color:var(--ink)">All done for now! 🌙<br><span style="font-size:20px;color:var(--muted)">Ask a grown-up for more.</span></div>
   <div id="homeEmpty" class="empty hidden">
-    No shows yet.<br>Grown-ups: hold the top-left corner for 3 seconds, or
+    No shows on this device yet.<br><span style="font-size:15px">Videos are kept on each device separately, so a computer or another tablet starts empty.</span><br>Grown-ups: hold the top-left corner for 3 seconds, or
     <br><button id="setupBtn">Set up</button>
   </div>
 </section>
@@ -287,7 +293,7 @@
 
   <div class="pane hidden" data-pane="prog">
     <h2>Progress</h2>
-    <p class="note">Every question asked. "First try" means he picked the right picture with no wrong taps.</p>
+    <p class="note">Every question he answers is saved by session. "Right first try" means no wrong taps. Questions you try yourself from the Words tab aren't counted.</p>
     <div id="progTable"></div>
     <div class="row" style="margin-top:12px"><button class="btn warn" id="clearLog">Clear progress</button></div>
   </div>
@@ -865,7 +871,7 @@ function nextQuestion() {
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { target, options, wrong: 0, locked: false, start: Date.now(), idle: 0 };
+  quiz = { target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0 };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   setTimeout(() => prompt(), 250);
@@ -936,6 +942,7 @@ $('#grid').addEventListener('pointerdown', async e => {
     stopSpeech(); boop();
     tileEl.classList.add('nope');
     const lastClickedTile = quiz.options.find(w => w.id === id);
+    if (lastClickedTile) quiz.picks.push(lastClickedTile.label);
     sayNope(lastClickedTile);
     setTimeout(() => { tileEl.classList.remove('nope'); tileEl.classList.add('wrong'); }, 800);
     lockFor(S.lockout, () => {
@@ -971,10 +978,27 @@ function burst(el) {
     box.appendChild(s); setTimeout(() => s.remove(), 1200);
   }
 }
-function logAnswer() {
+/* sessions: one sitting with the tablet. A new one starts when a grown-up hands it over, when the app opens,
+   and when the screen comes back on; it ends when the grown-up corner is opened or the screen goes off or the app
+   is left. Sessions are saved only once a question is answered in them. */
+let session = null;
+const beginSession = () => { session = { id: uid(), start: Date.now() }; };
+const endSession = () => { session = null; };
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') endSession();
+  else if (current !== 'parent' && current !== 'pin') beginSession();
+});
+addEventListener('pagehide', endSession);
+async function logAnswer() {
   if (!playing) return;   // grown-up test questions aren't logged
-  put('log', { t: Date.now(), wordId: quiz.target.id, word: quiz.target.label, wrong: quiz.wrong, ms: Date.now() - quiz.start,
-    episode: playing ? playing.name : null });
+  if (!session) beginSession();
+  const now = Date.now();
+  put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
+    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null });
+  const ss = (await get('kv', 'sessions')) || [];
+  const cur = ss.find(x => x.id === session.id);
+  if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
+  await put('kv', ss, 'sessions');
 }
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
@@ -1018,6 +1042,7 @@ $('#pinPad').addEventListener('click', e => {
 
 /* ---------------- parent screen ---------------- */
 function openParent(tab) {
+  endSession();
   show('parent');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   setTab(tab || 'eps');
@@ -1037,6 +1062,7 @@ $('#handOver').addEventListener('click', () => {
   resetRun();
   if (playing) unloadVideo();
   renderHome(); show('home'); goFullscreen();
+  beginSession();
 });
 
 function busy(msg) {
@@ -1051,7 +1077,7 @@ async function storageInfo() {
   try {
     const e = await navigator.storage.estimate();
     const gb = x => (x / 1e9).toFixed(1) + ' GB';
-    $('#storageInfo').textContent = `Using ${gb(e.usage)} of ${gb(e.quota)} available to this app.`;
+    $('#storageInfo').textContent = `Using ${gb(e.usage)} of ${gb(e.quota)} available to this app. The limit comes from the tablet's free space, not from the app.`;
   } catch (e) {}
 }
 function fmtDur(s) { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
@@ -1497,27 +1523,104 @@ $('#settingsForm').addEventListener('change', async e => {
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (current === 'parent' && !$('[data-pane=set]').classList.contains('hidden')) renderSettings(); };
 
 /* ----- progress ----- */
-async function renderProgress() {
+// older answers (before sessions existed) are grouped into one session per day
+async function loadSessions() {
   const log = await getAll('log');
-  if (!log.length) { $('#progTable').innerHTML = '<p class="note">No questions answered yet.</p>'; return; }
-  const by = {};
-  for (const r of log) (by[r.word] = by[r.word] || []).push(r);
-  const rows = Object.entries(by).map(([word, rs]) => {
-    rs.sort((a, b) => a.t - b.t);
-    const first = rs.filter(r => r.wrong === 0).length;
-    const recent = rs.slice(-10).map(r => r.wrong === 0 ? '✓' : '✗').join('');
-    return { word, n: rs.length, pct: Math.round(100 * first / rs.length), recent };
-  }).sort((a, b) => a.pct - b.pct);
-  const today = new Date().toDateString();
-  const todayN = log.filter(r => new Date(r.t).toDateString() === today).length;
-  $('#progTable').innerHTML = `<p class="note">${log.length} questions so far, ${todayN} today.</p>
-    <table class="prog"><tr><th>Word</th><th>Asked</th><th>Right first try</th><th>Last 10 (oldest → newest)</th></tr>
-    ${rows.map(r => `<tr><td>${esc(r.word)}</td><td>${r.n}</td><td>${r.pct}%</td><td class="ticks">${r.recent}</td></tr>`).join('')}</table>`;
+  let ss = (await get('kv', 'sessions')) || [];
+  const loose = log.filter(r => !r.sessionId);
+  if (loose.length) {
+    const byDay = {};
+    for (const r of loose) { const d = new Date(r.t).toDateString(); (byDay[d] = byDay[d] || []).push(r); }
+    for (const rs of Object.values(byDay)) {
+      const sid = uid(); rs.sort((a, b) => a.t - b.t);
+      ss.push({ id: sid, start: rs[0].t, end: rs.at(-1).t, excluded: false, note: 'before sessions were tracked' });
+      for (const r of rs) { r.sessionId = sid; if (!r.groupId) r.groupId = (words.find(w => w.id === r.wordId) || {}).groupId; await put('log', r); }
+    }
+    await put('kv', ss, 'sessions');
+  }
+  const all = loose.length ? await getAll('log') : log;
+  const used = new Set(all.map(r => r.sessionId));
+  return { log: all, ss: ss.filter(x => used.has(x.id)).sort((a, b) => b.start - a.start) };
 }
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
+const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
+const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
+const groupName = id => (groupById(id) || {}).name || '';
+let progData = null;
+async function renderProgress() {
+  progData = await loadSessions();
+  const { log, ss } = progData;
+  if (!log.length) { $('#progTable').innerHTML = '<p class="note">No questions answered yet.</p>'; return; }
+  const bySess = {};
+  for (const r of log) (bySess[r.sessionId] = bySess[r.sessionId] || []).push(r);
+  const sessRows = ss.filter(x => bySess[x.id]).map(x => {
+    const rs = bySess[x.id];
+    return `<tr class="${x.excluded ? 'off' : ''}"><td><input type="checkbox" class="sinc" data-sid="${x.id}" ${x.excluded ? '' : 'checked'}></td>
+      <td>${esc(fmtWhen(x.start))}${x.note ? `<div class="small">${esc(x.note)}</div>` : ''}</td><td>${fmtMins(x.end - x.start)}</td><td>${rs.length}</td>
+      <td>${pct(rs.filter(r => !r.wrong).length, rs.length)}</td><td>${avg(rs, r => r.wrong + 1).toFixed(1)}</td></tr>`;
+  }).join('');
+  const sel = new Set(ss.filter(x => !x.excluded).map(x => x.id));
+  const rs = log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t);
+  // per word
+  const byWord = {};
+  for (const r of rs) { const k = r.word + '|' + (r.groupId || ''); (byWord[k] = byWord[k] || []).push(r); }
+  const wordRows = Object.values(byWord).map(ws => {
+    const mix = {}; for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
+    const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
+    return { word: ws[0].word, group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
+      taps: avg(ws, r => r.wrong + 1), recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
+  }).sort((a, b) => a.first - b.first || b.n - a.n);
+  // mix-ups, both directions counted together
+  const pairs = {};
+  for (const r of rs) for (const p of r.picks || []) { const k = [r.word, p].sort().join(' ↔ '); pairs[k] = (pairs[k] || 0) + 1; }
+  const pairRows = Object.entries(pairs).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  $('#progTable').innerHTML = `
+    <h3 class="sec">Sessions</h3>
+    <p class="secnote">A session runs from handing the tablet over (or turning the screen on) until the grown-up corner is opened, the screen goes off or the app is left. Untick a session to leave it out of everything below and out of the export, for example when someone else was answering.</p>
+    <div class="row" style="margin-bottom:8px"><button class="btn light" id="selAll">Tick all</button><button class="btn light" id="selNone">Untick all</button></div>
+    <div class="sesswrap"><table class="prog"><tr><th></th><th>Started</th><th>Length</th><th>Questions</th><th>Right first try</th><th>Taps per question</th></tr>${sessRows}</table></div>
+    <h3 class="sec">Ticked sessions (${sel.size})</h3>
+    <div class="stats">
+      <div><b>${rs.length}</b><span>questions</span></div>
+      <div><b>${pct(rs.filter(r => !r.wrong).length, rs.length)}</b><span>right first try</span></div>
+      <div><b>${avg(rs, r => r.wrong + 1).toFixed(1)}</b><span>taps to the right picture</span></div>
+      <div><b>${(avg(rs, r => r.ms) / 1000).toFixed(1)}s</b><span>average time to answer</span></div>
+    </div>
+    <h3 class="sec">By word</h3>
+    <p class="secnote">Hardest first. "Mixed up with" is what he tapped instead.</p>
+    <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Mixed up with</th><th>Last 10</th></tr>
+    ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('')}</table>
+    ${pairRows.length ? `<h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('')}</table>` : ''}
+    <div class="row" style="margin-top:12px"><button class="btn" id="exportProg">⬇ Export ticked sessions (CSV)</button></div>`;
+}
+$('#progTable').addEventListener('change', async e => {
+  if (!e.target.classList.contains('sinc')) return;
+  const ss = (await get('kv', 'sessions')) || [];
+  const x = ss.find(x => x.id === e.target.dataset.sid); if (x) x.excluded = !e.target.checked;
+  await put('kv', ss, 'sessions'); renderProgress();
+});
+$('#progTable').addEventListener('click', async e => {
+  if (e.target.id === 'selAll' || e.target.id === 'selNone') {
+    const ss = (await get('kv', 'sessions')) || []; for (const x of ss) x.excluded = e.target.id === 'selNone';
+    await put('kv', ss, 'sessions'); renderProgress();
+  }
+  if (e.target.id === 'exportProg') {
+    const { log, ss } = progData; const sel = new Map(ss.filter(x => !x.excluded).map(x => [x.id, x]));
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'episode'].join(',')];
+    for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
+      lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.episode].map(q).join(','));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  }
+});
 $('#clearLog').addEventListener('click', async e => {
   const b = e.currentTarget;
   if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to clear'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Clear progress'; }, 3000); return; }
-  await clearStore('log'); delete b.dataset.armed; b.textContent = 'Clear progress'; renderProgress();
+  await clearStore('log'); await del('kv', 'sessions'); delete b.dataset.armed; b.textContent = 'Clear progress'; renderProgress();
 });
 
 /* ---------------- private word packs ----------------
@@ -1684,7 +1787,7 @@ addEventListener('resize', () => { if (quiz) renderGrid(); });
   // rebuild miss counts so tricky words come up more
   const log = await getAll('log');
   for (const r of log.slice(-200)) { const w = words.find(x => x.id === r.wordId); if (w && r.wrong) w._misses = (w._misses || 0) + 1; }
-  renderHome(); show('home');
+  renderHome(); show('home'); beginSession();
   importPackFromLink(); addEventListener('hashchange', importPackFromLink);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
