@@ -134,6 +134,9 @@
     display: grid; gap: 6px; text-align: left; cursor: pointer; color: #1f2733; }
   .gcard.sel { border-color: #1f2733; }
   .gpics img.cover { object-fit: cover !important; border-radius: 6px; }
+  .wordpic { font-weight: 800; color: #444; text-align: center; padding: 8%; line-height: 1.1; }
+  .gpics .wordpic { font-size: 11px !important; padding: 2px; }
+  .import textarea { width: 100%; min-height: 140px; font: 14px monospace; padding: 8px; border: 1px solid #d6cfc2; border-radius: 8px; }
   .credits { margin-top: 12px; font-size: 14px; }
   .credits summary { cursor: pointer; font-weight: 600; }
   .credits ul { margin: 8px 0; padding-left: 20px; }
@@ -360,11 +363,14 @@ let editingGroup = 'animals'; // group open on the Words tab
 let mediaFolders = [];       // [{ id, name }]
 let activeFolder = 'all';    // what the child can watch: 'all' or a folder id
 
-// Ready-made word groups. Pictures are bundled in img/ so they look the same on every device.
-// Real photos come from Wikimedia Commons (free licences, credited on the Words tab) and are
-// kept on the tablet by the service worker after the first load, so they work offline too.
+// Ready-made word groups. Each word can have several pictures, tried in order:
+//   his own photo (taken on the tablet) > the best web photo > a free photo (Wikimedia Commons)
+//   > a picture stored in the app (img/) > the emoji, or the word written out.
+// The service worker keeps a copy of every web picture once it has loaded, so they work offline;
+// if a web picture ever disappears, the next one in the list is used.
 const COMMONS_THUMB = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
 const commonsUrl = path => `${COMMONS_THUMB}${path}/500px-${path.split('/').pop()}`;
+const WEB_PICS = {"animals-photos": {"chicken": ["https://cdn.pixabay.com/photo/2026/11/26/19/15/erwinbosman-brown-hen-10589915_1280.jpg", "https://images.unsplash.com/photo-1624818018337-0863fdedcec4?fm=jpg&q=60&w=3000&auto=format&fit=crop"], "cow": ["https://images.unsplash.com/photo-1694253601888-e6c373112aa4?fm=jpg&q=60&w=3000&auto=format&fit=crop", "https://png.pngtree.com/background/20230528/original/pngtree-brown-and-white-cow-standing-in-the-field-picture-image_2778939.jpg"], "dog": ["https://images.pexels.com/photos/4731084/pexels-photo-4731084.jpeg?cs=srgb&dl=pexels-wildlittlethingsphoto-4731084.jpg&fm=jpg", "https://pics.craiyon.com/2023-10-18/55f3743cf48445509336ab40dd3283d0.webp"], "fish": ["https://png.pngtree.com/thumb_back/fw800/background/20250226/pngtree-a-vibrant-goldfish-swimming-gracefully-in-clear-glass-aquarium-image_16967627.jpg", "https://images.pexels.com/photos/35252502/pexels-photo-35252502/free-photo-of-vibrant-goldfish-swimming-in-aquarium.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1"], "horse": ["https://st.focusedcollection.com/23619988/i/1800/focused_266533526-stock-photo-side-view-beautiful-brown-horse.jpg", "https://png.pngtree.com/png-clipart/20240505/original/pngtree-dark-brown-horse-stands-with-head-turned-to-the-side-png-image_15016479.png"], "pig": ["https://i1.wp.com/petpigworld.com/wp-content/uploads/2019/03/large-white.jpg?w=1080&ssl=1", "https://morningchores.com/wp-content/uploads/2021/04/Large-White-Pig.jpg"], "sheep": ["https://images.unsplash.com/photo-1552688230-8220c7063d70?q=80&w=1000&auto=format&fit=crop", "https://www.hdwallpapers.in/download/white_sheep_is_standing_on_green_grass_in_green_blur_forest_background_hd_sheep-1280x720.jpg"]}, "foods-photos": {"apple": ["https://png.pngtree.com/png-clipart/20230930/original/pngtree-small-dark-red-apple-png-image_13024127.png", "https://i5.walmartimages.com/seo/Fresh-Red-Delicious-Apple-Each_7320e63a-de46-4a16-9b8c-526e15219a12_3.e557c1ad9973e1f76f512b34950243a3.jpeg"], "banana": ["https://www.publicdomainpictures.net/pictures/610000/velka/banana-fruit-cutout-png-17168496053Dk.png", "https://cdn.pixabay.com/photo/2024/04/25/06/50/banana-8719086_1280.jpg"], "beans": ["https://ministryofcurry.com/wp-content/uploads/2023/05/crispy-kidney-beans-6.jpg"], "bread": ["https://www.themediterraneandish.com/wp-content/uploads/2024/08/Mediterranean-Dish-Seeded-Whole-Wheat-Bread-LEAD-6.jpg", "https://images.pexels.com/photos/30632214/pexels-photo-30632214/free-photo-of-rustic-seeded-whole-grain-bread-slice.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2"], "chickpeas": ["https://www.wellplated.com/wp-content/uploads/2023/07/Roasted-Chickpeas-Recipe.jpg", "https://cdn.shopify.com/s/files/1/1029/7511/files/crispy_chickpeas_01_1024x1024.png?v=1725930806"], "peanuts": ["https://cdnimg.webstaurantstore.com/images/products/large/852361/3015516.jpg", "https://5.imimg.com/data5/SELLER/Default/2024/4/407939906/JW/AQ/TU/191552480/roasted-blanched-peanut-1000x1000.jpg"], "peas": ["https://png.pngtree.com/png-clipart/20231003/original/pngtree-fresh-green-peas-in-bowl-isolated-top-view-png-image_13243946.png", "https://www.mjandhungryman.com/wp-content/uploads/2022/12/How-to-cook-frozen-peas.jpg"], "pizza": ["https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/margherita_pizza_slice.jpg", "https://saltandbaker.com/wp-content/uploads/2023/03/Margherita-Pizza-Recipe-6.jpg"], "rice cracker": ["https://www.ricecrackersnacks.com/photo/ps142650150-crunchy_seaweed_rice_crackers.jpg", "https://fixmeasnack.com/wp-content/uploads/2023/10/seaweed-rice-crackers.jpg"], "sandwich": ["https://fr.vihaad.com/wp-content/uploads/2025/12/peanut-butter-sandwich.jpg"], "snackaball": ["https://imagedelivery.net/olI9wp0b6luWFB9nPfnqjQ/res/abillionveg/image/upload/kxxhpefzmddhaz0j1pvk/1649827148.jpg/public", "https://i5.walmartimages.com/seo/TOM-LUKE-SNACKA-BALLS-DOUBLE-CHOCOLATE-BERRY-VALUE-PACK-33-BALLS-13-1-OZ_eb71195f-3e4d-4ca8-b466-31d72c4dd673.bb919478835b7d1ab96f9561a2ff561a.jpeg"]}};
 const BUILTIN_GROUPS = [
   { id: 'animals-photos', name: 'Animals (photos)', photos: true, words: [
     ['horse', '🐎', 'a/a8/Horse_-_Pferd_-_Bad_Orb_-_Deutschland_-_02.jpg', 'Norbert Nagel', 'CC BY-SA 3.0'],
@@ -410,31 +416,147 @@ const BUILTIN_GROUPS = [
   { id: 'feelings', name: 'Facial expressions', question: 'Which one is {targetTileName}?', praise: 'Yes! That one is {targetTileName}!', nope: 'No, that one is {lastClickedTileName}.', words: [
     ['happy', '😀'], ['sad', '😢'], ['angry', '😠'], ['surprised', '😮'], ['scared', '😨'], ['sleepy', '😴'],
     ['silly', '😜'], ['worried', '😟'], ['crying', '😭']] },
+  { id: "playground-things", name: "Playground things", photos: true, words: [
+    {"l": "slide", "e": "🛝", "w": ["https://lirp-cdn.multiscreensite.com/29726fa2/dms3rep/multi/opt/1-1920w.jpg"], "f": "img/fb/slide.png"},
+    {"l": "ladder", "e": "🪜", "w": ["https://storables.com/wp-content/uploads/2023/09/what-is-an-extension-ladder-1695015045.jpg", "https://rooferdigest.com/wp-content/uploads/2024/04/selecting-an-appropriate-ladder-is-crucial-for-both-safety-and-efficiency.-opt-for-an-extendable.jpg"], "f": "img/fb/ladder.png"},
+    {"l": "swing", "e": "", "w": ["https://5.imimg.com/data5/SELLER/Default/2023/2/RZ/ZV/IS/62586588/playground-swing-seat-1000x1000.jpg"]},
+    {"l": "sandpit", "e": "", "w": ["https://outdoorkidsworld.com/cdn/shop/products/SAND-OCTA-177-120216-06.jpg?v=1700048660"]},
+    {"l": "seesaw", "e": "", "w": ["https://irp-cdn.multiscreensite.com/29726fa2/dms3rep/multi/Seesaw%2C+blue+yellow.jpg"]},
+    {"l": "roundabout", "e": "🎠", "w": ["https://irp-cdn.multiscreensite.com/29726fa2/dms3rep/multi/Ability+roundabout+2m.jpg", "https://irp-cdn.multiscreensite.com/29726fa2/dms3rep/multi/desktop/2m+roundabout+blue.jpg"], "f": "img/fb/roundabout.png"},
+    {"l": "monkey bars", "e": "", "w": ["https://www.rehabmart.com/imagesfromrd/476~1.jpg", "https://i5.walmartimages.com/seo/LeisureStar-Kids-Monkey-Bars-Jungle-Gym-Metal-Swing-Set-Playground-for-Backyard-with-Gymnastics-Bar-Yellow_b2d85fae-9f5d-42ca-83b1-6f04b6f6f8d8.3ba2ec84cf50c7afa0336d6f571fa408.jpeg"]},
+    {"l": "bridge", "e": "🌉", "w": ["https://img1.wsimg.com/isteam/ip/a8a03cd4-3bf7-496f-b9f0-2a502763ed3b/IMG-20221104-WA0004.jpg/:/rs=w:600,cg:true,m", "https://www.schoolscapesuk.com/wp-content/uploads/2015/08/Wobbly-bridge-school-playground-equipment.jpg"], "f": "img/fb/bridge.png"},
+    {"l": "tunnel", "e": "", "w": ["https://littletikescommercial.com/wp-content/uploads/2020/09/s-crawl-tunnel-200041634.jpg", "https://cdn11.bigcommerce.com/s-deb4f1f4lt/images/stencil/1280x1280/products/4604/16210/ULTR-02-07-0057_1__08135.1713455069.jpg?c=2"]}] },
+  { id: "playground-actions", name: "Playground actions", question: "Which one is going {targetTileName}?", praise: "Yes! Going {targetTileName}!", nope: "No, that one is going {lastClickedTileName}.", photos: true, words: [
+    {"l": "up the ladder", "e": "", "w": ["https://images.pexels.com/photos/31855928/pexels-photo-31855928/free-photo-of-child-climbing-playground-ladder-outdoors.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2", "https://xihamontessori.com/wp-content/uploads/2024/02/playground-Vertical-Ladders.webp"]},
+    {"l": "down the slide", "e": "", "w": ["https://i2-prod.hulldailymail.co.uk/incoming/article491245.ece/ALTERNATES/s1200c/1_boy-on-slide.jpg"]},
+    {"l": "on the swing", "e": "", "w": ["https://i5.walmartimages.com/seo/Enyopro-Toddler-Swings-Baby-Jumper-2-in-1-Mental-Swing-Set-with-Safety-Bouncer-Seat-Outdoor-Indoor-Playground-for-3-12-Age_6ba7df2a-0cb3-44cf-b30f-f6664a7e68df.f74362f0a898fe62e4f9b12d45b56ed5.jpeg", "https://m.media-amazon.com/images/I/81kEIKptKyL._AC_.jpg"]},
+    {"l": "in the sandpit", "e": "", "w": ["https://lll.edu.au/wp-content/uploads/Milestones-Cranbrook-outdoor-toddler-sandpit-play-1-1-1024x683.jpg", "https://milestones.com.au/wp-content/uploads/Milestones-CBD-Children-Sandpit-Play-3010.jpg"]},
+    {"l": "across the bridge", "e": "", "w": ["https://www.blueberryproducts.co.uk/wp-content/uploads/2022/02/20220414_102011-scaled-e1658216537754.jpg", "https://www.schoolscapesuk.com/wp-content/uploads/2015/08/Wobbly-bridge-school-playground-equipment.jpg"]},
+    {"l": "through the tunnel", "e": "", "w": ["https://www.bedslutonchildrenshealth.nhs.uk/media/gftffdzk/child-in-tunnel.png", "https://constructiveplaythings.com/cdn/shop/files/MTC-627_outdoor.jpg?v=1753318094&width=3000"]}] },
+  { id: "actions", name: "Actions", question: "Which one is {targetTileName}?", praise: "Yes! That one is {targetTileName}!", nope: "No, that one is {lastClickedTileName}.", photos: true, words: [
+    {"l": "eating", "e": "🍽️", "w": ["https://babysparks.com/wp-content/uploads/2020/10/20466.jpg", "https://st.focusedcollection.com/23619988/i/1800/focused_250842422-stock-photo-adorable-asian-toddler-child-holding.jpg"], "f": "img/fb/eating.png"},
+    {"l": "drinking", "e": "🥤", "w": ["https://raisingchildren.net.au/__data/assets/image/0024/109590/Learning-to-drink-from-a-cup-wide.jpg", "https://images.squarespace-cdn.com/content/v1/5cd7b194e8ba44cf8e7d2008/2a3b610a-06d0-4bd9-8249-17674827f408/When+Should+a+Toddler+Drink+from+an+Open+Cup_+And+other+Cup+Drinking+Milestones+(3).jpg"], "f": "img/fb/drinking.png"},
+    {"l": "sleeping", "e": "😴", "w": ["https://soteria.co.nz/wp-content/uploads/2022/02/Toddler-Bed-Header.jpg", "https://thrivinginparenting.com/wp-content/uploads/2023/11/sleeping-toddler.jpg"], "f": "img/fb/sleeping.png"},
+    {"l": "running", "e": "🏃", "w": ["https://images.pexels.com/photos/1073088/pexels-photo-1073088.jpeg?cs=srgb&dl=pexels-brett-sayles-1073088.jpg&fm=jpg"], "f": "img/fb/running.png"},
+    {"l": "jumping", "e": "🤸", "w": ["https://png.pngtree.com/png-clipart/20240830/original/pngtree-a-little-girl-jumping-in-the-air-with-her-arms-up-png-image_15881680.png", "https://www.topline-trampolines.com.au/wp-content/uploads/2017/09/Image-2.jpg"]},
+    {"l": "sitting", "e": "", "w": ["https://m.media-amazon.com/images/I/61HoXrYgePL._AC_SL1500_.jpg", "https://yourkidstable.com/wp-content/uploads/2015/08/IMG_7279-e1439168586399.jpg"], "f": "img/fb/sitting.png"},
+    {"l": "washing", "e": "🧼", "w": ["https://wfmchealth.org/wp-content/uploads/2023/11/Kids-Wash-Hands-WFMC-1024x683.jpg"], "f": "img/fb/washing.png"},
+    {"l": "reading", "e": "📖", "w": ["https://images.stockcake.com/public/1/f/f/1ff4a5b8-a222-4b64-9910-a606cc45cad9_large/toddler-enjoys-reading-stockcake.jpg", "https://2.bp.blogspot.com/-44ku5mYoxbU/XLoBKVEg9sI/AAAAAAAAFCM/C-AUMGOFEFcclqhVDw0SqKDwFML_3U0HACLcBGAs/s1600/toddler-books-1.jpg"], "f": "img/fb/reading.png"},
+    {"l": "brushing teeth", "e": "🪥", "w": ["https://www.orthodontistwilmington.com/wp-content/uploads/2022/10/Fun-kid-brush-their-teeth.jpg", "https://www.mynewportbeachdental.com/wp-content/uploads/2019/09/13-SECRETS-FOR-BRUSHING-YOUR-TODDLERS-TEETH.jpg"], "f": "img/fb/brushing_teeth.png"}] },
+  { id: "body", name: "Body parts", question: "Show me the {targetTileName}.", praise: "Yes! The {targetTileName}!", nope: "No, that's the {lastClickedTileName}.", photos: true, words: [
+    {"l": "eyes", "e": "👀", "w": ["https://myvision.org/wp-content/uploads/2022/04/baby-eyes-close-up.jpg", "https://libreshot.com/wp-content/uploads/2016/03/baby-eyes.jpg"], "f": "img/fb/eyes.png"},
+    {"l": "nose", "e": "👃", "w": ["https://plus.unsplash.com/premium_photo-1722887767149-ae3a7dd4af96?fm=jpg&q=60&w=3000"], "f": "img/fb/nose.png"},
+    {"l": "mouth", "e": "👄", "w": ["https://data.ipic.ai/images/OrXL8qo0KmvYxEM_1724860898.png", "https://data.ipic.ai/images/QkgDeLc0qUQA87R_1717329882.webp"], "f": "img/fb/mouth.png"},
+    {"l": "ears", "e": "👂", "w": ["https://images.stockcake.com/public/5/e/0/5e018264-36c2-40b3-b4e3-5657732ea04f_large/child-s-delicate-ear-stockcake.jpg", "https://images.stockcake.com/public/5/6/5/565b2e7f-5579-43a0-9f32-8683ecd838f5/child-s-delicate-ear-stockcake.jpg"], "f": "img/fb/ears.png"},
+    {"l": "hands", "e": "👐", "w": ["https://cdn.pixabay.com/photo/2015/03/07/23/54/hand-663726_1280.jpg", "https://www.clipartkey.com/mpngs/m/108-1083580_transparent-children-raising-hands-clipart-child-hand-free.png"], "f": "img/fb/hands.png"},
+    {"l": "feet", "e": "🦶", "w": ["https://www.raepica.com/wp-content/uploads/2017/09/bare-feet.jpg", "https://www.bebenelle.com/wp-content/uploads/2025/12/Toddler-learning-to-stand-with-growing-bare-feet.webp"], "f": "img/fb/feet.png"},
+    {"l": "tummy", "e": "", "w": ["https://post.healthline.com/wp-content/uploads/2020/08/boy_showing_belly-1200x628-facebook-1200x628.jpg", "https://ak.picdn.net/offset/photos/58249559ba6f6bfc1a497d27/large_w/offset_458870.jpg"]},
+    {"l": "hair", "e": "", "w": ["https://mozcrew.com/wp-content/uploads/2026/11/The-Curly-Crop.jpg", "https://i.ytimg.com/vi/9Q4l9ggguyQ/maxresdefault.jpg"], "f": "img/fb/hair.png"}] },
+  { id: "vehicles", name: "Vehicles", photos: true, words: [
+    {"l": "car", "e": "🚗", "w": ["https://png.pngtree.com/png-clipart/20240210/original/pngtree-red-car-side-view-compact-photo-png-image_14283208.png"], "f": "img/fb/car.png"},
+    {"l": "bus", "e": "🚌", "w": ["https://media.rnztools.nz/rnz/image/upload/s--uyaw8wKn--/ar_16:10,c_fill,f_auto,g_auto,q_auto,w_1050/v1688937267/4L63GZZ_Weixin_Image_20230710091107_jpg?_a=BACCd2AD", "https://www.busnews.com.au/wp-content/uploads/2025/04/auckland-transport-electric-bus-new-zealand-2025.jpg.jpeg"], "f": "img/fb/bus.png"},
+    {"l": "truck", "e": "🚚", "w": ["https://www.smithbrosltd.co.uk/wp-content/uploads/2023/07/1683627914503.jpg", "https://cdn.pixabay.com/photo/2024/07/25/14/54/truck-8921536_1280.jpg"], "f": "img/fb/truck.png"},
+    {"l": "bike", "e": "🚲", "w": ["https://i5.walmartimages.com/seo/RoyalBaby-EZ-Kids-Bike-16-2-in-1-Balance-to-Pedal-with-Coaster-Brake-Kids-Bicycle-for-Ages-4-7-and-41-49-Height-Blue_ed50cfe0-e00f-47f6-b05f-844e78637b68.64a555c6c39b66f61545cc019429cb34.jpeg"], "f": "img/fb/bike.png"},
+    {"l": "train", "e": "🚆", "w": ["https://rnz-ressh.cloudinary.com/image/upload/s--oIFNn0LK--/t_tohu-badge-facebook/v1624926928/4Q1U6S0_AUCKLAND_ELEC_TRAINS_sr_todd_train_1_5162", "https://www.newzealand.com.au/assets/uploads/images/National-Operators/Kiwi-Rail/Northern-Explorer-Train/Northern-Explorer-Train-Auckland-Strand-in-the-early-hours-of-winter.jpg"], "f": "img/fb/train.png"},
+    {"l": "plane", "e": "✈️", "w": ["https://www.siasat.com/wp-content/uploads/2026/09/passenger-aircraft-in-flight-780x470.jpg", "https://static1.simpleflyingimages.com/wordpress/wp-content/uploads/2023/12/312564454_486271333535864_7770349111757162724_n.jpg"], "f": "img/fb/plane.png"},
+    {"l": "boat", "e": "⛵", "w": ["https://www.nwswb.edu/wp-content/uploads/2023/11/Monk-Pram-1-scaled.jpg", "https://www.discoverboating.com/sites/default/files/small-boats_1.jpg"], "f": "img/fb/boat.png"},
+    {"l": "digger", "e": "", "w": ["https://www.terracat.co.nz/_next/image?url=https:%2F%2Fimages.ctfassets.net%2Fjyactqse0jdt%2F1vDnyF92bNW5n5jGGPobA3%2F2ec6bd6933d7a61ba0c990d1f10437b2%2FCM20180705-74957-24200&w=3840&q=75"]},
+    {"l": "fire engine", "e": "🚒", "w": ["https://images.ctfassets.net/pjshm78m9jt4/4aNz5zHGZeaTsO9vwUK9qZ/2f19e8bf6bcf46caa64f1a0d1980a30f/2.67672453.jpg", "https://firetrucks.com/wp-content/uploads/2024/09/Hero-CALFIRE_24006-22449D2C-Low-Res-scaled.jpg"], "f": "img/fb/fire_engine.png"},
+    {"l": "tractor", "e": "🚜", "w": ["https://lirp.cdn-website.com/cadc0306/dms3rep/multi/opt/lasseter-0578_6r-tractor-1920w.JPG", "https://png.pngtree.com/thumb_back/fw800/background/20230516/pngtree-green-tractor-with-tires-is-sitting-on-a-white-background-image_2564430.jpg"], "f": "img/fb/tractor.png"},
+    {"l": "ferry", "e": "⛴️", "w": ["https://www.times.co.nz/wp-content/uploads/2024/11/Auckland-ferry-Wanderer-scaled-e1732759270853.jpg"], "f": "img/fb/ferry.png"}] },
+  { id: "clothing", name: "Clothing", question: "Show me the {targetTileName}.", praise: "Yes! The {targetTileName}!", nope: "No, that's the {lastClickedTileName}.", photos: true, words: [
+    {"l": "shoes", "e": "👟", "w": ["https://ae01.alicdn.com/kf/HTB1EF4qeOCYBuNkSnaVq6AMsVXaM/HOBIBEAR-Sport-Children-Shoes-For-Boys-Sneakers-Kids-Casual-Shoes-Breathable-Mesh-Anti-Slippery-Running-Sneakers.jpg", "https://img.ltwebstatic.com/v4/j/spmp/2026/11/23/d4/1795445209221df854a79ef8b4bd8aa79189811c61_thumbnail_900x.webp"], "f": "img/fb/shoes.png"},
+    {"l": "hat", "e": "👒", "w": ["https://i5.walmartimages.com/seo/SHUNSUI-Kids-Sun-Hat-with-Wide-Brim-and-Adjustable-Strap-Breathable-Hat-for-Sunny-Outdoor-Play-Orange-1-Years_45d514bc-9c8c-4966-860e-94791629797b.593518504407ba89a45b302898ea0cb4.jpeg", "https://i5.walmartimages.com/seo/Kcolen-Adjustable-Kids-Sun-Hat-Breathable-Fisherman-Cap-for-Boys-Girls-Outdoor-Summer-Beach-Playground-Lightweight-Daily-Casual-Wear_db2e312a-78f7-4900-bb40-23e6494868f9.6e210cd754ecc7b5734e56b25d471440.jpeg"], "f": "img/fb/hat.png"},
+    {"l": "jumper", "e": "", "w": ["https://i.etsystatic.com/68554907/r/il/e13e5e/8888887245/il_794xN.8888887245_gcbm.jpg", "https://i5.walmartimages.com/seo/LangJing-Girls-Turtleneck-Cable-Knit-Sweaters-Kids-Jumper-Long-Sleeve-Pullover-Tops-Soft-Warm-Knitwear-1-10Years_e5dc934a-c6ac-489d-b24f-dcf4d537ca06.b09cbd1d984d76cab84cad2fc03f0003.jpeg"]},
+    {"l": "socks", "e": "🧦", "w": ["https://ae01.alicdn.com/kf/HTB14PFfVSzqK1RjSZFHq6z3CpXaG/5pairs-Lot-Unisex-Kids-Cotton-Socks-Baby-Breathable-Striped-Boys-Girls-Sock-Autumn-Winter-for-Toddler.jpg", "https://i5.walmartimages.com/seo/ClothesFuns-Kids-Socks-for-Toddlers-Boys-Girls-Warm-Winter-Thick-Hiking-Cozy-Crew-Boot-Socks-5-Pairs_95cea4d2-0331-4879-bd36-b409ce00c5b5.f669b27750545c50efe808abc50c21e3.jpeg"], "f": "img/fb/socks.png"},
+    {"l": "pants", "e": "👖", "w": ["https://i5.walmartimages.com/seo/Qingpeng-Clearance-Toddler-Kids-Boys-Adjustable-High-Waist-Jeans-Straight-Slim-Denim-Pant-with-Pockets_302d4f11-0568-4ff4-9f1f-6f9b900808f5.3f824fdd0a77a95f2734e04d63fb4fb2.jpeg", "https://i5.walmartimages.com/seo/Zylarhe-Kids-Boys-Pants-Daily-Striped-Trousers-with-Elastic-Waist-for-Everyday-Play_c64861d5-1b0e-4306-8ff9-e85d0c947c1b.87a440ca945255f3487139f43fbde2aa.jpeg"], "f": "img/fb/pants.png"},
+    {"l": "jacket", "e": "🧥", "w": ["https://i5.walmartimages.com/seo/YgkuHd-Kids-Hooded-Rain-Jacket-Waterproof-Windbreaker-Long-Sleeve-Full-Zip-with-Pockets-Drawstring-Hem-Outdoor-Coat-Blue-15-Years_ab9f6361-5145-412a-9e82-c0db1a765b59.b5dea08ac72d32997048350070d51e95.jpeg", "https://i5.walmartimages.com/seo/YgkuHd-Kids-Rain-Jacket-Waterproof-Windbreaker-Zip-Jacket-Unisex-For-Hiking-School-Outdoor-Gray-13-Years_73c83139-c9ce-4498-acf8-62a636dc649d.e98dd4296a1afc0e2fdf030bfaffae82.jpeg"], "f": "img/fb/jacket.png"},
+    {"l": "t-shirt", "e": "👕", "w": ["https://i5.walmartimages.com/seo/Razzly-Toddler-Shirt-for-Kids-Solid-Color-Short-Sleeve-Shirt-Cotton-T-Shirts-for-Boys-Toddler-Athletic-Shirt-Boys-Summer-Clothes-Boys-Green-2-Years_eae63558-9135-459c-943a-37ffb64b12f4.5f21d981ec3648c9a2f0fcf386fbf315.jpeg", "https://ae01.alicdn.com/kf/Hae9a223bedc743018aceb5f2c3b98cedO/Kids-Plain-T-Shirt-Tops-for-Child-Boys-Girls-Baby-Toddler-Solid-Blank-Cotton-Clothes-White.jpg_Q90.jpg_.webp"]},
+    {"l": "pyjamas", "e": "", "w": ["https://i5.walmartimages.com/seo/NLOMOCT-Kids-Pajamas-Boys-Boys-and-Toddlers-Snug-Fit-Cotton-Pajamas-Sleepwear-Sets-for-Toddler-Orange-6-7-Years_e2b74842-8cc5-4941-9e48-886bb2cd03d0.c8d2f1756d090a2399b10308e27df8b9.jpeg", "https://i5.walmartimages.com/seo/PMVFHDE-Kids-Pajamas-Toddler-Pajamas-Classic-Crew-Easy-Fit-Two-Piece-Set-Soft-Blended-Solid-Design-for-Holiday-Sleep_2fe56d74-7bb9-4eba-a06c-36737bb2be25.3c0b0fb28001990c11f42faa777ee931.jpeg"]}] },
+  { id: "household", name: "Household items", photos: true, words: [
+    {"l": "cup", "e": "🥤", "w": ["https://png.pngtree.com/png-clipart/20231102/original/pngtree-blue-cup-closeup-photo-png-image_13490356.png"], "f": "img/fb/cup.png"},
+    {"l": "spoon", "e": "🥄", "w": ["https://www.soshified.com/wp-content/uploads/2015/04/Soup_Spoon.jpg"], "f": "img/fb/spoon.png"},
+    {"l": "plate", "e": "🍽️", "w": ["https://www.citypng.com/public/uploads/preview/white-empty-plate-top-view-png-11665927391ns7zakmcty.png", "https://cdn.create.vista.com/api/media/small/271907430/stock-photo-top-view-white-empty-plate"], "f": "img/fb/plate.png"},
+    {"l": "bowl", "e": "🥣", "w": ["https://i5.walmartimages.com/seo/Unbreakable-Large-Cereal-Bowl-4-7-Inch-Plastic-Lightweight-Bowl-Dishwasher-and-Microwave-Safe-for-Cereal-Salad-Soup-Noodles_cf79d1c1-c778-44e9-afa7-27a4f71676af.c441b70e3708c40d3e8c1eba42de86a1.jpeg"], "f": "img/fb/bowl.png"},
+    {"l": "bed", "e": "🛏️", "w": ["https://i5.walmartimages.com/seo/3-Piece-Bedroom-Furniture-Set-Gizoon-Platform-Bed-Frame-with-Guardrails-White-Kids-Bedroom-Set-with-Bookcase-and-4-Drawers_8203dc0c-51d1-4343-a0e0-b0a2ce266c36.e167194ac2297f395572729eaff853ff.jpeg"], "f": "img/fb/bed.png"},
+    {"l": "bath", "e": "🛁", "w": ["https://images.stockcake.com/public/8/d/5/8d5e6600-eb3f-4b2f-bca3-db89a73ef665_large/luxurious-bubble-bath-stockcake.jpg"], "f": "img/fb/bath.png"},
+    {"l": "toothbrush", "e": "🪥", "w": ["https://www.hello-products.com/cdn/shop/files/kidsbrushes.png?v=1744047911", "https://m.media-amazon.com/images/I/81A+-dBJa3L._AC_SL1500_.jpg"], "f": "img/fb/toothbrush.png"},
+    {"l": "chair", "e": "🪑", "w": ["https://i5.walmartimages.com/seo/Wooden-Lounge-Chair-with-Solid-Wood-Armrests-and-Nubby-Upholstery-Modern-Minimalist-Accent-Chair-for-Living-Room_e5093809-578c-432d-b188-15c61ffa8ad1.d69073c7d9146daabbfe394c1087922b.jpeg"], "f": "img/fb/chair.png"},
+    {"l": "ball", "e": "⚽", "w": ["https://w7.pngwing.com/pngs/545/153/png-transparent-inflatable-colorful-beach-ball.png"], "f": "img/fb/ball.png"},
+    {"l": "book", "e": "📖", "w": ["https://mir-s3-cdn-cf.behance.net/project_modules/1400/fde8db184633689.65555614780f3.png"], "f": "img/fb/book.png"},
+    {"l": "door", "e": "🚪", "w": ["https://fancyhouse-design.com/wp-content/uploads/2024/08/A-contemporary-entryway-door-crafted-from-rich-mahogany-adds-a-sleek-touch-to-this-home.jpg", "https://img.designswan.com/2024/05/frontdoor/16.webp"], "f": "img/fb/door.png"},
+    {"l": "towel", "e": "", "w": ["https://www.bhg.com/thmb/O6xv_0V5N2DAg2qaIoGrkvhzuEY=/3000x0/filters:no_upscale():strip_icc()/BHG-New-Towel-Set_1_BZ5OZEk34cd9FNTc_HnLTD-544a4d275aa442bf8bc7b520fe528e20.jpg"]}] },
+  { id: "describing", name: "Describing words", question: "Which one is {targetTileName}?", praise: "Yes! That one is {targetTileName}!", nope: "No, that one is {lastClickedTileName}.", photos: true, words: [
+    {"l": "hot", "e": "♨️", "w": ["https://cdn.pixabay.com/photo/2015/11/12/17/20/tea-1040653_1280.jpg"], "f": "img/fb/hot.png"},
+    {"l": "cold", "e": "🧊", "w": ["https://cdn.pixabay.com/photo/2021/10/11/13/14/ice-6700617_1280.png", "https://wallpapers.com/images/hd/cold-blue-ice-cubes-mbzqvh9hvokld09f.jpg"], "f": "img/fb/cold.png"},
+    {"l": "open", "e": "", "w": ["https://png.pngtree.com/background/20230527/original/pngtree-an-open-door-leading-to-a-dark-room-with-light-from-picture-image_2759411.jpg"]},
+    {"l": "closed", "e": "🔒", "w": ["https://freebie.photography/home/front_door.jpg", "https://wallpaperaccess.com/full/11270912.jpg"], "f": "img/fb/closed.png"},
+    {"l": "full", "e": "🥛", "w": ["https://i1.pickpik.com/photos/989/570/370/glass-water-napkin-sky-reflection-preview.jpg", "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Glass-of-water.jpg/960px-Glass-of-water.jpg"]},
+    {"l": "empty", "e": "", "w": ["https://png.pngtree.com/background/20230525/original/pngtree-empty-glass-with-drinking-water-picture-image_2725901.jpg", "https://png.pngtree.com/png-clipart/20240412/original/pngtree-empty-glass-for-drinking-on-the-transparent-background-generative-ai-png-image_14794070.png"]},
+    {"l": "wet", "e": "🌧️", "w": ["https://images.stockcake.com/public/e/0/6/e06c8bd9-2f54-40c0-8a39-db96ca39f8c8_large/joyful-rainy-play-stockcake.jpg", "https://ltl.org.uk/wp-content/uploads/2022/12/myth-busting-bad-weather-outdoor-learning-5.jpg"], "f": "img/fb/wet.png"},
+    {"l": "dirty", "e": "", "w": ["https://images.stockcake.com/public/b/3/7/b3750604-da04-4ab8-8f02-b5c331001c68_large/muddy-hands-shown-stockcake.jpg", "https://images.stockcake.com/public/2/f/c/2fc428ae-4b48-451a-8db9-cff292928f90_large/muddy-hands-open-stockcake.jpg"]},
+    {"l": "clean", "e": "🧼", "w": ["https://scentsyblog.com/wp-content/uploads/2021/04/handwashing-4-1024x683.jpg"], "f": "img/fb/clean.png"}] },
+  { id: "people", name: "People", question: "Which one is {targetTileName}?", praise: "Yes! That's {targetTileName}!", nope: "No, that's {lastClickedTileName}.", photos: true, words: [
+    {"l": "Daddy", "e": "👨", "f": "img/fb/daddy.png"},
+    {"l": "Mummy", "e": "👩", "f": "img/fb/mummy.png"},
+    {"l": "Brother", "e": "👦", "f": "img/fb/brother.png"},
+    {"l": "Sister", "e": "👧", "f": "img/fb/sister.png"}] },
 ];
-const builtinPic = (groupDef, label) => {
-  const item = groupDef.words.find(([l]) => l === label);
+const BUNDLED = new Set(['apple', 'banana', 'bread', 'pizza', 'carrot', 'cheese', 'egg', 'grapes', 'strawberry', 'watermelon', 'broccoli', 'milk',
+  'horse', 'cow', 'pig', 'sheep', 'dog', 'cat', 'duck', 'rabbit', 'fish', 'bird']);
+const FB = new Set(["ball", "bath", "beans", "bed", "bike", "boat", "book", "bowl", "bridge", "brother", "brushing_teeth", "bus", "cafe", "car", "chair", "church", "clean", "closed", "cold", "cup", "daddy", "door", "drinking", "ears", "eating", "eyes", "feet", "ferry", "fire_engine", "hair", "hands", "hat", "home", "hot", "jacket", "ladder", "market", "mouth", "mummy", "nose", "pants", "peanuts", "peas", "plane", "plate", "playground", "pool", "reading", "rice_cracker", "roundabout", "running", "sandwich", "shoes", "sister", "sitting", "sleeping", "slide", "socks", "spoon", "toothbrush", "tractor", "train", "truck", "walk", "washing", "wet"]);
+const bundledPic = label => label === 'chicken' ? 'img/chicken.svg' : label === 'frog' ? 'img/frog.svg'
+  : BUNDLED.has(label) ? `img/${label}.png` : FB.has(label.replace(/ /g, '_')) ? `img/fb/${label.replace(/ /g, '_')}.png` : null;
+// the ordered picture list for a ready-made word
+function builtinSrcs(groupDef, label) {
+  const item = groupDef.words.find(x => (Array.isArray(x) ? x[0] : x.l) === label);
   if (!item) return null;
-  return groupDef.photos ? commonsUrl(item[2]) : (item[2] || `img/${label}.png`);
-};
+  if (!Array.isArray(item)) return [...(item.w || []), item.f].filter(Boolean);        // newer groups
+  if (!groupDef.photos) return [item[2] || `img/${label}.png`];                        // drawn groups
+  const web = (WEB_PICS[groupDef.id] || {})[label] || [];
+  return [...web, commonsUrl(item[2]), groupDef.drawn ? null : bundledPic(label)].filter(Boolean);
+}
+const builtinPic = (groupDef, label) => (builtinSrcs(groupDef, label) || [null])[0];
 const groupRecord = g => ({ id: g.id, name: g.name, question: g.question || '', praise: g.praise || '', nope: g.nope || '' });
+function applyBuiltinPics(g, w) {
+  const srcs = builtinSrcs(g, w.label); if (!srcs) return false;
+  w.srcs = srcs; w.src = srcs[0];
+  if (g.photos) w.fit = g.drawn ? 'contain' : 'cover';
+  const item = g.words.find(x => (Array.isArray(x) ? x[0] : x.l) === w.label);
+  if (Array.isArray(item) && g.photos) w.credit = { by: item[3], lic: item[4], file: decodeURIComponent(item[2].split('/').pop()) };
+  return true;
+}
 async function seedGroupWords(g) {
-  for (const [i, [label, emoji, pic, by, lic]] of g.words.entries()) {
-    const w = { id: uid(), label, emoji, src: builtinPic(g, label), image: null, audio: null, enabled: true, order: i, groupId: g.id };
-    if (g.photos) {
-      w.fit = g.drawn ? 'contain' : 'cover';
-      w.credit = { by, lic, file: decodeURIComponent(pic.split('/').pop()) };
-    }
+  for (const [i, item] of g.words.entries()) {
+    const label = Array.isArray(item) ? item[0] : item.l, emoji = Array.isArray(item) ? item[1] : item.e;
+    const w = { id: uid(), label, emoji, image: null, audio: null, enabled: true, order: i, groupId: g.id };
+    applyBuiltinPics(g, w);
     await put('words', w);
   }
 }
-const GROUPS_V = 3;   // bump when ready-made groups are added, so older installs get them too
+const GROUPS_V = 4;   // bump when ready-made groups are added, so older installs get them too
 const builtinOrder = id => { const i = BUILTIN_GROUPS.findIndex(g => g.id === id); return i < 0 ? 999 : i; };
-// picture for a word: own photo (Blob) > bundled picture > emoji
-const picUrl = w => w.image ? blobUrl('w' + w.id, w.image) : (w.src || null);
+// pictures for a word, best first: own photo (Blob), then its list of picture addresses
+const picList = w => [...(w.image ? [blobUrl('w' + w.id, w.image)] : []), ...(w.stored ? [blobUrl('s' + w.id, w.stored)] : []),
+  ...(w.srcs || (w.src ? [w.src] : []))];
+const picUrl = w => picList(w)[0] || null;
+const noPicHTML = (w, px) => w.emoji ? `<span class="emoji" style="font-size:${px}px">${esc(w.emoji)}</span>`
+  : `<span class="wordpic" style="font-size:${Math.max(16, Math.round(px * 0.32))}px">${esc(w.label)}</span>`;
+// an <img> that moves on to the next picture if one fails to load, and finally to the emoji or the word
+function picImg(w, cls, px) {
+  const [u, ...rest] = picList(w);
+  if (!u) return noPicHTML(w, px);
+  return `<img class="${cls}" src="${esc(u)}" alt="" referrerpolicy="no-referrer" data-rest="${esc(JSON.stringify(rest))}" data-wid="${w.id}" data-px="${px}" onerror="picFailed(this)">`;
+}
+function picFailed(img) {
+  const rest = JSON.parse(img.dataset.rest || '[]');
+  if (rest.length) { img.dataset.rest = JSON.stringify(rest.slice(1)); img.src = rest[0]; return; }
+  const w = words.find(x => x.id === img.dataset.wid);
+  img.outerHTML = w ? noPicHTML(w, +img.dataset.px || 60) : '';
+}
 function picHTML(w, emojiPx) {
-  const u = picUrl(w);
-  if (u) return `<img class="${w.image || w.fit === 'cover' ? 'photo' : w.fit === 'contain' ? 'pic drawn' : 'pic'}" src="${esc(u)}" alt="">`;
-  return `<span class="emoji" style="font-size:${emojiPx}px">${esc(w.emoji || '❓')}</span>`;
+  const own = !!(w.image || w.stored), cls = own || w.fit === 'cover' ? 'photo' : w.fit === 'contain' ? 'pic drawn' : 'pic';
+  return picImg(w, cls, emojiPx);
 }
 const groupById = id => wordGroups.find(g => g.id === id);
 let quizGroupOverride = null;   // set by "Try a question now" to test the group being edited
@@ -490,6 +612,11 @@ async function loadAll() {
       if (g && g.name === old) g.name = BUILTIN_GROUPS.find(b => b.id === id).name;
     }
     for (const g of BUILTIN_GROUPS) if (!groups.some(x => x.id === g.id)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
+    // v4: better web photos for Animals/Foods (photos), with the old pictures kept as back-ups
+    for (const w of await getAll('words')) {
+      const g = BUILTIN_GROUPS.find(b => b.id === w.groupId && b.photos);
+      if (g && applyBuiltinPics(g, w)) await put('words', w);
+    }
     groups.sort((a, b) => builtinOrder(a.id) - builtinOrder(b.id));
     await put('kv', groups, 'wordGroups');
     await put('kv', GROUPS_V, 'groupsV');
@@ -509,9 +636,18 @@ async function loadAll() {
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
   // load the web photos once so the service worker keeps a copy for offline use
-  setTimeout(() => words.forEach(w => { if (!w.image && /^https:/.test(w.src || '')) new Image().src = w.src; }), 3000);
+  setTimeout(warmPictures, 3000);
 }
 const saveSettings = () => put('kv', S, 'settings');
+// load each word's first web picture (and the back-up if that fails) so the service worker keeps a copy
+function warmPictures() {
+  for (const w of words) {
+    if (w.image) continue;
+    const list = (w.srcs || (w.src ? [w.src] : [])).filter(u => /^https:/.test(u));
+    const tryNext = i => { if (i >= list.length) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onerror = () => tryNext(i + 1); im.src = list[i]; };
+    tryNext(0);
+  }
+}
 
 /* object URLs for stored image blobs */
 const urlCache = new Map();
@@ -1034,7 +1170,7 @@ $('#videoList').addEventListener('change', async e => {
 function renderGroups() {
   $('#groupList').innerHTML = wordGroups.map(g => {
     const gw = words.filter(w => w.groupId === g.id);
-    const pics = gw.slice(0, 4).map(w => { const u = picUrl(w); return u ? `<img class="${w.image || w.fit === 'cover' ? 'cover' : ''}" src="${esc(u)}" alt="">` : `<span>${esc(w.emoji || '❓')}</span>`; }).join('');
+    const pics = gw.slice(0, 4).map(w => picImg(w, w.image || w.stored || w.fit === 'cover' ? 'cover' : '', 26)).join('');
     return `
     <div class="gcard ${g.id === editingGroup ? 'sel' : ''}" data-gid="${g.id}">
       <div class="gpics">${pics}</div>
@@ -1053,7 +1189,31 @@ function renderGroups() {
     <div class="lines">
       ${[['question', 'Question', 'template'], ['praise', 'After a right answer', 'praise'], ['nope', 'After a wrong tap', 'nope']].map(([k, lab, sk]) => `
       <div class="line"><span>${lab}</span><input type="text" data-gk="${k}" value="${esc(g[k] || '')}" placeholder="${esc(S[sk])}"><button class="btn light" data-gplay="${k}" aria-label="Preview">▶</button></div>`).join('')}
-    </div>${creditsHTML(g.id)}` : '';
+    </div>
+    <details class="import"><summary>Import pictures (paste a list)</summary>
+      <div class="small" style="margin:6px 0">One word per line: the word, a comma, then the picture's web address. A word already in this group gets the new picture (your own photos stay on top); a new word is added.</div>
+      <textarea id="impText" placeholder="home, https://example.com/home.jpg&#10;church, https://example.com/church.jpg"></textarea>
+      <div class="row"><button class="btn" id="impGo">Import into this group</button><span class="small" id="impMsg"></span></div>
+    </details>${creditsHTML(g.id)}` : '';
+}
+async function importPictureList(text, gid) {
+  let added = 0, updated = 0, skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(.+?)\s*[,\t]\s*(https?:\/\/\S+|data:image\/\S+)$/i);
+    if (!m) { skipped++; continue; }
+    const label = m[1].trim(), url = m[2];
+    let w = words.find(x => x.groupId === gid && x.label.toLowerCase() === label.toLowerCase());
+    if (w) { w.srcs = [url, ...(w.srcs || (w.src ? [w.src] : [])).filter(u => u !== url)]; updated++; }
+    else {
+      w = { id: uid(), label, emoji: '', image: null, audio: null, enabled: true, order: (words.at(-1)?.order ?? 0) + 1, groupId: gid, srcs: [url] };
+      words.push(w); added++;
+    }
+    w.src = w.srcs[0]; if (!w.fit) w.fit = 'cover';
+    await saveWord(w);
+  }
+  warmPictures();
+  return `Added ${added}, updated ${updated}` + (skipped ? `, skipped ${skipped} line${skipped > 1 ? 's' : ''} without a word and web address` : '') + '.';
 }
 function creditsHTML(gid) {
   const cw = words.filter(w => w.groupId === gid && w.credit && !w.image);
@@ -1118,6 +1278,11 @@ $('#groupEditor').addEventListener('click', async e => {
     const [a, b] = sampleNames(editingGroup);
     speak(fill(tpl, a, b)); return;
   }
+  if (e.target.closest('#impGo')) {
+    const msg = await importPictureList($('#impText').value, g.id);
+    renderWords(); const d = $('#groupEditor .import'); if (d) d.open = true; $('#impMsg').textContent = msg;
+    return;
+  }
   if (e.target.closest('#gDel')) {
     const b = e.target.closest('#gDel');
     if (wordGroups.length < 2) { b.textContent = "Can't delete the only group"; return; }
@@ -1167,6 +1332,7 @@ function pictureMenu(w) {
     <b>Picture for "${esc(w.label)}"</b>
     <button class="btn" data-a="cam">📷 Take a photo</button>
     <button class="btn" data-a="pick">🖼 Choose a picture</button>
+    ${w.image && ((w.srcs || []).length || w.stored) ? '<button class="btn light" data-a="builtin">↩ Remove my photo (use the ready-made picture)</button>' : ''}
     <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${picUrl(w) ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
     <button class="btn light" data-a="x">Cancel</button></div>`;
   document.body.appendChild(m);
@@ -1175,7 +1341,8 @@ function pictureMenu(w) {
     if (!a && e.target !== m) return;
     if (a === 'cam') { pendingWord = w; $('#fileCamera').click(); }
     if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
-    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; w.credit = null; await saveWord(w); renderWords(); } }
+    if (a === 'builtin') { w.image = null; await saveWord(w); renderWords(); }
+    if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.src = null; w.srcs = []; w.credit = null; await saveWord(w); renderWords(); } }
     m.remove();
   });
 }
@@ -1331,6 +1498,37 @@ $('#clearLog').addEventListener('click', async e => {
   await clearStore('log'); delete b.dataset.armed; b.textContent = 'Clear progress'; renderProgress();
 });
 
+/* ---------------- private word packs ----------------
+   A pack is an encrypted file in packs/. Its key is only in the link's #fragment, which browsers never send
+   to a server, so the public can't open it. Opening the link on the tablet adds the pack's group, with the
+   pictures stored inside the app. */
+const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function importPackFromLink() {
+  const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const res = await fetch(`packs/${m[1]}.bin`, { cache: 'no-cache' }); if (!res.ok) throw new Error('missing');
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const key = await crypto.subtle.importKey('raw', fromB64u(m[2]), 'AES-GCM', false, ['decrypt']);
+    const pack = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))));
+    await addPack(pack);
+    alert(`Added the "${pack.group.name}" words (${pack.words.length}). Find them on the Words tab.`);
+  } catch (err) { alert("That word pack link didn't work. Check you're online and try the link again."); }
+}
+async function addPack(pack) {
+  const pg = pack.group;
+  let g = groupById(pg.id);
+  if (!g) { g = { id: pg.id, name: pg.name, question: pg.question || '', praise: pg.praise || '', nope: pg.nope || '' }; wordGroups.push(g); await saveGroups(); }
+  for (const [i, pw] of pack.words.entries()) {
+    let w = words.find(x => x.groupId === g.id && x.label.toLowerCase() === pw.label.toLowerCase());
+    if (!w) { w = { id: uid(), label: pw.label, emoji: pw.emoji || '', image: null, audio: null, enabled: true, order: i, groupId: g.id }; words.push(w); }
+    w.stored = pw.image ? await (await fetch(pw.image)).blob() : null;
+    w.srcs = pw.srcs || []; w.src = w.srcs[0] || null; w.fit = 'cover';
+    await saveWord(w);
+  }
+  words.sort((a, b) => a.order - b.order);
+}
+
 /* ---------------- start ---------------- */
 addEventListener('resize', () => { if (quiz) renderGrid(); });
 (async () => {
@@ -1340,6 +1538,7 @@ addEventListener('resize', () => { if (quiz) renderGrid(); });
   const log = await getAll('log');
   for (const r of log.slice(-200)) { const w = words.find(x => x.id === r.wordId); if (w && r.wrong) w._misses = (w._misses || 0) + 1; }
   renderHome(); show('home');
+  importPackFromLink(); addEventListener('hashchange', importPackFromLink);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

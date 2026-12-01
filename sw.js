@@ -1,8 +1,9 @@
 // Caches the app itself so it opens without internet. Videos live in IndexedDB, not here.
-const CACHE = 'wordbreak-v4';
-const PHOTOS = 'wordbreak-photos';   // web photos (Wikimedia Commons), kept between updates
+const CACHE = 'wordbreak-v5';
+const PHOTOS = 'wordbreak-photos';   // pictures from other websites, kept between updates
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'img/angry.png', 'img/apple.png', 'img/banana.png', 'img/bird.png', 'img/black.png', 'img/blue.png', 'img/bread.png', 'img/broccoli.png', 'img/brown.png', 'img/carrot.png', 'img/cat.png', 'img/cheese.png', 'img/chicken.svg', 'img/cow.png', 'img/crying.png', 'img/dog.png', 'img/duck.png', 'img/egg.png', 'img/fish.png', 'img/frog.svg', 'img/grapes.png', 'img/green.png', 'img/happy.png', 'img/horse.png', 'img/milk.png', 'img/orange.png', 'img/pig.png', 'img/pink.png', 'img/pizza.png', 'img/purple.png', 'img/rabbit.png', 'img/red.png', 'img/sad.png', 'img/scared.png', 'img/sheep.png', 'img/silly.png', 'img/sleepy.png', 'img/strawberry.png', 'img/surprised.png', 'img/watermelon.png', 'img/white.png', 'img/worried.png', 'img/yellow.png'];
+  'img/angry.png', 'img/apple.png', 'img/banana.png', 'img/bird.png', 'img/black.png', 'img/blue.png', 'img/bread.png', 'img/broccoli.png', 'img/brown.png', 'img/carrot.png', 'img/cat.png', 'img/cheese.png', 'img/chicken.svg', 'img/cow.png', 'img/crying.png', 'img/dog.png', 'img/duck.png', 'img/egg.png', 'img/fish.png', 'img/frog.svg', 'img/grapes.png', 'img/green.png', 'img/happy.png', 'img/horse.png', 'img/milk.png', 'img/orange.png', 'img/pig.png', 'img/pink.png', 'img/pizza.png', 'img/purple.png', 'img/rabbit.png', 'img/red.png', 'img/sad.png', 'img/scared.png', 'img/sheep.png', 'img/silly.png', 'img/sleepy.png', 'img/strawberry.png', 'img/surprised.png', 'img/watermelon.png', 'img/white.png', 'img/worried.png', 'img/yellow.png',
+  'img/fb/ball.png', 'img/fb/bath.png', 'img/fb/beans.png', 'img/fb/bed.png', 'img/fb/bike.png', 'img/fb/boat.png', 'img/fb/book.png', 'img/fb/bowl.png', 'img/fb/bridge.png', 'img/fb/brother.png', 'img/fb/brushing_teeth.png', 'img/fb/bus.png', 'img/fb/cafe.png', 'img/fb/car.png', 'img/fb/chair.png', 'img/fb/church.png', 'img/fb/clean.png', 'img/fb/closed.png', 'img/fb/cold.png', 'img/fb/cup.png', 'img/fb/daddy.png', 'img/fb/door.png', 'img/fb/drinking.png', 'img/fb/ears.png', 'img/fb/eating.png', 'img/fb/eyes.png', 'img/fb/feet.png', 'img/fb/ferry.png', 'img/fb/fire_engine.png', 'img/fb/hair.png', 'img/fb/hands.png', 'img/fb/hat.png', 'img/fb/home.png', 'img/fb/hot.png', 'img/fb/jacket.png', 'img/fb/ladder.png', 'img/fb/market.png', 'img/fb/mouth.png', 'img/fb/mummy.png', 'img/fb/nose.png', 'img/fb/pants.png', 'img/fb/peanuts.png', 'img/fb/peas.png', 'img/fb/plane.png', 'img/fb/plate.png', 'img/fb/playground.png', 'img/fb/pool.png', 'img/fb/reading.png', 'img/fb/rice_cracker.png', 'img/fb/roundabout.png', 'img/fb/running.png', 'img/fb/sandwich.png', 'img/fb/shoes.png', 'img/fb/sister.png', 'img/fb/sitting.png', 'img/fb/sleeping.png', 'img/fb/slide.png', 'img/fb/socks.png', 'img/fb/spoon.png', 'img/fb/toothbrush.png', 'img/fb/tractor.png', 'img/fb/train.png', 'img/fb/truck.png', 'img/fb/walk.png', 'img/fb/washing.png', 'img/fb/wet.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -13,12 +14,17 @@ self.addEventListener('activate', e => {
 });
 // Network first (so updates arrive on the next open), cache as the fallback when offline.
 self.addEventListener('fetch', e => {
-  // web photos: use the saved copy if there is one, otherwise download and save it
-  if (e.request.method === 'GET' && new URL(e.request.url).hostname.endsWith('wikimedia.org')) {
-    e.respondWith(caches.open(PHOTOS).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-      if (res.ok || res.type === 'opaque') c.put(e.request, res.clone());
-      return res;
-    }))));
+  // pictures from other websites: use the saved copy if there is one, otherwise download and save it
+  if (e.request.method === 'GET' && e.request.destination === 'image' && new URL(e.request.url).origin !== location.origin) {
+    // Only pictures whose site allows it (CORS) are saved: Chrome counts other sites' pictures as ~7 MB each
+    // against storage, which could crowd out the videos. Those still show when online; offline, the app
+    // moves on to the next picture in the word's list.
+    const url = e.request.url;
+    e.respondWith(caches.open(PHOTOS).then(c => c.match(url).then(hit => hit ||
+      fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(res => {
+        if (res.ok) c.put(url, res.clone());
+        return res;
+      }).catch(() => fetch(e.request)))));
     return;
   }
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
