@@ -190,13 +190,16 @@
   @media (max-width: 640px) { .lines .line { grid-template-columns: 1fr auto; } .lines .line span { grid-column: 1 / -1; } }
   .wcard input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid #d6cfc2; border-radius: 8px; font-size: 17px; }
   .small { font-size: 13px; color: #5b6573; }
-  /* settings in columns: 1 on a phone, 2 on a tablet, 3 on a computer */
-  .settings { display: grid; gap: 18px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+  /* settings: sections one under another; inside each, settings run across 1 to 3 columns by screen width */
+  .settings { display: grid; gap: 18px; }
   .setsec { display: grid; gap: 10px; align-content: start; }
-  .settings .full { grid-column: 1 / -1; display: grid; gap: 10px; }
-  /* media settings: the general section across the top, wind-down 1 and 2 side by side under it */
-  #mediaForm .setsec:first-child { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-  #mediaForm .setsec:first-child > h3 { grid-column: 1 / -1; }
+  .setgrid { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: stretch; }
+  .setgrid label.wide { grid-column: 1 / -1; }
+  .settings .full { display: grid; gap: 10px; }
+  /* media settings: groups of sections side by side (3 across on a big screen) */
+  .cols3 { display: grid; gap: 18px 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; }
+  .cols3 .setgrid { grid-template-columns: 1fr; }
+  .settings textarea { resize: vertical; }
   .settings label { display: grid; grid-template-columns: 1fr 120px; gap: 12px; align-items: center; background: #fff; padding: 12px 14px; border-radius: 12px; }
   .settings label.wide { grid-template-columns: 1fr; gap: 8px; }
   .settings h3.sec { margin: 4px 0 0; font-size: 17px; }
@@ -292,7 +295,7 @@
 
   <div class="pane hidden" data-pane="words">
     <h2>Words</h2>
-    <p class="note">Words are sorted into groups. Tap a group to see and edit its words. Pick <b>Ask from this group</b> on the one the questions should use. In each word, record the word on its own (the phrases around it are recorded below); with no recording, the tablet voice reads it. Tap a picture to change it.</p>
+    <p class="note">Words are sorted into groups. Tap a group to choose it: the selected group is the one the questions use, and its words show below to edit. In each word, record the word on its own (the phrases around it are recorded below); with no recording, the tablet voice reads it. Tap a picture to change it.</p>
     <div class="groups" id="groupList"></div>
     <div class="card" id="groupEditor" style="margin:12px 0"></div>
     <div class="row"><button class="btn" id="addWord">＋ Add word to this group</button><button class="btn light" id="testQuiz">Try a question now</button></div>
@@ -392,9 +395,10 @@ const DEFAULTS = {
   mainMinutes: 0,        // minutes of "What they can watch" before wind-down (0 = no limit)
   mainFade: false,       // lower the volume during that time too
   wd1Folder: '', wd1Minutes: 30, wd1Fade: false,   // wind-down step 1 ('' = none)
-  wd2Folder: '', wd2Minutes: 0, wd2Fade: true,     // wind-down step 2 (0 minutes = no limit)
+  wd2Folder: '', wd2Minutes: 30, wd2Fade: false,   // wind-down step 2
+  wd3Folder: '', wd3Minutes: 0, wd3Fade: true,     // wind-down step 3 (0 minutes = no limit)
   fadeEvery: 5,          // minutes between each 10% volume drop (never below 10%)
-  wd1Breaks: true, wd2Breaks: false,   // word breaks during each wind-down step
+  wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
   introShow: true,       // show the picture and say the word before the choices
   introHold: 0.5,        // seconds the picture stays after the word is said
   sayWordFirst: true,    // without the picture first: say the word on its own before the first question
@@ -869,7 +873,7 @@ const stageDone = () => run.stage === 0
   : stageMins(run.stage) > 0 && run.secs >= stageMins(run.stage) * 60;
 // the next wind-down step that has a folder with something in it, or -1
 function nextStage(i) {
-  for (let j = i + 1; j <= 2; j++) if (S[`wd${j}Folder`] && folderVideos(S[`wd${j}Folder`]).length) return j;
+  for (let j = i + 1; j <= 3; j++) if (S[`wd${j}Folder`] && folderVideos(S[`wd${j}Folder`]).length) return j;
   return -1;
 }
 const saveRun = () => put('kv', run, 'run');
@@ -1477,7 +1481,7 @@ function renderGroups() {
       <div class="gpics">${pics}</div>
       <div class="gname">${esc(g.name)}</div>
       <div class="small">${gw.filter(w => w.enabled).length} of ${gw.length} words in use</div>
-      <label class="gask"><input type="radio" name="askGroup" value="${g.id}" ${g.id === activeGroup ? 'checked' : ''}> Ask from this group</label>
+      ${g.id === activeGroup ? '<div class="gask">✓ Questions use this group</div>' : ''}
     </div>`;
   }).join('') + `<button class="gcard gnew" id="newGroup">＋ New group</button>`;
   const g = groupById(editingGroup);
@@ -1553,17 +1557,12 @@ const saveGroups = () => put('kv', wordGroups, 'wordGroups');
 $('#groupList').addEventListener('click', async e => {
   if (e.target.closest('#newGroup')) {
     const g = { id: uid(), name: 'New group', question: '', praise: '', nope: '' };
-    wordGroups.push(g); await saveGroups(); editingGroup = g.id; renderWords();
+    wordGroups.push(g); await saveGroups(); editingGroup = activeGroup = g.id; await put('kv', activeGroup, 'activeGroup'); renderWords();
     const inp = $('#gName'); inp && (inp.focus(), inp.select());
     return;
   }
-  if (e.target.closest('.gask')) return;          // the radio has its own handler
   const card = e.target.closest('.gcard'); if (!card) return;
-  editingGroup = card.dataset.gid; renderWords();
-});
-$('#groupList').addEventListener('change', async e => {
-  if (e.target.name !== 'askGroup') return;
-  activeGroup = e.target.value; await put('kv', activeGroup, 'activeGroup');
+  editingGroup = activeGroup = card.dataset.gid; await put('kv', activeGroup, 'activeGroup'); renderWords();
 });
 $('#groupEditor').addEventListener('change', async e => {
   const g = groupById(editingGroup); if (!g) return;
@@ -1809,45 +1808,49 @@ const FIELDS = [
 ];
 // settings shown on the Media library page
 const MEDIA_FIELDS = [
-  ['#', 'Playing media files'],
   ['resume', 'Carry on from where a file stopped', 'check', 'Partly watched files also get a ↺ button to start over'],
   ['autoNext', 'Play the next file automatically', 'check', 'Off: it goes back to the picker after each file'],
-  ['episodeLimit', 'Files in a row before wind-down', 'number', '0 = no limit. With no wind-down set, an "All done" screen stays until a grown-up opens the corner and taps Done'],
   ['mainMinutes', 'Minutes they can watch before wind-down starts', 'number', '0 = no time limit. Counts only while something plays. Wind-down starts when the current file finishes'],
-  ['mainFade', 'Lower the volume before wind-down too', 'check', ''],
-  ['fadeEvery', 'When lowering the volume: 10% every (minutes)', 'number', 'Never below 10%, so it ends very quiet, not silent'],
-  ['#', 'Wind-down 1', 'Calmer media after the time or file limit, e.g. animated songs.'],
-  ['wd1Folder', 'Folder', 'folder', ''],
-  ['wd1Minutes', 'Minutes', 'number', '0 = no limit (stays on this step)'],
-  ['wd1Fade', 'Lower the volume', 'check', ''],
-  ['wd1Breaks', 'Word breaks', 'check', ''],
-  ['#', 'Wind-down 2', 'Calmer again, e.g. songs with no animation. When the last step with a time limit ends, an "All done" screen shows.'],
-  ['wd2Folder', 'Folder', 'folder', ''],
-  ['wd2Minutes', 'Minutes', 'number', '0 = no limit (stays on this step)'],
-  ['wd2Fade', 'Lower the volume', 'check', ''],
-  ['wd2Breaks', 'Word breaks', 'check', ''],
+  ['episodeLimit', 'Files in a row before wind-down', 'number', '0 = no limit. With no wind-down set, an "All done" screen stays until a grown-up opens the corner and taps Done'],
+  ['mainFade', 'Lower the volume before wind-down too', 'check', 'Each wind-down phase has its own tick box'],
+  ['fadeEvery', 'Lower it 10% every (minutes)', 'number', 'Never below 10%, so it ends very quiet, not silent'],
 ];
-function fieldsHTML(list) {
-  let open = false;
-  return list.map(([k, label, type, help, opts]) => {
-    if (k === '#') { const h = `${open ? '</section>' : ''}<section class="setsec"><h3 class="sec">${esc(label)}</h3>${type ? `<p class="secnote">${esc(type)}</p>` : ''}`; open = true; return h; }
-    let input;
-    if (type === 'check') input = `<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''} style="width:28px;height:28px">`;
-    else if (type === 'select') input = `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    else if (type === 'folder') input = `<select class="fsel" data-k="${k}"><option value="">None</option>${mediaFolders.map(f => `<option value="${f.id}" ${S[k] === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
-    else if (type === 'voice') {
-      const vs = voices().filter(v => /^en/i.test(v.lang));
-      input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
-    }
-    else if (type === 'lines') input = `<textarea data-k="${k}" rows="4">${esc(S[k])}</textarea>`;
-    else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? `min="0" step="${k === 'introHold' ? '0.1' : '1'}" inputmode="decimal"` : ''}>`;
-    if (['template', 'praise', 'nope', 'intro'].includes(k))
-      input = `<div style="display:flex;gap:8px;align-items:flex-start">${input.replace(/^<(input|textarea) /, '<$1 style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
-    const wide = (type === 'text' && k !== 'pin') || type === 'lines';
-    return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
-  }).join('') + (open ? '</section>' : '');
+function fieldHTML([k, label, type, help, opts]) {
+  let input;
+  if (type === 'check') input = `<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''} style="width:28px;height:28px">`;
+  else if (type === 'select') input = `<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[k]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  else if (type === 'folder') input = `<select class="fsel" data-k="${k}"><option value="">None</option>${mediaFolders.map(f => `<option value="${f.id}" ${S[k] === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
+  else if (type === 'voice') {
+    const vs = voices().filter(v => /^en/i.test(v.lang));
+    input = `<select data-k="${k}"><option value="">Automatic</option>${vs.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
+  }
+  else if (type === 'lines') input = `<textarea data-k="${k}" rows="4">${esc(S[k])}</textarea>`;
+  else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? `min="0" step="${k === 'introHold' ? '0.1' : '1'}" inputmode="decimal"` : ''}>`;
+  if (['template', 'praise', 'nope', 'intro'].includes(k))
+    input = `<div style="display:flex;gap:8px;align-items:flex-start">${input.replace(/^<(input|textarea) /, '<$1 style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
+  const wide = (type === 'text' && k !== 'pin') || type === 'lines' || type === 'voice';
+  return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
 }
-function renderMediaSettings() { $('#mediaForm').innerHTML = fieldsHTML(MEDIA_FIELDS); }
+const secHTML = (title, note, list) => `<section class="setsec"><h3 class="sec">${esc(title)}</h3>${note ? `<p class="secnote">${esc(note)}</p>` : ''}<div class="setgrid">${list.map(fieldHTML).join('')}</div></section>`;
+// a list of fields with ['#', title, note] rows starting each section
+function fieldsHTML(list) {
+  const secs = [];
+  for (const f of list) { if (f[0] === '#') secs.push({ title: f[1], note: f[2], fields: [] }); else secs.at(-1).fields.push(f); }
+  return secs.map(x => secHTML(x.title, x.note, x.fields)).join('');
+}
+const MF = k => MEDIA_FIELDS.find(f => f[0] === k);
+function renderMediaSettings() {
+  const phase = i => secHTML(`Wind-down phase ${i}`, '', [
+    [`wd${i}Folder`, 'Folder', 'folder', ''], [`wd${i}Minutes`, 'Minutes', 'number', '0 = stays on this phase'],
+    [`wd${i}Fade`, 'Lower the volume', 'check', ''], [`wd${i}Breaks`, 'Word breaks', 'check', '']]);
+  $('#mediaForm').innerHTML = `<div class="cols3">
+      ${secHTML('Playing media files', '', ['resume', 'autoNext'].map(MF))}
+      ${secHTML('When to stop or start wind-down', '', ['mainMinutes', 'episodeLimit'].map(MF))}
+      ${secHTML('Automatic volume lowering', '', ['mainFade', 'fadeEvery'].map(MF))}
+    </div>
+    <section class="setsec"><h3 class="sec">Wind-down</h3><p class="secnote">Steps through calmer and calmer media so they put the tablet down themselves, for example less intense shows, then animated songs, then songs with no animation, then lo-fi music. Use as many phases as you like; phases with no folder are skipped. When the last phase with a time limit ends, an "All done" screen shows.</p></section>
+    <div class="cols3">${phase(1)}${phase(2)}${phase(3)}</div>`;
+}
 function renderSettings() {
   const f = $('#settingsForm');
   f.innerHTML = fieldsHTML(FIELDS) + `<div class="full"><div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>
@@ -1908,7 +1911,6 @@ let progData = null;
 async function renderProgress() {
   progData = await loadSessions();
   const { log, ss } = progData;
-  if (!log.length) { $('#progTable').innerHTML = '<p class="note">No questions answered yet.</p>'; return; }
   const bySess = {};
   for (const r of log) (bySess[r.sessionId] = bySess[r.sessionId] || []).push(r);
   const sessRows = ss.filter(x => bySess[x.id]).map(x => {
@@ -1936,19 +1938,19 @@ async function renderProgress() {
     <h3 class="sec">Sessions</h3>
     <p class="secnote">A session runs from handing the tablet over (or turning the screen on) until the grown-up corner is opened, the screen goes off or the app is left. Untick a session to leave it out of everything below and out of the export, for example when someone else was answering.</p>
     <div class="row" style="margin-bottom:8px"><button class="btn light" id="selAll">Tick all</button><button class="btn light" id="selNone">Untick all</button></div>
-    <div class="sesswrap"><table class="prog"><tr><th></th><th>Started</th><th>Length</th><th>Questions</th><th>Right first try</th><th>Taps per question</th></tr>${sessRows}</table></div>
+    <div class="sesswrap"><table class="prog"><tr><th></th><th>Started</th><th>Length</th><th>Questions</th><th>Right first try</th><th>Taps per question</th></tr>${sessRows || '<tr><td></td><td class="small" colspan="5">No sessions yet. They appear here once a question is answered.</td></tr>'}</table></div>
     <h3 class="sec">Ticked sessions (${sel.size})</h3>
     <div class="stats">
       <div><b>${rs.length}</b><span>questions</span></div>
       <div><b>${pct(rs.filter(r => !r.wrong).length, rs.length)}</b><span>right first try</span></div>
-      <div><b>${avg(rs, r => r.wrong + 1).toFixed(1)}</b><span>taps to the right picture</span></div>
-      <div><b>${(avg(rs, r => r.ms) / 1000).toFixed(1)}s</b><span>average time to answer</span></div>
+      <div><b>${rs.length ? avg(rs, r => r.wrong + 1).toFixed(1) : '-'}</b><span>taps to the right picture</span></div>
+      <div><b>${rs.length ? (avg(rs, r => r.ms) / 1000).toFixed(1) + 's' : '-'}</b><span>average time to answer</span></div>
     </div>
     <h3 class="sec">By word</h3>
     <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what was tapped instead.</p>
     <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Seconds</th><th>Mixed up with</th><th>Last 10</th></tr>
-    ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.secs.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('')}</table>
-    ${pairRows.length ? `<h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('')}</table>` : ''}
+    ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.secs.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('') || '<tr><td class="small" colspan="8">Nothing yet.</td></tr>'}</table>
+    <h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td class="small" colspan="2">Nothing yet.</td></tr>'}</table>
     <div class="row" style="margin-top:12px"><button class="btn" id="exportProg">⬇ Export ticked sessions (CSV)</button></div>`;
 }
 $('#progTable').addEventListener('change', async e => {
