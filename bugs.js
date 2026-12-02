@@ -1,7 +1,7 @@
 /* Number bugs: numbers that turn into little creatures, scatter around the screen and have to be carried home.
    Each number is drawn as a thick numeral; when it wakes up, its eyes open and its creature parts pop out
    (wings, legs, shell, tentacles...). Asleep on its home it goes back to being a plain number.
-   0 ladybird, 1 caterpillar, 2 swan, 3 bee, 4 butterfly, 5 frog, 6 snail, 7 crocodile, 8 spider, 9 octopus,
+   0 ladybird, 1 caterpillar, 2 swan, 3 butterfly, 4 bee, 5 frog, 6 snail, 7 crocodile, 8 spider, 9 octopus,
    10 a dragonfly made of the 1 and the 0. Asleep they keep their markings and closed eyes.
    window.NumberBugs.start({ root, numbers, order: 'any'|'count', movement: 'lots'|'little'|'still', hint (0..1), sounds (animal sounds on),
      say(text) -> Promise, sfx(kind: 'squeak'|'home'|'nope'|'pop'), onPlace(n, { wrong, picks, ms }), onDone() })
@@ -66,16 +66,19 @@
       front: mark('<path d="M24 41 L6 47 L24 53 Z" fill="#fb8c00" stroke="#e65100" stroke-width="2" stroke-linejoin="round"/><circle cx="25" cy="41" r="5" fill="#212121"/>')
         + pop(140, '<g class="folded"><path d="M46 114 C50 84 84 80 94 96 C88 98 86 104 78 104 C82 108 76 114 64 114 Z" fill="#fff" stroke="#bdbdbd" stroke-width="2" stroke-linejoin="round"/><path d="M60 104 q10 -10 22 -8 M56 110 q12 -6 22 -4" stroke="#cfcfcf" stroke-width="2" fill="none"/></g>')
         + eye(36, 30, 7) },
-    3: { col: '#ffca28', name: 'bee',
-      back: wing(70, 6, 16, 10, -20, 'rgba(200,235,255,.85)', 100, 'l') + wing(88, 18, 16, 10, 25, 'rgba(200,235,255,.85)', 130, 'r')
-        + pop(60, '<path d="M24 108 L8 118 L22 98 Z" fill="#222"/>'),
-      front: mark(along(DIGIT[3], '#222', 20, '9 13', 'stripe', 'butt'))
-        + antenna(24, 22, 14, 4, '#222', 160) + antenna(32, 18, 34, -2, '#222', 180) + eye(24, 30, 7, 0, '#ffe082') + eye(37, 25, 7, 60, '#ffe082') + mouth(32, 40, 4) },
-    4: { col: '#8e24aa', name: 'butterfly',
-      back: pop(80, '<g class="wing l"><path d="M44 62 C10 20 -22 46 6 74 C-12 96 16 112 44 92 Z" fill="#f06292" stroke="#ad1457" stroke-width="2"/><circle cx="12" cy="58" r="7" fill="#fff59d"/><circle cx="14" cy="92" r="5" fill="#fff59d"/></g>')
-        + pop(120, '<g class="wing r"><path d="M70 62 C104 20 136 46 108 74 C126 96 98 112 70 92 Z" fill="#ffb74d" stroke="#ef6c00" stroke-width="2"/><circle cx="102" cy="58" r="7" fill="#fff59d"/><circle cx="100" cy="92" r="5" fill="#fff59d"/></g>'),
-      front: mark(along(DIGIT[4], '#ce93d8', 6, '1 12'))
-        + antenna(56, 12, 46, -8, '#4a148c', 160) + antenna(68, 12, 78, -8, '#4a148c', 180) + eye(55, 16, 7) + eye(69, 16, 7, 60) + mouth(62, 30, 4) },
+    // 3 is a butterfly: the 3 is one pair of wings; when it wakes, a matching pair unfolds on the left and flaps
+    3: { col: '#8e24aa', name: 'butterfly',
+      back: pop(150, `<g class="mwing"><path d="M22 32 C10 14 -28 14 -28 42 C-28 62 -10 68 2 68 C-14 68 -32 76 -32 96 C-32 126 12 128 26 106" fill="none" stroke="#ab47bc" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`
+          + `<path d="M22 32 C10 14 -28 14 -28 42 C-28 62 -10 68 2 68 C-14 68 -32 76 -32 96 C-32 126 12 128 26 106" fill="none" stroke="#fff59d" stroke-width="6" stroke-dasharray="1 16" stroke-linecap="round"/></g>`)
+        + pop(100, '<ellipse cx="24" cy="70" rx="6" ry="40" fill="#4a148c"/>'),
+      front: mark(along(DIGIT[3], '#fff59d', 6, '1 16'))
+        + antenna(20, 22, 10, 2, '#4a148c', 160) + antenna(28, 22, 38, 2, '#4a148c', 180) + eye(19, 30, 6) + eye(30, 30, 6, 60) },
+    // 4 is a bee: the 4 is its body with stripes, wings come off the little nub at the back, the stinger at the bottom
+    4: { col: '#ffca28', name: 'bee',
+      back: wing(80, 58, 16, 10, -35, 'rgba(200,235,255,.85)', 100, 'l') + wing(94, 72, 16, 10, 10, 'rgba(200,235,255,.85)', 130, 'r')
+        + pop(60, '<path d="M54 126 L62 146 L70 126 Z" fill="#222"/>'),
+      front: mark(along(DIGIT[4], '#222', 20, '9 13', 'stripe', 'butt'))
+        + antenna(56, 12, 46, -6, '#222', 160) + antenna(66, 12, 76, -6, '#222', 180) + eye(55, 18, 7, 0, '#ffe082') + eye(69, 18, 7, 60, '#ffe082') + mouth(62, 32, 4) },
     5: { col: '#66bb6a', name: 'frog',
       back: pop(80, '<path d="M30 112 C8 110 4 126 14 132 L34 128 M74 112 C96 110 100 126 90 132 L70 128" fill="#66bb6a" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>')
         + mark('<circle cx="40" cy="12" r="12" fill="#66bb6a"/><circle cx="66" cy="12" r="12" fill="#66bb6a"/>'),
@@ -121,20 +124,52 @@
      roll; scuttle: spider scuttles and drops on a thread; swoosh: octopus swooshes and spins with its
      tentacles out; dart: dragonfly darts and hovers. */
   const MOTION = {
-    0: ['zip', 700, 'loop'], 1: ['wriggle', 70, 'wriggle'], 2: ['fly', 260, 'preen'], 3: ['buzz', 320, 'buzzround'],
-    4: ['flutter', 220, 'flutterup'], 5: ['hop', 300, 'jump'], 6: ['slow', 40, 'hide'], 7: ['shake', 260, 'roll'],
+    0: ['zip', 700, 'loop'], 1: ['wriggle', 70, 'wriggle'], 2: ['fly', 260, 'preen'], 3: ['flutter', 220, 'flutterup'],
+    4: ['buzz', 320, 'buzzround'], 5: ['hop', 300, 'jump'], 6: ['slow', 40, 'hide'], 7: ['shake', 260, 'roll'],
     8: ['scuttle', 420, 'drop'], 9: ['swoosh', 900, 'spin'], 10: ['dart', 650, 'hover'],
   };
+  /* Bigger numbers: 11 to 99 are the two digit animals side by side, moving as one (the tens digit leads).
+     100 is a centipede made of 1 0 0. Letters are letter animals: the letter's own shape with dots, eyes,
+     antennae, little feet, and wings on every other one. */
+  const PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#ec407a', '#6d4c41', '#7cb342', '#5e35b1', '#00897b'];
+  const LMOTION = [['zip', 600, 'loop'], ['wriggle', 80, 'wriggle'], ['buzz', 320, 'buzzround'], ['flutter', 220, 'flutterup'], ['hop', 300, 'jump'], ['shake', 260, 'roll'], ['scuttle', 420, 'drop'], ['dart', 600, 'hover']];
+  const G = () => window.GLYPHS || { write: {}, eyes: {}, letters: [] };
+  function letterSVG(ch) {
+    const i = ch.charCodeAt(0) - 65, col = PAL[i % PAL.length], strokes = G().write[ch] || [], [ex, ey] = G().eyes[ch] || [50, 24];
+    const body = strokes.map(d => `<path class="dg" d="${d}" fill="none" stroke="${col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    const dots = mark(strokes.map(d => along(d, 'rgba(255,255,255,.55)', 5, '1 12')).join(''));
+    const wings = i % 2 ? wing(ex - 26, ey - 8, 18, 9, -30, 'rgba(200,235,255,.85)', 100, 'l') + wing(ex + 26, ey - 8, 18, 9, 30, 'rgba(200,235,255,.85)', 130, 'r') : '';
+    const feet = legs([[38, 118, 30, 132], [62, 118, 70, 132]], '#333', 60, 4);
+    return `<g class="back">${wings}${feet}</g>${body}<g class="front">${dots}${antenna(ex - 5, ey - 6, ex - 12, ey - 22, '#333', 160)}${antenna(ex + 5, ey - 6, ex + 12, ey - 22, '#333', 180)}${eye(ex - 7, ey, 6.5)}${eye(ex + 7, ey, 6.5, 60)}${mouth(ex, ey + 11, 4)}</g>`;
+  }
+  function pairSVG(n) {
+    const t = Math.floor(n / 10), o = n % 10;
+    return `<g transform="translate(-14 26) scale(.68)">${one(t)}</g><g transform="translate(46 26) scale(.68)">${one(o)}</g>`;
+  }
+  function centipede() {
+    const plain = (d, x) => `<g transform="translate(${x} 45) scale(.5)"><path class="dg" d="${d}" fill="none" stroke="#8d6e63" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>${mark(along(d, '#ffcc80', 20, '6 6', 'stripe', 'butt'))}</g>`;
+    const lg = []; for (let x = -4; x <= 94; x += 8) lg.push([x, 104, x - 5, 120]);
+    return `<g class="back">${legs(lg, '#5d4037', 40, 3.5)}</g>${plain(DIGIT[1], -22)}${plain(DIGIT[0], 18)}${plain(DIGIT[0], 56)}`
+      + `<g class="front">${antenna(2, 52, -6, 34, '#5d4037', 160)}${antenna(10, 52, 18, 34, '#5d4037', 180)}${eye(1, 58, 6)}${eye(12, 58, 6, 60)}</g>`;
+  }
   function creatureSVG(n) {
+    if (typeof n === 'string') return `<svg viewBox="-30 -25 160 190" class="crt">${letterSVG(n)}</svg>`;
     if (n === 10) return `<svg viewBox="-30 -25 160 190" class="crt ten">${ten()}</svg>`;
+    if (n === 100) return `<svg viewBox="-30 -25 160 190" class="crt">${centipede()}</svg>`;
+    if (n > 10) return `<svg viewBox="-30 -25 160 190" class="crt">${pairSVG(n)}</svg>`;
     return `<svg viewBox="-30 -25 160 190" class="crt">${one(n)}</svg>`;
   }
+  const motionOf = k => typeof k === 'string' ? LMOTION[(k.charCodeAt(0) - 65) % LMOTION.length] : k === 100 ? ['wriggle', 90, 'wriggle'] : k > 10 ? MOTION[Math.floor(k / 10)] : MOTION[k];
+  const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : String(k);
   function one(n) {
     const c = C[n];
     return `<g class="back">${c.back}</g><path class="dg" d="${DIGIT[n]}" fill="none" stroke="${c.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><g class="front">${c.front}</g>`;
   }
   function homeSVG(n) {
     const g = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (typeof n === 'string') return `<svg viewBox="-30 -25 160 190">${(G().write[n] || []).map(g).join('')}</svg>`;
+    if (n === 100) return `<svg viewBox="-30 -25 160 190">${[[1, -22], [0, 18], [0, 56]].map(([d, x]) => `<g transform="translate(${x} 45) scale(.5)">${g(DIGIT[d])}</g>`).join('')}</svg>`;
+    if (n > 10) return `<svg viewBox="-30 -25 160 190"><g transform="translate(-14 26) scale(.68)">${g(DIGIT[Math.floor(n / 10)])}</g><g transform="translate(46 26) scale(.68)">${g(DIGIT[n % 10])}</g></svg>`;
     if (n === 10) return `<svg viewBox="-30 -25 160 190"><g transform="translate(-14 26) scale(.68)">${g(DIGIT[1])}</g><g transform="translate(46 26) scale(.68)">${g(DIGIT[0])}</g></svg>`;
     return `<svg viewBox="-30 -25 160 190">${g(DIGIT[n])}</svg>`;
   }
@@ -167,6 +202,8 @@
   .nb .awake .eye .pupil { animation: nbLook 3s infinite ease-in-out var(--bd, 0s); }
   .nb .awake .wing { animation: nbFlap .18s infinite alternate ease-in-out; }
   .nb .awake .wing.r { animation-delay: .09s; }
+  .nb .crt .mwing { transform-box: fill-box; transform-origin: 100% 50%; }
+  .nb .bug:is(.walk, .held, .pl-flutterup) .awake .mwing { animation: nbMwing .22s infinite alternate ease-in-out; }
   .nb .awake .leg { animation: nbLeg .35s infinite alternate ease-in-out calc(var(--i) * 60ms); transform-origin: 0 0; }
   .nb .awake .tent { animation: nbTent .6s infinite alternate ease-in-out calc(var(--i) * 80ms); }
   .nb .awake .ripple { animation: nbRipple 1s infinite alternate ease-in-out; }
@@ -212,6 +249,7 @@
   @keyframes nbCrawl { to { stroke-dashoffset: -32; } }
   @keyframes nbFoot { from { transform: scaleX(1); } to { transform: scaleX(1.06); } }
   @keyframes nbWrig { from { transform: scale(1.06, .94) skewX(7deg); } to { transform: scale(.95, 1.05) skewX(-7deg); } }
+  @keyframes nbMwing { from { transform: scaleX(1); } to { transform: scaleX(.45); } }
   @keyframes nbFly { from { transform: translateY(-10%) rotate(-3deg); } to { transform: translateY(-2%) rotate(3deg); } }
   @keyframes nbBob { from { transform: translateY(-2%) rotate(-2deg); } to { transform: translateY(2%) rotate(2deg); } }
   @keyframes nbZig { from { transform: translate(-5%, -4%); } to { transform: translate(5%, 4%); } }
@@ -293,7 +331,7 @@
   function start(o) {
     stop();
     if (!document.getElementById('nbCss')) { const s = document.createElement('style'); s.id = 'nbCss'; s.textContent = CSS; document.head.appendChild(s); }
-    const root = o.root, nums = o.numbers.slice();
+    const root = o.root, nums = (o.items || o.numbers).slice();
     root.innerHTML = '<div class="nb"><div class="homes"></div></div>';
     const nb = root.firstChild, W = nb.clientWidth || innerWidth, H = nb.clientHeight || innerHeight;
     const n = nums.length, gap = Math.max(6, Math.min(16, W * 0.012));
@@ -301,7 +339,7 @@
     nb.style.setProperty('--hint', o.hint == null ? 1 : Math.max(0, Math.min(1, o.hint)));
     nb.style.setProperty('--w', w + 'px'); nb.style.setProperty('--h', h + 'px'); nb.style.setProperty('--gap', gap + 'px');
     const homesEl = nb.querySelector('.homes');
-    st = { o, nb, W, H, w, h, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots' };
+    st = { o, nb, W, H, w, h, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots', items: nums };
     homesEl.innerHTML = nums.map(k => `<div class="home" data-n="${k}">${homeSVG(k)}</div>`).join('');
     const homeAt = k => { const r = homesEl.querySelector(`[data-n="${k}"]`).getBoundingClientRect(), b = nb.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top }; };
     for (const k of nums) {
@@ -329,7 +367,7 @@
     else x = rnd(8, s.W - s.w - 8);
     return { x, y: rnd(band[0], Math.max(band[0], band[1])) };
   }
-  const nextNeeded = s => s.bugs.filter(b => !b.placed).map(b => b.n).sort((a, b) => a - b)[0];
+  const nextNeeded = s => { const b = s.bugs.find(x => !x.placed); return b ? b.n : undefined; };   // bugs are in line-up order
   function markNext(s) { const k = nextNeeded(s); s.bugs.forEach(b => b.el.classList.toggle('next', s.order === 'count' && !b.placed && b.n === k && !b.held)); }
   async function run(s) {
     const o = s.o;
@@ -354,7 +392,7 @@
       const k = s.order === 'count' ? nextNeeded(s) : s.bugs.filter(b => !b.placed)[0]?.n;
       const b = s.bugs.find(x => x.n === k); if (!b || b.held) return;
       setAwake(s, b, true, 5000); play(s, b);
-      o.say && o.say(NAMES[k] || String(k));
+      o.say && o.say(nameOf(k));
     }, 1000));
   }
   function setAwake(s, b, on, ms) {
@@ -372,7 +410,7 @@
       if (now > b.until) { setAwake(s, b, !b.awake, b.awake ? rnd(3000, 7000) : rnd(3000, 7000)); b.nextAt = now + 700; continue; }
       if (!b.awake) { b.nextAt = b.until; continue; }
       if (!still && Math.random() < (little ? 0.35 : 0.65)) {
-        const [kind, speed] = MOTION[b.n], far = kind === 'swoosh' || kind === 'zip' || kind === 'dart';
+        const [kind, speed] = motionOf(b.n), far = kind === 'swoosh' || kind === 'zip' || kind === 'dart';
         const p = spot(s, far ? null : b, kind === 'slow' ? 0.05 : little ? 0.1 : 0.2);
         const t = Math.min(6000, Math.max(450, Math.hypot(p.x - b.x, p.y - b.y) / speed * 1000));
         travel(s, b, p, t); b.nextAt = now + t + rnd(300, 1200);
@@ -381,7 +419,7 @@
   }
   // move with this animal's way of getting about
   function travel(s, b, p, t) {
-    const kind = MOTION[b.n][0];
+    const kind = motionOf(b.n)[0];
     if (t > 300) animalSound(SOUND_FOR[kind]);
     b.x = p.x; b.y = p.y;
     b.el.classList.add('walk', 'tr-' + kind);
@@ -391,7 +429,7 @@
   }
   // play on the spot -> how long it takes
   function play(s, b) {
-    const kind = MOTION[b.n][2], cls = 'pl-' + kind;
+    const kind = motionOf(b.n)[2], cls = 'pl-' + kind;
     animalSound(SOUND_FOR[kind]);
     b.el.classList.remove(cls); void b.el.offsetWidth; b.el.classList.add(cls);
     b.busy = true;
@@ -411,7 +449,7 @@
     // where the bug is right now (it may be part way along a walk)
     const cur = b.el.getBoundingClientRect(); b.x = cur.left - r.left; b.y = cur.top - r.top; place(b, 0);
     const dx = e.clientX - r.left - b.x, dy = e.clientY - r.top - b.y;
-    s.o.sfx && s.o.sfx('squeak'); s.o.say && s.o.say(NAMES[b.n] || String(b.n));
+    s.o.sfx && s.o.sfx('squeak'); s.o.say && s.o.say(nameOf(b.n));
     let hot = null;
     const move = ev => {
       b.x = ev.clientX - r.left - dx; b.y = ev.clientY - r.top - dy; place(b, 0);
@@ -437,13 +475,13 @@
   async function drop(s, b, home) {
     const o = s.o;
     if (!home) { markNext(s); return; }                         // let go somewhere else: it just stays there
-    const k = +home.dataset.n, filled = s.bugs.some(x => x.placed && x.n === k);
-    const ok = k === b.n && !filled && (s.order !== 'count' || b.n === nextNeeded(s));
+    const k = home.dataset.n, filled = s.bugs.some(x => x.placed && String(x.n) === k);
+    const ok = k === String(b.n) && !filled && (s.order !== 'count' || b.n === nextNeeded(s));
     if (!ok) {
-      if (!filled) { b.wrong++; b.picks.push(String(k)); }
+      if (!filled) { b.wrong++; b.picks.push(k); }
       b.el.classList.remove('nope'); void b.el.offsetWidth; b.el.classList.add('nope');
       o.sfx && o.sfx('nope');
-      o.say && o.say(k === b.n && s.order === 'count' ? `Not yet! Find ${NAMES[nextNeeded(s)]} first.` : 'Uh-uh!');
+      o.say && o.say(k === String(b.n) && s.order === 'count' ? `Not yet! Find ${nameOf(nextNeeded(s))} first.` : 'Uh-uh!');
       await sleep(450); if (st !== s) return;
       travel(s, b, spot(s), 600); b.nextAt = Date.now() + 900;
       markNext(s); return;
@@ -455,7 +493,7 @@
     o.sfx && o.sfx('home');
     setTimeout(() => wake(b, false), 500);                        // back to being a plain number
     o.onPlace && o.onPlace(b.n, { wrong: b.wrong, picks: b.picks, ms: Date.now() - s.start });
-    o.say && o.say(`${NAMES[b.n] || b.n}!`);
+    o.say && o.say(`${nameOf(b.n)}!`);
     markNext(s);
     if (s.bugs.every(x => x.placed)) finale(s);
   }
@@ -466,7 +504,7 @@
     for (const b of s.bugs) {
       wake(b, true); b.el.classList.remove('count'); void b.el.offsetWidth; b.el.classList.add('count');
       s.o.sfx && s.o.sfx('pop');
-      await Promise.all([s.o.say ? s.o.say(NAMES[b.n] || String(b.n)) : null, sleep(650)]);
+      await Promise.all([s.o.say ? s.o.say(nameOf(b.n)) : null, sleep(650)]);
       if (st !== s) return;
     }
     s.bugs.forEach(b => b.el.classList.add('dance'));

@@ -106,6 +106,21 @@
   #parent .cornerpic { margin: 8px 0; background: #16243a; border-radius: 12px; padding: 6px; }
   /* Say the word games: one big picture, the tablet listens; live list of what it hears on the right */
   #gameList { display: grid; gap: 12px; }
+  #unlockDots { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 10px; pointer-events: none; }
+  #unlockDots i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.5); transition: background .3s, transform .3s; }
+  #unlockDots i.on { background: #ffd54f; border-color: #ffd54f; transform: scale(1.15); }
+  #unlockBar { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 0 0 18px; }
+  #unlockBar.hidden { display: none; }
+  #unlockBtn { width: 110px; height: 110px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 52px; box-shadow: 0 6px 0 rgba(0,0,0,.25); padding-left: 6px; }
+  #unlockText { font-size: 30px; font-weight: 800; }
+  .ep.locked { opacity: .45; }
+  .ep.locked .thumb::after { content: '🔒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 54px; }
+  .ep .nothumb { display: block; font-size: 13px; font-weight: 500; opacity: .7; }
+  #audioArt { width: min(52vh, 70vw); height: min(52vh, 70vw); object-fit: cover; border-radius: 24px; box-shadow: 0 8px 30px rgba(0,0,0,.4); margin-bottom: 14px; }
+  #player.audio #audioCard.art b { display: none; }
+  #gameList .gtop { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
+  #gameList .gtop img { width: 170px; aspect-ratio: 16/10; object-fit: cover; border-radius: 10px; background: #0c1424; }
+  @media (max-width: 560px) { #gameList .gtop { grid-template-columns: 110px 1fr; } #gameList .gtop img { width: 110px; } }
   #gameList .gset { margin-top: 10px; border-top: 1px solid #eee7da; padding-top: 8px; }
   #gameList .gset summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   #gameList .gset[open] summary { margin-bottom: 6px; }
@@ -209,6 +224,12 @@
   .ftiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
   .ftile { background: #fff; border-radius: 14px; padding: 14px 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); display: grid; justify-items: center; gap: 4px; color: #1f2733; text-align: center; }
   .ftile .ficon { font-size: 64px; line-height: 1; }
+  .ftile { position: relative; }
+  .ftile .fcog { position: absolute; top: 6px; right: 8px; font-size: 22px; padding: 4px; border-radius: 10px; color: #6b6963; }
+  .ftile .fcog:hover { background: #f1ece3; }
+  .ftile .fcog i { position: absolute; top: 4px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: #e07a2e; }
+  .fset { background: #fff; border-radius: 14px; padding: 12px 14px; margin: 8px 0 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .fset summary { font-weight: 700; cursor: pointer; }
   .ftile b { font-size: 16px; }
   .ftile.fnew { background: #e3ddd2; align-content: center; font-weight: 700; }
   .ftile.watching { outline: 3px solid var(--good); }
@@ -257,6 +278,7 @@
 <!-- Child home: pick an episode -->
 <section id="home" class="screen">
   <h1>Pick a show</h1>
+  <div id="unlockBar" class="hidden"><button id="unlockBtn" aria-label="Play games to unlock">▶</button><div id="unlockText"></div></div>
   <div id="episodes"></div>
   <div id="playOnly" class="hidden"><button id="playBtn" aria-label="Play">▶</button></div>
   <div id="homeStopped" class="empty hidden" style="font-size:40px;color:var(--ink)">All done for now! 🌙<br><span style="font-size:20px;color:var(--muted)">Ask a grown-up for more.</span></div>
@@ -269,7 +291,7 @@
 <!-- Player -->
 <section id="player" class="screen">
   <video id="video" playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
-  <div id="audioCard"><div><b>🎵</b><span id="audioName"></span></div></div>
+  <div id="audioCard"><div><img id="audioArt" class="hidden" alt=""><b>🎵</b><span id="audioName" style="display:block"></span></div></div>
   <div id="endcard" class="hidden">The end! 🎉</div>
 </section>
 
@@ -291,8 +313,10 @@
     <div id="sayDebug" class="hidden"><div class="head" id="sayHead"></div><div class="live" id="sayLive"></div></div>
   </div>
   <div id="bugs" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
+  <div id="draw" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
 </div>
 <div class="stars" id="stars"></div>
+<div id="unlockDots" class="hidden"></div>
 
 <!-- Grown-up access: hold two opposite corners at the same time (with a mouse: hold one corner) -->
 <div id="hotspot"><i class="cfill" data-c="tl"></i><i class="cfill" data-c="tr"></i><i class="cfill" data-c="bl"></i><i class="cfill" data-c="br"></i></div>
@@ -321,7 +345,7 @@
   <div class="pane" data-pane="eps">
     <div id="mediaMain">
       <div class="row"><h2 style="margin-right:auto">Media library</h2><button class="btn light" id="mediaCog">⚙ Settings</button></div>
-      <p class="note">Video and music files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, songs), then choose what they can watch.</p>
+      <p class="note">Video and music files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, songs), then choose what they can watch. For a song's picture, add a JPEG with the same name as the song (song.mp3 and song.jpg) at the same time or later.</p>
       <div class="card" style="margin-bottom:12px">
         <b>What they can watch</b>
         <div class="row" id="watchPick" style="margin-top:8px"></div>
@@ -383,14 +407,16 @@
   </div>
 </section>
 
-<input type="file" id="fileVideos" accept="video/*,audio/*" multiple class="hidden">
+<input type="file" id="fileVideos" accept="video/*,audio/*,image/*" multiple class="hidden">
 <input type="file" id="fileImage" accept="image/*" class="hidden">
 <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fileAudio" accept="audio/*" class="hidden">
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
+<script src="glyphs.js"></script>
 <script src="bugs.js"></script>
+<script src="draw.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -462,8 +488,22 @@ const DEFAULTS = {
   bugsRange: '0-10',     // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10', '0-10')
   bugsSounds: true,      //   animal sounds as they move and play (buzz, splash, boing...)
   bugsHintFade: true,    //   fade the faint numbers in the homes away as they play
-  bugsFadeMin: 10,       //   over this many minutes of Number bugs (0 = no hints from the start)
-  bugsOrder: 'any',      //   'any' order, or 'count' (only the next number goes home)
+  bugsFadeRounds: 5,     //   over this many rounds (0 = no hints from the start)
+  gameHundred: false,    // line up to 100
+  bigMode: 'both',       //   'tens' (0, 10 ... 100), 'runs' (eleven in a row, e.g. 40 to 50) or 'both' (taking turns)
+  bigOrder: 'any', bigMove: 'lots', bigSounds: true, bigHintFade: false, bigFadeRounds: 5,
+  gameLetters: false,    // line up the letters
+  abcPer: 6,             //   letters each round (in alphabet runs: A-F, G-L ...)
+  abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
+  gameDrawNum: false,    // draw the number
+  gameDrawLet: false,    // draw the letter
+  drawOrder: 'order',    //   'order' or 'random'
+  drawStart: true,       //   numbered dots where each stroke starts
+  drawDemo: true,        //   draw it for them first, each stroke in its own colour
+  drawNeat: 'easy',      //   how neat it has to be: 'easy' or 'normal'
+  breakMode: 'interval', // 'interval': games every so many seconds of watching; 'unlock': games first, then pick one to play to the end
+  unlockGames: 5,        //   games to unlock the library
+  bugsOrder: 'any',      //   'any' order, or 'count' (only the next one goes home)
   bugsMove: 'lots',      //   how much they wander: 'lots', 'little', 'still'
   wordsStart: 90, wordsStep: 5, wordsFloor: 75,   // dictation: % match needed (spelling or sound)
   gameOrder: 'turns',    // when both are on: 'turns' or 'random'
@@ -863,6 +903,7 @@ async function loadAll() {
     await put('kv', mediaFolders, 'mediaFolders');
   }
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
+  unlocked = !!(await get('kv', 'unlocked'));
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
   run = { ...NEW_RUN, ...((await get('kv', 'run')) || {}) };
@@ -930,20 +971,28 @@ function renderHome() {
   if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
   const vis = childVideos();
   $('#homeEmpty').classList.toggle('hidden', vis.length > 0);
+  const locked = unlockMode() && run.stage === 0 && !unlocked;
+  $('#unlockBar').classList.toggle('hidden', !unlockMode() || run.stage > 0 || !vis.length);
+  $('#unlockBtn').classList.toggle('hidden', !locked);
+  $('#unlockText').textContent = locked ? `Play ${breakCfg(activeFolder).unlockGames} games, then pick one!` : 'Pick one!';
+  $('#home h1').classList.toggle('hidden', unlockMode() && run.stage === 0);
   $('#episodes').innerHTML = vis.map(v => {
     const started = v.position > 5 && v.duration && v.position < v.duration - 10;
     return `
-    <button class="ep" data-id="${v.id}">
+    <button class="ep ${locked ? 'locked' : ''}" data-id="${v.id}">
       <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : v.audio ? '🎵' : '📺'}
         ${started ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
         <span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>` : ''}
       </div>
-      <div class="name">${esc(v.name)}</div>
+      <div class="name">${esc(v.name)}${v.audio && !v.thumb ? '<span class="nothumb">(no thumbnail)</span>' : ''}</div>
     </button>`;
   }).join('');
 }
+onTap($('#unlockBtn'), () => startUnlock());
 onTap($('#episodes'), async target => {
   const b = target.closest('.ep'); if (!b) return;
+  if (b.classList.contains('locked')) { startUnlock(); return; }
+  if (unlockMode() && run.stage === 0) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
   if (target.closest('[data-restart]')) {
     const v = videos.find(x => x.id === b.dataset.id);
     if (v) { v.position = 0; await put('videos', v); }
@@ -989,6 +1038,8 @@ async function playVideo(id, fromStart) {
   $('#endcard').classList.add('hidden');
   $('#player').classList.toggle('audio', !!meta.audio);
   $('#audioName').textContent = meta.name;
+  $('#audioArt').classList.toggle('hidden', !meta.thumb); if (meta.thumb) $('#audioArt').src = meta.thumb;
+  $('#audioCard').classList.toggle('art', !!meta.thumb);
   show('player');
   keepAwake();
   watched = 0; lastT = null;
@@ -1021,7 +1072,8 @@ video.addEventListener('timeupdate', () => {
   lastT = t;
   applyVolume();
   if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); saveRun(); }
-  if (watched >= S.interval && breaksOn() && quizWords().length >= 2) { watched = 0; startBreak(); }
+  const cfg = run.stage === 0 ? breakCfg(playing && playing.folderId) : breakCfg(null);
+  if (watched >= cfg.interval && breaksOn() && (run.stage > 0 || cfg.mode === 'interval') && !(unlockMode() && run.stage === 0) && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
 let stopped = false;
 function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
@@ -1052,6 +1104,7 @@ video.addEventListener('ended', async () => {
     unloadVideo(); renderHome(); show('home'); return;
   }
   if (run.stage > 0) { playWindDown(); return; }
+  if (unlockMode()) { unloadVideo(); renderHome(); show('home'); startUnlock(); return; }   // games again before the next one
   const vis = childVideos();
   if (S.autoNext && vis.length) {
     const i = vis.findIndex(v => v.id === endedId);
@@ -1166,17 +1219,61 @@ function startPlayOnly() {
   warmSay();
   startBreak();
 }
-function stopPlayOnly() { if (!playOnly) return; playOnly = false; endBreak(); }
+function stopPlayOnly() { if (!playOnly) return; playOnly = false; unlockRun = false; $('#unlockDots').classList.add('hidden'); endBreak(); }
+/* Unlock mode (S.breakMode 'unlock'): S.unlockGames games first, then the library opens; they pick one, it
+   plays to the end, and then it's games again. */
+let unlockRun = false, unlockLeft = 0, unlocked = false;
+/* How games fit with media: set in the media library (⚙ Settings) as the default, and per folder (the ⚙ on a
+   folder tile). mode: 'interval' = games every so many seconds while it plays; 'unlock' = games first, then
+   pick one and it plays to the end; 'none' = no games (a reward folder). A folder set to 'default' uses the
+   default. */
+function breakCfg(folderId) {
+  const f = folderId && folderId !== 'all' && mediaFolders.find(x => x.id === folderId), b = f && f.breaks;
+  const own = b && b.mode && b.mode !== 'default';
+  return { mode: own ? b.mode : S.breakMode, interval: Math.max(5, +(own && b.interval) || S.interval),
+    perBreak: Math.min(5, Math.max(1, +(own && b.perBreak) || S.perBreak)), unlockGames: Math.max(1, +(own && b.unlockGames) || S.unlockGames), own: !!own };
+}
+const curCfg = () => breakCfg(playing && !unlockRun ? playing.folderId : activeFolder);
+const unlockMode = () => breakCfg(activeFolder).mode === 'unlock' && !S.noMedia;
+function startUnlock() {
+  if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
+  goFullscreen(); keepAwake();
+  playOnly = true; unlockRun = true; unlockLeft = breakCfg(activeFolder).unlockGames;
+  unlockDots();
+  if (!session) beginSession();
+  warmSay();
+  startBreak();
+}
+function unlockDots() {
+  const el = $('#unlockDots'), n = breakCfg(activeFolder).unlockGames, done = n - unlockLeft;
+  el.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('');
+  el.classList.toggle('hidden', !unlockRun);
+}
+function gameItemDone() {
+  if (!unlockRun) return;
+  unlockLeft--; unlockDots();
+  if (unlockLeft <= 0) breakLeft = 0;
+}
+async function finishUnlock() {
+  playOnly = false; unlockRun = false; unlocked = true; await put('kv', true, 'unlocked');
+  endSay(); endBugs(); endDraw(); quiz = null;
+  $('#quiz').classList.add('hidden'); $('#unlockDots').classList.add('hidden');
+  if (S.sounds) chime();
+  renderHome(); show('home');
+  speakRaw('Pick one!');
+}
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
-  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers'].filter(Boolean);
+  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
+    S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
 }
 function startBreak() {
   video.pause();
-  breakLeft = Math.max(1, S.perBreak | 0);
+  breakLeft = curCfg().perBreak;
+  if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft);
   breakGame = pickGame();
   nextQuestion();
 }
@@ -1191,7 +1288,8 @@ function pickTarget(pool) {
 }
 function nextQuestion() {
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
-  if (breakGame === 'numbers') { startBugs(); return; }
+  if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
+  if (DRAW_SETS[breakGame]) { startDraw(breakGame); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1286,7 +1384,7 @@ $('#grid').addEventListener('pointerdown', async e => {
     logAnswer();
     await sayPraise(quiz.target);
     await sleep(500);
-    breakLeft--;
+    breakLeft--; gameItemDone();
     if (breakLeft > 0) nextQuestion(); else endBreak();
   } else {
     quiz.wrong++;
@@ -1356,10 +1454,11 @@ async function logAnswer() {
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#intro').classList.add('hidden');
-  endBugs();
+  endBugs(); endDraw();
+  if (unlockRun && unlockLeft <= 0) { finishUnlock(); return; }
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
-    breakLeft = Math.max(1, S.perBreak | 0); breakGame = pickGame();
+    breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
     if (breakGame === 'pick') endSay();
     setTimeout(() => { if (playOnly) nextQuestion(); }, 600);
     return;
@@ -1548,7 +1647,7 @@ async function sayCaught(q, phones, score) {
   await talk(() => sayPraise(q.target));
   await sleep(500);
   if (quiz !== q) return;
-  breakLeft--;
+  breakLeft--; gameItemDone();
   $('#say').classList.add('hidden');
   if (breakLeft > 0) nextQuestion(); else endBreak();
 }
@@ -1561,7 +1660,7 @@ async function sayGiveUp(q) {
   await talk(() => sayLine(pickLine('sayEnd', S.sayEnd, q.target), q.target));
   await sleep(600);
   if (quiz !== q) return;
-  breakLeft--;
+  breakLeft--; gameItemDone();
   $('#say').classList.add('hidden');
   if (breakLeft > 0) nextQuestion(); else endBreak();
 }
@@ -1597,55 +1696,97 @@ $('#sayDebug').addEventListener('pointerdown', e => {
 // styles for the live list come with the engine
 engine().then(e => { const st = document.createElement('style'); st.textContent = e.LIVE_CSS; document.head.appendChild(st); }).catch(() => {});
 
-/* ---------------- Number bugs (bugs.js) ---------------- */
-/* The numbers sit on their homes in the middle of the screen, wake up into little creatures and scatter; the
-   child carries each one home. A whole round is one break. Each number placed is logged like an answer:
-   wrong = drops on the wrong home, picks = which homes. */
+/* ---------------- Line-up games (bugs.js) and drawing games (draw.js) ---------------- */
+/* Line-up games: the numbers or letters sit on their homes in the middle of the screen, wake up into little
+   animals and scatter; the child carries each one home. A whole round is one game. Each one placed is logged
+   like an answer: wrong = drops on the wrong home, picks = which homes. The faint hints in the homes fade over
+   a number of rounds of that game. */
 const BUG_RANGES = { '0-5': [0, 1, 2, 3, 4, 5], '1-5': [1, 2, 3, 4, 5], '0-9': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '0-10': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
-// how strongly the homes show their numbers: fades with minutes of Number bugs played
-let bugsPlayedMs = 0, bugsClock = null;
-const bugsHint = () => !S.bugsHintFade ? 1 : S.bugsFadeMin <= 0 ? 0 : Math.max(0, 1 - bugsPlayedMs / (S.bugsFadeMin * 60000));
-async function bugsTick() {
-  if (!bugsClock) return;
-  const now = Date.now(); bugsPlayedMs += now - bugsClock; bugsClock = now;
-  await put('kv', bugsPlayedMs, 'bugsPlayedMs');
-  if (window.NumberBugs) NumberBugs.setHint(bugsHint());
-}
-async function bugsHintHTML() {
-  bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0;
-  return `<div class="row" style="margin-top:6px"><span class="small" id="bugsHintState">${bugsHintText()}</span><button class="btn light" id="bugsHintReset">↺ Bring the hints back</button></div>`;
-}
-const bugsHintText = () => !S.bugsHintFade ? 'Hints always show.' : S.bugsFadeMin <= 0 ? 'No hints: just the boxes.'
-  : `Hints at ${Math.round(bugsHint() * 100)}% (${Math.round(bugsPlayedMs / 60000)} of ${S.bugsFadeMin} minutes played).`;
-async function refreshBugsHint() { bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0; const el = $('#bugsHintState'); if (el) el.textContent = bugsHintText(); }
-async function startBugs() {
-  bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0;
+const LINEUPS = {
+  numbers: { p: 'bugs', items: async () => BUG_RANGES[S.bugsRange] || BUG_RANGES['0-10'] },
+  hundred: { p: 'big', items: async () => {
+    let tens = S.bigMode === 'tens';
+    if (S.bigMode === 'both') { const t = (await get('kv', 'bigTurn')) || 0; tens = t % 2 === 0; await put('kv', t + 1, 'bigTurn'); }
+    if (tens) return [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+    const from = 10 * Math.floor(Math.random() * 10);           // eleven in a row: 0-10, 10-20 ... 90-100
+    return Array.from({ length: 11 }, (_, i) => from + i);
+  } },
+  letters: { p: 'abc', items: async () => {
+    const L = GLYPHS.letters, per = Math.max(3, Math.min(13, S.abcPer | 0 || 6));
+    let i = (await get('kv', 'abcStart')) || 0; if (i >= L.length) i = 0;
+    const run = L.slice(i, i + per), out = run.length < per ? L.slice(L.length - per) : run;
+    await put('kv', i + per >= L.length ? 0 : i + per, 'abcStart');
+    return out;
+  } },
+};
+const lineupRounds = {};
+const lineHint = kind => { const p = LINEUPS[kind].p, r = lineupRounds[kind] || 0;
+  return !S[p + 'HintFade'] ? 1 : S[p + 'FadeRounds'] <= 0 ? 0 : Math.max(0, 1 - r / S[p + 'FadeRounds']); };
+const lineHintText = kind => { const p = LINEUPS[kind].p, r = lineupRounds[kind] || 0;
+  return !S[p + 'HintFade'] ? 'Hints always show.' : S[p + 'FadeRounds'] <= 0 ? 'No hints: just the boxes.'
+    : `Hints at ${Math.round(lineHint(kind) * 100)}% (${Math.min(r, S[p + 'FadeRounds'])} of ${S[p + 'FadeRounds']} rounds played).`; };
+async function loadRounds(kind) { lineupRounds[kind] = (await get('kv', kind + 'Rounds')) || 0; }
+const lineHintHTML = kind => async () => { await loadRounds(kind);
+  return `<div class="row" style="margin-top:6px"><span class="small" data-hintstate="${kind}">${lineHintText(kind)}</span><button class="btn light" data-hintreset="${kind}">↺ Bring the hints back</button></div>`; };
+async function refreshHints() { for (const k in LINEUPS) { await loadRounds(k); const el = document.querySelector(`[data-hintstate="${k}"]`); if (el) el.textContent = lineHintText(k); } }
+const bugSfx = k => {
+  if (!S.sounds) return;
+  if (k === 'squeak') tone([880, 1320], 0.07, 'sine', 0.18);
+  else if (k === 'pop') tone([520 + Math.random() * 300], 0.06, 'sine', 0.15);
+  else if (k === 'home') chime();
+  else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
+};
+async function startBugs(kind = 'numbers') {
+  const L = LINEUPS[kind], p = L.p;
+  await loadRounds(kind);
+  const items = await L.items();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
-  quiz = { game: 'numbers', locked: true, start: Date.now() };
+  quiz = { game: kind, locked: true, start: Date.now() };
   const q = quiz;
   NumberBugs.start({
-    root: $('#bugs'), numbers: BUG_RANGES[S.bugsRange] || BUG_RANGES['0-10'], order: S.bugsOrder, movement: S.bugsMove, hint: bugsHint(), sounds: S.sounds && S.bugsSounds,
-    say: t => { stopSpeech(); return speakRaw(t); },
-    sfx: k => {
-      if (!S.sounds) return;
-      if (k === 'squeak') tone([880, 1320], 0.07, 'sine', 0.18);
-      else if (k === 'pop') tone([520 + Math.random() * 300], 0.06, 'sine', 0.15);
-      else if (k === 'home') chime();
-      else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
+    root: $('#bugs'), items, order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'],
+    say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
+    onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
+    onDone: async () => {
+      if (quiz !== q) return;
+      if (playing || playOnly) { lineupRounds[kind] = (lineupRounds[kind] || 0) + 1; await put('kv', lineupRounds[kind], kind + 'Rounds'); }
+      breakLeft = 0; gameItemDone(); $('#bugs').classList.add('hidden'); endBreak();
     },
-    onPlace: (n, r) => logBug(n, r),
-    onDone: () => { if (quiz !== q) return; breakLeft = 0; $('#bugs').classList.add('hidden'); endBreak(); },
   });
-  if (playing || playOnly) { bugsClock = Date.now(); clearInterval(startBugs.t); startBugs.t = setInterval(bugsTick, 5000); }
 }
-function endBugs() { if (bugsClock) { bugsTick(); bugsClock = null; } clearInterval(startBugs.t); if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
-async function logBug(n, r) {
+function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
+/* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
+const DRAW_SETS = { drawnum: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawlet: () => GLYPHS.letters };
+async function startDraw(kind) {
+  const set = DRAW_SETS[kind]();
+  let i = (await get('kv', kind + 'Next')) || 0;
+  if (S.drawOrder === 'random') i = Math.floor(Math.random() * set.length);
+  const glyph = set[i % set.length];
+  await put('kv', (i + 1) % set.length, kind + 'Next');
+  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
+  $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
+  quiz = { game: kind, locked: true, start: Date.now() };
+  const q = quiz;
+  DrawIt.start({
+    root: $('#draw'), glyph, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat,
+    say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
+    onDone: r => {
+      if (quiz !== q) return;
+      logItem(kind, glyph, r.tries - 1, [], Date.now() - q.start);
+      burst($('#draw svg'));
+      breakLeft--; gameItemDone();
+      if (breakLeft > 0) nextQuestion(); else { endDraw(); endBreak(); }
+    },
+  });
+}
+function endDraw() { if (window.DrawIt) DrawIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly) return;
   if (!session) beginSession();
   const now = Date.now();
-  put('log', { t: now, sessionId: session.id, wordId: 'num' + n, word: String(n), groupId: 'numbers', wrong: r.wrong, picks: r.picks, ms: r.ms,
-    episode: playing ? playing.name : null, game: 'numbers' });
+  put('log', { t: now, sessionId: session.id, wordId: game + n, word: String(n), groupId: game, wrong, picks, ms,
+    episode: playing ? playing.name : null, game });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -1685,22 +1826,36 @@ const WORDS_FIELDS = [
   ['wordsFloor', 'Never below (%)', 'number', 'e.g. 75'],
   ...SAY_SHARED_FIELDS,
 ];
-const BUGS_FIELDS = [
-  ['#', 'The round'],
-  ['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]],
-  ['bugsOrder', 'Which order', 'select', 'Counting order: only the next number can go home, and it stays awake and bounces', [['any', 'Any order'], ['count', 'Counting order']]],
-  ['bugsMove', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
-  ['bugsSounds', 'Animal sounds', 'check', 'Short sounds as they move and play: the bee buzzes, the octopus splashes, the frog boings. Made by the app, so no recordings needed'],
-  ['#', 'Number hints in the homes', 'Each home shows its number faintly at first. As they play, it fades into the box until there are just empty boxes, so they have to remember the order.'],
-  ['bugsHintFade', 'Fade the hints away', 'check', 'Off: the faint numbers always show'],
-  ['bugsFadeMin', 'Fade them out over (minutes of play)', 'number', '0 = no hints from the start. Only time spent playing Number bugs counts'],
+// settings every line-up game has (p = its settings prefix)
+const lineupFields = (p, what, first) => [
+  ['#', 'The round'], ...first,
+  [p + 'Order', 'Which order', 'select', `Counting order: only the next ${what} can go home, and it stays awake and bounces`, [['any', 'Any order'], ['count', 'Counting order']]],
+  [p + 'Move', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
+  [p + 'Sounds', 'Animal sounds', 'check', 'Short sounds as they move and play: buzzing, splashing, boings. Made by the app, so no recordings needed'],
+  ['#', 'Hints in the homes', `Each home can show its ${what} faintly. Round by round it fades into the box until there are just empty boxes, so they have to remember the order.`],
+  [p + 'HintFade', 'Fade the hints away', 'check', `Off: the faint ${what}s always show`],
+  [p + 'FadeRounds', 'Fade them out over (rounds)', 'number', '0 = no hints from the start'],
+];
+const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
+const BIG_FIELDS = lineupFields('big', 'number', [['bigMode', 'Which numbers', 'select', 'Eleven in a row starts at a random ten: 0 to 10, 40 to 50, 90 to 100...', [['both', 'Tens and runs, taking turns'], ['tens', 'Tens: 0, 10, 20 ... 100'], ['runs', 'Eleven in a row, e.g. 40 to 50']]]]);
+const ABC_FIELDS = lineupFields('abc', 'letter', [['abcPer', 'Letters each round', 'select', 'In alphabet order: A to F, then G to L, and so on', [['4', '4'], ['6', '6'], ['9', '9'], ['13', '13 (half the alphabet)']]]]);
+const DRAW_FIELDS = [
+  ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
+  ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
+  ['drawStart', 'Show where to start', 'check', 'A dot at the start of each stroke, numbered when there is more than one'],
+  ['drawDemo', 'Draw it for them first', 'check', 'Each stroke in order, in its own colour (A: up and down, then across)'],
+  ['drawNeat', 'How neat it has to be', 'select', 'Easy: most of it covered and most of the drawing on the shape. It doesn\'t check the order or direction', [['easy', 'Easy'], ['normal', 'Tidier']]],
 ];
 
 const GAMES = [
-  { key: 'gamePick', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
-  { key: 'gameSay', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
-  { key: 'gameNumbers', icon: '🐞', name: 'Number bugs', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round fills a break.', fields: () => BUGS_FIELDS, extra: bugsHintHTML },
-  { key: 'gameWords', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
+  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
+  { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
+  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals 0 to 10 home, in order.', icon: '🐞', name: 'Line up the number animals', note: 'The numbers 0 to 10 wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game.', fields: () => BUGS_FIELDS, extra: lineHintHTML('numbers') },
+  { key: 'gameHundred', img: 'hundred', short: 'Line up numbers to 100: the tens, or eleven in a row.', icon: '💯', name: 'Line up to 100', note: 'The same game with bigger numbers: the tens (0, 10, 20 ... 100), or eleven in a row (like 40 to 50). Two-digit numbers are the two digit animals together; 100 is a centipede. Hints are off to start.', fields: () => BIG_FIELDS, extra: lineHintHTML('hundred') },
+  { key: 'gameLetters', img: 'letters', short: 'Carry the letter animals home in alphabet order.', icon: '🔤', name: 'Line up the letters', note: 'The alphabet as letter animals, a few letters each round (A to F, then G to L...). Hints are off to start.', fields: () => ABC_FIELDS, extra: lineHintHTML('letters') },
+  { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS },
+  { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS },
+  { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
@@ -1719,11 +1874,12 @@ function renderSayState() {
 }
 async function renderGames() {
   try { await engine(); } catch (err) {}
-  $('#gameList').innerHTML = (await Promise.all(GAMES.map(async g => `<div class="card"><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
+  $('#gameList').innerHTML = (await Promise.all(GAMES.map(async g => `<div class="card gcard"><div class="gtop"><img src="img/games/${g.img}.jpg" alt="" loading="lazy">
+      <div><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
       <input type="checkbox" data-game="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
       <h3 style="margin:2px 0 0">${g.icon} ${esc(g.name)}</h3></label>
-      <p class="note">${esc(g.note)}</p>${g.kind ? `<div class="small" data-model="${g.kind}"></div>` : ''}
-      <details class="gset"><summary>⚙ Settings</summary><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`))).join('');
+      <p class="note" style="margin:6px 0 0">${esc(g.short)}</p>${g.kind ? `<div class="small" data-model="${g.kind}" style="margin-top:6px"></div>` : ''}</div></div>
+      <details class="gset"><summary>More about it, and ⚙ settings</summary><p class="note">${esc(g.note)}</p><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`))).join('');
   $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
   renderSayState();
   warmSay();
@@ -1740,11 +1896,11 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^bugs/.test(e.target.dataset.k || '')) refreshBugsHint(); }); });
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); }); });
 $('#gameList').addEventListener('click', async e => {
   const pv = e.target.closest('[data-prev]');
   if (pv) { e.preventDefault(); const [a, c] = sampleNames(activeGroup); sayLine(pickLine('preview', pv.closest('label').querySelector('[data-k]').value) || '', a, c); return; }
-  if (e.target.closest('#bugsHintReset')) { await put('kv', 0, 'bugsPlayedMs'); refreshBugsHint(); return; }
+  const hr = e.target.closest('[data-hintreset]'); if (hr) { await put('kv', 0, hr.dataset.hintreset + 'Rounds'); refreshHints(); return; }
   const b = e.target.closest('[data-get]'); if (!b) return; const en = await engine(); en.loadModel(b.dataset.get).catch(() => {});
 });
 $('#gAll').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, true); renderGames(); });
@@ -1868,6 +2024,7 @@ function videoRow(v) {
       <div class="vt" style="${v.thumb ? `background-image:url(${v.thumb})` : ''};display:grid;place-items:center;font-size:40px">${v.thumb ? '' : v.audio ? '🎵' : ''}</div>
       <div class="meta">
         <input type="text" class="vname" value="${esc(v.name)}" style="padding:6px 8px;border:1px solid #d6cfc2;border-radius:8px;font-size:16px">
+        ${v.audio && !v.thumb ? '<div class="small" style="font-size:12px;opacity:.75">(no thumbnail)</div>' : ''}
         <div class="small">${v.audio ? '🎵 Music · ' : ''}${fmtDur(v.duration)} long${v.position > 5 ? ` · stopped at ${fmtDur(v.position)}` : ''} · ${(v.size / 1e6).toFixed(0)} MB</div>
         <div class="row">
           <label class="small">Folder <select class="vfolder" style="padding:6px;border:1px solid #d6cfc2;border-radius:8px">${opts}</select></label>
@@ -1903,6 +2060,7 @@ function renderVideos() {
         <button class="btn fadd">＋ Add media here</button>
         <button class="btn warn fdel">Delete folder</button>
       </div>
+      ${folderSetHTML(f)}
       <div class="list">${list.map(videoRow).join('') || '<p class="note">Empty. Tap "Add media here".</p>'}</div>
     </div>`;
     return;
@@ -1910,7 +2068,7 @@ function renderVideos() {
   const loose = videos.filter(v => !v.folderId || !mediaFolders.some(x => x.id === v.folderId));
   $('#videoList').innerHTML = `
     <div class="ftiles">
-      ${mediaFolders.map(x => `<button class="ftile ${activeFolder === x.id ? 'watching' : ''}" data-open="${x.id}"><span class="ficon">📁</span><b>${esc(x.name)}</b><span class="small">${count(x.id)} item${count(x.id) === 1 ? '' : 's'}${activeFolder === x.id ? ' · watching' : ''}</span></button>`).join('')}
+      ${mediaFolders.map(x => `<button class="ftile ${activeFolder === x.id ? 'watching' : ''}" data-open="${x.id}"><span class="fcog" data-fset="${x.id}" title="Settings for this folder">⚙${x.breaks && x.breaks.mode && x.breaks.mode !== 'default' ? '<i></i>' : ''}</span><span class="ficon">📁</span><b>${esc(x.name)}</b><span class="small">${count(x.id)} item${count(x.id) === 1 ? '' : 's'}${activeFolder === x.id ? ' · watching' : ''}</span></button>`).join('')}
       <button class="ftile fnew" id="newFolder">＋ New folder</button>
     </div>
     <div class="folder" data-fid="">
@@ -1925,7 +2083,20 @@ function renderVideos() {
       <div class="list">${loose.map(videoRow).join('') || '<p class="note">Nothing here. New files added here can be moved into a folder later.</p>'}</div>
     </div>`;
 }
-let addIntoFolder = null;
+let addIntoFolder = null, openFolderSet = false;
+// a folder's own setting for how the games fit in (or "same as the default")
+function folderSetHTML(f) {
+  const b = f.breaks || {}, d = breakCfg(null), dName = BREAK_MODES.find(m => m[0] === d.mode)[1].toLowerCase();
+  const num = (k, label, help, v) => `<label><span>${label}<small>${help}</small></span><input type="number" min="0" data-fb="${k}" value="${v ?? ''}" placeholder="${d[k]}" inputmode="numeric"></label>`;
+  return `<details class="fset" ${openFolderSet ? 'open' : ''}><summary>⚙ Settings for this folder: ${b.mode && b.mode !== 'default' ? esc(BREAK_MODES.find(m => m[0] === b.mode)[1].toLowerCase()) : 'same as the default'}</summary>
+    <div class="settings"><div class="setgrid" style="margin-top:8px">
+      <label class="wide"><span>How games fit with this folder<small>Used when this folder is chosen under "What they can watch", and for its files when they play</small></span>
+        <select data-fb="mode"><option value="default">Same as the default (${esc(dName)})</option>${BREAK_MODES.map(([v, t]) => `<option value="${v}" ${b.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${num('interval', 'Seconds of watching between games', 'Empty = the default', b.interval)}
+      ${num('perBreak', 'Games each time', 'Empty = the default', b.perBreak)}
+      ${num('unlockGames', 'Games to unlock', 'Empty = the default', b.unlockGames)}
+    </div></div></details>`;
+}
 $('#mediaCog').addEventListener('click', () => { renderMediaSettings(); $('#mediaMain').classList.add('hidden'); $('#mediaSettings').classList.remove('hidden'); $('#parent').scrollTop = 0; });
 $('#mediaBack').addEventListener('click', () => { $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); });
 $('#watchPick').addEventListener('change', async e => {
@@ -1938,18 +2109,41 @@ $('#watchPick').addEventListener('change', async e => {
 $('#fileVideos').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (err) {}
-  for (const [i, f] of files.entries()) {
-    busy(`Adding ${i + 1} of ${files.length}: ${f.name}`);
+  // a picture with the same name as a song or video (song.mp3 + song.jpg) becomes its thumbnail
+  const base = n => n.replace(/\.[^.]+$/, '').trim().toLowerCase();
+  const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif)$/i.test(f.name);
+  const pics = new Map(files.filter(isImg).map(f => [base(f.name), f]));
+  const media = files.filter(f => !isImg(f));
+  const used = new Set(), unmatched = [];
+  for (const [i, f] of media.entries()) {
+    busy(`Adding ${i + 1} of ${media.length}: ${f.name}`);
     try {
-      const id = uid();
-      const { thumb, duration } = await makeThumb(f);
+      const id = uid(), b = base(f.name), pic = pics.get(b);
+      let { thumb, duration } = await makeThumb(f);
+      if (pic) { thumb = await picThumb(pic); used.add(b); }
       await put('videoBlobs', f, id);
-      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i, folderId: addIntoFolder || null, audio: /^audio\//.test(f.type) || undefined };
+      const meta = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_.]+/g, ' ').trim(), base: b, size: f.size, thumb, duration, position: 0, visible: true, added: Date.now() + i, folderId: addIntoFolder || null, audio: /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name) };
       await put('videos', meta); videos.push(meta);
     } catch (err) { alert(`Couldn't add ${f.name}: ${err.message || err}`); }
   }
+  // pictures on their own: give them to songs or videos already in the library with the same name
+  for (const [b, f] of pics) {
+    if (used.has(b)) continue;
+    const v = videos.find(x => (x.base || base(x.name)) === b || x.name.toLowerCase() === b.replace(/[_.]+/g, ' '));
+    if (!v) { unmatched.push(f.name); continue; }
+    busy(`Adding the picture for ${v.name}`);
+    try { v.thumb = await picThumb(f); await put('videos', v); } catch (err) { unmatched.push(f.name); }
+  }
   busy(null); renderVideos();
+  if (unmatched.length) alert(`These pictures didn't match a song or video with the same name, so they weren't added: ${unmatched.join(', ')}`);
 });
+// a picture made small enough to keep with the song (480 px wide)
+async function picThumb(file) {
+  const img = await createImageBitmap(file);
+  const c = document.createElement('canvas'), w = Math.min(480, img.width); c.width = w; c.height = Math.round(img.height * w / img.width);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
 function makeThumb(blob) {
   return new Promise(res => {
     const v = document.createElement('video');
@@ -1959,6 +2153,7 @@ function makeThumb(blob) {
     const finish = (thumb, dur) => { if (done) return; done = true; URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); res({ thumb, duration: dur || 0 }); };
     v.onloadedmetadata = () => { const d = isFinite(v.duration) ? v.duration : 0; v.currentTime = d ? Math.min(d * 0.2, 90) : 1; };
     v.onseeked = () => {
+      if (!v.videoWidth) { finish(null, v.duration); return; }      // a song: no picture to take
       try {
         const c = document.createElement('canvas'); c.width = 480;
         c.height = Math.round(480 * (v.videoHeight || 9) / (v.videoWidth || 16));
@@ -1971,8 +2166,17 @@ function makeThumb(blob) {
     v.src = url;
   });
 }
+$('#videoList').addEventListener('change', async e => {
+  const k = e.target.dataset.fb; if (!k) return;
+  const f = mediaFolders.find(x => x.id === openFolder); if (!f) return;
+  f.breaks = f.breaks || {};
+  f.breaks[k] = k === 'mode' ? e.target.value : (e.target.value === '' ? null : Math.max(0, +e.target.value || 0));
+  await put('kv', mediaFolders, 'mediaFolders');
+  openFolderSet = true; renderVideos();
+});
 $('#videoList').addEventListener('click', async e => {
-  const tile = e.target.closest('[data-open]'); if (tile) { openFolder = tile.dataset.open; renderVideos(); return; }
+  const cog = e.target.closest('[data-fset]'); if (cog) { openFolder = cog.dataset.fset; openFolderSet = true; renderVideos(); return; }
+  const tile = e.target.closest('[data-open]'); if (tile) { openFolder = tile.dataset.open; openFolderSet = false; renderVideos(); return; }
   if (e.target.closest('.fback')) { openFolder = null; renderVideos(); return; }
   if (e.target.closest('#newFolder')) {
     const f = { id: uid(), name: 'New folder' };
@@ -2325,9 +2529,6 @@ $('#testQuiz').addEventListener('click', () => { quizGroupOverride = editingGrou
 
 /* ----- settings ----- */
 const FIELDS = [
-  ['#', 'Breaks'],
-  ['interval', 'Seconds of watching between breaks', 'number', 'e.g. 20, 30, 60'],
-  ['perBreak', 'Questions each break', 'number', '1 to 5. For Pick the picture and the Say the word games; a Number bugs round is one break'],
   ['#', 'Sounds'],
   ['sounds', 'Chime and sound effects', 'check', 'The chime on a right answer and the Number bugs squeaks and pops'],
   ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Each game\'s own lines are on the Games tab. Put one version per line: a different one is picked each time.'],
@@ -2391,11 +2592,19 @@ function fieldsHTML(list) {
   return secs.map(x => secHTML(x.title, x.note, x.fields)).join('');
 }
 const MF = k => MEDIA_FIELDS.find(f => f[0] === k);
+const BREAK_MODES = [['interval', 'Games every so often while it plays'], ['unlock', 'Games first, then pick one and it plays to the end'], ['none', 'No games (a reward folder)']];
+const BREAK_FIELDS = [
+  ['breakMode', 'How games fit with the media', 'select', 'Games first suits songs: the library is locked until the games are done, then the song plays all the way through', BREAK_MODES],
+  ['interval', 'Seconds of watching between games', 'number', 'For "every so often". e.g. 20, 30, 60'],
+  ['perBreak', 'Games each time', 'number', 'For "every so often". 1 to 5. A line-up round is one game'],
+  ['unlockGames', 'Games to unlock the library', 'number', 'For "games first". e.g. 5'],
+];
 function renderMediaSettings() {
   const phase = i => secHTML(`Wind-down phase ${i}`, '', [
     [`wd${i}Folder`, 'Folder', 'folder', ''], [`wd${i}Minutes`, 'Minutes', 'number', '0 = stays on this phase'],
     [`wd${i}Fade`, 'Lower the volume', 'check', ''], [`wd${i}Breaks`, 'Word breaks', 'check', '']]);
-  $('#mediaForm').innerHTML = `<div class="cols3">
+  $('#mediaForm').innerHTML = `<section class="setsec"><h3 class="sec">Games and media: the default</h3><p class="secnote">How the games fit in with the media. Each folder can do it differently (songs: games first, then the whole song; a reward folder: no games): tap the ⚙ on the folder.</p><div class="setgrid">${BREAK_FIELDS.map(fieldHTML).join('')}</div></section>
+    <div class="cols3">
       ${secHTML('Playing media files', '', ['resume', 'autoNext'].map(MF))}
       ${secHTML('When to stop or start wind-down', '', ['mainMinutes', 'episodeLimit'].map(MF))}
       ${secHTML('Automatic volume lowering', '', ['mainFade', 'fadeEvery'].map(MF))}
@@ -2464,7 +2673,8 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const groupName = id => id === 'numbers' ? 'Numbers' : (groupById(id) || {}).name || '';
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter' };
+const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
   progData = await loadSessions();
@@ -2486,7 +2696,7 @@ async function renderProgress() {
     const said = ws[0].game === 'say' || ws[0].game === 'words';
     const mix = {}; if (!said) for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
     const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
-    return { word: ws[0].word + (said ? (ws[0].game === 'words' ? ' (said, dictation)' : ' (said)') : ws[0].game === 'numbers' ? ' (number bugs)' : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
+    return { word: ws[0].word + (said ? (ws[0].game === 'words' ? ' (said, dictation)' : ' (said)') : GAME_LABEL[ws[0].game] ? ` (${GAME_LABEL[ws[0].game]})` : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
       taps: avg(ws, r => r.wrong + 1), secs: avg(ws, r => r.ms) / 1000, recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
   }).sort((a, b) => a.first - b.first || b.n - a.n);
   // mix-ups, both directions counted together
@@ -2529,7 +2739,7 @@ $('#progTable').addEventListener('click', async e => {
     const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file', 'game', 'said', 'heard'].join(',')];
     for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
       lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
-        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say the word (speech therapy)' : r.game === 'words' ? 'say the word (dictation)' : r.game === 'numbers' ? 'number bugs' : 'pick', r.game === 'say' || r.game === 'words' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say the word (speech therapy)' : r.game === 'words' ? 'say the word (dictation)' : GAME_LABEL[r.game] || 'pick', r.game === 'say' || r.game === 'words' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -2568,7 +2778,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 12:30';
+const APP_VERSION = '3 Dec 2026, 16:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
