@@ -13,7 +13,9 @@
      sfx(kind), onDone({ tries }) })  ·  window.DrawIt.stop() */
 (function () {
   const COLS = ['#1e88e5', '#fb8c00', '#e91e63', '#43a047'];
-  const NEAT = { easy: { cover: 0.85, inside: 0.7 }, normal: { cover: 0.92, inside: 0.82 } };
+  /* each stroke is judged the moment the finger lifts, on that one line: cover = how much of the stroke it went
+     along, inside = how much of it stayed in the lines, far = how far outside it may stray at most (units) */
+  const NEAT = { easy: { cover: 0.8, inside: 0.85, far: 30 }, normal: { cover: 0.88, inside: 0.92, far: 24 } };
   const NS = 'http://www.w3.org/2000/svg';
   const CSS = `
   .dw { position: absolute; inset: 0; background: #0c1424; display: grid; place-items: center; touch-action: none; user-select: none; }
@@ -70,7 +72,7 @@
     g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="display:none"/>`).join('')
       + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}"/><path class="prog" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="opacity:0"/>`).join('');
     s.svg.classList.remove('win');
-    s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = [];
+    s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = []; s.drawing = null;
     if (L === 1) { starts(s, false); knob(s); }
     else { s.svg.querySelectorAll('.knob').forEach(k => k.remove()); focus(s); }
   }
@@ -149,16 +151,24 @@
   }
   function down(s, e) {
     if (st !== s || s.done || s.busy) return;
-    e.preventDefault(); s.svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
     clearTimeout(s.timer);
-    if (lvl(s) === 1) { slide(s, e); return; }
-    hintOff(s);
-    const pts = [toLocal(s, e)];
+    if (lvl(s) === 1) { s.svg.setPointerCapture(e.pointerId); slide(s, e); return; }
+    if (s.drawing != null) return;                           // one finger at a time: a palm or second finger is ignored
+    const p0 = toLocal(s, e);
+    if (s.si < s.per.length && !s.per[s.si].some(b => Math.hypot(p0[0] - b[0], p0[1] - b[1]) < 35)) return;   // a touch well away from the letter (a palm): ignored
+    s.svg.setPointerCapture(e.pointerId); hintOff(s);
+    s.drawing = e.pointerId;
+    const pts = [p0];
     const p = el('path', { class: 'ink' }); s.svg.querySelector('.inks').appendChild(p);
     const draw = () => p.setAttribute('d', 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'));
     draw();
-    const move = ev => { const q = toLocal(s, ev), l = pts[pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 1.2) { pts.push(q); draw(); } };
-    const up = () => { off(); s.inks.push(pts); s.strokeInk.push(p); check(s, pts); };
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      const q = toLocal(s, ev), l = pts[pts.length - 1], d = Math.hypot(q[0] - l[0], q[1] - l[1]);
+      if (d > 1.2 && d < 25) { pts.push(q); draw(); }          // a sudden jump is another touch, not drawing
+    };
+    const up = ev => { if (ev.pointerId !== e.pointerId) return; off(); s.drawing = null; s.inks.push(pts); s.strokeInk.push(p); check(s, pts); };
     const off = () => { s.svg.removeEventListener('pointermove', move); s.svg.removeEventListener('pointerup', up); s.svg.removeEventListener('pointercancel', up); };
     s.svg.addEventListener('pointermove', move); s.svg.addEventListener('pointerup', up); s.svg.addEventListener('pointercancel', up);
   }
@@ -190,19 +200,20 @@
   // levels 2 and 3, one stroke at a time: most of the stroke covered, and the drawing inside the lines
   const near = (a, list, t) => list.some(b => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.hypot(a[0] - b[0], a[1] - b[1]) < t);
   async function check(s, last) {
-    const L = lvl(s), samples = s.per[s.si], tolInside = L === 3 ? 10 : 16, tolCover = L === 3 ? 8 : 11;
-    const drawn = s.inks.flat();
-    const inside = last.filter(a => near(a, samples, tolInside)).length / Math.max(1, last.length);
-    if (inside < s.neat.inside && last.length > 6) {                    // went outside the lines: this stroke again
+    const L = lvl(s), samples = s.per[s.si], tolInside = L === 3 ? 11 : 17, tolCover = L === 3 ? 9 : 12;
+    if (last.length < 3) { s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = []; return; }   // just a tap
+    const dist = a => Math.min(...samples.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
+    const inside = last.filter(a => near(a, samples, tolInside)).length / last.length;
+    const far = Math.max(...last.map(dist));
+    const cover = samples.filter(a => near(a, last, tolCover)).length / samples.length;
+    s.last = { cover, inside, far: Math.round(far) };
+    if (inside < s.neat.inside || far > s.neat.far || cover < s.neat.cover) {   // outside the lines, or not the whole stroke
       s.busy = true; s.tries++;
-      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say('Oh!');
-      await sleep(700); if (st !== s) return;
+      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say(cover < s.neat.cover && inside >= s.neat.inside && far <= s.neat.far ? 'Oh! All the way along.' : 'Oh! Try again.');
+      await sleep(800); if (st !== s) return;
       s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = [];
       s.busy = false; hintLater(s); return;
     }
-    const cover = samples.filter(a => near(a, drawn, tolCover)).length / samples.length;
-    s.last = { cover, inside };
-    if (cover < s.neat.cover) return;                                    // fine so far: keep drawing
     s.o.sfx && s.o.sfx('pop');
     s.strokeInk.forEach(p => p.setAttribute('stroke', COLS[s.si % COLS.length])); s.strokeInk = []; s.inks = [];
     s.si++;

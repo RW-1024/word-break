@@ -49,12 +49,13 @@
   // caterpillar legs: pairs all the way down the stem
   const catLegs = [];
   for (let y = 44; y <= 112; y += 10) catLegs.push([56, y, 70, y + 5], [56, y, 42, y + 5]);
-  // octopus: eight tentacles all round it (seen from above)
-  const tentacles = Array.from({ length: 8 }, (_, i) => {
-    const a = i * Math.PI / 4 + 0.2, cx = 50, cy = 68, sx = cx + Math.cos(a) * 30, sy = cy + Math.sin(a) * 34, ex = cx + Math.cos(a) * 74, ey = cy + Math.sin(a) * 74;
-    const px = -Math.sin(a) * 16, py = Math.cos(a) * 16;
-    return `<g class="mover" style="--i:${i}"><g class="tent" style="--i:${i}"><path d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${((sx + ex) / 2 + px).toFixed(1)} ${((sy + ey) / 2 + py).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#ec407a" stroke-width="9" stroke-linecap="round"/>`
-      + `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${((sx + ex) / 2 + px).toFixed(1)} ${((sy + ey) / 2 + py).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#f8bbd0" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round"/></g></g>`;
+  /* octopus: the 9's own tail is one tentacle; seven more just like it come out round the body, as if the 9 were
+     turned round its circle (eight in all). They grow out from under the body when it moves. */
+  const TAIL = 'M78 56 C78 92 58 122 28 116';
+  const tentacles = Array.from({ length: 7 }, (_, j) => {
+    const i = j + 1;
+    return `<g class="mover oct" style="--i:${i}"><g transform="rotate(${i * 45} 50 48)"><g class="tent oct" style="--i:${i}"><path d="${TAIL}" fill="none" stroke="#ec407a" stroke-width="15" stroke-linecap="round"/>`
+      + `<path d="${TAIL}" fill="none" stroke="#f8bbd0" stroke-width="6" stroke-dasharray="1 11" stroke-linecap="round"/></g></g></g>`;
   }).join('');
   // each creature: colour, parts behind the numeral, parts in front
   const C = {
@@ -258,9 +259,95 @@
     mark: Array.from({ length: 16 }, (_, i) => { const a = Math.PI * (i / 15), x = 50 - Math.cos(a) * 38, y = 84 + Math.sin(a) * 40; const ex = 50 - Math.cos(a) * 50, ey = 84 + Math.sin(a) * 52; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#4527a0" stroke-width="3" stroke-linecap="round"/>`; }).join('')
       + '<path d="M24 20 L14 12 M24 40 L12 38 M76 20 L86 12 M76 40 L88 38" stroke="#4527a0" stroke-width="3" stroke-linecap="round"/>' + along(W('U')[0], '#d1c4e9', 4, '1 9'),
     back: '', front: eye(44, 112, 5, 0, '#ede7f6') + eye(56, 112, 5, 60, '#ede7f6') };
+  /* lower case: the same animal for each letter (a alligator, b bear ...), its colour and the way it moves,
+     with its features fitted to the lower-case shape */
+  const LL = {
+    a: { mark: '<circle cx="38" cy="62" r="8" fill="#43a047"/><circle cx="52" cy="60" r="8" fill="#43a047"/>' + along(W('a')[0], '#2e7d32', 5, '1 10'),
+      back: tail('M74 120 C88 126 100 116 110 124', '#43a047', 10),
+      front: pop(140, '<path d="M34 104 l4 -6 l4 6 l4 -6 l4 6 l4 -6 l4 6" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>', 'hd') + eye(38, 60, 5.5, 0, '#a5d6a7') + eye(52, 58, 5.5, 60, '#a5d6a7') },
+    b: { mark: '<circle cx="38" cy="58" r="8" fill="#8d6e63"/><circle cx="38" cy="58" r="3.5" fill="#f8bbd0"/><circle cx="68" cy="60" r="8" fill="#8d6e63"/><circle cx="68" cy="60" r="3.5" fill="#f8bbd0"/><ellipse cx="54" cy="90" rx="8" ry="5" fill="#d7ccc8"/><circle cx="54" cy="88" r="2.6" fill="#222"/>',
+      back: pop(80, '<ellipse cx="34" cy="128" rx="9" ry="6" fill="#6d4c41"/><ellipse cx="66" cy="128" rx="9" ry="6" fill="#6d4c41"/>'),
+      front: eye(47, 78, 5, 0, '#efebe9') + eye(61, 78, 5, 60, '#efebe9') + mouth(54, 96, 3) },
+    c: { mark: tri('32 70 L34 50 L46 62 ', '#fb8c00') + tri('52 60 L62 46 L66 66 ', '#fb8c00') + bands(W('c'), '#e65100', 5, 14) + '<circle cx="48" cy="80" r="2.5" fill="#f48fb1"/>',
+      back: tail('M76 108 C92 100 96 84 88 74', '#fb8c00', 8),
+      front: whiskers(48, 82) + eye(40, 72, 5, 0, '#ffe0b2') + eye(55, 70, 5, 60, '#ffe0b2') },
+    d: { mark: '<path d="M34 64 C18 66 14 90 22 98 C28 90 30 76 38 70 Z" fill="#6d4c41"/><circle cx="50" cy="86" r="3.5" fill="#222"/>',
+      back: tail('M74 22 C86 14 94 22 90 32', '#c49a6c', 7),
+      front: pop(180, '<path d="M46 94 q4 10 8 0 Z" fill="#f06292"/>', 'hd') + eye(44, 74, 5, 0, '#efebe9') + eye(57, 73, 5, 60, '#efebe9') },
+    e: { mark: '<ellipse cx="12" cy="92" rx="12" ry="18" fill="#b0bec5" stroke="#78909c" stroke-width="2"/>',
+      back: tail('M74 108 C86 112 90 126 82 132 C78 134 74 130 76 126', '#90a4ae', 8),
+      front: eye(44, 76, 5.5, 0, '#eceff1') },
+    f: { mark: '<path d="M68 26 L82 32 L70 38 Z" fill="#212121"/><path d="M66 26 L74 29 L68 34 Z" fill="#fff"/>',
+      back: pop(80, '<path d="M44 120 L44 138 M44 128 L54 122" stroke="#f06292" stroke-width="3.5" fill="none" stroke-linecap="round"/>') + pop(120, '<g class="wing r"><path d="M46 70 C64 74 66 98 48 106 Z" fill="#f8bbd0" stroke="#ec407a" stroke-width="2"/></g>'),
+      front: eye(56, 24, 5, 0, '#fce4ec') },
+    g: { mark: along(W('g')[0], '#8d6e63', 10, '5 10', '', 'butt') + '<path d="M42 58 L39 46 M56 56 L58 44" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/><circle cx="39" cy="45" r="3.5" fill="#6d4c41"/><circle cx="58" cy="43" r="3.5" fill="#6d4c41"/>',
+      back: pop(80, '<ellipse cx="30" cy="60" rx="7" ry="4" fill="#fbc02d"/><ellipse cx="68" cy="58" rx="7" ry="4" fill="#fbc02d"/>'),
+      front: eye(44, 68, 5, 0, '#6d4c41') + eye(56, 66, 5, 60, '#6d4c41') },
+    h: { mark: '<circle cx="40" cy="58" r="6" fill="#9575cd"/><circle cx="64" cy="58" r="6" fill="#9575cd"/><circle cx="46" cy="86" r="2" fill="#4527a0"/><circle cx="56" cy="86" r="2" fill="#4527a0"/>',
+      back: pop(80, '<ellipse cx="28" cy="128" rx="8" ry="5" fill="#7e57c2"/><ellipse cx="74" cy="128" rx="8" ry="5" fill="#7e57c2"/>'),
+      front: pop(160, '<rect x="44" y="90" width="5" height="7" fill="#fff"/><rect x="54" y="90" width="5" height="7" fill="#fff"/>', 'hd') + eye(44, 72, 5.5, 0, '#ede7f6') + eye(58, 72, 5.5, 60, '#ede7f6') },
+    i: { mark: Array.from({ length: 5 }, (_, i) => tri(`40 ${72 + i * 10} L30 ${76 + i * 10} L40 ${80 + i * 10} `, '#33691e')).join('') + along('M50 62 L50 120', '#aed581', 5, '1 10'),
+      back: tail('M60 120 C76 124 86 112 80 100', '#7cb342', 7),
+      front: eye(45, 64, 4.5, 0, '#dcedc8') + eye(55, 64, 4.5, 60, '#dcedc8') },
+    j: { mark: '<path d="M44 64 C44 42 72 42 72 64 Z" fill="#80deea" stroke="#26c6da" stroke-width="2"/>',
+      back: [48, 68].map((x, i) => pop(60 + i * 40, `<g class="tent" style="--i:${i}"><path d="M${x} 64 q-6 9 0 18 q6 9 0 18 q-6 9 0 18" fill="none" stroke="#80deea" stroke-width="4" stroke-linecap="round"/></g>`)).join(''),
+      front: eye(52, 54, 4.5, 0, '#006064') + eye(64, 54, 4.5, 60, '#006064') },
+    k: { mark: tri('26 24 L20 -2 L34 14 ', '#c68642') + tri('34 20 L38 -4 L44 14 ', '#c68642') + '<circle cx="22" cy="34" r="2.5" fill="#3e2723"/>',
+      back: tail('M72 120 C88 124 100 128 110 134', '#c68642', 8),
+      front: pop(140, '<path d="M30 92 q12 10 0 22" stroke="#8d5524" stroke-width="3" fill="none"/>') + eye(34, 28, 5, 0, '#ffe0b2') },
+    l: { mark: Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<circle cx="${(48 + Math.cos(a) * 14).toFixed(1)}" cy="${(26 + Math.sin(a) * 14).toFixed(1)}" r="7" fill="#e65100"/>`; }).join('') + '<circle cx="48" cy="26" r="11" fill="#f9a825"/><circle cx="48" cy="31" r="2.2" fill="#5d4037"/>',
+      back: pop(120, '<g class="tail"><path d="M66 116 C80 112 84 100 88 94" fill="none" stroke="#f9a825" stroke-width="5" stroke-linecap="round"/><circle cx="88" cy="92" r="5" fill="#e65100"/></g>'),
+      front: whiskers(48, 32) + eye(43, 24, 4.5, 0, '#fff3e0') + eye(53, 24, 4.5, 60, '#fff3e0') },
+    m: { mark: '<circle cx="22" cy="52" r="10" fill="#bdbdbd"/><circle cx="22" cy="52" r="6" fill="#f8bbd0"/><circle cx="78" cy="52" r="10" fill="#bdbdbd"/><circle cx="78" cy="52" r="6" fill="#f8bbd0"/><circle cx="50" cy="90" r="3" fill="#f48fb1"/>',
+      back: tail('M78 120 C94 128 104 112 94 102', '#f48fb1', 3),
+      front: whiskers(50, 90) + eye(44, 78, 4.5, 0, '#616161') + eye(56, 78, 4.5, 60, '#616161') },
+    n: { mark: along(W('n')[1], '#bbdefb', 5, '1 12') + '<path d="M28 60 L22 30" stroke="#fff8e1" stroke-width="5" stroke-linecap="round"/><path d="M27 52 l-5 -1 M26 44 l-5 -1 M24 36 l-5 -1" stroke="#d7ccc8" stroke-width="1.5"/>',
+      back: pop(100, '<path d="M74 122 l12 12 l-12 -5 l-12 5 Z" fill="#5c8db8"/>'),
+      front: eye(44, 72, 4.5, 0, '#e3f2fd') + eye(56, 70, 4.5, 60, '#e3f2fd') },
+    o: { mark: tri('32 66 L28 48 L42 60 ', '#8d6e63') + tri('68 66 L72 48 L58 60 ', '#8d6e63') + '<path d="M46 88 L54 88 L50 96 Z" fill="#ffb300"/>' + along(W('o')[0], '#d7ccc8', 5, '2 9'),
+      back: pop(100, '<g class="wing l"><ellipse cx="14" cy="94" rx="8" ry="18" fill="#6d4c41"/></g><g class="wing r"><ellipse cx="86" cy="94" rx="8" ry="18" fill="#6d4c41"/></g>') + pop(80, '<path d="M42 124 l-4 8 M46 124 v9 M54 124 v9 M58 124 l4 8" stroke="#ffb300" stroke-width="3" stroke-linecap="round"/>'),
+      front: eye(40, 78, 8, 0, '#ffe0b2') + eye(60, 78, 8, 60, '#ffe0b2') },
+    p: { mark: '<path d="M28 100 L28 144" stroke="#eceff1" stroke-width="10" stroke-linecap="round"/><path d="M78 84 L90 90 L78 96 Z" fill="#ffa000"/>',
+      back: pop(80, '<path d="M16 158 h16 l-8 -6 Z M30 158 h16 l-8 -6 Z" fill="#ffa000"/>'),
+      front: eye(46, 76, 5, 0, '#cfd8dc') + eye(60, 76, 5, 60, '#cfd8dc') },
+    q: { mark: '<path d="M50 58 C50 44 60 38 66 42 C58 44 54 48 54 58 Z" fill="#4e342e"/><path d="M46 84 L54 84 L50 91 Z" fill="#424242"/>' + along(W('q')[0], '#efebe9', 4, '1 8'),
+      back: pop(80, '<path d="M74 152 v6 M68 160 h12" stroke="#6d4c41" stroke-width="2.5" stroke-linecap="round"/>'),
+      front: eye(40, 76, 5, 0, '#efebe9') + eye(60, 76, 5, 60, '#efebe9') },
+    r: { mark: '<path d="M28 64 C22 44 24 30 30 28 C36 30 36 44 34 64 Z" fill="#eeeeee"/><path d="M40 62 C38 42 42 30 48 30 C52 34 48 48 44 62 Z" fill="#eeeeee"/><path d="M30 60 C28 48 29 38 31 34 M43 58 C43 46 45 38 47 34" stroke="#f8bbd0" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="46" cy="82" r="2.4" fill="#f48fb1"/>',
+      back: pop(100, '<circle cx="20" cy="110" r="7" fill="#fff"/>'),
+      front: whiskers(46, 83) + eye(40, 74, 4.5, 0, '#9e9e9e') + eye(52, 72, 4.5, 60, '#9e9e9e') },
+    s: { mark: bands(W('s'), '#a5d6a7', 5, 12),
+      back: '',
+      front: pop(160, '<path d="M74 64 L84 60 l3 -4 M84 60 l4 2" stroke="#e53935" stroke-width="2.5" fill="none" stroke-linecap="round"/>', 'hd') + eye(58, 62, 4.5, 0, '#a5d6a7') + eye(68, 66, 4.5, 60, '#a5d6a7') },
+    t: { mark: bands(W('t'), '#212121', 5, 13) + '<circle cx="38" cy="20" r="5" fill="#fb8c00"/><circle cx="54" cy="20" r="5" fill="#fb8c00"/>',
+      back: tail('M68 114 C82 120 90 108 86 98', '#fb8c00', 7),
+      front: whiskers(46, 40) + eye(41, 32, 4.5, 0, '#fff3e0') + eye(51, 32, 4.5, 60, '#fff3e0') },
+    u: { mark: '<path d="M23 58 L28 32 L33 58 Z" fill="#ffd54f"/>' + ['#f48fb1', '#ce93d8', '#90caf9'].map((c, i) => `<circle cx="18" cy="${70 + i * 10}" r="5" fill="${c}"/>`).join(''),
+      back: tail('M74 62 C88 52 96 70 86 80', '#ce93d8', 6),
+      front: eye(36, 72, 4.5, 0, '#9e9e9e') },
+    v: { mark: '<ellipse cx="50" cy="108" rx="11" ry="5" fill="#eeeeee"/><circle cx="50" cy="122" r="8" fill="#f8bbd0"/><path d="M50 128 q6 2 2 8" stroke="#424242" stroke-width="3" fill="none" stroke-linecap="round"/>',
+      back: pop(100, along('M26 62 L50 120 L74 62', '#8d6e63', 26, '2 7', '', 'butt')),
+      front: eye(46, 120, 3.2, 0, '#5d4037') + eye(54, 120, 3.2, 60, '#5d4037') },
+    w: { mark: along(W('w')[0], '#bbdefb', 5, '1 12'),
+      back: pop(120, '<path d="M50 74 C44 60 40 56 32 58 M50 74 C56 60 60 56 68 58 M50 74 V56" stroke="#81d4fa" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+      front: eye(45, 96, 4, 0, '#e3f2fd') + eye(55, 96, 4, 60, '#e3f2fd') },
+    x: { mark: '<path d="M28 62 L72 120 M72 62 L28 120" stroke="#455a64" stroke-width="2.5"/>' + [68, 78, 104, 114].map(y => `<path d="M${50 - (91 - y) * 0.76 - 5} ${y} h10 M${50 + (91 - y) * 0.76 - 5} ${y} h10" stroke="#607d8b" stroke-width="1.5"/>`).join(''),
+      back: pop(100, '<path d="M72 120 l12 4 l-5 -10 Z M28 120 l-12 4 l5 -10 Z" fill="#81d4fa"/>'),
+      front: eye(44, 88, 4.5, 0, '#455a64') + eye(56, 88, 4.5, 60, '#455a64') },
+    y: { mark: '<path d="M26 62 L18 50 M74 62 L82 50" stroke="#efebe9" stroke-width="7" stroke-linecap="round"/>' + along('M51 116 L40 152', '#4e342e', 24, '2 5', '', 'butt') + '<ellipse cx="51" cy="122" rx="8" ry="5" fill="#a1887f"/>',
+      back: pop(80, '<ellipse cx="34" cy="158" rx="6" ry="4" fill="#3e2723"/><ellipse cx="46" cy="158" rx="6" ry="4" fill="#3e2723"/>'),
+      front: eye(45, 108, 4.5, 0, '#d7ccc8') + eye(57, 108, 4.5, 60, '#d7ccc8') },
+    z: { mark: bands(W('z'), '#212121', 6, 12) + tri('32 54 L34 44 L40 54 ', '#f5f5f5') + tri('56 54 L60 44 L64 54 ', '#f5f5f5'),
+      back: pop(80, '<g class="tail"><path d="M72 120 C84 124 88 132 86 140" stroke="#f5f5f5" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M86 138 l-3 8 l6 -2 Z" fill="#212121"/></g>'),
+      front: pop(140, '<path d="M30 54 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7" fill="#212121"/>', 'hd') + eye(42, 62, 4.5, 0, '#9e9e9e') + eye(54, 62, 4.5, 60, '#9e9e9e') },
+  };
+  const URCHIN_L = { ...URCHIN,
+    mark: Array.from({ length: 14 }, (_, i) => { const a = Math.PI * (i / 13), x = 51 - Math.cos(a) * 30, y = 96 + Math.sin(a) * 28; const ex = 51 - Math.cos(a) * 40, ey = 96 + Math.sin(a) * 38; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#4527a0" stroke-width="3" stroke-linecap="round"/>`; }).join('') + along(W('u')[0], '#d1c4e9', 4, '1 9'),
+    front: eye(44, 112, 4.5, 0, '#ede7f6') + eye(56, 112, 4.5, 60, '#ede7f6') };
   let ALT = {};
   function letterSVG(ch) {
-    const a = ch === 'U' && ALT.U === 'urchin' ? URCHIN : LA[ch]; if (!a) return '';
+    const up = ch.toUpperCase(), lower = ch !== up;
+    const a = up === 'U' && ALT.U === 'urchin' ? (lower ? URCHIN_L : URCHIN) : lower ? (LL[ch] && { ...LA[up], ...LL[ch] }) : LA[ch]; if (!a) return '';
     const body = W(ch).map(d => `<path class="dg" d="${d}" fill="none" stroke="${a.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
     return `<g class="back">${a.back}</g>${body}<g class="front">${mark(a.mark)}${a.front}</g>`;
   }
@@ -284,9 +371,9 @@
     return `<svg viewBox="-30 -25 160 190" class="crt">${one(n)}</svg>`;
   }
   // pairs get about like their body (the ones digit) and play like their head (the tens digit)
-  const motionOf = k => typeof k === 'string' ? (LA[k] ? LA[k].move : ['zip', 600, 'loop']) : k === 100 ? ['wriggle', 90, 'wriggle']
+  const motionOf = k => typeof k === 'string' ? (LA[k.toUpperCase()] ? LA[k.toUpperCase()].move : ['zip', 600, 'loop']) : k === 100 ? ['wriggle', 90, 'wriggle']
     : k > 10 ? [MOTION[k % 10][0], MOTION[k % 10][1], MOTION[Math.floor(k / 10)][2]] : MOTION[k];
-  const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : String(k);
+  const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : String(k).toUpperCase();   // the voice reads a capital as the letter's name
   function one(n) {
     const c = C[n];
     return `<g class="back">${c.back}</g><path class="dg" d="${DIGIT[n]}" fill="none" stroke="${c.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><g class="front">${c.front}</g>`;
@@ -316,6 +403,8 @@
   .nb .crt :is(.pop, .eye, .pupil, .wing, .leg, .tent, .foot, .mover) { transform-box: fill-box; transform-origin: center; }
   .nb .shut { transition: opacity .2s .25s; }
   .nb .awake .shut { opacity: 0; transition-delay: 0s; }
+  .nb .crt .mover.oct { transform-box: view-box; transform-origin: 50px 48px; }
+  .nb .crt .tent.oct { transform-box: view-box; transform-origin: 78px 56px; }
   .nb .mover { transform: scale(0); transition: transform .35s cubic-bezier(.3,1.5,.5,1) calc(var(--i) * 25ms); }
   .nb .bug:is(.walk, .held, .pl-spin, .pl-preen) .awake .mover { transform: scale(1); }
   .nb .ten .t0, .nb .ten .t1 { transition: transform .7s cubic-bezier(.4,1.3,.5,1); }
@@ -548,13 +637,13 @@
     s.lastPlace = Date.now();
     // out and about, each one is asleep about half the time; awake, it travels its own way or plays on the spot
     const now0 = Date.now();
-    for (const b of s.bugs) { b.awake = true; b.until = now0 + rnd(1500, 6000); b.nextAt = now0 + rnd(200, 1500); }
+    for (const b of s.bugs) { b.awake = true; b.until = now0 + rnd(1000, 4000); b.nextAt = now0 + rnd(200, 1500); }
     s.timers.push(setInterval(() => life(s), 250));
     // nothing placed for a while: the one to find next wakes, plays and says its name
     s.timers.push(setInterval(() => {
       if (s.done || Date.now() - s.lastPlace < 12000) return;
       s.lastPlace = Date.now() - 4000;
-      const k = s.order === 'count' ? nextNeeded(s) : s.bugs.filter(b => !b.placed)[0]?.n;
+      const left = s.bugs.filter(b => !b.placed && !b.held), k = s.order === 'count' ? nextNeeded(s) : left[Math.floor(Math.random() * left.length)]?.n;
       const b = s.bugs.find(x => x.n === k); if (!b || b.held) return;
       setAwake(s, b, true, 5000); play(s, b);
       o.say && o.say(nameOf(k));
@@ -567,12 +656,13 @@
   }
   function life(s) {
     if (s.done) return;
+    if (s.bugs.length && s.bugs.every(x => x.placed)) { finale(s); return; }   // safety net: all home
     const now = Date.now(), still = s.move === 'still', little = s.move === 'little';
     const next = s.order === 'count' ? nextNeeded(s) : null;
     for (const b of s.bugs) {
       if (b.placed || b.held || b.busy || now < b.nextAt) continue;
       if (b.n === next) { if (!b.awake) setAwake(s, b, true); b.nextAt = now + 1000; continue; }   // the next one stays awake and bounces
-      if (now > b.until) { setAwake(s, b, !b.awake, b.awake ? rnd(3000, 7000) : rnd(3000, 7000)); b.nextAt = now + 700; continue; }
+      if (now > b.until) { setAwake(s, b, !b.awake, b.awake ? rnd(8000, 14000) : rnd(2500, 5000)); b.nextAt = now + 700; continue; }   // asleep about three quarters of the time, so they read as numbers and letters
       if (!b.awake) { b.nextAt = b.until; continue; }
       if (!still && Math.random() < (little ? 0.35 : 0.65)) {
         const [kind, speed] = motionOf(b.n), far = kind === 'swoosh' || kind === 'zip' || kind === 'dart';
@@ -662,20 +752,29 @@
     markNext(s);
     if (s.bugs.every(x => x.placed)) finale(s);
   }
+  const PRAISE = ['Great job!', 'You did it!', 'Well done, everyone is home!', 'Brilliant!', 'Yay! All home!', 'Amazing!'];
+  // the tablet voice doesn't always say when it has finished (some Android tablets), so never wait long on it
+  const sayFor = (s, t, max) => Promise.race([s.o.say ? s.o.say(t) : null, sleep(max)]);
   async function finale(s) {
+    if (s.done) return;
     s.done = true; s.timers.forEach(clearInterval); s.timers = [];
-    await sleep(1200); if (st !== s) return;
-    // count them out loud, each one waking and jumping as it's counted
-    for (const b of s.bugs) {
-      wake(b, true); b.el.classList.remove('count'); void b.el.offsetWidth; b.el.classList.add('count');
-      s.o.sfx && s.o.sfx('pop');
-      await Promise.all([s.o.say ? s.o.say(nameOf(b.n)) : null, sleep(650)]);
-      if (st !== s) return;
-    }
+    let finished = false;
+    const finish = () => { if (finished || st !== s) return; finished = true; s.o.onDone && s.o.onDone(); };
+    setTimeout(finish, 1200 + s.bugs.length * 1100 + 4000);          // whatever happens, the game ends
+    await sleep(900); if (st !== s) return;
+    if (s.o.ending !== 'praise') {
+      // count them out loud, quickly, each one waking and jumping as it's counted
+      for (const b of s.bugs) {
+        wake(b, true); b.el.classList.remove('count'); void b.el.offsetWidth; b.el.classList.add('count');
+        s.o.sfx && s.o.sfx('pop');
+        await Promise.all([sayFor(s, nameOf(b.n), 900), sleep(420)]);
+        if (st !== s) return;
+      }
+    } else s.bugs.forEach(b => wake(b, true));
     s.bugs.forEach(b => b.el.classList.add('dance'));
-    s.o.say && s.o.say('Yay! All home!');
-    await sleep(2600); if (st !== s) return;
-    s.o.onDone && s.o.onDone();
+    s.o.sfx && s.o.sfx('home');
+    await Promise.all([sayFor(s, s.o.ending === 'praise' ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Yay! All home!', 2500), sleep(1800)]);
+    finish();
   }
   function stop() {
     if (!st) return;

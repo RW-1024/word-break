@@ -1,4 +1,4 @@
-/* Shapes of the numbers and capital letters, as pen strokes in writing order, in a 100 x 140 box
+/* Shapes of the numbers and letters (capitals and lower case), as pen strokes in writing order, in a 100 x 140 box
    (x 20..80, y 20..120). Used by Draw the number / Draw the letter (the strokes to trace, in order) and by
    Line up the letters (the letter animals). Each entry is a list of strokes; each stroke is an SVG path
    drawn from where the pen starts. */
@@ -40,10 +40,38 @@ window.GLYPHS = {
     X: ['M24 20 L76 120', 'M76 20 L24 120'],
     Y: ['M22 20 L50 68', 'M78 20 L50 68', 'M50 68 L50 120'],
     Z: ['M24 20 L76 20 L24 120 L76 120'],
+    // lower case: x-height 60 to 120, tall letters up to 20, tails down to 152
+    a: ['M74 70 C66 56 26 56 26 90 C26 124 70 124 74 98', 'M74 60 L74 120'],
+    b: ['M28 20 L28 120', 'M28 90 C28 56 76 56 76 90 C76 124 28 124 28 96'],
+    c: ['M74 70 C64 56 26 56 26 90 C26 124 66 124 76 108'],
+    d: ['M74 90 C74 56 26 56 26 90 C26 124 74 124 74 96', 'M74 20 L74 120'],
+    e: ['M28 90 L74 90 C74 58 28 56 26 90 C26 124 66 124 74 108'],
+    f: ['M68 28 C60 16 44 18 44 36 L44 120', 'M28 62 L64 62'],
+    g: ['M74 88 C74 56 26 56 26 88 C26 120 74 120 74 92', 'M74 60 L74 130 C74 156 34 158 28 138'],
+    h: ['M28 20 L28 120', 'M28 84 C30 56 74 54 74 84 L74 120'],
+    i: ['M50 62 L50 120', 'M50 36 L50 38'],
+    j: ['M58 62 L58 132 C58 154 34 156 26 140', 'M58 36 L58 38'],
+    k: ['M30 20 L30 120', 'M70 60 L30 96', 'M44 84 L72 120'],
+    l: ['M48 20 L48 108 C48 120 58 122 66 116'],
+    m: ['M22 62 L22 120', 'M22 80 C24 56 50 56 50 80 L50 120', 'M50 80 C52 56 78 56 78 80 L78 120'],
+    n: ['M28 62 L28 120', 'M28 84 C30 56 74 54 74 84 L74 120'],
+    o: ['M50 58 C28 58 24 76 24 90 C24 106 28 122 50 122 C72 122 76 106 76 90 C76 76 72 58 50 58'],
+    p: ['M28 62 L28 152', 'M28 88 C28 56 76 56 76 90 C76 124 28 124 28 94'],
+    q: ['M74 88 C74 56 26 56 26 90 C26 124 74 124 74 94', 'M74 62 L74 152'],
+    r: ['M32 62 L32 120', 'M32 86 C36 62 54 56 70 62'],
+    s: ['M70 66 C62 54 30 56 30 74 C30 92 72 86 72 104 C72 124 34 126 28 110'],
+    t: ['M46 26 L46 108 C46 122 60 122 68 114', 'M28 62 L66 62'],
+    u: ['M28 62 L28 96 C28 126 74 126 74 96', 'M74 62 L74 120'],
+    v: ['M26 62 L50 120 L74 62'],
+    w: ['M16 62 L32 120 L50 76 L68 120 L84 62'],
+    x: ['M28 62 L72 120', 'M72 62 L28 120'],
+    y: ['M26 62 L50 116', 'M74 62 L40 152'],
+    z: ['M28 62 L72 62 L28 120 L72 120'],
   },
   // where the two eyes go on each letter animal (on or near the top of the letter)
   eyes: { A: [50, 30], B: [40, 22], C: [48, 22], D: [40, 22], E: [44, 22], F: [44, 22], G: [48, 22], H: [50, 70], I: [50, 22], J: [62, 24],
     K: [32, 30], L: [30, 26], M: [50, 76], N: [40, 46], O: [50, 24], P: [40, 22], Q: [50, 24], R: [40, 22], S: [48, 22], T: [50, 22],
     U: [50, 112], V: [50, 108], W: [50, 58], X: [50, 70], Y: [50, 66], Z: [50, 22] },
   letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+  lower: 'abcdefghijklmnopqrstuvwxyz'.split(''),
 };

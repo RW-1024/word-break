@@ -496,6 +496,7 @@ const DEFAULTS = {
   gameNumbers: false,    //        number bugs
   bugsRange: '0-10',     // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10', '0-10')
   bugsSounds: true,      //   animal sounds as they move and play (buzz, splash, boing...)
+  bugsEnd: 'count', bigEnd: 'count', abcEnd: 'count',   //   when they're all home: 'count' them out loud, or just 'praise' (Great job!)
   bugsHintFade: true,    //   fade the faint numbers in the homes away as they play
   bugsFadeRounds: 5,     //   over this many rounds (0 = no hints from the start)
   gameHundred: false,    // line up to 100
@@ -504,6 +505,7 @@ const DEFAULTS = {
   gameLetters: false,    // line up the letters
   abcL1: true, abcL2: true, abcL3: true,   //   levels in one game: A to C, then A to F, then the whole alphabet
   abcUrchin: false,      //   U is a sea urchin instead of a unicorn
+  abcCase: 'alternate',  //   'alternate' (capitals one game, lower case the next), 'random', 'upper' or 'lower'
   abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
   gameDrawNum: false,    // draw the number
   gameDrawLet: false,    // draw the letter
@@ -991,16 +993,17 @@ function renderHome() {
   if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
   const vis = childVideos();
   $('#homeEmpty').classList.toggle('hidden', vis.length > 0);
-  const locked = unlockMode() && run.stage === 0 && !unlocked;
-  $('#unlockBar').classList.toggle('hidden', !unlockMode() || run.stage > 0 || !vis.length);
+  const gated = vis.filter(gatedFile), locked = gated.length > 0 && !unlocked;
+  $('#unlockBar').classList.toggle('hidden', !gated.length);
   $('#unlockBtn').classList.toggle('hidden', !locked);
-  $('#unlockText').textContent = locked ? `Play ${breakCfg(activeFolder).unlockGames} games, then ${lowerFirst(phrase)}!` : `${phrase}!`;
-  $('#home h1').classList.toggle('hidden', unlockMode() && run.stage === 0);
+  $('#unlockBtn').dataset.folder = gated.length ? fileFolder(gated[0]) || '' : '';
+  $('#unlockText').textContent = locked ? `Play ${breakCfg(fileFolder(gated[0])).unlockGames} games, then ${lowerFirst(phrase)}!` : `${phrase}!`;
+  $('#home h1').classList.toggle('hidden', gated.length > 0);
   const blocked = repeatBlocked(vis);
   $('#episodes').innerHTML = vis.map(v => {
     const started = v.position > 5 && v.duration && v.position < v.duration - 10, wait = blocked.get(v.id);
     return `
-    <button class="ep ${locked ? 'locked' : ''} ${wait ? 'rested' : ''}" data-id="${v.id}">
+    <button class="ep ${locked && gatedFile(v) ? 'locked' : ''} ${wait ? 'rested' : ''}" data-id="${v.id}">
       <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : v.audio ? '🎵' : '📺'}
         ${wait ? `<span class="again">Unlocks in ${wait} more pick${wait === 1 ? '' : 's'}</span>` : ''}
         ${started && !wait ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
@@ -1010,13 +1013,13 @@ function renderHome() {
     </button>`;
   }).join('');
 }
-onTap($('#unlockBtn'), () => startUnlock());
+onTap($('#unlockBtn'), () => startUnlock($('#unlockBtn').dataset.folder || null));
 onTap($('#episodes'), async target => {
   const b = target.closest('.ep'); if (!b) return;
-  if (b.classList.contains('locked')) { startUnlock(); return; }
+  if (b.classList.contains('locked')) { startUnlock(fileFolder(videos.find(x => x.id === b.dataset.id))); return; }
   if (b.classList.contains('rested')) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // picked too recently
   notePick(b.dataset.id);
-  if (unlockMode() && run.stage === 0) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
+  if (gatedFile(videos.find(x => x.id === b.dataset.id))) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
   if (target.closest('[data-restart]')) {
     const v = videos.find(x => x.id === b.dataset.id);
     if (v) { v.position = 0; await put('videos', v); }
@@ -1097,7 +1100,7 @@ video.addEventListener('timeupdate', () => {
   applyVolume();
   if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); saveRun(); }
   const cfg = run.stage === 0 ? breakCfg(playing && playing.folderId) : breakCfg(null);
-  if (watched >= cfg.interval && breaksOn() && (run.stage > 0 || cfg.mode === 'interval') && !(unlockMode() && run.stage === 0) && quizWords().length >= 2) { watched = 0; startBreak(); }
+  if (watched >= cfg.interval && breaksOn() && (run.stage > 0 || cfg.mode === 'interval') && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
 let stopped = false;
 function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
@@ -1128,7 +1131,8 @@ video.addEventListener('ended', async () => {
     unloadVideo(); renderHome(); show('home'); return;
   }
   if (run.stage > 0) { playWindDown(); return; }
-  if (unlockMode()) { unloadVideo(); renderHome(); show('home'); startUnlock(); return; }   // games again before the next one
+  const endedFile = videos.find(x => x.id === endedId);
+  if (prevStage === 0 && endedFile && breakCfg(fileFolder(endedFile)).mode === 'unlock' && !S.noMedia) { unloadVideo(); renderHome(); show('home'); startUnlock(fileFolder(endedFile)); return; }   // games again before the next one
   const vis = childVideos();
   if (S.autoNext && vis.length) {
     const i = vis.findIndex(v => v.id === endedId), blocked = repeatBlocked(vis);
@@ -1259,7 +1263,12 @@ function breakCfg(folderId) {
     perBreak: Math.min(5, Math.max(1, +(own && b.perBreak) || S.perBreak)), unlockGames: Math.max(1, +(own && b.unlockGames) || S.unlockGames), own: !!own };
 }
 const curCfg = () => breakCfg(playing && !unlockRun ? playing.folderId : activeFolder);
-const unlockMode = () => breakCfg(activeFolder).mode === 'unlock' && !S.noMedia;
+/* Games first applies file by file, by each file's own folder: so with "All media" chosen, the songs in a
+   games-first folder are locked while the shows in other folders aren't. */
+const fileFolder = v => v && v.folderId && mediaFolders.some(f => f.id === v.folderId) ? v.folderId : null;
+const gatedFile = v => !S.noMedia && run.stage === 0 && breakCfg(fileFolder(v)).mode === 'unlock';
+const unlockMode = () => childVideos().some(gatedFile);
+let unlockFolder = null;   // whose "games to unlock" number this unlock run uses
 /* What the picker says, per folder: "Pick a song", "Pick a show" ... or their own words. */
 const PICK_PHRASES = ["Pick what's next", 'Pick a show', 'Pick an episode', 'Pick a song', 'Pick a video', 'Pick a story', 'Pick one'];
 function pickPhrase(folderId) {
@@ -1288,17 +1297,18 @@ function notePick(id) {
   recentPicks = [id, ...recentPicks.filter(x => x !== id)].slice(0, 60);
   put('kv', recentPicks, 'recentPicks');
 }
-function startUnlock() {
+function startUnlock(folderId = activeFolder) {
   if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
   goFullscreen(); keepAwake();
-  playOnly = true; unlockRun = true; unlockLeft = breakCfg(activeFolder).unlockGames;
+  unlockFolder = folderId;
+  playOnly = true; unlockRun = true; unlockLeft = breakCfg(unlockFolder).unlockGames;
   unlockDots();
   if (!session) beginSession();
   warmSay();
   startBreak();
 }
 function unlockDots() {
-  const el = $('#unlockDots'), n = breakCfg(activeFolder).unlockGames, done = n - unlockLeft;
+  const el = $('#unlockDots'), n = breakCfg(unlockFolder).unlockGames, done = n - unlockLeft;
   el.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('');
   el.classList.toggle('hidden', !unlockRun);
 }
@@ -1765,8 +1775,8 @@ const LINEUPS = {
     return Array.from({ length: 11 }, (_, i) => from + i);
   } },
   // the whole alphabet has homes along the top and bottom; each level adds more letters: A-C, A-F, then all
-  letters: { p: 'abc', layout: 'edges', homes: () => GLYPHS.letters, phases: () => {
-    const L = GLYPHS.letters, lv = [S.abcL1 && L.slice(0, 3), S.abcL2 && L.slice(0, 6), S.abcL3 && L].filter(Boolean);
+  letters: { p: 'abc', layout: 'edges', homes: lc => lc ? GLYPHS.lower : GLYPHS.letters, phases: lc => {
+    const L = lc ? GLYPHS.lower : GLYPHS.letters, lv = [S.abcL1 && L.slice(0, 3), S.abcL2 && L.slice(0, 6), S.abcL3 && L].filter(Boolean);
     return lv.length ? lv : [L.slice(0, 3)];
   } },
 };
@@ -1790,14 +1800,21 @@ const bugSfx = k => {
 async function startBugs(kind = 'numbers') {
   const L = LINEUPS[kind], p = L.p;
   await loadRounds(kind);
-  const phases = L.phases ? L.phases() : [await L.items()];       // a game can grow in levels (the alphabet)
+  // the alphabet: each game is all capitals or all lower case (taking turns by default)
+  let lc = false;
+  if (kind === 'letters') {
+    const c = S.abcCase, n = (await get('kv', 'abcCaseNext')) || 0;
+    lc = c === 'lower' || (c === 'random' && Math.random() < 0.5) || (c === 'alternate' && n % 2 === 1);
+    if (c === 'alternate') await put('kv', n + 1, 'abcCaseNext');
+  }
+  const phases = L.phases ? L.phases(lc) : [await L.items()];       // a game can grow in levels (the alphabet)
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
   const q = quiz;
   const run = i => NumberBugs.start({
-    root: $('#bugs'), items: phases[i], homes: L.homes && L.homes(), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
-    order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'],
+    root: $('#bugs'), items: phases[i], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
+    order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
     onDone: async () => {
@@ -1904,6 +1921,7 @@ const lineupFields = (p, what, first) => [
   ['#', 'The round'], ...first,
   [p + 'Order', 'Which order', 'select', `Counting order: only the next ${what} can go home, and it stays awake and bounces`, [['any', 'Any order'], ['count', 'Counting order']]],
   [p + 'Move', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
+  [p + 'End', 'When they\'re all home', 'select', `Counting is good while they're learning the ${what}s; once they know them, a quick "Great job!" saves the wait`, [['count', `Count them all out loud`], ['praise', 'Just say well done (Great job!, You did it! ...)']]],
   [p + 'Sounds', 'Animal sounds', 'check', 'Short sounds as they move and play: buzzing, splashing, boings. Made by the app, so no recordings needed'],
   ['#', 'Hints in the homes', `Each home can show its ${what} faintly. Round by round it fades into the box until there are just empty boxes, so they have to remember the order.`],
   [p + 'HintFade', 'Fade the hints away', 'check', `Off: the faint ${what}s always show`],
@@ -1911,7 +1929,7 @@ const lineupFields = (p, what, first) => [
 ];
 const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
 const BIG_FIELDS = lineupFields('big', 'number', [['bigMode', 'Which numbers', 'select', 'Eleven in a row starts at a random ten: 0 to 10, 40 to 50, 90 to 100...', [['both', 'Tens and runs, taking turns'], ['tens', 'Tens: 0, 10, 20 ... 100'], ['runs', 'Eleven in a row, e.g. 40 to 50']]]]);
-const ABC_FIELDS = lineupFields('abc', 'letter', [['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal']]);
+const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal']]);
 const DRAW_FIELDS = [
   ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
   ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
@@ -2068,9 +2086,13 @@ $('#handOver').addEventListener('click', () => {
   stopRecording();
   resetRun();
   if (playing) unloadVideo();
+  unlocked = false; put('kv', false, 'unlocked');      // a fresh hand-over: games first again
   renderHome(); show('home'); goFullscreen();
   beginSession();
   warmSay();
+  // everything they can pick is games-first: start the games straight away
+  const vis = childVideos();
+  if (!S.noMedia && !stopped && vis.length && vis.every(gatedFile)) startUnlock(fileFolder(vis[0]));
 });
 
 function busy(msg) {
@@ -2920,7 +2942,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, MP3 picker fix';
+const APP_VERSION = '3 Dec 2026, 12:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
