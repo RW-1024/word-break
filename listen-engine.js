@@ -39,7 +39,9 @@ async function tryLoad(tries) {
     try {
       asr = await pipeline('automatic-speech-recognition', t.id, { dtype: t.dtype, device: t.device,
         progress_callback: e => { if (e.status === 'progress' && e.total > 1e6) postMessage({ type: 'progress', file: e.file, loaded: e.loaded, total: e.total }); } });
-      used = t; return;
+      used = t;
+      try { await asr(new Float32Array(16000)); } catch (e) {}   // warm-up: the first check is slow (5 s on the graphics chip)
+      return;
     } catch (e) { last = e; }
   }
   throw last || new Error('No way to run this model on this device');
