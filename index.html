@@ -105,6 +105,10 @@
   .cornerpic { width: min(360px, 90vw); height: auto; display: block; margin: 8px auto; }
   #parent .cornerpic { margin: 8px 0; background: #16243a; border-radius: 12px; padding: 6px; }
   /* Say the word games: one big picture, the tablet listens; live list of what it hears on the right */
+  #gameList { display: grid; gap: 12px; }
+  #gameList .gset { margin-top: 10px; border-top: 1px solid #eee7da; padding-top: 8px; }
+  #gameList .gset summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  #gameList .gset[open] summary { margin-bottom: 6px; }
   #say { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); background: #0c1424; touch-action: none; }
   #say.live { grid-template-columns: 1fr min(42vw, 520px); }
   #say .stage { display: grid; place-items: center; min-width: 0; }
@@ -359,7 +363,7 @@
     <p class="note">The games that fill a break. They all use the word group chosen on the Words tab. When more than one is ticked, breaks take turns between them (or go at random, below).</p>
     <div class="row" style="margin-bottom:8px"><h3 style="margin:0;margin-right:auto">Games in the mix</h3>
       <button class="btn light" id="gAll">Select all</button><button class="btn light" id="gNone">Unselect all</button></div>
-    <div class="cols3" style="margin-bottom:16px" id="gameList"></div>
+    <div style="margin-bottom:16px" id="gameList"></div>
     <div class="row" style="margin-bottom:16px"><button class="btn light" id="sayMicTest">🎙 Allow the microphone</button><span class="small" id="sayMicState">The Say the word games need it.</span></div>
     <div class="settings" id="gamesForm"></div>
     <div class="card" style="margin-top:12px" id="sayNoRef"></div>
@@ -439,7 +443,7 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 6,                  // settings version, for one-off changes to saved settings
+  v: 7,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -455,7 +459,10 @@ const DEFAULTS = {
   gameSay: false,        //        say the word, speech therapy (needs the sounds model)
   gameWords: false,      //        say the word, dictation (needs the words model)
   gameNumbers: false,    //        number bugs
-  bugsRange: '0-5',      // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10')
+  bugsRange: '0-10',     // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10', '0-10')
+  bugsSounds: true,      //   animal sounds as they move and play (buzz, splash, boing...)
+  bugsHintFade: true,    //   fade the faint numbers in the homes away as they play
+  bugsFadeMin: 10,       //   over this many minutes of Number bugs (0 = no hints from the start)
   bugsOrder: 'any',      //   'any' order, or 'count' (only the next number goes home)
   bugsMove: 'lots',      //   how much they wander: 'lots', 'little', 'still'
   wordsStart: 90, wordsStep: 5, wordsFloor: 75,   // dictation: % match needed (spelling or sound)
@@ -798,6 +805,10 @@ async function loadAll() {
     if (S.sayHint === "{targetTileName}! Can you say {targetTileName}?\nIt's a {targetTileName}. You say it!") S.sayHint = DEFAULTS.sayHint;
     if (S.sayGiveUp === 30) S.sayGiveUp = 60;
     S.v = 6; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 7) {  // v7: Number bugs goes up to 10 by default
+    if (S.bugsRange === '0-5') S.bugsRange = '0-10';
+    S.v = 7; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1590,14 +1601,31 @@ engine().then(e => { const st = document.createElement('style'); st.textContent 
 /* The numbers sit on their homes in the middle of the screen, wake up into little creatures and scatter; the
    child carries each one home. A whole round is one break. Each number placed is logged like an answer:
    wrong = drops on the wrong home, picks = which homes. */
-const BUG_RANGES = { '0-5': [0, 1, 2, 3, 4, 5], '1-5': [1, 2, 3, 4, 5], '0-9': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
-function startBugs() {
+const BUG_RANGES = { '0-5': [0, 1, 2, 3, 4, 5], '1-5': [1, 2, 3, 4, 5], '0-9': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '0-10': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+// how strongly the homes show their numbers: fades with minutes of Number bugs played
+let bugsPlayedMs = 0, bugsClock = null;
+const bugsHint = () => !S.bugsHintFade ? 1 : S.bugsFadeMin <= 0 ? 0 : Math.max(0, 1 - bugsPlayedMs / (S.bugsFadeMin * 60000));
+async function bugsTick() {
+  if (!bugsClock) return;
+  const now = Date.now(); bugsPlayedMs += now - bugsClock; bugsClock = now;
+  await put('kv', bugsPlayedMs, 'bugsPlayedMs');
+  if (window.NumberBugs) NumberBugs.setHint(bugsHint());
+}
+async function bugsHintHTML() {
+  bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0;
+  return `<div class="row" style="margin-top:6px"><span class="small" id="bugsHintState">${bugsHintText()}</span><button class="btn light" id="bugsHintReset">↺ Bring the hints back</button></div>`;
+}
+const bugsHintText = () => !S.bugsHintFade ? 'Hints always show.' : S.bugsFadeMin <= 0 ? 'No hints: just the boxes.'
+  : `Hints at ${Math.round(bugsHint() * 100)}% (${Math.round(bugsPlayedMs / 60000)} of ${S.bugsFadeMin} minutes played).`;
+async function refreshBugsHint() { bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0; const el = $('#bugsHintState'); if (el) el.textContent = bugsHintText(); }
+async function startBugs() {
+  bugsPlayedMs = (await get('kv', 'bugsPlayedMs')) || 0;
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
   quiz = { game: 'numbers', locked: true, start: Date.now() };
   const q = quiz;
   NumberBugs.start({
-    root: $('#bugs'), numbers: BUG_RANGES[S.bugsRange] || BUG_RANGES['0-5'], order: S.bugsOrder, movement: S.bugsMove,
+    root: $('#bugs'), numbers: BUG_RANGES[S.bugsRange] || BUG_RANGES['0-10'], order: S.bugsOrder, movement: S.bugsMove, hint: bugsHint(), sounds: S.sounds && S.bugsSounds,
     say: t => { stopSpeech(); return speakRaw(t); },
     sfx: k => {
       if (!S.sounds) return;
@@ -1609,8 +1637,9 @@ function startBugs() {
     onPlace: (n, r) => logBug(n, r),
     onDone: () => { if (quiz !== q) return; breakLeft = 0; $('#bugs').classList.add('hidden'); endBreak(); },
   });
+  if (playing || playOnly) { bugsClock = Date.now(); clearInterval(startBugs.t); startBugs.t = setInterval(bugsTick, 5000); }
 }
-function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
+function endBugs() { if (bugsClock) { bugsTick(); bugsClock = null; } clearInterval(startBugs.t); if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
 async function logBug(n, r) {
   if (!playing && !playOnly) return;
   if (!session) beginSession();
@@ -1627,36 +1656,51 @@ async function logBug(n, r) {
 const GAME_FIELDS = [
   ['#', 'When more than one game is on'],
   ['gameOrder', 'Which game each break', 'select', '', [['turns', 'Take turns'], ['random', 'At random']]],
-  ['#', 'Number bugs'],
-  ['bugsRange', 'Numbers', 'select', '', [['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9'], ['1-10', '1 to 10']]],
-  ['bugsOrder', 'Which order', 'select', 'Counting order: only the next number can go home, and it wiggles to show it', [['any', 'Any order'], ['count', 'Counting order']]],
-  ['bugsMove', 'How much they wander', 'select', '', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Stay still']]],
-  ['#', 'Say the word (speech therapy): how close is close enough', 'It compares the sounds it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
-  ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
-  ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
-  ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
-  ['#', 'Say the word (dictation): how close is close enough', 'It writes down the words it hears and checks them against the word, by spelling and by sound (\"bandana\" for banana scores 86%). Stricter to start with than speech therapy, since older children say whole words.'],
-  ['wordsStart', 'Match needed at first (%)', 'number', 'e.g. 90'],
-  ['wordsStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
-  ['wordsFloor', 'Never below (%)', 'number', 'e.g. 75'],
-  ['#', 'Say the word: talking and timing', 'While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
+];
+const SAY_SHARED_FIELDS = [
+  ['#', 'Talking and timing', 'Shared by both Say the word games. While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
   ['sayRemind', 'Say the word again after this many seconds of quiet', 'number', 'Then after twice and three times this. Any sound from them restarts the count'],
   ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
   ['sayListenTalk', 'Keep listening while the tablet talks (test)', 'check', 'Pieces heard meanwhile are marked 🔈 in the live list. If it catches its own voice, turn this off'],
-  ['#', 'Say the word: what it hears', 'The live list shows each piece it hears: the sounds in plain letters and IPA (speech therapy) or the words it wrote (dictation), the match against the word, the words it sounds most like, and how long it took.'],
+  ['#', 'What it hears', 'Shared by both Say the word games. The live list shows each piece it hears: the sounds in plain letters and IPA (speech therapy) or the words it wrote (dictation), the match against the word, the words it sounds most like, and how long it took.'],
   ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture. Just to look at: nothing in it can be tapped unless the buttons below are on'],
   ['sayButtons', 'Show ✓ Accept and Skip buttons', 'check', 'Above the live list, for a grown-up to accept a try or move on. Off when children play alone, since they can tap them'],
   ['sayWorkers', 'Copies of each speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
-  ['#', 'Say the word: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
+  ['#', 'Voice lines', 'Shared by both Say the word games. One version per line. They can be recorded in pieces like the other lines (Words tab).'],
   ['sayQ', 'First, when the picture shows', 'lines', ''],
   ['sayHint', 'Again, after the quiet above', 'lines', ''],
   ['sayEnd', 'Moving on', 'lines', ''],
 ];
+const SOUNDS_FIELDS = [
+  ['#', 'How close is close enough', 'It compares the sounds it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
+  ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
+  ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
+  ...SAY_SHARED_FIELDS,
+];
+const WORDS_FIELDS = [
+  ['#', 'How close is close enough', 'It writes down the words it hears and checks them against the word, by spelling and by sound (\"bandana\" for banana scores 86%). Stricter to start with than speech therapy, since older children say whole words.'],
+  ['wordsStart', 'Match needed at first (%)', 'number', 'e.g. 90'],
+  ['wordsStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['wordsFloor', 'Never below (%)', 'number', 'e.g. 75'],
+  ...SAY_SHARED_FIELDS,
+];
+const BUGS_FIELDS = [
+  ['#', 'The round'],
+  ['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]],
+  ['bugsOrder', 'Which order', 'select', 'Counting order: only the next number can go home, and it stays awake and bounces', [['any', 'Any order'], ['count', 'Counting order']]],
+  ['bugsMove', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
+  ['bugsSounds', 'Animal sounds', 'check', 'Short sounds as they move and play: the bee buzzes, the octopus splashes, the frog boings. Made by the app, so no recordings needed'],
+  ['#', 'Number hints in the homes', 'Each home shows its number faintly at first. As they play, it fades into the box until there are just empty boxes, so they have to remember the order.'],
+  ['bugsHintFade', 'Fade the hints away', 'check', 'Off: the faint numbers always show'],
+  ['bugsFadeMin', 'Fade them out over (minutes of play)', 'number', '0 = no hints from the start. Only time spent playing Number bugs counts'],
+];
+
 const GAMES = [
-  { key: 'gamePick', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. Its settings are on the Settings tab.' },
-  { key: 'gameSay', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.' },
-  { key: 'gameNumbers', icon: '🐞', name: 'Number bugs', note: 'The numbers wake up into little creatures (a ladybird 0, a caterpillar 1, a duck 2...) and scatter. They carry each one back to its home in the middle; then they all count out loud. One round fills a break.' },
-  { key: 'gameWords', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.' },
+  { key: 'gamePick', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
+  { key: 'gameSay', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
+  { key: 'gameNumbers', icon: '🐞', name: 'Number bugs', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round fills a break.', fields: () => BUGS_FIELDS, extra: bugsHintHTML },
+  { key: 'gameWords', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
@@ -1675,10 +1719,11 @@ function renderSayState() {
 }
 async function renderGames() {
   try { await engine(); } catch (err) {}
-  $('#gameList').innerHTML = GAMES.map(g => `<div class="card"><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
+  $('#gameList').innerHTML = (await Promise.all(GAMES.map(async g => `<div class="card"><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
       <input type="checkbox" data-game="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
       <h3 style="margin:2px 0 0">${g.icon} ${esc(g.name)}</h3></label>
-      <p class="note">${esc(g.note)}</p>${g.kind ? `<div class="small" data-model="${g.kind}"></div>` : ''}</div>`).join('');
+      <p class="note">${esc(g.note)}</p>${g.kind ? `<div class="small" data-model="${g.kind}"></div>` : ''}
+      <details class="gset"><summary>⚙ Settings</summary><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`))).join('');
   $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
   renderSayState();
   warmSay();
@@ -1695,8 +1740,13 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); });
-$('#gameList').addEventListener('click', async e => { const b = e.target.closest('[data-get]'); if (!b) return; const en = await engine(); en.loadModel(b.dataset.get).catch(() => {}); });
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^bugs/.test(e.target.dataset.k || '')) refreshBugsHint(); }); });
+$('#gameList').addEventListener('click', async e => {
+  const pv = e.target.closest('[data-prev]');
+  if (pv) { e.preventDefault(); const [a, c] = sampleNames(activeGroup); sayLine(pickLine('preview', pv.closest('label').querySelector('[data-k]').value) || '', a, c); return; }
+  if (e.target.closest('#bugsHintReset')) { await put('kv', 0, 'bugsPlayedMs'); refreshBugsHint(); return; }
+  const b = e.target.closest('[data-get]'); if (!b) return; const en = await engine(); en.loadModel(b.dataset.get).catch(() => {});
+});
 $('#gAll').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, true); renderGames(); });
 $('#gNone').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, false); renderGames(); });
 $('#sayMicTest').addEventListener('click', async () => {
@@ -2275,9 +2325,20 @@ $('#testQuiz').addEventListener('click', () => { quizGroupOverride = editingGrou
 
 /* ----- settings ----- */
 const FIELDS = [
-  ['#', 'Timing'],
-  ['interval', 'Seconds of watching between questions', 'number', 'e.g. 20, 30, 60'],
-  ['perBreak', 'Questions each time it stops', 'number', '1 to 5'],
+  ['#', 'Breaks'],
+  ['interval', 'Seconds of watching between breaks', 'number', 'e.g. 20, 30, 60'],
+  ['perBreak', 'Questions each break', 'number', '1 to 5. For Pick the picture and the Say the word games; a Number bugs round is one break'],
+  ['#', 'Sounds'],
+  ['sounds', 'Chime and sound effects', 'check', 'The chime on a right answer and the Number bugs squeaks and pops'],
+  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Each game\'s own lines are on the Games tab. Put one version per line: a different one is picked each time.'],
+  ['praise', 'After a right answer', 'lines', 'Used by Pick the picture and the Say the word games'],
+  ['stressWord', 'Say the word to find slower and higher', 'check', 'The tablet voice says it as its own word so it stands out'],
+  ['voice', 'Voice', 'voice', ''],
+  ['#', 'Grown-ups', 'To get back here from the child screens: hold two opposite corners of the screen at the same time for 2 seconds (top-left and bottom-right, or top-right and bottom-left), then enter the PIN. On a computer, hold the mouse button down in any corner for 3 seconds.'],
+  ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
+];
+const PICK_FIELDS = [
+  ['#', 'Asking again'],
   ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
   ['maxReprompts', 'Times to repeat it with no tap', 'number', 'Then it waits quietly. Tapping 🔊 still plays it. Any tap starts the count again'],
   ['#', 'Showing the word first', 'While they are learning words: before the choices, the picture is shown on its own and the word is said. Then it fades and the choices appear. Turn it off once they know the words.'],
@@ -2285,24 +2346,18 @@ const FIELDS = [
   ['introHold', 'Seconds the picture stays after the word', 'number', 'e.g. 0.5'],
   ['intro', 'What is said with the picture', 'lines', 'One version per line. e.g. {targetTileName} or This is a {targetTileName}.'],
   ['sayWordFirst', 'With the picture-first off: say the word on its own before the first question', 'check', 'e.g. "Sheep. Which one is the sheep?" Repeats just ask the question'],
-  ['stressWord', 'Say the word to find slower and higher', 'check', 'The tablet voice says it as its own word so it stands out'],
   ['#', 'Pictures and answers'],
   ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
   ['showTileLabels', 'Show the word under each picture', 'check', ''],
   ['showQuestionText', 'Show the question in writing', 'check', 'Above the 🔊 button, with the word to find coloured and underlined'],
   ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'The wrong picture flashes red, fades, and the rest are locked for this long'],
   ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
-  ['#', 'Sounds'],
-  ['sounds', 'Chime on a right answer', 'check', ''],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
-  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Put one version per line: a different one is picked each time. Variables: {targetTileName} = the picture to find; {lastClickedTileName} = the picture just tapped. ▶ plays one version with the voice chosen below.'],
+  ['#', 'Voice lines', 'One version per line: a different one is picked each time.'],
   ['template', 'Question', 'lines', ''],
-  ['praise', 'After a right answer', 'lines', ''],
   ['nope', 'After a wrong tap', 'lines', ''],
-  ['voice', 'Voice', 'voice', ''],
-  ['#', 'Grown-ups', 'To get back here from the child screens: hold two opposite corners of the screen at the same time for 2 seconds (top-left and bottom-right, or top-right and bottom-left), then enter the PIN. On a computer, hold the mouse button down in any corner for 3 seconds.'],
-  ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
 ];
+
 // settings shown on the Media library page
 const MEDIA_FIELDS = [
   ['resume', 'Carry on from where a file stopped', 'check', 'Partly watched files also get a ↺ button to start over'],
@@ -2357,7 +2412,7 @@ function renderSettings() {
     <p class="secnote">Saves a file with these settings and every word group (words, picture lists, voice lines). "With photos and recordings" also includes your own photos and recordings, so the file is bigger. Videos are never included. Importing a file adds its groups and words and updates the ones with the same name; nothing is deleted.</p>
     <div class="row"><button class="btn light" id="exportLite">⬇ Export settings and words</button><button class="btn light" id="exportFull">⬇ Export with photos and recordings</button><button class="btn" id="importBundle">⬆ Import a file</button></div>
     <div class="small" id="bundleMsg"></div></div>`;
-  $('#testVoice').onclick = () => sayLine(pickLine('template', S.template), 'horse');
+  if ($('#testVoice')) $('#testVoice').onclick = () => sayLine(pickLine('template', S.template), 'horse');
   $('#checkUpdate').onclick = checkForUpdate;
   $('#exportLite').onclick = () => exportBundle(false);
   $('#exportFull').onclick = () => exportBundle(true);
@@ -2378,6 +2433,8 @@ async function onSettingChange(e) {
   if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; if (LE) LE.setWorkers(v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
+  // the same setting can show in two places (the Say the word games share some): keep them in step
+  document.querySelectorAll(`[data-k="${k}"]`).forEach(el => { if (el === e.target) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
 }
 $('#settingsForm').addEventListener('change', onSettingChange);
 $('#mediaForm').addEventListener('change', onSettingChange);
@@ -2511,7 +2568,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 10:30';
+const APP_VERSION = '3 Dec 2026, 12:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

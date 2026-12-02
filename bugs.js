@@ -1,9 +1,9 @@
 /* Number bugs: numbers that turn into little creatures, scatter around the screen and have to be carried home.
    Each number is drawn as a thick numeral; when it wakes up, its eyes open and its creature parts pop out
    (wings, legs, shell, tentacles...). Asleep on its home it goes back to being a plain number.
-   0 ladybird, 1 caterpillar, 2 duck, 3 bee, 4 butterfly, 5 frog, 6 snail, 7 crocodile, 8 spider, 9 octopus,
-   10 the caterpillar and the ladybird together.
-   window.NumberBugs.start({ root, numbers, order: 'any'|'count', movement: 'lots'|'little'|'still',
+   0 ladybird, 1 caterpillar, 2 swan, 3 bee, 4 butterfly, 5 frog, 6 snail, 7 crocodile, 8 spider, 9 octopus,
+   10 a dragonfly made of the 1 and the 0. Asleep they keep their markings and closed eyes.
+   window.NumberBugs.start({ root, numbers, order: 'any'|'count', movement: 'lots'|'little'|'still', hint (0..1), sounds (animal sounds on),
      say(text) -> Promise, sfx(kind: 'squeak'|'home'|'nope'|'pop'), onPlace(n, { wrong, picks, ms }), onDone() })
    window.NumberBugs.stop() */
 (function () {
@@ -21,68 +21,112 @@
     8: 'M50 66 C30 66 26 54 26 44 C26 28 38 20 50 20 C62 20 74 28 74 44 C74 54 70 66 50 66 C28 66 22 82 22 94 C22 112 36 120 50 120 C64 120 78 112 78 94 C78 82 72 66 50 66 Z',
     9: 'M28 116 C58 122 78 92 78 56 C78 32 66 20 50 20 C34 20 22 32 22 48 C22 66 34 76 50 76 C64 76 76 68 78 56',
   };
-  const eye = (x, y, r, d = 0) => `<g class="eye" style="--d:${d}ms"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#222" stroke-width="2"/>`
+  /* Parts of a creature:
+     mark  - always there, also asleep on its home: spots, stripes, shell, the head the eyes sit on
+     shut  - closed eyes, shown while asleep
+     pop   - pops out when it wakes: wings, legs, antennae, open eyes
+     mover - only while it's moving or being carried (the octopus's tentacles) */
+  const eye = (x, y, r, d = 0, lid = '#1a1a1a') =>
+    `<path class="shut" d="M${x - r} ${y} Q${x} ${y + r * 0.8} ${x + r} ${y}" fill="none" stroke="${lid}" stroke-width="${Math.max(2, r * 0.32)}" stroke-linecap="round"/>`
+    + `<g class="eye" style="--d:${d}ms"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#222" stroke-width="2"/>`
     + `<circle class="pupil" cx="${x}" cy="${y + r * 0.15}" r="${r * 0.52}" fill="#1b1b1b"/><circle cx="${x - r * 0.25}" cy="${y - r * 0.2}" r="${r * 0.18}" fill="#fff"/></g>`;
   const pop = (d, inner) => `<g class="pop" style="--d:${d}ms">${inner}</g>`;
+  const mark = inner => `<g class="mark">${inner}</g>`;
   const mouth = (x, y, w, d = 200) => pop(d, `<path d="M${x - w} ${y} Q${x} ${y + w * 0.9} ${x + w} ${y}" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>`);
-  const legs = (pts, col, d) => pts.map(([x1, y1, x2, y2], i) => pop(d + i * 40, `<g class="leg" style="--i:${i}"><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${col}" stroke-width="4" stroke-linecap="round"/></g>`)).join('');
+  const legs = (pts, col, d, wdt = 4) => pts.map(([x1, y1, x2, y2], i) => pop(d + i * 30, `<g class="leg" style="--i:${i}"><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${col}" stroke-width="${wdt}" stroke-linecap="round"/></g>`)).join('');
   const antenna = (x1, y1, x2, y2, col, d) => pop(d, `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${y2 + 6} ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col}"/>`);
   const wing = (cx, cy, rx, ry, rot, fill, d, side = '') => pop(d, `<g class="wing ${side}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="${fill}" stroke="rgba(0,0,0,.25)" stroke-width="2"/></g>`);
+  const along = (d, col, w, dash, cls = '', cap = 'round') => `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linecap="${cap}"/>`;
+  // caterpillar legs: pairs all the way down the stem
+  const catLegs = [];
+  for (let y = 44; y <= 112; y += 10) catLegs.push([56, y, 70, y + 5], [56, y, 42, y + 5]);
+  // octopus: eight tentacles all round it (seen from above)
+  const tentacles = Array.from({ length: 8 }, (_, i) => {
+    const a = i * Math.PI / 4 + 0.2, cx = 50, cy = 68, sx = cx + Math.cos(a) * 30, sy = cy + Math.sin(a) * 34, ex = cx + Math.cos(a) * 74, ey = cy + Math.sin(a) * 74;
+    const px = -Math.sin(a) * 16, py = Math.cos(a) * 16;
+    return `<g class="mover" style="--i:${i}"><g class="tent" style="--i:${i}"><path d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${((sx + ex) / 2 + px).toFixed(1)} ${((sy + ey) / 2 + py).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#ec407a" stroke-width="9" stroke-linecap="round"/>`
+      + `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)} Q${((sx + ex) / 2 + px).toFixed(1)} ${((sy + ey) / 2 + py).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#f8bbd0" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round"/></g></g>`;
+  }).join('');
   // each creature: colour, parts behind the numeral, parts in front
   const C = {
     0: { col: '#e53935', name: 'ladybird',
       back: wing(6, 46, 24, 12, -35, 'rgba(180,220,255,.85)', 120, 'l') + wing(94, 46, 24, 12, 35, 'rgba(180,220,255,.85)', 120, 'r')
         + legs([[22, 58, 4, 50], [20, 76, -2, 78], [22, 96, 4, 106], [78, 58, 96, 50], [80, 76, 102, 78], [78, 96, 96, 106]], '#222', 60)
-        + pop(0, '<circle cx="50" cy="14" r="15" fill="#222"/>'),
-      front: pop(150, '<g class="spots"><circle cx="27" cy="44" r="5"/><circle cx="73" cy="44" r="5"/><circle cx="21" cy="84" r="5"/><circle cx="79" cy="84" r="5"/><circle cx="36" cy="114" r="5"/><circle cx="64" cy="114" r="5"/></g>')
-        + antenna(44, 4, 36, -14, '#222', 180) + antenna(56, 4, 64, -14, '#222', 200) + eye(43, 12, 7) + eye(57, 12, 7, 60) },
-    1: { col: '#43a047', name: 'caterpillar',
-      back: legs([[56, 50, 70, 56], [56, 66, 70, 72], [56, 82, 70, 88], [56, 98, 70, 104], [56, 50, 42, 56], [56, 66, 42, 72], [56, 82, 42, 88], [56, 98, 42, 104]], '#2e7d32', 60)
-        + pop(40, '<path d="M48 120 Q56 130 66 120" stroke="#2e7d32" stroke-width="6" fill="none" stroke-linecap="round"/>'),
-      front: pop(120, '<path class="stripe" d="M32 42 L56 22 L56 120" fill="none" stroke="#a5d6a7" stroke-width="20" stroke-dasharray="2 14" stroke-linecap="round"/>')
-        + antenna(50, 12, 42, -8, '#2e7d32', 160) + antenna(62, 12, 70, -8, '#2e7d32', 180) + eye(49, 16, 8) + eye(64, 16, 8, 60) + mouth(56, 30, 5) },
-    2: { col: '#fbc02d', name: 'duck',
-      back: pop(80, '<path d="M40 132 l-8 8 h18 z M68 132 l-8 8 h18 z" fill="#fb8c00"/><path d="M42 124 v10 M70 124 v10" stroke="#fb8c00" stroke-width="4"/>'),
-      front: pop(60, '<path d="M24 40 L4 47 L24 54 Z" fill="#fb8c00" stroke="#e65100" stroke-width="2" stroke-linejoin="round"/>')
-        + pop(140, '<g class="wing r"><path d="M50 112 C56 90 82 88 90 100 C84 104 76 112 64 112 Z" fill="#fff59d" stroke="#f9a825" stroke-width="2"/></g>')
-        + eye(36, 30, 8) + pop(200, '<path d="M30 18 q6 -8 12 0" stroke="#f9a825" stroke-width="3" fill="none"/>') },
+        + mark('<circle cx="50" cy="14" r="15" fill="#222"/>'),
+      front: mark('<g fill="#1a1a1a"><circle cx="27" cy="44" r="5"/><circle cx="73" cy="44" r="5"/><circle cx="21" cy="84" r="5"/><circle cx="79" cy="84" r="5"/><circle cx="36" cy="114" r="5"/><circle cx="64" cy="114" r="5"/></g>')
+        + antenna(44, 4, 36, -14, '#222', 180) + antenna(56, 4, 64, -14, '#222', 200) + eye(43, 12, 7, 0, '#eee') + eye(57, 12, 7, 60, '#eee') },
+    1: { col: '#2e7d32', name: 'caterpillar',
+      back: legs(catLegs, '#1b5e20', 40, 3.5),
+      front: mark(along('M32 42 L56 22 L56 120', '#9ccc65', 20, '6 6', 'stripe', 'butt'))
+        + antenna(50, 12, 42, -8, '#1b5e20', 160) + antenna(62, 12, 70, -8, '#1b5e20', 180) + eye(49, 16, 8) + eye(64, 16, 8, 60) + mouth(57, 30, 5) },
+    2: { col: '#f5f5f5', name: 'swan',
+      back: pop(80, '<path class="ripple" d="M10 132 q10 -6 20 0 t20 0 t20 0 t20 0" fill="none" stroke="#90caf9" stroke-width="3" stroke-linecap="round"/>')
+        + `<g class="mover" style="--i:0"><g class="wing l"><path d="M56 100 C34 56 -18 40 -28 62 C-12 66 -20 78 -6 82 C-16 92 0 100 14 98 C24 106 42 106 56 104 Z" fill="#fff" stroke="#bdbdbd" stroke-width="2" stroke-linejoin="round"/><path d="M48 98 C30 80 4 66 -14 66 M44 102 C26 92 8 86 -2 86" fill="none" stroke="#d6d6d6" stroke-width="2"/></g></g>`
+        + `<g class="mover" style="--i:1"><g class="wing r"><path d="M48 100 C70 56 122 40 132 62 C116 66 124 78 110 82 C120 92 104 100 90 98 C80 106 62 106 48 104 Z" fill="#fff" stroke="#bdbdbd" stroke-width="2" stroke-linejoin="round"/><path d="M56 98 C74 80 100 66 118 66 M60 102 C78 92 96 86 106 86" fill="none" stroke="#d6d6d6" stroke-width="2"/></g></g>`,
+      front: mark('<path d="M24 41 L6 47 L24 53 Z" fill="#fb8c00" stroke="#e65100" stroke-width="2" stroke-linejoin="round"/><circle cx="25" cy="41" r="5" fill="#212121"/>')
+        + pop(140, '<g class="folded"><path d="M46 114 C50 84 84 80 94 96 C88 98 86 104 78 104 C82 108 76 114 64 114 Z" fill="#fff" stroke="#bdbdbd" stroke-width="2" stroke-linejoin="round"/><path d="M60 104 q10 -10 22 -8 M56 110 q12 -6 22 -4" stroke="#cfcfcf" stroke-width="2" fill="none"/></g>')
+        + eye(36, 30, 7) },
     3: { col: '#ffca28', name: 'bee',
       back: wing(70, 6, 16, 10, -20, 'rgba(200,235,255,.85)', 100, 'l') + wing(88, 18, 16, 10, 25, 'rgba(200,235,255,.85)', 130, 'r')
         + pop(60, '<path d="M24 108 L8 118 L22 98 Z" fill="#222"/>'),
-      front: pop(90, '<path class="stripe" d="M26 32 C38 14 76 14 76 42 C76 62 58 68 46 68 C62 68 80 76 80 96 C80 126 36 128 22 106" fill="none" stroke="#222" stroke-width="20" stroke-dasharray="9 13"/>')
-        + antenna(24, 22, 14, 4, '#222', 160) + antenna(32, 18, 34, -2, '#222', 180) + eye(24, 30, 7) + eye(37, 25, 7, 60) + mouth(32, 40, 4) },
+      front: mark(along(DIGIT[3], '#222', 20, '9 13', 'stripe', 'butt'))
+        + antenna(24, 22, 14, 4, '#222', 160) + antenna(32, 18, 34, -2, '#222', 180) + eye(24, 30, 7, 0, '#ffe082') + eye(37, 25, 7, 60, '#ffe082') + mouth(32, 40, 4) },
     4: { col: '#8e24aa', name: 'butterfly',
       back: pop(80, '<g class="wing l"><path d="M44 62 C10 20 -22 46 6 74 C-12 96 16 112 44 92 Z" fill="#f06292" stroke="#ad1457" stroke-width="2"/><circle cx="12" cy="58" r="7" fill="#fff59d"/><circle cx="14" cy="92" r="5" fill="#fff59d"/></g>')
         + pop(120, '<g class="wing r"><path d="M70 62 C104 20 136 46 108 74 C126 96 98 112 70 92 Z" fill="#ffb74d" stroke="#ef6c00" stroke-width="2"/><circle cx="102" cy="58" r="7" fill="#fff59d"/><circle cx="100" cy="92" r="5" fill="#fff59d"/></g>'),
-      front: antenna(56, 12, 46, -8, '#4a148c', 160) + antenna(68, 12, 78, -8, '#4a148c', 180) + eye(55, 16, 7) + eye(69, 16, 7, 60) + mouth(62, 30, 4) },
+      front: mark(along(DIGIT[4], '#ce93d8', 6, '1 12'))
+        + antenna(56, 12, 46, -8, '#4a148c', 160) + antenna(68, 12, 78, -8, '#4a148c', 180) + eye(55, 16, 7) + eye(69, 16, 7, 60) + mouth(62, 30, 4) },
     5: { col: '#66bb6a', name: 'frog',
       back: pop(80, '<path d="M30 112 C8 110 4 126 14 132 L34 128 M74 112 C96 110 100 126 90 132 L70 128" fill="#66bb6a" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>')
-        + pop(40, '<circle cx="40" cy="12" r="12" fill="#66bb6a"/><circle cx="66" cy="12" r="12" fill="#66bb6a"/>'),
-      front: eye(40, 10, 9) + eye(66, 10, 9, 60)
+        + mark('<circle cx="40" cy="12" r="12" fill="#66bb6a"/><circle cx="66" cy="12" r="12" fill="#66bb6a"/>'),
+      front: mark(along(DIGIT[5], '#2e7d32', 7, '1 15'))
+        + eye(40, 10, 9) + eye(66, 10, 9, 60)
         + pop(180, '<path d="M38 94 Q56 112 72 92" fill="none" stroke="#1b5e20" stroke-width="4" stroke-linecap="round"/><path class="tongue" d="M56 101 L56 101" stroke="#e53935" stroke-width="5" stroke-linecap="round"/>') },
     6: { col: '#fb8c00', name: 'snail',
       back: pop(60, '<ellipse class="foot" cx="56" cy="126" rx="46" ry="9" fill="#bcaaa4" stroke="#8d6e63" stroke-width="2"/>')
-        + pop(100, '<path d="M72 22 L64 2 M72 22 L82 4" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/>'),
-      front: pop(120, '<path d="M52 92 m0 0 a5 5 0 1 1 6 4 a10 10 0 1 1 -14 -12 a16 16 0 1 1 22 20" fill="none" stroke="#bf360c" stroke-width="3.5" stroke-linecap="round"/>')
-        + eye(63, 2, 6) + eye(83, 4, 6, 60) + mouth(76, 34, 4) },
+        + mark('<path d="M72 22 L64 4 M72 22 L82 6" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/>'),
+      front: mark('<path d="M52 92 m0 0 a5 5 0 1 1 6 4 a10 10 0 1 1 -14 -12 a16 16 0 1 1 22 20" fill="none" stroke="#bf360c" stroke-width="3.5" stroke-linecap="round"/>')
+        + eye(63, 3, 6) + eye(83, 5, 6, 60) + mouth(76, 34, 4) },
     7: { col: '#2e7d32', name: 'crocodile',
-      back: legs([[62, 70, 76, 80], [52, 92, 66, 102], [62, 70, 50, 82], [52, 92, 40, 104]], '#1b5e20', 60)
-        + pop(40, '<circle cx="34" cy="14" r="10" fill="#2e7d32"/><circle cx="50" cy="14" r="10" fill="#2e7d32"/>'),
+      back: legs([[62, 70, 76, 80], [52, 92, 66, 102], [62, 70, 50, 82], [52, 92, 40, 104]], '#1b5e20', 60, 5)
+        + mark('<circle cx="34" cy="14" r="10" fill="#2e7d32"/><circle cx="50" cy="14" r="10" fill="#2e7d32"/>'),
       front: pop(100, '<path d="M26 34 l5 9 l5 -9 l5 9 l5 -9 l5 9 l5 -9 l5 9 l5 -9" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>')
-        + pop(130, '<path class="stripe" d="M80 24 L44 120" fill="none" stroke="#81c784" stroke-width="10" stroke-dasharray="3 12" stroke-linecap="round"/>')
-        + eye(34, 12, 7) + eye(50, 12, 7, 60) + pop(160, '<circle cx="76" cy="18" r="2.5" fill="#1b5e20"/>') },
+        + mark(along('M80 24 L44 120', '#81c784', 10, '3 12', 'stripe') + '<circle cx="76" cy="18" r="2.5" fill="#1b5e20"/>')
+        + eye(34, 12, 7, 0, '#a5d6a7') + eye(50, 12, 7, 60, '#a5d6a7') },
     8: { col: '#5e35b1', name: 'spider',
-      back: legs([[30, 34, 0, 18], [26, 48, -6, 46], [26, 84, -6, 80], [28, 100, 0, 118], [70, 34, 100, 18], [74, 48, 106, 46], [74, 84, 106, 80], [72, 100, 100, 118]], '#311b92', 60),
-      front: eye(38, 36, 6) + eye(50, 30, 7, 40) + eye(62, 36, 6, 80) + eye(42, 50, 4.5, 120) + eye(58, 50, 4.5, 160) + eye(50, 44, 4, 200)
-        + pop(220, '<path d="M45 60 l2 8 l3 -6 l3 6 l2 -8" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>') },
+      back: legs([[30, 34, 0, 18], [26, 48, -6, 46], [26, 84, -6, 80], [28, 100, 0, 118], [70, 34, 100, 18], [74, 48, 106, 46], [74, 84, 106, 80], [72, 100, 100, 118]], '#311b92', 60, 4.5),
+      front: mark(along(DIGIT[8], '#9575cd', 5, '1 9'))
+        + eye(41, 30, 6.5, 0, '#d1c4e9') + eye(59, 30, 6.5, 40, '#d1c4e9') + eye(31, 38, 4.5, 80, '#d1c4e9') + eye(69, 38, 4.5, 120, '#d1c4e9')
+        + eye(43, 43, 4, 160, '#d1c4e9') + eye(57, 43, 4, 200, '#d1c4e9') + eye(36, 50, 3.5, 240, '#d1c4e9') + eye(64, 50, 3.5, 280, '#d1c4e9')
+        + pop(300, '<path d="M45 60 l2 8 l3 -6 l3 6 l2 -8" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>') },
     9: { col: '#ec407a', name: 'octopus',
-      back: [[30, 70, 14, 96], [42, 76, 34, 108], [56, 76, 60, 104]].map(([x1, y1, x2, y2], i) => pop(60 + i * 50,
-        `<g class="tent" style="--i:${i}"><path d="M${x1} ${y1} Q${x1 - 14} ${(y1 + y2) / 2} ${x2} ${y2} q-8 6 -2 10" fill="none" stroke="#ec407a" stroke-width="9" stroke-linecap="round"/></g>`)).join(''),
-      front: pop(120, '<path class="stripe" d="M28 116 C58 122 78 92 78 56" fill="none" stroke="#f8bbd0" stroke-width="7" stroke-dasharray="1 11" stroke-linecap="round"/>')
-        + eye(40, 46, 8) + eye(60, 46, 8, 60) + mouth(50, 60, 5) },
+      back: tentacles,
+      front: mark(along('M28 116 C58 122 78 92 78 56', '#f8bbd0', 7, '1 11'))
+        + eye(40, 22, 7, 0, '#880e4f') + eye(60, 22, 7, 60, '#880e4f') + mouth(50, 36, 4) },
+  };
+  // 10: the caterpillar's 1 and the ladybird's 0 join up into a dragonfly (the 0 is its head, the 1 its tail),
+  // then come apart into a 10 again when it falls asleep
+  function ten() {
+    return `<g class="t1"><path class="dg" d="${DIGIT[1]}" fill="none" stroke="${C[1].col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>${mark(along('M32 42 L56 22 L56 120', '#9ccc65', 20, '6 6', 'stripe', 'butt'))}</g>`
+      + wing(66, 56, 30, 8, -40, 'rgba(180,220,255,.85)', 200, 'l') + wing(74, 66, 28, 7, -18, 'rgba(180,220,255,.85)', 240, 'r')
+      + wing(66, 108, 30, 8, 40, 'rgba(180,220,255,.85)', 220, 'l') + wing(74, 98, 28, 7, 18, 'rgba(180,220,255,.85)', 260, 'r')
+      + `<g class="t0"><path class="dg" d="${DIGIT[0]}" fill="none" stroke="${C[0].col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`
+      + mark('<g fill="#1a1a1a"><circle cx="21" cy="84" r="5"/><circle cx="79" cy="84" r="5"/><circle cx="50" cy="118" r="5"/></g>')
+      + eye(36, 42, 11) + eye(64, 42, 11, 60) + mouth(50, 64, 7) + '</g>';
+  }
+  /* How each animal gets about (travel: px per second) and plays on the spot.
+     zip: ladybird zips and does a loop; wriggle: caterpillar inches along and wriggles; fly: swan flies
+     (big wings out) and preens; buzz: bee zigzags and buzzes round; flutter: butterfly bobs and flutters up; hop: frog hops
+     and does a big jump; slow: snail creeps and hides in its shell; shake: crocodile wiggles fast and does a
+     roll; scuttle: spider scuttles and drops on a thread; swoosh: octopus swooshes and spins with its
+     tentacles out; dart: dragonfly darts and hovers. */
+  const MOTION = {
+    0: ['zip', 700, 'loop'], 1: ['wriggle', 70, 'wriggle'], 2: ['fly', 260, 'preen'], 3: ['buzz', 320, 'buzzround'],
+    4: ['flutter', 220, 'flutterup'], 5: ['hop', 300, 'jump'], 6: ['slow', 40, 'hide'], 7: ['shake', 260, 'roll'],
+    8: ['scuttle', 420, 'drop'], 9: ['swoosh', 900, 'spin'], 10: ['dart', 650, 'hover'],
   };
   function creatureSVG(n) {
-    if (n === 10) return `<svg viewBox="-30 -25 160 190" class="crt"><g transform="translate(-14 26) scale(.68)">${one(1)}</g><g transform="translate(46 26) scale(.68)">${one(0)}</g></svg>`;
+    if (n === 10) return `<svg viewBox="-30 -25 160 190" class="crt ten">${ten()}</svg>`;
     return `<svg viewBox="-30 -25 160 190" class="crt">${one(n)}</svg>`;
   }
   function one(n) {
@@ -97,16 +141,25 @@
   const CSS = `
   .nb { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 50%, #1b2a44 0%, #0c1424 70%); touch-action: none; user-select: none; }
   .nb .homes { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; gap: var(--gap); }
-  .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: rgba(255,255,255,.22); display: grid; place-items: center; transition: background .3s; }
+  .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: rgba(255,255,255,calc(.24 * var(--hint, 1))); display: grid; place-items: center; transition: background .3s; }
   .nb .home svg { width: 100%; height: 100%; }
-  .nb .home.hot { background: rgba(255,255,255,.18); color: rgba(255,255,255,.4); }
+  .nb .home.hot { background: rgba(255,255,255,.18); color: rgba(255,255,255,calc(.4 * var(--hint, 1))); }
   .nb .home.done { background: rgba(120,220,140,.16); }
-  .nb .bug { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); will-change: transform; transition: transform var(--t, 0s) cubic-bezier(.4,.1,.3,1); touch-action: none; cursor: grab; z-index: 2; }
+  .nb .bug { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); will-change: transform; transition: transform var(--t, 0s) var(--ease, cubic-bezier(.4,.1,.3,1)); touch-action: none; cursor: grab; z-index: 2; }
   .nb .bug .in { width: 100%; height: 100%; transition: transform .2s; }
   .nb .bug.held { z-index: 5; } .nb .bug.held .in { transform: scale(1.18) rotate(-4deg); }
   .nb .bug.athome { z-index: 1; }
   .nb .crt { width: 100%; height: 100%; overflow: visible; }
-  .nb .crt :is(.pop, .eye, .pupil, .wing, .leg, .tent, .foot) { transform-box: fill-box; transform-origin: center; }
+  .nb .crt :is(.pop, .eye, .pupil, .wing, .leg, .tent, .foot, .mover) { transform-box: fill-box; transform-origin: center; }
+  .nb .shut { transition: opacity .2s .25s; }
+  .nb .awake .shut { opacity: 0; transition-delay: 0s; }
+  .nb .mover { transform: scale(0); transition: transform .35s cubic-bezier(.3,1.5,.5,1) calc(var(--i) * 25ms); }
+  .nb .bug:is(.walk, .held, .pl-spin, .pl-preen) .awake .mover { transform: scale(1); }
+  .nb .ten .t0, .nb .ten .t1 { transition: transform .7s cubic-bezier(.4,1.3,.5,1); }
+  .nb .ten .t1 { transform: translate(-14px, 26px) scale(.68); }
+  .nb .ten .t0 { transform: translate(46px, 26px) scale(.68); }
+  .nb .ten.awake .t1 { transform: translate(16px, 120px) rotate(-90deg) scale(.68); }
+  .nb .ten.awake .t0 { transform: translate(-24px, 30px) scale(.68); }
   .nb .pop { transform: scale(0); transition: transform .45s cubic-bezier(.3,1.7,.5,1) var(--d, 0ms); }
   .nb .eye { transform: scale(0); }
   .nb .awake .pop { transform: scale(1); }
@@ -115,13 +168,36 @@
   .nb .awake .wing { animation: nbFlap .18s infinite alternate ease-in-out; }
   .nb .awake .wing.r { animation-delay: .09s; }
   .nb .awake .leg { animation: nbLeg .35s infinite alternate ease-in-out calc(var(--i) * 60ms); transform-origin: 0 0; }
-  .nb .awake .tent { animation: nbTent 1.1s infinite alternate ease-in-out calc(var(--i) * 200ms); transform-origin: 50% 0; }
+  .nb .awake .tent { animation: nbTent .6s infinite alternate ease-in-out calc(var(--i) * 80ms); }
+  .nb .awake .ripple { animation: nbRipple 1s infinite alternate ease-in-out; }
   .nb .awake .tongue { animation: nbTongue 3.5s infinite; }
   .nb .awake .stripe { animation: nbCrawl 1.2s infinite linear; }
   .nb .awake .foot { animation: nbFoot 1.4s infinite alternate ease-in-out; }
-  .nb .bug.walk .in { animation: nbWalk .32s infinite alternate ease-in-out; }
+  .nb .bug.tr-zip .in { transform: rotate(10deg); }
+  .nb .bug.tr-wriggle .in { animation: nbWrig .45s infinite alternate ease-in-out; }
+  .nb .bug.tr-fly .in { animation: nbFly .5s infinite alternate ease-in-out; }
+  .nb .bug:is(.walk, .held, .pl-preen) .folded { opacity: 0; }
+  .nb .bug.tr-fly .awake .wing, .nb .bug.pl-preen .awake .wing { animation-duration: .32s; }
+  .nb .bug.tr-buzz .in { animation: nbZig .14s infinite alternate linear; }
+  .nb .bug.tr-flutter .in { animation: nbFlut .45s infinite alternate ease-in-out; }
+  .nb .bug.tr-hop .in { animation: nbHop .42s infinite ease-out; }
+  .nb .bug.tr-slow .in { animation: nbCreep 1.4s infinite alternate ease-in-out; }
+  .nb .bug.tr-shake .in { animation: nbShake .11s infinite alternate linear; }
+  .nb .bug.tr-scuttle .in { animation: nbScut .08s infinite alternate linear; }
+  .nb .bug.tr-swoosh .in { transform: rotate(-15deg) scale(1.05); }
+  .nb .bug.tr-dart .in { transform: rotate(-8deg); }
+  .nb .bug.pl-loop .in { animation: nbLoop 1.1s ease-in-out; }
+  .nb .bug.pl-wriggle .in { animation: nbWrig .2s 6 alternate ease-in-out; }
+  .nb .bug.pl-preen .in { animation: nbPreen 1.4s ease-in-out; }
+  .nb .bug.pl-buzzround .in { animation: nbLoop .55s 2 linear; }
+  .nb .bug.pl-flutterup .in { animation: nbFlutUp 1.4s ease-in-out; }
+  .nb .bug.pl-jump .in { animation: nbJump .9s cubic-bezier(.3,0,.4,1); }
+  .nb .bug.pl-hide .in { animation: nbHide 2s ease-in-out; }
+  .nb .bug.pl-roll .in { animation: nbRoll 1s ease-in-out; }
+  .nb .bug.pl-drop .in { animation: nbDrop 1.6s ease-in-out; }
+  .nb .bug.pl-spin .in { animation: nbSpin 1.6s ease-in-out; }
+  .nb .bug.pl-hover .in { animation: nbHover 1.4s ease-in-out; }
   .nb .bug.next .in { animation: nbNext 1s infinite ease-in-out; }
-  .nb .bug.trick .in { animation: nbTrick .9s ease-in-out; }
   .nb .bug.dance .in { animation: nbDance .5s infinite alternate ease-in-out; }
   .nb .bug.count .in { animation: nbCount .6s ease-out; }
   .nb .bug.nope .in { animation: nbNope .45s ease-in-out; }
@@ -130,16 +206,87 @@
   @keyframes nbLook { 0%, 100% { transform: translate(0,0); } 30% { transform: translate(-1.5px,0); } 70% { transform: translate(1.5px,.5px); } }
   @keyframes nbFlap { from { transform: scaleY(1) scaleX(1); } to { transform: scaleY(.55) scaleX(.85); } }
   @keyframes nbLeg { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
-  @keyframes nbTent { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+  @keyframes nbTent { from { transform: rotate(-10deg) scale(.92); } to { transform: rotate(10deg) scale(1.05); } }
+  @keyframes nbRipple { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
   @keyframes nbTongue { 0%, 80%, 100% { d: path('M56 101 L56 101'); } 86%, 90% { d: path('M56 101 L56 126'); } }
   @keyframes nbCrawl { to { stroke-dashoffset: -32; } }
   @keyframes nbFoot { from { transform: scaleX(1); } to { transform: scaleX(1.06); } }
-  @keyframes nbWalk { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-6%) rotate(3deg); } }
+  @keyframes nbWrig { from { transform: scale(1.06, .94) skewX(7deg); } to { transform: scale(.95, 1.05) skewX(-7deg); } }
+  @keyframes nbFly { from { transform: translateY(-10%) rotate(-3deg); } to { transform: translateY(-2%) rotate(3deg); } }
+  @keyframes nbBob { from { transform: translateY(-2%) rotate(-2deg); } to { transform: translateY(2%) rotate(2deg); } }
+  @keyframes nbZig { from { transform: translate(-5%, -4%); } to { transform: translate(5%, 4%); } }
+  @keyframes nbFlut { from { transform: translateY(-14%) rotate(-5deg); } to { transform: translateY(8%) rotate(5deg); } }
+  @keyframes nbHop { 0% { transform: translateY(0) scale(1.08, .9); } 45% { transform: translateY(-38%) scale(.94, 1.08); } 85% { transform: translateY(0) scale(1, 1); } 100% { transform: translateY(0) scale(1.08, .9); } }
+  @keyframes nbCreep { from { transform: scaleX(1); } to { transform: scaleX(1.07); } }
+  @keyframes nbShake { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+  @keyframes nbScut { from { transform: translateY(-3%); } to { transform: translateY(3%); } }
+  @keyframes nbLoop { 0% { transform: translate(0,0) rotate(0); } 25% { transform: translate(28%,-22%) rotate(90deg); } 50% { transform: translate(0,-44%) rotate(180deg); } 75% { transform: translate(-28%,-22%) rotate(270deg); } 100% { transform: translate(0,0) rotate(360deg); } }
+  @keyframes nbPreen { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) translateY(-4%); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-6deg) scale(1.05); } }
+  @keyframes nbFlutUp { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-45%) rotate(-8deg); } 60% { transform: translateY(-25%) rotate(8deg); } }
+  @keyframes nbJump { 0% { transform: translateY(0) scale(1.15, .8); } 15% { transform: translateY(0) scale(1.15, .8); } 50% { transform: translateY(-80%) scale(.9, 1.12); } 85% { transform: translateY(0) scale(1.1, .9); } 100% { transform: none; } }
+  @keyframes nbHide { 0%, 100% { transform: scale(1); } 20%, 75% { transform: scale(.78) translateY(8%); } }
+  @keyframes nbRoll { 0% { transform: perspective(400px) rotateY(0); } 100% { transform: perspective(400px) rotateY(720deg); } }
+  @keyframes nbDrop { 0%, 100% { transform: translateY(0); } 40%, 60% { transform: translateY(45%); } }
+  @keyframes nbSpin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(200deg) scale(1.1); } 100% { transform: rotate(360deg) scale(1); } }
+  @keyframes nbHover { 0%, 100% { transform: translate(0,0); } 25% { transform: translate(12%,-8%); } 50% { transform: translate(0,-12%); } 75% { transform: translate(-12%,-8%); } }
   @keyframes nbNext { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-10%) scale(1.08); } }
-  @keyframes nbTrick { 0% { transform: rotate(0) translateY(0); } 40% { transform: rotate(-12deg) translateY(-25%); } 70% { transform: rotate(360deg) translateY(-10%); } 100% { transform: rotate(360deg) translateY(0); } }
   @keyframes nbDance { from { transform: rotate(-10deg) translateY(0); } to { transform: rotate(10deg) translateY(-12%); } }
   @keyframes nbCount { 0% { transform: scale(1); } 40% { transform: scale(1.35) translateY(-18%); } 100% { transform: scale(1); } }
   @keyframes nbNope { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10%) rotate(-8deg); } 75% { transform: translateX(10%) rotate(8deg); } }`;
+  /* Animal sounds, made in code so there are no recordings to license: short (under half a second), quiet,
+     at most two at a time and not more often than every 0.2 s, so they never pile up. */
+  let AC = null, lastSnd = 0, active = 0;
+  const ac = () => AC || (AC = new (window.AudioContext || window.webkitAudioContext)());
+  function noise(c) {
+    if (c._nb) return c._nb;
+    const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return (c._nb = b);
+  }
+  const SOUND_FOR = { zip: 'zip', wriggle: 'wriggle', fly: 'flap', buzz: 'buzz', flutter: 'flutter', hop: 'boing', slow: 'squish', shake: 'clack', scuttle: 'click',
+    swoosh: 'splash', dart: 'zip', loop: 'zip', preen: 'flap', buzzround: 'buzz', flutterup: 'flutter', jump: 'boing', hide: 'squish', roll: 'roll', drop: 'drop', spin: 'splash', hover: 'flutter' };
+  function animalSound(kind) {
+    if (!st || !st.o.sounds || !kind) return;
+    const now = performance.now(); if (now - lastSnd < 200 || active >= 2) return;
+    lastSnd = now; active++;
+    let c; try { c = ac(); } catch (e) { active--; return; }
+    const t = c.currentTime, out = c.createGain(); out.connect(c.destination);
+    const env = (g, peak, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+    const osc = (type, f0, f1, dur) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.start(t); o.stop(t + dur + 0.05); return o; };
+    const nz = (dur) => { const s = c.createBufferSource(); s.buffer = noise(c); s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.05); return s; };
+    const filt = (type, f0, f1, dur, q = 1) => { const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur); return f; };
+    let dur = 0.35;
+    if (kind === 'buzz') {             // bzz: a rough low note wobbling fast
+      dur = 0.45; const o = osc('sawtooth', 210, 0, dur), lfo = osc('sine', 28, 0, dur), lg = c.createGain(); lg.gain.value = 25; lfo.connect(lg); lg.connect(o.frequency);
+      const f = filt('lowpass', 1400, 0, dur); o.connect(f); f.connect(out); env(out, 0.05, 0.04, dur - 0.04);
+    } else if (kind === 'splash' || kind === 'whoosh') {   // water swoosh: noise sweeping down, with a bubble
+      dur = 0.45; const s = nz(dur), f = filt('bandpass', 2200, 300, dur, 0.8); s.connect(f); f.connect(out); env(out, 0.14, 0.05, dur - 0.05);
+      const b = c.createOscillator(), bg = c.createGain(); b.type = 'sine'; b.frequency.setValueAtTime(300, t + 0.2); b.frequency.exponentialRampToValueAtTime(700, t + 0.32);
+      b.connect(bg); bg.connect(c.destination); bg.gain.setValueAtTime(0.0001, t + 0.2);
+      bg.gain.exponentialRampToValueAtTime(0.05, t + 0.22); bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.32); b.start(t + 0.2); b.stop(t + 0.36);
+    } else if (kind === 'zip') {       // ladybird and dragonfly zipping off
+      dur = 0.2; const o = osc('triangle', 600, 1500, dur); o.connect(out); env(out, 0.05, 0.02, dur - 0.02);
+    } else if (kind === 'drop') {      // spider dropping on its thread
+      dur = 0.3; const o = osc('sine', 900, 250, dur); o.connect(out); env(out, 0.05, 0.02, dur - 0.02);
+    } else if (kind === 'boing') {     // frog hop
+      dur = 0.3; const o = osc('sine', 180, 520, 0.12); o.frequency.exponentialRampToValueAtTime(260, t + dur); o.connect(out); env(out, 0.12, 0.02, dur - 0.02);
+    } else if (kind === 'flutter' || kind === 'flap') {   // wings: soft noise beating on and off
+      dur = 0.4; const s = nz(dur), f = filt('bandpass', kind === 'flap' ? 700 : 1400, 0, dur, 1.2), g = c.createGain(), lfo = osc('square', kind === 'flap' ? 7 : 16, 0, dur), lg = c.createGain();
+      lg.gain.value = 0.5; g.gain.value = 0.5; lfo.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(out); env(out, kind === 'flap' ? 0.12 : 0.07, 0.03, dur - 0.03);
+    } else if (kind === 'click' || kind === 'clack') {  // spider scuttling, crocodile snapping along
+      dur = 0.3; const n = kind === 'clack' ? 3 : 5;
+      for (let i = 0; i < n; i++) { const s = c.createBufferSource(); s.buffer = noise(c); const f = filt('highpass', kind === 'clack' ? 900 : 3000, 0, 0.03), g = c.createGain();
+        s.connect(f); f.connect(g); g.connect(out); const at = t + i * (dur / n); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(kind === 'clack' ? 0.25 : 0.12, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.04); s.start(at, Math.random() * 0.5); s.stop(at + 0.05); }
+      out.gain.value = 1;
+    } else if (kind === 'roll') {      // crocodile roll: a low tumble
+      dur = 0.6; const s = nz(dur), f = filt('lowpass', 260, 0, dur), o = osc('sine', 90, 55, dur); s.connect(f); f.connect(out); o.connect(out); env(out, 0.18, 0.06, dur - 0.06);
+    } else if (kind === 'squish') {    // snail
+      dur = 0.3; const s = nz(dur), f = filt('lowpass', 700, 200, dur), o = osc('sine', 140, 80, dur); s.connect(f); f.connect(out); o.connect(out); env(out, 0.08, 0.03, dur - 0.03);
+    } else if (kind === 'wriggle') {   // caterpillar
+      dur = 0.28; const o = osc('triangle', 700, 900, dur), lfo = osc('sine', 12, 0, dur), lg = c.createGain(); lg.gain.value = 80; lfo.connect(lg); lg.connect(o.frequency); o.connect(out); env(out, 0.04, 0.03, dur - 0.03);
+    }
+    setTimeout(() => active--, dur * 1000 + 60);
+  }
   let st = null;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -151,6 +298,7 @@
     const nb = root.firstChild, W = nb.clientWidth || innerWidth, H = nb.clientHeight || innerHeight;
     const n = nums.length, gap = Math.max(6, Math.min(16, W * 0.012));
     const w = Math.floor(Math.min((W * 0.94 - gap * (n - 1)) / n, (H * 0.26) / 1.19, 140)), h = Math.round(w * 1.19);
+    nb.style.setProperty('--hint', o.hint == null ? 1 : Math.max(0, Math.min(1, o.hint)));
     nb.style.setProperty('--w', w + 'px'); nb.style.setProperty('--h', h + 'px'); nb.style.setProperty('--gap', gap + 'px');
     const homesEl = nb.querySelector('.homes');
     st = { o, nb, W, H, w, h, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots' };
@@ -174,10 +322,10 @@
   const crt = b => b.el.querySelector('.crt');
   const wake = (b, on) => crt(b).classList.toggle('awake', on);
   // a spot in the top or bottom band (the homes are in the middle)
-  function spot(s, near) {
+  function spot(s, near, range = 0.18) {
     const top = [s.H * 0.03, s.H * 0.37 - s.h], bot = [s.H * 0.63, s.H * 0.97 - s.h];
     let band = Math.random() < 0.5 ? top : bot, x;
-    if (near) { band = near.y < s.H / 2 ? top : bot; x = Math.min(s.W - s.w - 8, Math.max(8, near.x + rnd(-s.W * 0.18, s.W * 0.18))); }
+    if (near) { band = near.y < s.H / 2 ? top : bot; x = Math.min(s.W - s.w - 8, Math.max(8, near.x + rnd(-s.W * range, s.W * range))); }
     else x = rnd(8, s.W - s.w - 8);
     return { x, y: rnd(band[0], Math.max(band[0], band[1])) };
   }
@@ -189,38 +337,76 @@
     // they all wake up: eyes open, wings and legs pop out
     for (const b of s.bugs) { wake(b, true); o.sfx && o.sfx('pop'); await sleep(140); if (st !== s) return; }
     await sleep(700); if (st !== s) return;
-    o.say && o.say('Help the number bugs get home!');
+    o.say && o.say('Help the number animals get home!');
     // and leap off their homes
-    for (const b of s.bugs) { const p = spot(s); b.x = p.x; b.y = p.y; b.el.classList.add('walk'); place(b, 700); }
+    for (const b of s.bugs) { const p = spot(s); travel(s, b, p, 700); }
     await sleep(750); if (st !== s) return;
-    s.bugs.forEach(b => b.el.classList.remove('walk'));
     markNext(s);
     s.lastPlace = Date.now();
-    // wandering and tricks
-    const every = s.move === 'lots' ? 900 : s.move === 'little' ? 2200 : 0;
-    if (every) s.timers.push(setInterval(() => {
-      const free = s.bugs.filter(b => !b.placed && !b.held); if (!free.length) return;
-      const b = free[Math.floor(Math.random() * free.length)];
-      if (Math.random() < 0.3) { b.el.classList.remove('trick'); void b.el.offsetWidth; b.el.classList.add('trick'); return; }
-      const p = spot(s, b), d = Math.hypot(p.x - b.x, p.y - b.y), t = Math.max(600, d * (s.move === 'lots' ? 6 : 10));
-      b.x = p.x; b.y = p.y; b.el.classList.add('walk'); place(b, t);
-      setTimeout(() => b.el.classList.remove('walk'), t);
-    }, every));
-    // nothing placed for a while: the one to find next hops and says its name
+    // out and about, each one is asleep about half the time; awake, it travels its own way or plays on the spot
+    const now0 = Date.now();
+    for (const b of s.bugs) { b.awake = true; b.until = now0 + rnd(1500, 6000); b.nextAt = now0 + rnd(200, 1500); }
+    s.timers.push(setInterval(() => life(s), 250));
+    // nothing placed for a while: the one to find next wakes, plays and says its name
     s.timers.push(setInterval(() => {
       if (s.done || Date.now() - s.lastPlace < 12000) return;
       s.lastPlace = Date.now() - 4000;
       const k = s.order === 'count' ? nextNeeded(s) : s.bugs.filter(b => !b.placed)[0]?.n;
       const b = s.bugs.find(x => x.n === k); if (!b || b.held) return;
-      b.el.classList.remove('trick'); void b.el.offsetWidth; b.el.classList.add('trick');
+      setAwake(s, b, true, 5000); play(s, b);
       o.say && o.say(NAMES[k] || String(k));
     }, 1000));
+  }
+  function setAwake(s, b, on, ms) {
+    b.awake = on; wake(b, on);
+    b.until = Date.now() + (ms || rnd(3000, 7000));
+    if (!on) b.el.classList.remove('next');
+  }
+  function life(s) {
+    if (s.done) return;
+    const now = Date.now(), still = s.move === 'still', little = s.move === 'little';
+    const next = s.order === 'count' ? nextNeeded(s) : null;
+    for (const b of s.bugs) {
+      if (b.placed || b.held || b.busy || now < b.nextAt) continue;
+      if (b.n === next) { if (!b.awake) setAwake(s, b, true); b.nextAt = now + 1000; continue; }   // the next one stays awake and bounces
+      if (now > b.until) { setAwake(s, b, !b.awake, b.awake ? rnd(3000, 7000) : rnd(3000, 7000)); b.nextAt = now + 700; continue; }
+      if (!b.awake) { b.nextAt = b.until; continue; }
+      if (!still && Math.random() < (little ? 0.35 : 0.65)) {
+        const [kind, speed] = MOTION[b.n], far = kind === 'swoosh' || kind === 'zip' || kind === 'dart';
+        const p = spot(s, far ? null : b, kind === 'slow' ? 0.05 : little ? 0.1 : 0.2);
+        const t = Math.min(6000, Math.max(450, Math.hypot(p.x - b.x, p.y - b.y) / speed * 1000));
+        travel(s, b, p, t); b.nextAt = now + t + rnd(300, 1200);
+      } else { const t = play(s, b); b.nextAt = now + t + rnd(400, 1500); }
+    }
+  }
+  // move with this animal's way of getting about
+  function travel(s, b, p, t) {
+    const kind = MOTION[b.n][0];
+    if (t > 300) animalSound(SOUND_FOR[kind]);
+    b.x = p.x; b.y = p.y;
+    b.el.classList.add('walk', 'tr-' + kind);
+    b.el.style.setProperty('--ease', kind === 'hop' || kind === 'slow' || kind === 'wriggle' ? 'linear' : kind === 'zip' || kind === 'dart' ? 'cubic-bezier(.7,0,.2,1)' : 'cubic-bezier(.4,.1,.3,1)');
+    place(b, t);
+    clearTimeout(b.tt); b.tt = setTimeout(() => b.el.classList.remove('walk', 'tr-' + kind), t);
+  }
+  // play on the spot -> how long it takes
+  function play(s, b) {
+    const kind = MOTION[b.n][2], cls = 'pl-' + kind;
+    animalSound(SOUND_FOR[kind]);
+    b.el.classList.remove(cls); void b.el.offsetWidth; b.el.classList.add(cls);
+    b.busy = true;
+    const t = { loop: 1100, wriggle: 1200, preen: 1400, buzzround: 1100, flutterup: 1400, jump: 900, hide: 2000, roll: 1000, drop: 1600, spin: 1600, hover: 1400 }[kind] || 1200;
+    setTimeout(() => { b.el.classList.remove(cls); b.busy = false; }, t);
+    return t;
   }
   function grab(b, e) {
     const s = st; if (!s || b.placed || s.done) return;
     e.preventDefault();
+    try { if (AC && AC.state === 'suspended') AC.resume(); } catch (err) {}
     b.el.setPointerCapture(e.pointerId);
-    b.held = true; b.el.classList.add('held'); b.el.classList.remove('walk', 'next', 'trick');
+    b.held = true; b.el.classList.add('held');
+    [...b.el.classList].filter(c => /^(tr|pl)-|^walk$|^next$/.test(c)).forEach(c => b.el.classList.remove(c)); b.busy = false; clearTimeout(b.tt);
+    setAwake(s, b, true, rnd(3000, 6000));
     const r = s.nb.getBoundingClientRect();
     // where the bug is right now (it may be part way along a walk)
     const cur = b.el.getBoundingClientRect(); b.x = cur.left - r.left; b.y = cur.top - r.top; place(b, 0);
@@ -259,11 +445,11 @@
       o.sfx && o.sfx('nope');
       o.say && o.say(k === b.n && s.order === 'count' ? `Not yet! Find ${NAMES[nextNeeded(s)]} first.` : 'Uh-uh!');
       await sleep(450); if (st !== s) return;
-      const p = spot(s); b.x = p.x; b.y = p.y; b.el.classList.add('walk'); place(b, 600);
-      setTimeout(() => b.el.classList.remove('walk'), 600);
+      travel(s, b, spot(s), 600); b.nextAt = Date.now() + 900;
       markNext(s); return;
     }
     b.placed = true; s.lastPlace = Date.now();
+    b.el.style.setProperty('--ease', 'cubic-bezier(.4,.1,.3,1)');
     b.x = b.home.x; b.y = b.home.y; place(b, 250);
     b.el.classList.add('athome'); home.classList.add('done');
     o.sfx && o.sfx('home');
@@ -294,5 +480,7 @@
     st.o.root.innerHTML = '';
     st = null;
   }
-  window.NumberBugs = { start, stop, creatureSVG, NAMES, get state() { return st; } };
+  // how strongly the faint numbers show in the homes, 1 = full, 0 = just the boxes
+  function setHint(h) { if (st) st.nb.style.setProperty('--hint', Math.max(0, Math.min(1, h))); }
+  window.NumberBugs = { start, stop, setHint, creatureSVG, NAMES, _snd: animalSound, get state() { return st; } };
 })();
