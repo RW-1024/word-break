@@ -26,17 +26,26 @@
      shut  - closed eyes, shown while asleep
      pop   - pops out when it wakes: wings, legs, antennae, open eyes
      mover - only while it's moving or being carried (the octopus's tentacles) */
-  const eye = (x, y, r, d = 0, lid = '#1a1a1a') =>
+  const eye = (x, y, r, d = 0, lid = '#1a1a1a') => '<g class="hd">' +
     `<path class="shut" d="M${x - r} ${y} Q${x} ${y + r * 0.8} ${x + r} ${y}" fill="none" stroke="${lid}" stroke-width="${Math.max(2, r * 0.32)}" stroke-linecap="round"/>`
     + `<g class="eye" style="--d:${d}ms"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#222" stroke-width="2"/>`
-    + `<circle class="pupil" cx="${x}" cy="${y + r * 0.15}" r="${r * 0.52}" fill="#1b1b1b"/><circle cx="${x - r * 0.25}" cy="${y - r * 0.2}" r="${r * 0.18}" fill="#fff"/></g>`;
-  const pop = (d, inner) => `<g class="pop" style="--d:${d}ms">${inner}</g>`;
+    + `<circle class="pupil" cx="${x}" cy="${y + r * 0.15}" r="${r * 0.52}" fill="#1b1b1b"/><circle cx="${x - r * 0.25}" cy="${y - r * 0.2}" r="${r * 0.18}" fill="#fff"/></g></g>`;
+  const pop = (d, inner, cls = '') => `<g class="pop ${cls}" style="--d:${d}ms">${inner}</g>`;
   const mark = inner => `<g class="mark">${inner}</g>`;
-  const mouth = (x, y, w, d = 200) => pop(d, `<path d="M${x - w} ${y} Q${x} ${y + w * 0.9} ${x + w} ${y}" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>`);
+  const mouth = (x, y, w, d = 200) => pop(d, `<path d="M${x - w} ${y} Q${x} ${y + w * 0.9} ${x + w} ${y}" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>`, 'hd');
   const legs = (pts, col, d, wdt = 4) => pts.map(([x1, y1, x2, y2], i) => pop(d + i * 30, `<g class="leg" style="--i:${i}"><path d="M${x1} ${y1} L${x2} ${y2}" stroke="${col}" stroke-width="${wdt}" stroke-linecap="round"/></g>`)).join('');
-  const antenna = (x1, y1, x2, y2, col, d) => pop(d, `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${y2 + 6} ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col}"/>`);
+  const antenna = (x1, y1, x2, y2, col, d) => pop(d, `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${y2 + 6} ${x2} ${y2}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="4" fill="${col}"/>`, 'hd');
   const wing = (cx, cy, rx, ry, rot, fill, d, side = '') => pop(d, `<g class="wing ${side}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="${fill}" stroke="rgba(0,0,0,.25)" stroke-width="2"/></g>`);
   const along = (d, col, w, dash, cls = '', cap = 'round') => `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linecap="${cap}"/>`;
+  // stripes straight across, kept inside the shape (the shape is the mask), whatever direction its lines go
+  let maskN = 0;
+  const bands = (paths, col, thick = 7, step = 14, w = 20) => {
+    const id = 'nbm' + (++maskN), rows = [];
+    for (let y = 8; y < 140; y += step) rows.push(`<rect x="-40" y="${y}" width="180" height="${thick}" fill="${col}"/>`);
+    return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-40" y="-40" width="200" height="220">${[].concat(paths).map(d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</mask><g mask="url(#${id})">${rows.join('')}</g>`;
+  };
+  const tail = (d, col, w, dl = 120) => pop(dl, `<g class="tail"><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/></g>`);
+  const whiskers = (x, y, d = 220) => pop(d, `<path d="M${x - 3} ${y} l-14 -3 M${x - 3} ${y + 2} l-14 3 M${x + 3} ${y} l14 -3 M${x + 3} ${y + 2} l14 3" stroke="#333" stroke-width="1.5" stroke-linecap="round"/>`, 'hd');
   // caterpillar legs: pairs all the way down the stem
   const catLegs = [];
   for (let y = 44; y <= 112; y += 10) catLegs.push([56, y, 70, y + 5], [56, y, 42, y + 5]);
@@ -57,7 +66,7 @@
         + antenna(44, 4, 36, -14, '#222', 180) + antenna(56, 4, 64, -14, '#222', 200) + eye(43, 12, 7, 0, '#eee') + eye(57, 12, 7, 60, '#eee') },
     1: { col: '#2e7d32', name: 'caterpillar',
       back: legs(catLegs, '#1b5e20', 40, 3.5),
-      front: mark(along('M32 42 L56 22 L56 120', '#9ccc65', 20, '6 6', 'stripe', 'butt'))
+      front: mark(bands(DIGIT[1], '#9ccc65', 6, 12))
         + antenna(50, 12, 42, -8, '#1b5e20', 160) + antenna(62, 12, 70, -8, '#1b5e20', 180) + eye(49, 16, 8) + eye(64, 16, 8, 60) + mouth(57, 30, 5) },
     2: { col: '#f5f5f5', name: 'swan',
       back: pop(80, '<path class="ripple" d="M10 132 q10 -6 20 0 t20 0 t20 0 t20 0" fill="none" stroke="#90caf9" stroke-width="3" stroke-linecap="round"/>')
@@ -68,7 +77,7 @@
         + eye(36, 30, 7) },
     // 3 is a butterfly: the 3 is one pair of wings; when it wakes, a matching pair unfolds on the left and flaps
     3: { col: '#8e24aa', name: 'butterfly',
-      back: pop(150, `<g class="mwing"><path d="M22 32 C10 14 -28 14 -28 42 C-28 62 -10 68 2 68 C-14 68 -32 76 -32 96 C-32 126 12 128 26 106" fill="none" stroke="#ab47bc" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`
+      back: pop(150, `<g class="mwing"><path d="M22 32 C10 14 -28 14 -28 42 C-28 62 -10 68 2 68 C-14 68 -32 76 -32 96 C-32 126 12 128 26 106" fill="none" stroke="#e1bee7" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`
           + `<path d="M22 32 C10 14 -28 14 -28 42 C-28 62 -10 68 2 68 C-14 68 -32 76 -32 96 C-32 126 12 128 26 106" fill="none" stroke="#fff59d" stroke-width="6" stroke-dasharray="1 16" stroke-linecap="round"/></g>`)
         + pop(100, '<ellipse cx="24" cy="70" rx="6" ry="40" fill="#4a148c"/>'),
       front: mark(along(DIGIT[3], '#fff59d', 6, '1 16'))
@@ -77,7 +86,7 @@
     4: { col: '#ffca28', name: 'bee',
       back: wing(80, 58, 16, 10, -35, 'rgba(200,235,255,.85)', 100, 'l') + wing(94, 72, 16, 10, 10, 'rgba(200,235,255,.85)', 130, 'r')
         + pop(60, '<path d="M54 126 L62 146 L70 126 Z" fill="#222"/>'),
-      front: mark(along(DIGIT[4], '#222', 20, '9 13', 'stripe', 'butt'))
+      front: mark(bands(DIGIT[4], '#222', 8, 16))
         + antenna(56, 12, 46, -6, '#222', 160) + antenna(66, 12, 76, -6, '#222', 180) + eye(55, 18, 7, 0, '#ffe082') + eye(69, 18, 7, 60, '#ffe082') + mouth(62, 32, 4) },
     5: { col: '#66bb6a', name: 'frog',
       back: pop(80, '<path d="M30 112 C8 110 4 126 14 132 L34 128 M74 112 C96 110 100 126 90 132 L70 128" fill="#66bb6a" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>')
@@ -110,7 +119,7 @@
   // 10: the caterpillar's 1 and the ladybird's 0 join up into a dragonfly (the 0 is its head, the 1 its tail),
   // then come apart into a 10 again when it falls asleep
   function ten() {
-    return `<g class="t1"><path class="dg" d="${DIGIT[1]}" fill="none" stroke="${C[1].col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>${mark(along('M32 42 L56 22 L56 120', '#9ccc65', 20, '6 6', 'stripe', 'butt'))}</g>`
+    return `<g class="t1"><path class="dg" d="${DIGIT[1]}" fill="none" stroke="${C[1].col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>${mark(bands(DIGIT[1], '#9ccc65', 6, 12))}</g>`
       + wing(66, 56, 30, 8, -40, 'rgba(180,220,255,.85)', 200, 'l') + wing(74, 66, 28, 7, -18, 'rgba(180,220,255,.85)', 240, 'r')
       + wing(66, 108, 30, 8, 40, 'rgba(180,220,255,.85)', 220, 'l') + wing(74, 98, 28, 7, 18, 'rgba(180,220,255,.85)', 260, 'r')
       + `<g class="t0"><path class="dg" d="${DIGIT[0]}" fill="none" stroke="${C[0].col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`
@@ -131,20 +140,129 @@
   /* Bigger numbers: 11 to 99 are the two digit animals side by side, moving as one (the tens digit leads).
      100 is a centipede made of 1 0 0. Letters are letter animals: the letter's own shape with dots, eyes,
      antennae, little feet, and wings on every other one. */
-  const PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#ec407a', '#6d4c41', '#7cb342', '#5e35b1', '#00897b'];
-  const LMOTION = [['zip', 600, 'loop'], ['wriggle', 80, 'wriggle'], ['buzz', 320, 'buzzround'], ['flutter', 220, 'flutterup'], ['hop', 300, 'jump'], ['shake', 260, 'roll'], ['scuttle', 420, 'drop'], ['dart', 600, 'hover']];
+  /* Letter animals: each letter turns into an animal that starts with it (mostly mammals and birds), picked
+     to suit the letter's shape. A alligator, B bear, C cat, D dog, E elephant, F flamingo, G giraffe, H hippo,
+     I iguana, J jellyfish, K kangaroo, L lion, M mouse, N narwhal, O owl, P penguin, Q quail, R rabbit, S snake,
+     T tiger, U unicorn, V vulture, W whale, X X-ray fish, Y yak, Z zebra. */
   const G = () => window.GLYPHS || { write: {}, eyes: {}, letters: [] };
+  const W = ch => G().write[ch] || [];
+  const tri = (pts, col) => `<path d="M${pts}Z" fill="${col}"/>`;
+  const LA = {
+    A: { col: '#43a047', name: 'alligator', move: ['shake', 260, 'roll'],
+      mark: '<circle cx="44" cy="26" r="9" fill="#43a047"/><circle cx="58" cy="26" r="9" fill="#43a047"/>' + along('M22 120 L50 20 L78 120', '#2e7d32', 5, '1 10'),
+      back: tail('M78 120 C92 126 104 116 114 124', '#43a047', 10),
+      front: pop(140, '<path d="M37 78 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>', 'hd') + eye(44, 24, 6, 0, '#a5d6a7') + eye(58, 24, 6, 60, '#a5d6a7') },
+    B: { col: '#8d6e63', name: 'bear', move: ['wriggle', 90, 'jump'],
+      mark: '<circle cx="26" cy="12" r="9" fill="#8d6e63"/><circle cx="26" cy="12" r="4" fill="#f8bbd0"/><circle cx="58" cy="12" r="9" fill="#8d6e63"/><circle cx="58" cy="12" r="4" fill="#f8bbd0"/><ellipse cx="43" cy="34" rx="8" ry="5" fill="#d7ccc8"/><circle cx="43" cy="32" r="2.6" fill="#222"/>',
+      back: pop(80, '<ellipse cx="32" cy="128" rx="9" ry="6" fill="#6d4c41"/><ellipse cx="62" cy="128" rx="9" ry="6" fill="#6d4c41"/>'),
+      front: eye(36, 24, 5.5, 0, '#efebe9') + eye(50, 24, 5.5, 60, '#efebe9') + mouth(43, 39, 3) },
+    C: { col: '#fb8c00', name: 'cat', move: ['zip', 600, 'jump'],
+      mark: tri('30 28 L33 6 L46 20 ', '#fb8c00') + tri('52 18 L63 2 L66 24 ', '#fb8c00') + bands(W('C'), '#e65100', 5, 14) + '<circle cx="48" cy="33" r="2.5" fill="#f48fb1"/>',
+      back: tail('M78 102 C96 96 102 76 92 64', '#fb8c00', 8),
+      front: whiskers(48, 34) + eye(40, 25, 5.5, 0, '#ffe0b2') + eye(55, 24, 5.5, 60, '#ffe0b2') },
+    D: { col: '#c49a6c', name: 'dog', move: ['hop', 320, 'spin'],
+      mark: '<path d="M30 16 C12 18 8 46 18 54 C24 46 26 30 34 24 Z" fill="#6d4c41"/><circle cx="66" cy="32" r="4" fill="#222"/>',
+      back: tail('M26 100 C12 96 8 84 12 72', '#c49a6c', 7),
+      front: pop(180, '<path d="M58 40 q5 12 10 0 Z" fill="#f06292"/>', 'hd') + eye(42, 26, 5.5, 0, '#efebe9') + eye(55, 25, 5.5, 60, '#efebe9') },
+    E: { col: '#90a4ae', name: 'elephant', move: ['slow', 60, 'preen'],
+      mark: '<ellipse cx="10" cy="52" rx="15" ry="22" fill="#b0bec5" stroke="#78909c" stroke-width="2"/><path d="M60 80 q8 6 14 -2" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>',
+      back: tail('M68 70 C82 74 86 92 78 102 C74 106 70 102 72 98', '#90a4ae', 9),
+      front: eye(42, 32, 6, 0, '#eceff1') },
+    F: { col: '#f06292', name: 'flamingo', move: ['fly', 240, 'preen'],
+      mark: '<path d="M78 16 L92 24 L80 30 Z" fill="#212121"/><path d="M76 16 L84 20 L78 26 Z" fill="#fff"/>',
+      back: pop(80, '<path d="M26 120 L26 138 M26 128 L36 122" stroke="#f06292" stroke-width="3.5" fill="none" stroke-linecap="round"/>') + pop(120, '<g class="wing r"><path d="M26 50 C48 56 50 84 30 94 Z" fill="#f8bbd0" stroke="#ec407a" stroke-width="2"/></g>'),
+      front: eye(64, 20, 5.5, 0, '#fce4ec') },
+    G: { col: '#fbc02d', name: 'giraffe', move: ['slow', 80, 'hover'],
+      mark: along(W('G')[0], '#8d6e63', 11, '5 11', '', 'butt') + '<path d="M42 18 L39 4 M56 16 L58 2" stroke="#8d6e63" stroke-width="4" stroke-linecap="round"/><circle cx="39" cy="3" r="3.5" fill="#6d4c41"/><circle cx="58" cy="1" r="3.5" fill="#6d4c41"/>',
+      back: pop(80, '<ellipse cx="32" cy="16" rx="7" ry="4" fill="#fbc02d"/><ellipse cx="66" cy="14" rx="7" ry="4" fill="#fbc02d"/>'),
+      front: eye(44, 24, 5.5, 0, '#6d4c41') + eye(56, 22, 5.5, 60, '#6d4c41') },
+    H: { col: '#9575cd', name: 'hippo', move: ['slow', 70, 'jump'],
+      mark: '<circle cx="24" cy="13" r="6" fill="#9575cd"/><circle cx="76" cy="13" r="6" fill="#9575cd"/><circle cx="46" cy="75" r="2" fill="#4527a0"/><circle cx="54" cy="75" r="2" fill="#4527a0"/>',
+      back: pop(80, '<ellipse cx="24" cy="128" rx="8" ry="5" fill="#7e57c2"/><ellipse cx="76" cy="128" rx="8" ry="5" fill="#7e57c2"/>'),
+      front: pop(160, '<rect x="42" y="79" width="5" height="7" fill="#fff"/><rect x="53" y="79" width="5" height="7" fill="#fff"/>', 'hd') + eye(42, 62, 6, 0, '#ede7f6') + eye(58, 62, 6, 60, '#ede7f6') },
+    I: { col: '#7cb342', name: 'iguana', move: ['scuttle', 380, 'roll'],
+      mark: Array.from({ length: 8 }, (_, i) => tri(`40 ${34 + i * 10} L30 ${38 + i * 10} L40 ${42 + i * 10} `, '#33691e')).join('') + along('M50 20 L50 120', '#aed581', 5, '1 10'),
+      back: tail('M68 120 C86 122 98 110 92 96', '#7cb342', 7),
+      front: eye(44, 21, 5, 0, '#dcedc8') + eye(56, 21, 5, 60, '#dcedc8') },
+    J: { col: '#4dd0e1', name: 'jellyfish', move: ['swoosh', 700, 'spin'],
+      mark: '<path d="M48 26 C48 2 86 2 86 26 Z" fill="#80deea" stroke="#26c6da" stroke-width="2"/>',
+      back: [52, 76, 84].map((x, i) => pop(60 + i * 40, `<g class="tent" style="--i:${i}"><path d="M${x} 26 q-7 10 0 20 q7 10 0 20 q-7 10 0 20" fill="none" stroke="#80deea" stroke-width="4" stroke-linecap="round"/></g>`)).join(''),
+      front: eye(61, 16, 5, 0, '#006064') + eye(74, 16, 5, 60, '#006064') + mouth(67, 22, 3) },
+    K: { col: '#c68642', name: 'kangaroo', move: ['hop', 380, 'jump'],
+      mark: tri('22 24 L16 -2 L30 14 ', '#c68642') + tri('30 20 L34 -4 L40 14 ', '#c68642') + '<circle cx="18" cy="34" r="2.5" fill="#3e2723"/>',
+      back: tail('M76 120 C92 124 104 128 114 134', '#c68642', 8),
+      front: pop(140, '<path d="M26 86 q12 10 0 22" stroke="#8d5524" stroke-width="3" fill="none"/>') + eye(30, 28, 5.5, 0, '#ffe0b2') },
+    L: { col: '#f9a825', name: 'lion', move: ['zip', 500, 'roll'],
+      mark: Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<circle cx="${(28 + Math.cos(a) * 15).toFixed(1)}" cy="${(26 + Math.sin(a) * 15).toFixed(1)}" r="7" fill="#e65100"/>`; }).join('') + '<circle cx="28" cy="26" r="12" fill="#f9a825"/><circle cx="28" cy="31" r="2.2" fill="#5d4037"/>',
+      back: pop(120, '<g class="tail"><path d="M76 120 C90 118 94 104 98 96" fill="none" stroke="#f9a825" stroke-width="5" stroke-linecap="round"/><circle cx="98" cy="94" r="5" fill="#e65100"/></g>'),
+      front: whiskers(28, 32) + eye(23, 24, 4.5, 0, '#fff3e0') + eye(33, 24, 4.5, 60, '#fff3e0') },
+    M: { col: '#bdbdbd', name: 'mouse', move: ['scuttle', 450, 'loop'],
+      mark: '<circle cx="16" cy="12" r="12" fill="#bdbdbd"/><circle cx="16" cy="12" r="7" fill="#f8bbd0"/><circle cx="84" cy="12" r="12" fill="#bdbdbd"/><circle cx="84" cy="12" r="7" fill="#f8bbd0"/><circle cx="50" cy="86" r="3" fill="#f48fb1"/>',
+      back: tail('M80 120 C96 128 106 112 96 102', '#f48fb1', 3),
+      front: whiskers(50, 86) + eye(44, 72, 5, 0, '#616161') + eye(56, 72, 5, 60, '#616161') },
+    N: { col: '#5c8db8', name: 'narwhal', move: ['swoosh', 800, 'spin'],
+      mark: along('M24 120 L24 20 L76 120 L76 20', '#bbdefb', 5, '1 12') + '<path d="M76 18 L84 -14" stroke="#fff8e1" stroke-width="5" stroke-linecap="round"/><path d="M77 12 l5 -2 M79 4 l5 -2 M81 -4 l5 -2" stroke="#d7ccc8" stroke-width="1.5"/>',
+      back: pop(100, '<path d="M76 122 l12 12 l-12 -5 l-12 5 Z" fill="#5c8db8"/>'),
+      front: eye(32, 40, 5, 0, '#e3f2fd') + eye(42, 52, 5, 60, '#e3f2fd') },
+    O: { col: '#8d6e63', name: 'owl', move: ['fly', 260, 'hover'],
+      mark: tri('28 28 L22 6 L40 22 ', '#8d6e63') + tri('72 28 L78 6 L60 22 ', '#8d6e63') + '<path d="M45 54 L55 54 L50 64 Z" fill="#ffb300"/>' + along(W('O')[0], '#d7ccc8', 5, '2 9'),
+      back: pop(100, '<g class="wing l"><ellipse cx="12" cy="80" rx="9" ry="22" fill="#6d4c41"/></g><g class="wing r"><ellipse cx="88" cy="80" rx="9" ry="22" fill="#6d4c41"/></g>') + pop(80, '<path d="M40 122 l-4 8 M44 122 v9 M56 122 v9 M60 122 l4 8" stroke="#ffb300" stroke-width="3" stroke-linecap="round"/>'),
+      front: eye(38, 42, 10, 0, '#ffe0b2') + eye(62, 42, 10, 60, '#ffe0b2') },
+    P: { col: '#263238', name: 'penguin', move: ['wriggle', 100, 'preen'],
+      mark: '<path d="M26 40 L26 114" stroke="#eceff1" stroke-width="10" stroke-linecap="round"/><path d="M78 40 L92 46 L78 52 Z" fill="#ffa000"/>',
+      back: pop(80, '<path d="M14 126 h16 l-8 -6 Z M28 126 h16 l-8 -6 Z" fill="#ffa000"/>') + pop(120, '<g class="wing l"><path d="M16 56 C4 70 4 90 12 100" stroke="#263238" stroke-width="8" fill="none" stroke-linecap="round"/></g>'),
+      front: eye(40, 22, 5.5, 0, '#cfd8dc') + eye(55, 22, 5.5, 60, '#cfd8dc') },
+    Q: { col: '#a1887f', name: 'quail', move: ['hop', 300, 'jump'],
+      mark: '<path d="M50 20 C50 6 60 0 66 4 C58 6 54 10 54 20 Z" fill="#4e342e"/><path d="M46 38 L54 38 L50 45 Z" fill="#424242"/>' + along(W('Q')[0], '#efebe9', 4, '1 8'),
+      back: pop(80, '<path d="M42 122 v9 M38 131 h8 M58 122 v9 M54 131 h8" stroke="#6d4c41" stroke-width="2.5" stroke-linecap="round"/>'),
+      front: eye(40, 30, 5.5, 0, '#efebe9') + eye(60, 30, 5.5, 60, '#efebe9') },
+    R: { col: '#eeeeee', name: 'rabbit', move: ['hop', 420, 'jump'],
+      mark: '<path d="M28 22 C22 0 24 -16 30 -18 C36 -16 36 0 34 22 Z" fill="#eeeeee"/><path d="M42 22 C40 0 44 -16 50 -16 C54 -12 50 4 46 22 Z" fill="#eeeeee"/><path d="M30 18 C28 4 29 -8 31 -12 M45 18 C45 4 47 -6 49 -10" stroke="#f8bbd0" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="41" cy="33" r="2.6" fill="#f48fb1"/>',
+      back: pop(100, '<circle cx="14" cy="98" r="8" fill="#fff"/>'),
+      front: whiskers(41, 34) + eye(34, 25, 5, 0, '#9e9e9e') + eye(48, 25, 5, 60, '#9e9e9e') },
+    S: { col: '#2e7d32', name: 'snake', move: ['wriggle', 120, 'wriggle'],
+      mark: bands(W('S'), '#a5d6a7', 5, 12),
+      back: '',
+      front: pop(160, '<path d="M86 40 L96 46 l4 -3 M96 46 l4 3" stroke="#e53935" stroke-width="2.5" fill="none" stroke-linecap="round"/>', 'hd') + eye(70, 28, 5, 0, '#a5d6a7') + eye(80, 35, 5, 60, '#a5d6a7') },
+    T: { col: '#fb8c00', name: 'tiger', move: ['zip', 600, 'roll'],
+      mark: bands(W('T'), '#212121', 5, 13) + '<circle cx="35" cy="11" r="6" fill="#fb8c00"/><circle cx="65" cy="11" r="6" fill="#fb8c00"/>',
+      back: tail('M50 120 C66 128 76 116 72 104', '#fb8c00', 7),
+      front: whiskers(50, 30) + eye(44, 22, 5, 0, '#fff3e0') + eye(56, 22, 5, 60, '#fff3e0') },
+    U: { col: '#f5f5f5', name: 'unicorn', move: ['dart', 600, 'hover'],
+      mark: '<path d="M22 14 L27 -14 L32 14 Z" fill="#ffd54f"/>' + ['#f48fb1', '#ce93d8', '#90caf9', '#a5d6a7'].map((c, i) => `<circle cx="16" cy="${28 + i * 10}" r="5" fill="${c}"/>`).join(''),
+      back: tail('M78 24 C94 14 100 32 90 42', '#ce93d8', 6),
+      front: eye(30, 30, 5, 0, '#9e9e9e') },
+    V: { col: '#5d4037', name: 'vulture', move: ['fly', 300, 'flutterup'],
+      mark: '<ellipse cx="50" cy="104" rx="13" ry="6" fill="#eeeeee"/><circle cx="50" cy="118" r="9" fill="#f8bbd0"/><path d="M50 124 q7 2 2 9" stroke="#424242" stroke-width="3" fill="none" stroke-linecap="round"/>',
+      back: pop(100, along('M20 20 L50 120 L80 20', '#8d6e63', 30, '2 7', '', 'butt')),
+      front: eye(46, 116, 3.5, 0, '#5d4037') + eye(54, 116, 3.5, 60, '#5d4037') },
+    W: { col: '#1e88e5', name: 'whale', move: ['swoosh', 700, 'drop'],
+      mark: along(W('W')[0], '#bbdefb', 5, '1 12'),
+      back: pop(120, '<path d="M50 44 C44 28 40 24 32 26 M50 44 C56 28 60 24 68 26 M50 44 V24" stroke="#81d4fa" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+      front: eye(45, 66, 4.5, 0, '#e3f2fd') + eye(55, 66, 4.5, 60, '#e3f2fd') },
+    X: { col: '#b3e5fc', name: 'X-ray fish', move: ['buzz', 300, 'buzzround'],
+      mark: '<path d="M24 20 L76 120 M76 20 L24 120" stroke="#455a64" stroke-width="2.5"/>' + [30, 44, 58, 82, 96, 110].map(y => `<path d="M${50 - (70 - y) * 0.52 - 6} ${y} h12 M${50 + (70 - y) * 0.52 - 6} ${y} h12" stroke="#607d8b" stroke-width="1.5"/>`).join(''),
+      back: pop(100, '<path d="M76 120 l14 4 l-6 -12 Z M24 120 l-14 4 l6 -12 Z" fill="#81d4fa"/>'),
+      front: eye(44, 64, 5, 0, '#455a64') + eye(56, 64, 5, 60, '#455a64') },
+    Y: { col: '#6d4c41', name: 'yak', move: ['slow', 70, 'jump'],
+      mark: '<path d="M22 20 L14 6 M78 20 L86 6" stroke="#efebe9" stroke-width="8" stroke-linecap="round"/>' + along('M50 70 L50 120', '#4e342e', 26, '2 5', '', 'butt') + '<ellipse cx="50" cy="80" rx="9" ry="6" fill="#a1887f"/>',
+      back: pop(80, '<ellipse cx="44" cy="128" rx="6" ry="4" fill="#3e2723"/><ellipse cx="56" cy="128" rx="6" ry="4" fill="#3e2723"/>'),
+      front: eye(44, 64, 5, 0, '#d7ccc8') + eye(56, 64, 5, 60, '#d7ccc8') },
+    Z: { col: '#f5f5f5', name: 'zebra', move: ['zip', 650, 'loop'],
+      mark: bands(W('Z'), '#212121', 6, 13) + tri('30 14 L32 2 L38 12 ', '#f5f5f5') + tri('56 12 L60 0 L64 12 ', '#f5f5f5'),
+      back: pop(80, '<g class="tail"><path d="M76 120 C88 124 92 132 90 140" stroke="#f5f5f5" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M90 138 l-3 8 l6 -2 Z" fill="#212121"/></g>'),
+      front: pop(140, '<path d="M28 10 l4 -8 l4 8 l4 -8 l4 8 l4 -8 l4 8 l4 -8 l4 8" fill="#212121"/>', 'hd') + eye(42, 22, 5, 0, '#9e9e9e') + eye(54, 22, 5, 60, '#9e9e9e') },
+  };
   function letterSVG(ch) {
-    const i = ch.charCodeAt(0) - 65, col = PAL[i % PAL.length], strokes = G().write[ch] || [], [ex, ey] = G().eyes[ch] || [50, 24];
-    const body = strokes.map(d => `<path class="dg" d="${d}" fill="none" stroke="${col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-    const dots = mark(strokes.map(d => along(d, 'rgba(255,255,255,.55)', 5, '1 12')).join(''));
-    const wings = i % 2 ? wing(ex - 26, ey - 8, 18, 9, -30, 'rgba(200,235,255,.85)', 100, 'l') + wing(ex + 26, ey - 8, 18, 9, 30, 'rgba(200,235,255,.85)', 130, 'r') : '';
-    const feet = legs([[38, 118, 30, 132], [62, 118, 70, 132]], '#333', 60, 4);
-    return `<g class="back">${wings}${feet}</g>${body}<g class="front">${dots}${antenna(ex - 5, ey - 6, ex - 12, ey - 22, '#333', 160)}${antenna(ex + 5, ey - 6, ex + 12, ey - 22, '#333', 180)}${eye(ex - 7, ey, 6.5)}${eye(ex + 7, ey, 6.5, 60)}${mouth(ex, ey + 11, 4)}</g>`;
+    const a = LA[ch]; if (!a) return '';
+    const body = W(ch).map(d => `<path class="dg" d="${d}" fill="none" stroke="${a.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    return `<g class="back">${a.back}</g>${body}<g class="front">${mark(a.mark)}${a.front}</g>`;
   }
+  /* 11 to 99: the two digit animals join into one shared animal: the tens digit gives the head (eyes, antennae,
+     mouth) and the ones digit the body (wings, legs, tentacles), and they clump together when awake. */
   function pairSVG(n) {
     const t = Math.floor(n / 10), o = n % 10;
-    return `<g transform="translate(-14 26) scale(.68)">${one(t)}</g><g transform="translate(46 26) scale(.68)">${one(o)}</g>`;
+    return `<g class="p0">${one(t)}</g><g class="p1">${one(o)}</g>`;
   }
   function centipede() {
     const plain = (d, x) => `<g transform="translate(${x} 45) scale(.5)"><path class="dg" d="${d}" fill="none" stroke="#8d6e63" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>${mark(along(d, '#ffcc80', 20, '6 6', 'stripe', 'butt'))}</g>`;
@@ -156,10 +274,12 @@
     if (typeof n === 'string') return `<svg viewBox="-30 -25 160 190" class="crt">${letterSVG(n)}</svg>`;
     if (n === 10) return `<svg viewBox="-30 -25 160 190" class="crt ten">${ten()}</svg>`;
     if (n === 100) return `<svg viewBox="-30 -25 160 190" class="crt">${centipede()}</svg>`;
-    if (n > 10) return `<svg viewBox="-30 -25 160 190" class="crt">${pairSVG(n)}</svg>`;
+    if (n > 10) return `<svg viewBox="-30 -25 160 190" class="crt pairc">${pairSVG(n)}</svg>`;
     return `<svg viewBox="-30 -25 160 190" class="crt">${one(n)}</svg>`;
   }
-  const motionOf = k => typeof k === 'string' ? LMOTION[(k.charCodeAt(0) - 65) % LMOTION.length] : k === 100 ? ['wriggle', 90, 'wriggle'] : k > 10 ? MOTION[Math.floor(k / 10)] : MOTION[k];
+  // pairs get about like their body (the ones digit) and play like their head (the tens digit)
+  const motionOf = k => typeof k === 'string' ? (LA[k] ? LA[k].move : ['zip', 600, 'loop']) : k === 100 ? ['wriggle', 90, 'wriggle']
+    : k > 10 ? [MOTION[k % 10][0], MOTION[k % 10][1], MOTION[Math.floor(k / 10)][2]] : MOTION[k];
   const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : String(k);
   function one(n) {
     const c = C[n];
@@ -191,6 +311,15 @@
   .nb .mover { transform: scale(0); transition: transform .35s cubic-bezier(.3,1.5,.5,1) calc(var(--i) * 25ms); }
   .nb .bug:is(.walk, .held, .pl-spin, .pl-preen) .awake .mover { transform: scale(1); }
   .nb .ten .t0, .nb .ten .t1 { transition: transform .7s cubic-bezier(.4,1.3,.5,1); }
+  .nb .pairc .p0, .nb .pairc .p1 { transition: transform .6s cubic-bezier(.4,1.3,.5,1); }
+  .nb .pairc .p0 { transform: translate(-14px, 26px) scale(.68); }
+  .nb .pairc .p1 { transform: translate(46px, 26px) scale(.68); }
+  .nb .pairc.awake .p0 { transform: translate(-6px, 23px) rotate(-3deg) scale(.68); }
+  .nb .pairc.awake .p1 { transform: translate(39px, 31px) rotate(4deg) scale(.68); }
+  .nb .pairc .p1 .hd, .nb .pairc .p0 .pop:not(.hd), .nb .pairc .p0 .mover, .nb .pairc .p0 .mwing { display: none; }
+  .nb .crt .tail { transform-box: fill-box; transform-origin: 0% 50%; }
+  .nb .awake .tail { animation: nbTail .45s infinite alternate ease-in-out; }
+  @keyframes nbTail { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
   .nb .ten .t1 { transform: translate(-14px, 26px) scale(.68); }
   .nb .ten .t0 { transform: translate(46px, 26px) scale(.68); }
   .nb .ten.awake .t1 { transform: translate(16px, 120px) rotate(-90deg) scale(.68); }

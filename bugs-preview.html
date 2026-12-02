@@ -10,7 +10,7 @@ if (q.has('sheet')) {
   document.getElementById('game').remove();
   const css = document.createElement('div'); css.className = 'nb'; css.style.position = 'static';
   NumberBugs.start({ root: document.createElement('div'), numbers: [0] }); NumberBugs.stop();   // loads the styles
-  document.getElementById('sheet').innerHTML = ['awake', ''].map(c => `<div class="nb" style="position:static;background:none"><div class="row">${(q.get('sheet') === 'letters' ? GLYPHS.letters : q.get('sheet') === 'big' ? [10,20,37,42,55,68,71,89,93,99,100] : [0,1,2,3,4,5,6,7,8,9,10]).map(n => `<div class="cell">${NumberBugs.creatureSVG(n).replace(/class="crt( ten)?"/, (m, t) => 'class="crt' + (t || '') + ' ' + c + '"')}</div>`).join('')}</div></div>`).join('');
+  document.getElementById('sheet').innerHTML = ['awake', ''].map(c => `<div class="nb" style="position:static;background:none"><div class="row">${(q.get('sheet') === 'letters' ? GLYPHS.letters : q.get('sheet') === 'big' ? [10,20,37,42,55,68,71,89,93,99,100] : [0,1,2,3,4,5,6,7,8,9,10]).map(n => `<div class="cell">${NumberBugs.creatureSVG(n).replace(/class="crt([^"]*)"/, (m, t) => 'class="crt' + t + ' ' + c + '"')}</div>`).join('')}</div></div>`).join('');
 } else {
   document.getElementById('sheet').remove();
   NumberBugs.start({ root: document.getElementById('game'), numbers: (q.get('n') || '0,1,2,3,4,5').split(',').map(x => /^\d+$/.test(x) ? +x : x), order: q.get('order') || 'any',
