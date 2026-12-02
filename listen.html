@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Word Break: listening test</title>
+<style>
+  :root { --bg: #16243a; --card: #fff; --ink: #1f2733; --muted: #6b7280; --accent: #ffb84d; --good: #2f9e5a; --bad: #c0503a; --blue: #2f5d8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4efe6; color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--bg); color: #fff; padding: 14px 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; margin-right: auto; }
+  header a { color: #c9d3e3; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .note { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; font: 600 15px system-ui, sans-serif; background: #e3ddd2; color: var(--ink); cursor: pointer; min-height: 44px; }
+  .btn.main { background: var(--accent); color: #2a1d05; }
+  .btn.rec { background: var(--bad); color: #fff; }
+  .btn.big { font-size: 20px; padding: 16px 26px; min-height: 64px; }
+  .btn:disabled { opacity: .5; }
+  input[type=text], input[type=number] { font: inherit; padding: 9px 10px; border: 1px solid #d6cfc2; border-radius: 8px; }
+  label.tog { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+  label.tog input { width: 24px; height: 24px; flex: none; }
+  .meter { height: 10px; background: #eee; border-radius: 6px; overflow: hidden; width: 220px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--good); }
+  canvas.wave { width: 100%; height: 90px; display: block; background: #fafafa; border-radius: 8px; }
+  .try { display: grid; gap: 8px; border-top: 1px solid #eee; padding-top: 12px; margin-top: 12px; }
+  .grid3 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+  .m { background: #f7f4ee; border-radius: 10px; padding: 10px 12px; }
+  .m b.k { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .m .v { font-size: 18px; font-weight: 700; word-break: break-word; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .yes { background: #e6f2e2; color: #2f6b2a; } .no { background: #f6e1dc; color: #a8402c; } .na { background: #eee; color: #666; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; }
+  .judge .btn.on { outline: 3px solid var(--blue); }
+  #status { font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Listening test</h1>
+  <a href="./">← Back to Word Break</a>
+</header>
+<main>
+  <section class="card">
+    <h2>What this tests</h2>
+    <p class="note">Three ways a tablet could check whether he said a word, tried side by side. A grown-up records the word once, then he has a go. Each way gives its own "would accept" or not, and you tap whether <i>you</i> would accept it. The table at the bottom shows how often each way agreed with you. Recordings stay on this device and are gone when you leave the page (except the Google check, which sends the sound to Google).</p>
+  </section>
+
+  <section class="card">
+    <h2>1. Which ways to try</h2>
+    <label class="tog"><input type="checkbox" id="useBeats" checked disabled><span><b>Beats (syllables)</b>: counts the beats in what he said and compares them with the word ("nana" 2, "banana" 3). Works offline, no download.</span></label>
+    <label class="tog"><input type="checkbox" id="usePhones"><span><b>Sounds (phonemes), on the tablet</b>: a speech model turns the recording into sounds (like "n æ n ə") and compares them with the grown-up's recording. One download of about 355 MB the first time (use Wi-Fi), then works offline. Trained on adult speech.</span></label>
+    <label class="tog"><input type="checkbox" id="useGoogle"><span><b>Google's speech recognition</b>: what Chrome's built-in recogniser thinks the word was. Needs internet and sends the sound to Google. Expects real words.</span></label>
+    <div class="row"><span id="status"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>2. The word</h2>
+    <div class="row">
+      <input type="text" id="word" value="banana" style="width:200px" aria-label="Word">
+      <span class="note">Beats in the word:</span><input type="number" id="target" min="1" max="8" value="3" style="width:70px" aria-label="Beats in the word">
+    </div>
+    <div class="row" id="quick" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn main" id="recRef">● Grown-up says it</button>
+      <span class="note" id="refInfo">Not recorded yet. Needed for the sounds check.</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. His turn</h2>
+    <div class="row">
+      <button class="btn rec big" id="recChild">● Record his try</button>
+      <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+      <span class="note">Stops by itself after 3 seconds, or tap again.</span>
+    </div>
+    <div id="tries"></div>
+  </section>
+
+  <section class="card">
+    <h2>4. How each way did</h2>
+    <p class="note">Only tries you've judged count. "Agreed" means it would have accepted the tries you accepted and turned down the ones you didn't.</p>
+    <div id="summary"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="copyCsv">📋 Copy results</button><span class="note" id="copyMsg"></span></div>
+  </section>
+</main>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const QUICK = ['banana', 'ball', 'dog', 'cookie', 'more', 'shoes', 'car', 'apple', 'sheep', 'bubbles'];
+const tries = [];
+let ref = null;   // { audio, phones }
+let asr = null, asrLoading = null;
+
+/* ---------- words and beats ---------- */
+// beats from spelling: vowel groups, minus a silent final e ("shoes" 1, "banana" 3, "apple" 2)
+function beatsOf(word) {
+  return String(word).toLowerCase().split(/[^a-z]+/).filter(Boolean).reduce((n, w) => {
+    let c = (w.match(/[aeiouy]+/g) || []).length;
+    if (/[^aeiouy]e$/.test(w) && !/le$/.test(w) && c > 1) c--;
+    return n + Math.max(1, c);
+  }, 0);
+}
+$('#quick').innerHTML = QUICK.map(w => `<button class="btn" data-w="${w}">${w}</button>`).join('');
+$('#quick').addEventListener('click', e => { const w = e.target.dataset.w; if (!w) return; $('#word').value = w; setWord(); });
+function setWord() { $('#target').value = beatsOf($('#word').value); ref = null; $('#refInfo').textContent = 'Not recorded yet. Needed for the sounds check.'; }
+$('#word').addEventListener('change', setWord);
+
+/* ---------- recording: 16 kHz mono for the analysis ---------- */
+let rec = null;
+async function record(btn, label) {
+  if (rec) { rec.stop(); return null; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+  catch (err) { status("Couldn't use the microphone: " + err.message); return null; }
+  const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+  an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let raf;
+  const meter = () => { an.getFloatTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v)); $('#lvl').style.width = Math.min(100, m * 140) + '%'; raf = requestAnimationFrame(meter); };
+  meter();
+  const google = $('#useGoogle').checked ? startGoogle() : null;
+  const mr = new MediaRecorder(stream), chunks = [];
+  mr.ondataavailable = e => chunks.push(e.data);
+  const done = new Promise(r => mr.onstop = r);
+  rec = mr; mr.start();
+  const old = btn.textContent; btn.textContent = '■ Stop'; btn.classList.add('rec');
+  const t = setTimeout(() => mr.state === 'recording' && mr.stop(), 3000);
+  await done;
+  clearTimeout(t); cancelAnimationFrame(raf); $('#lvl').style.width = '0';
+  stream.getTracks().forEach(tr => tr.stop()); ctx.close();
+  btn.textContent = old; if (label === 'ref') btn.classList.remove('rec');
+  rec = null;
+  const blob = new Blob(chunks, { type: mr.mimeType });
+  const audio = await to16k(blob);
+  const g = google ? await google.stop() : null;
+  return { blob, audio, google: g };
+}
+async function to16k(blob) {
+  const tmp = new AudioContext();
+  const decoded = await tmp.decodeAudioData(await blob.arrayBuffer()); tmp.close();
+  const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+  const s = off.createBufferSource(); s.buffer = decoded; s.connect(off.destination); s.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+
+/* ---------- way 1: beats ---------- */
+// energy in the voice band (about 300 to 2500 Hz), 10 ms steps, smoothed; a beat is a peak that rises well
+// above the quiet before it and dips again before the next one
+async function beats(audio) {
+  const off = new OfflineAudioContext(1, audio.length, 16000);
+  const b = off.createBuffer(1, audio.length, 16000); b.copyToChannel(audio, 0);
+  const s = off.createBufferSource(); s.buffer = b;
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+  const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500;
+  s.connect(hp); hp.connect(lp); lp.connect(off.destination); s.start();
+  const x = (await off.startRendering()).getChannelData(0);
+  const hop = 160, win = 400, env = [];
+  for (let i = 0; i + win <= x.length; i += hop) { let e = 0; for (let j = i; j < i + win; j++) e += x[j] * x[j]; env.push(Math.sqrt(e / win)); }
+  const sm = env.map((_, i) => { let s = 0, n = 0; for (let k = -3; k <= 3; k++) if (env[i + k] != null) { s += env[i + k]; n++; } return s / n; });
+  const max = Math.max(...sm, 1e-9), sorted = [...sm].sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.2)] || 0;
+  const thr = Math.max(floor * 3, max * 0.18);
+  const peaks = [];
+  let lastValley = Infinity, cand = null;
+  for (let i = 1; i < sm.length - 1; i++) {
+    lastValley = Math.min(lastValley, sm[i]);
+    if (sm[i] >= sm[i - 1] && sm[i] > sm[i + 1] && sm[i] > thr) {
+      if (cand && (i - cand.i) * 10 < 110) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
+      if (cand && lastValley > Math.min(cand.v, sm[i]) * 0.65) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
+      if (cand) peaks.push(cand);
+      cand = { i, v: sm[i] }; lastValley = Infinity;
+    }
+  }
+  if (cand) peaks.push(cand);
+  return { count: peaks.length, peaks: peaks.map(p => p.i), env: sm, max, thr };
+}
+
+/* ---------- way 2: sounds, with an on-device model ---------- */
+async function loadModel() {
+  if (asr) return asr;
+  if (asrLoading) return asrLoading;
+  status('Loading the sounds model (about 355 MB the first time)…');
+  asrLoading = (async () => {
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+    env.allowLocalModels = false;
+    let last = 0;
+    const p = await pipeline('automatic-speech-recognition', 'robg/speako-phoneme-recognizer', {
+      dtype: 'q8', device: 'wasm',
+      progress_callback: e => { if (e.status === 'progress' && e.total > 1e6 && Date.now() - last > 500) { last = Date.now(); status(`Downloading the sounds model: ${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`); } },
+    });
+    status('Sounds model ready.');
+    return (asr = p);
+  })().catch(err => { asrLoading = null; status("Couldn't load the sounds model: " + err.message); throw err; });
+  return asrLoading;
+}
+$('#usePhones').addEventListener('change', e => { if (e.target.checked) loadModel().catch(() => { e.target.checked = false; }); });
+async function phones(audio) {
+  const p = await loadModel();
+  const t0 = performance.now();
+  const out = await p(audio);
+  return { text: (out.text || '').trim(), ms: Math.round(performance.now() - t0) };
+}
+// sounds as a list, ignoring word gaps
+const units = t => [...String(t).replace(/\s+/g, '')];
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function soundMatch(child, adult) {
+  const a = units(child), b = units(adult);
+  if (!a.length || !b.length) return { whole: 0, end: 0 };
+  const whole = 1 - lev(a, b) / Math.max(a.length, b.length);
+  // how well his sounds match the end of the word ("nana" against "banana")
+  const tail = b.slice(Math.max(0, b.length - a.length));
+  const end = 1 - lev(a, tail) / Math.max(a.length, tail.length);
+  return { whole, end };
+}
+
+/* ---------- way 3: Google (Chrome's recogniser) ---------- */
+function startGoogle() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return { stop: async () => ({ error: 'Not available in this browser' }) };
+  const r = new SR(); r.lang = 'en-NZ'; r.maxAlternatives = 5; r.interimResults = false; r.continuous = false;
+  let result = null, error = null, ended = false, onEnd;
+  r.onresult = e => { result = [...e.results[0]].map(a => ({ t: a.transcript.trim(), c: a.confidence })); };
+  r.onerror = e => { error = e.error; };
+  r.onend = () => { ended = true; onEnd && onEnd(); };
+  try { r.start(); } catch (err) { error = err.message; ended = true; }
+  return { stop: () => new Promise(res => {
+    const finish = () => res(error && !result ? { error } : { alts: result || [] });
+    if (ended) return finish();
+    onEnd = finish; try { r.stop(); } catch (err) {}
+    setTimeout(finish, 4000);
+  }) };
+}
+const norm = t => String(t).toLowerCase().replace(/[^a-z ]/g, '').trim();
+
+/* ---------- recording buttons ---------- */
+$('#recRef').addEventListener('click', async () => {
+  const r = await record($('#recRef'), 'ref'); if (!r) return;
+  ref = { audio: r.audio, phones: null };
+  $('#refInfo').textContent = 'Recorded.';
+  if ($('#usePhones').checked) {
+    try { ref.phones = (await phones(r.audio)).text; $('#refInfo').innerHTML = `Recorded. Sounds: <b>${esc(ref.phones || '(nothing)')}</b>`; }
+    catch (err) { $('#refInfo').textContent = 'Recorded, but the sounds model failed.'; }
+  }
+});
+$('#recChild').addEventListener('click', async () => {
+  const btn = $('#recChild');
+  const r = await record(btn, 'child'); btn.classList.add('rec'); if (!r) return;
+  const word = $('#word').value.trim(), target = +$('#target').value || beatsOf(word);
+  const t = { n: tries.length + 1, word, target, blob: r.blob, judge: null };
+  const b = await beats(r.audio);
+  t.beats = b.count; t.beatsOk = b.count === target || (target >= 3 && b.count === target - 1);
+  if ($('#usePhones').checked) {
+    try {
+      const p = await phones(r.audio); t.phones = p.text; t.phonesMs = p.ms;
+      if (ref && ref.phones == null) ref.phones = (await phones(ref.audio)).text;
+      if (ref && ref.phones) { const m = soundMatch(p.text, ref.phones); t.whole = m.whole; t.end = m.end; t.phonesOk = Math.max(m.whole, m.end) >= 0.6; }
+    } catch (err) { t.phones = 'failed: ' + err.message; }
+  }
+  if (r.google) {
+    if (r.google.error) t.google = { error: r.google.error };
+    else { t.google = r.google; const w = norm(word); t.googleOk = (r.google.alts || []).some(a => norm(a.t).split(' ').includes(w) || norm(a.t) === w); }
+  }
+  tries.unshift(t);
+  renderTries(b);
+  renderSummary();
+});
+
+/* ---------- results ---------- */
+const verdict = v => v == null ? '<span class="tag na">not tried</span>' : v ? '<span class="tag yes">would accept</span>' : '<span class="tag no">would not</span>';
+const pct = v => v == null ? '' : Math.round(v * 100) + '%';
+function renderTries(lastBeats) {
+  $('#tries').innerHTML = tries.map((t, i) => `
+    <div class="try" data-i="${i}">
+      <div class="row"><b>Try ${t.n}: "${esc(t.word)}"</b><button class="btn play">▶ Play</button>
+        <span class="judge row"><span class="note">Would you accept it?</span>
+          <button class="btn ${t.judge === true ? 'on' : ''}" data-j="1">👍 Yes</button><button class="btn ${t.judge === false ? 'on' : ''}" data-j="0">✋ No</button></span></div>
+      ${i === 0 ? '<canvas class="wave" width="1000" height="90"></canvas>' : ''}
+      <div class="grid3">
+        <div class="m"><b class="k">Beats</b><div class="v">${t.beats} heard, word has ${t.target}</div>${t.target >= 3 ? `<div class="note">${t.target - 1} also counts ("nana" for "banana")</div>` : ''}${verdict(t.beatsOk)}</div>
+        <div class="m"><b class="k">Sounds (on the tablet)</b><div class="v">${t.phones == null ? '-' : esc(t.phones || '(nothing)')}</div>
+          ${t.whole != null ? `<div class="note">Grown-up: ${esc(ref && ref.phones)} · whole word ${pct(t.whole)}, end of word ${pct(t.end)}${t.phonesMs ? ` · ${(t.phonesMs / 1000).toFixed(1)} s to work out` : ''}</div>` : t.phones != null ? '<div class="note">Record the grown-up first to compare.</div>' : ''}
+          ${verdict(t.phonesOk)}</div>
+        <div class="m"><b class="k">Google heard</b><div class="v">${t.google ? (t.google.error ? 'Error: ' + esc(t.google.error) : esc((t.google.alts || []).map(a => a.t).join(' / ') || '(nothing)')) : '-'}</div>${verdict(t.googleOk)}</div>
+      </div>
+    </div>`).join('');
+  const cv = $('#tries canvas');
+  if (cv && lastBeats) drawWave(cv, lastBeats);
+}
+function drawWave(cv, b) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, n = b.env.length;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#9fc3e6';
+  b.env.forEach((v, i) => { const h = v / b.max * (H - 10); g.fillRect(i / n * W, H - h, Math.max(1, W / n), h); });
+  g.strokeStyle = '#c0503a'; g.setLineDash([4, 4]); g.beginPath(); const ty = H - b.thr / b.max * (H - 10); g.moveTo(0, ty); g.lineTo(W, ty); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#16243a'; g.font = 'bold 16px system-ui';
+  b.peaks.forEach((p, k) => { const x = p / n * W; g.fillRect(x - 1, 0, 3, H); g.fillText(String(k + 1), x + 5, 16); });
+}
+$('#tries').addEventListener('click', e => {
+  const row = e.target.closest('.try'); if (!row) return;
+  const t = tries[+row.dataset.i];
+  if (e.target.closest('.play')) new Audio(URL.createObjectURL(t.blob)).play();
+  const j = e.target.closest('[data-j]');
+  if (j) { t.judge = j.dataset.j === '1'; renderTries(); renderSummary(); }
+});
+function renderSummary() {
+  const judged = tries.filter(t => t.judge != null);
+  const row = (name, key) => {
+    const ts = judged.filter(t => t[key] != null);
+    if (!ts.length) return `<tr><td>${name}</td><td colspan="3" class="note">No judged tries yet</td></tr>`;
+    const agree = ts.filter(t => t[key] === t.judge).length;
+    const falseYes = ts.filter(t => t[key] && !t.judge).length, falseNo = ts.filter(t => !t[key] && t.judge).length;
+    return `<tr><td>${name}</td><td><b>${agree} of ${ts.length}</b> (${Math.round(100 * agree / ts.length)}%)</td><td>${falseYes}</td><td>${falseNo}</td></tr>`;
+  };
+  $('#summary').innerHTML = `<table><tr><th>Way</th><th>Agreed with you</th><th>Accepted when you wouldn't</th><th>Turned down when you would accept</th></tr>
+    ${row('Beats', 'beatsOk')}${row('Sounds (on the tablet)', 'phonesOk')}${row('Google', 'googleOk')}</table>`;
+}
+renderSummary();
+$('#copyCsv').addEventListener('click', async () => {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [['try', 'word', 'you_accept', 'beats_heard', 'beats_word', 'beats_accept', 'sounds', 'grownup_sounds', 'whole_match', 'end_match', 'sounds_accept', 'google_heard', 'google_accept'].join(',')];
+  for (const t of [...tries].reverse()) lines.push([t.n, t.word, t.judge == null ? '' : t.judge ? 'yes' : 'no', t.beats, t.target, t.beatsOk ? 'yes' : 'no', t.phones, ref && ref.phones, pct(t.whole), pct(t.end), t.phonesOk == null ? '' : t.phonesOk ? 'yes' : 'no',
+    t.google ? (t.google.error || (t.google.alts || []).map(a => a.t).join(' / ')) : '', t.googleOk == null ? '' : t.googleOk ? 'yes' : 'no'].map(q).join(','));
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('#copyMsg').textContent = `Copied ${tries.length} tries. Paste them to Claude.`; }
+  catch (err) { $('#copyMsg').textContent = "Couldn't copy here."; }
+});
+function status(t) { $('#status').textContent = t; }
+window.__listen = { phones, beats, to16k, loadModel, soundMatch };   // for testing from the console
+</script>
+</body>
+</html>

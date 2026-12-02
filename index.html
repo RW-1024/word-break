@@ -1879,6 +1879,7 @@ function renderMediaSettings() {
 function renderSettings() {
   const f = $('#settingsForm');
   f.innerHTML = fieldsHTML(FIELDS).replace(/(<h3 class="sec">Grown-ups<\/h3><p class="secnote">[^<]*<\/p>)/, `$1${CORNERS_PIC}`) + `<div class="full">
+    <div class="row"><a class="btn light" href="listen.html" style="text-decoration:none">🎙 Listening test (experiment)</a><span class="small">Tries out ways for the tablet to check what they say.</span></div>
     <div class="row"><span class="small">App version: ${APP_VERSION}</span><button class="btn light" id="checkUpdate">↻ Check for an update</button><span class="small" id="updateMsg"></span></div><div class="row"><button class="btn light" id="testVoice">🔈 Test the tablet voice</button><button class="btn light" id="resetSettings">Reset to defaults</button></div>
     <h3 class="sec">Back up and restore</h3>
     <p class="secnote">Saves a file with these settings and every word group (words, picture lists, voice lines). "With photos and recordings" also includes your own photos and recordings, so the file is bigger. Videos are never included. Importing a file adds its groups and words and updates the ones with the same name; nothing is deleted.</p>
@@ -2036,7 +2037,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '2 Dec 2026, 13:35';
+const APP_VERSION = '2 Dec 2026, 17:10';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
