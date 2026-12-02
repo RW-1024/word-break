@@ -475,7 +475,7 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 7,                  // settings version, for one-off changes to saved settings
+  v: 8,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -499,7 +499,8 @@ const DEFAULTS = {
   bigMode: 'both',       //   'tens' (0, 10 ... 100), 'runs' (eleven in a row, e.g. 40 to 50) or 'both' (taking turns)
   bigOrder: 'any', bigMove: 'lots', bigSounds: true, bigHintFade: false, bigFadeRounds: 5,
   gameLetters: false,    // line up the letters
-  abcPer: 6,             //   letters each round (in alphabet runs: A-F, G-L ...)
+  abcL1: true, abcL2: true, abcL3: true,   //   levels in one game: A to C, then A to F, then the whole alphabet
+  abcUrchin: false,      //   U is a sea urchin instead of a unicorn
   abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
   gameDrawNum: false,    // draw the number
   gameDrawLet: false,    // draw the letter
@@ -507,7 +508,7 @@ const DEFAULTS = {
   drawStart: true,       //   numbered dots where each stroke starts
   drawDemo: true,        //   draw it for them first, each stroke in its own colour
   drawNeat: 'easy',      //   how neat it has to be: 'easy' or 'normal'
-  drawL1: true, drawL2: false, drawL3: false,   //   levels each drawing goes through: 1 slide, 2 draw on the guide, 3 draw on the colours
+  drawL1: true, drawL2: true, drawL3: true,   //   levels each drawing goes through: 1 slide, 2 draw on the guide, 3 draw on the colours
   breakMode: 'interval', // 'interval': games every so many seconds of watching; 'unlock': games first, then pick one to play to the end
   unlockGames: 5,        //   games to unlock the library
   bugsOrder: 'any',      //   'any' order, or 'count' (only the next one goes home)
@@ -856,6 +857,10 @@ async function loadAll() {
   if (saved && (saved.v || 1) < 7) {  // v7: Number bugs goes up to 10 by default
     if (S.bugsRange === '0-5') S.bugsRange = '0-10';
     S.v = 7; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 8) {  // v8: drawing goes through all three levels by default
+    if (S.drawL1 && !S.drawL2 && !S.drawL3) { S.drawL2 = true; S.drawL3 = true; }
+    S.v = 8; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1718,12 +1723,10 @@ const LINEUPS = {
     const from = 10 * Math.floor(Math.random() * 10);           // eleven in a row: 0-10, 10-20 ... 90-100
     return Array.from({ length: 11 }, (_, i) => from + i);
   } },
-  letters: { p: 'abc', items: async () => {
-    const L = GLYPHS.letters, per = Math.max(3, Math.min(13, S.abcPer | 0 || 6));
-    let i = (await get('kv', 'abcStart')) || 0; if (i >= L.length) i = 0;
-    const run = L.slice(i, i + per), out = run.length < per ? L.slice(L.length - per) : run;
-    await put('kv', i + per >= L.length ? 0 : i + per, 'abcStart');
-    return out;
+  // the whole alphabet has homes along the top and bottom; each level adds more letters: A-C, A-F, then all
+  letters: { p: 'abc', layout: 'edges', homes: () => GLYPHS.letters, phases: () => {
+    const L = GLYPHS.letters, lv = [S.abcL1 && L.slice(0, 3), S.abcL2 && L.slice(0, 6), S.abcL3 && L].filter(Boolean);
+    return lv.length ? lv : [L.slice(0, 3)];
   } },
 };
 const lineupRounds = {};
@@ -1746,21 +1749,24 @@ const bugSfx = k => {
 async function startBugs(kind = 'numbers') {
   const L = LINEUPS[kind], p = L.p;
   await loadRounds(kind);
-  const items = await L.items();
+  const phases = L.phases ? L.phases() : [await L.items()];       // a game can grow in levels (the alphabet)
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
   const q = quiz;
-  NumberBugs.start({
-    root: $('#bugs'), items, order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'],
+  const run = i => NumberBugs.start({
+    root: $('#bugs'), items: phases[i], homes: L.homes && L.homes(), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
+    order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'],
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
     onDone: async () => {
       if (quiz !== q) return;
+      if (i + 1 < phases.length) { run(i + 1); return; }            // next level: they break free and more join
       if (playing || playOnly) { lineupRounds[kind] = (lineupRounds[kind] || 0) + 1; await put('kv', lineupRounds[kind], kind + 'Rounds'); }
       breakLeft = 0; gameItemDone(); $('#bugs').classList.add('hidden'); endBreak();
     },
   });
+  run(0);
 }
 function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
 /* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
@@ -1791,14 +1797,20 @@ const drawLevels = () => { const l = [S.drawL1 && 1, S.drawL2 && 2, S.drawL3 && 
 // the three levels, with a picture of each; none ticked means level 1 (shown as a grey tick)
 const DRAW_LEVELS = [
   ['drawL1', 1, 'Slide', 'A knob on each coloured stroke: they slide it along, 1 then 2. It stays on the track, so it\'s about the shape, not being neat.'],
-  ['drawL2', 2, 'Draw on the guide', 'They draw it themselves: cover most of each coloured stroke and stay mostly inside the grey border. Any order.'],
-  ['drawL3', 3, 'Draw on the colours', 'No grey border: the drawing has to stay mostly on the coloured strokes.'],
+  ['drawL2', 2, 'Draw with a boundary', 'One stroke at a time, bright with a pale boundary in its own colour (it\'s fine to go over the line inside it) and a soft pulsing dot where it starts. Going well outside: "Oh!" and that stroke again.'],
+  ['drawL3', 3, 'Draw on the colours', 'The same strokes in order, the next one dull until its turn, but no boundary and no start dot: stay on the line.'],
 ];
+const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'Everyone joins in: all 26.']];
+const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d]) => `<label class="lvcard"><img src="img/games/${pic}${n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
+const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">One game goes through every ticked level, easiest first.</p>${levelCards(ABC_LEVELS, 'abcl')}`;
 const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each drawing goes through every ticked level, easiest first, and counts as one game. Tick the higher ones to move on from sliding; untick the easier ones to skip them.</p>
-  <div class="lvgrid">${DRAW_LEVELS.map(([k, n, t, d]) => `<label class="lvcard"><img src="img/games/drawl${n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
+  ${levelCards(DRAW_LEVELS, 'drawl')}`;
+// none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  const none = !S.drawL1 && !S.drawL2 && !S.drawL3;
-  document.querySelectorAll('[data-lv="1"]').forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']]]) {
+    const none = keys.every(k => !S[k]);
+    document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
+  }
 }
 function endDraw() { if (window.DrawIt) DrawIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
@@ -1858,11 +1870,11 @@ const lineupFields = (p, what, first) => [
 ];
 const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
 const BIG_FIELDS = lineupFields('big', 'number', [['bigMode', 'Which numbers', 'select', 'Eleven in a row starts at a random ten: 0 to 10, 40 to 50, 90 to 100...', [['both', 'Tens and runs, taking turns'], ['tens', 'Tens: 0, 10, 20 ... 100'], ['runs', 'Eleven in a row, e.g. 40 to 50']]]]);
-const ABC_FIELDS = lineupFields('abc', 'letter', [['abcPer', 'Letters each round', 'select', 'In alphabet order: A to F, then G to L, and so on', [['4', '4'], ['6', '6'], ['9', '9'], ['13', '13 (half the alphabet)']]]]);
+const ABC_FIELDS = lineupFields('abc', 'letter', [['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal']]);
 const DRAW_FIELDS = [
   ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
   ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
-  ['drawStart', 'Show where to start (levels 2 and 3)', 'check', 'A dot at the start of each stroke, numbered when there is more than one'],
+  ['drawStart', 'Show where to start (level 2)', 'check', 'A dot at the start of each stroke, numbered when there is more than one'],
   ['drawDemo', 'Draw it for them first', 'check', 'Each stroke in order, in its own colour (A: up and down, then across)'],
   ['drawNeat', 'How neat it has to be', 'select', 'Easy: most of it covered and most of the drawing on the shape. It doesn\'t check the order or direction', [['easy', 'Easy'], ['normal', 'Tidier']]],
 ];
@@ -1872,7 +1884,7 @@ const GAMES = [
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
   { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals 0 to 10 home, in order.', icon: '🐞', name: 'Line up the number animals', note: 'The numbers 0 to 10 wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game.', fields: () => BUGS_FIELDS, extra: lineHintHTML('numbers') },
   { key: 'gameHundred', img: 'hundred', short: 'Line up numbers to 100: the tens, or eleven in a row.', icon: '💯', name: 'Line up to 100', note: 'The same game with bigger numbers: the tens (0, 10, 20 ... 100), or eleven in a row (like 40 to 50). Two-digit numbers are the two digit animals together; 100 is a centipede. Hints are off to start.', fields: () => BIG_FIELDS, extra: lineHintHTML('hundred') },
-  { key: 'gameLetters', img: 'letters', short: 'Carry the letter animals home in alphabet order.', icon: '🔤', name: 'Line up the letters', note: 'The alphabet as letter animals, a few letters each round (A to F, then G to L...). Hints are off to start.', fields: () => ABC_FIELDS, extra: lineHintHTML('letters') },
+  { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
   { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
@@ -1917,7 +1929,7 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (/^drawL/.test(e.target.dataset.k || '')) markDrawLevels(); }); });
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (/^(drawL|abcL)/.test(e.target.dataset.k || '')) markDrawLevels(); }); });
 $('#gameList').addEventListener('click', async e => {
   const pv = e.target.closest('[data-prev]');
   if (pv) { e.preventDefault(); const [a, c] = sampleNames(activeGroup); sayLine(pickLine('preview', pv.closest('label').querySelector('[data-k]').value) || '', a, c); return; }
@@ -2799,7 +2811,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 18:30';
+const APP_VERSION = '3 Dec 2026, 21:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

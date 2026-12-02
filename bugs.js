@@ -253,8 +253,14 @@
       back: pop(80, '<g class="tail"><path d="M76 120 C88 124 92 132 90 140" stroke="#f5f5f5" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M90 138 l-3 8 l6 -2 Z" fill="#212121"/></g>'),
       front: pop(140, '<path d="M28 10 l4 -8 l4 8 l4 -8 l4 8 l4 -8 l4 8 l4 -8 l4 8" fill="#212121"/>', 'hd') + eye(42, 22, 5, 0, '#9e9e9e') + eye(54, 22, 5, 60, '#9e9e9e') },
   };
+  // for families who'd rather not have a fantasy animal: U can be a sea urchin instead of a unicorn
+  const URCHIN = { col: '#7e57c2', name: 'sea urchin', move: ['slow', 50, 'spin'],
+    mark: Array.from({ length: 16 }, (_, i) => { const a = Math.PI * (i / 15), x = 50 - Math.cos(a) * 38, y = 84 + Math.sin(a) * 40; const ex = 50 - Math.cos(a) * 50, ey = 84 + Math.sin(a) * 52; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#4527a0" stroke-width="3" stroke-linecap="round"/>`; }).join('')
+      + '<path d="M24 20 L14 12 M24 40 L12 38 M76 20 L86 12 M76 40 L88 38" stroke="#4527a0" stroke-width="3" stroke-linecap="round"/>' + along(W('U')[0], '#d1c4e9', 4, '1 9'),
+    back: '', front: eye(44, 112, 5, 0, '#ede7f6') + eye(56, 112, 5, 60, '#ede7f6') };
+  let ALT = {};
   function letterSVG(ch) {
-    const a = LA[ch]; if (!a) return '';
+    const a = ch === 'U' && ALT.U === 'urchin' ? URCHIN : LA[ch]; if (!a) return '';
     const body = W(ch).map(d => `<path class="dg" d="${d}" fill="none" stroke="${a.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
     return `<g class="back">${a.back}</g>${body}<g class="front">${mark(a.mark)}${a.front}</g>`;
   }
@@ -296,6 +302,9 @@
   const CSS = `
   .nb { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 50%, #1b2a44 0%, #0c1424 70%); touch-action: none; user-select: none; }
   .nb .homes { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; gap: var(--gap); }
+  .nb.edges .homes.top { top: 1.5%; transform: none; }
+  .nb.edges .homes.bot { top: auto; bottom: 1.5%; transform: none; }
+  .nb .home.off { opacity: .35; }
   .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: rgba(255,255,255,calc(.24 * var(--hint, 1))); display: grid; place-items: center; transition: background .3s; }
   .nb .home svg { width: 100%; height: 100%; }
   .nb .home.hot { background: rgba(255,255,255,.18); color: rgba(255,255,255,calc(.4 * var(--hint, 1))); }
@@ -460,16 +469,22 @@
   function start(o) {
     stop();
     if (!document.getElementById('nbCss')) { const s = document.createElement('style'); s.id = 'nbCss'; s.textContent = CSS; document.head.appendChild(s); }
+    ALT = o.alt || {};
     const root = o.root, nums = (o.items || o.numbers).slice();
-    root.innerHTML = '<div class="nb"><div class="homes"></div></div>';
+    /* layout 'edges': every home (o.homes, e.g. the whole alphabet) in two rows, along the top and the bottom,
+       with the animals in the middle; homes not in this round are shown dim. Otherwise one row in the middle. */
+    const edges = o.layout === 'edges', all = edges ? (o.homes || nums).slice() : nums, half = Math.ceil(all.length / 2);
+    root.innerHTML = edges ? '<div class="nb edges"><div class="homes top"></div><div class="homes bot"></div></div>' : '<div class="nb"><div class="homes"></div></div>';
     const nb = root.firstChild, W = nb.clientWidth || innerWidth, H = nb.clientHeight || innerHeight;
-    const n = nums.length, gap = Math.max(6, Math.min(16, W * 0.012));
-    const w = Math.floor(Math.min((W * 0.94 - gap * (n - 1)) / n, (H * 0.26) / 1.19, 140)), h = Math.round(w * 1.19);
+    const n = edges ? half : nums.length, gap = Math.max(4, Math.min(16, W * 0.01));
+    const w = Math.floor(Math.min((W * 0.96 - gap * (n - 1)) / n, (H * (edges ? 0.15 : 0.26)) / 1.19, 140)), h = Math.round(w * 1.19);
     nb.style.setProperty('--hint', o.hint == null ? 1 : Math.max(0, Math.min(1, o.hint)));
     nb.style.setProperty('--w', w + 'px'); nb.style.setProperty('--h', h + 'px'); nb.style.setProperty('--gap', gap + 'px');
-    const homesEl = nb.querySelector('.homes');
-    st = { o, nb, W, H, w, h, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots', items: nums };
-    homesEl.innerHTML = nums.map(k => `<div class="home" data-n="${k}">${homeSVG(k)}</div>`).join('');
+    const homesEl = nb;
+    st = { o, nb, W, H, w, h, edges, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots', items: nums };
+    const homeHTML = k => `<div class="home ${nums.includes(k) ? '' : 'off'}" data-n="${k}">${homeSVG(k)}</div>`;
+    if (edges) { nb.querySelector('.top').innerHTML = all.slice(0, half).map(homeHTML).join(''); nb.querySelector('.bot').innerHTML = all.slice(half).map(homeHTML).join(''); }
+    else nb.querySelector('.homes').innerHTML = nums.map(homeHTML).join('');
     const homeAt = k => { const r = homesEl.querySelector(`[data-n="${k}"]`).getBoundingClientRect(), b = nb.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top }; };
     for (const k of nums) {
       const el = document.createElement('div');
@@ -490,7 +505,8 @@
   const wake = (b, on) => crt(b).classList.toggle('awake', on);
   // a spot in the top or bottom band (the homes are in the middle)
   function spot(s, near, range = 0.18) {
-    const top = [s.H * 0.03, s.H * 0.37 - s.h], bot = [s.H * 0.63, s.H * 0.97 - s.h];
+    let top = [s.H * 0.03, s.H * 0.37 - s.h], bot = [s.H * 0.63, s.H * 0.97 - s.h];
+    if (s.edges) { top = [s.H * 0.2, s.H * 0.5 - s.h * 0.5]; bot = [s.H * 0.5, s.H * 0.8 - s.h]; }   // the middle, between the rows of homes
     let band = Math.random() < 0.5 ? top : bot, x;
     if (near) { band = near.y < s.H / 2 ? top : bot; x = Math.min(s.W - s.w - 8, Math.max(8, near.x + rnd(-s.W * range, s.W * range))); }
     else x = rnd(8, s.W - s.w - 8);

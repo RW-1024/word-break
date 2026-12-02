@@ -2,29 +2,39 @@
    through every level that's ticked, easiest first:
    1 Slide: each stroke is a coloured track with a numbered knob at its start; they slide the knob along the
      track (it stays on the track), stroke 1 then stroke 2.
-   2 Draw on the guide: the coloured strokes sit inside a grey border; they draw freely. Done when most of each
-     coloured stroke is covered and most of the drawing is inside the grey border. Order doesn't matter.
-   3 Draw on the colours: no grey border; most of the drawing has to be on the coloured strokes.
+   2 Draw with a boundary: one stroke at a time. The stroke to draw is bright, with a pale boundary in its own
+     colour (the allowed area) and a soft pulsing dot where it starts; the strokes still to come are dull. Most of
+     the stroke covered and most of the drawing inside the boundary moves on to the next stroke; going well
+     outside it says "Oh!" and that stroke starts again.
+   3 Draw on the colours: the same, but no boundary and no start dot: the drawing has to stay on the line.
+   Each level ends with the whole shape flashing green.
    Before the first level it can draw the strokes for them in order, each in its own colour.
    window.DrawIt.start({ root, glyph, levels: [1, 2, 3], showStart, showDemo, neat: 'easy'|'normal', say(text),
      sfx(kind), onDone({ tries }) })  ·  window.DrawIt.stop() */
 (function () {
   const COLS = ['#1e88e5', '#fb8c00', '#e91e63', '#43a047'];
-  const NEAT = { easy: { cover: 0.7, inside: 0.7 }, normal: { cover: 0.82, inside: 0.82 } };
+  const NEAT = { easy: { cover: 0.85, inside: 0.7 }, normal: { cover: 0.92, inside: 0.82 } };
   const NS = 'http://www.w3.org/2000/svg';
   const CSS = `
   .dw { position: absolute; inset: 0; background: #0c1424; display: grid; place-items: center; touch-action: none; user-select: none; }
   .dw svg { height: 86vh; width: min(86vh * .74, 94vw); overflow: visible; touch-action: none; }
   .dw .guide { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
-  .dw .lv3 .guide { stroke: transparent; }
-  .dw .track { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
-  .dw .lv3 .track { stroke-width: 13; opacity: .7; }
+  .dw .lv2 .guide, .dw .lv3 .guide { stroke: transparent; }
+  .dw .track { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .3s, stroke .3s; }
+  .dw :is(.lv2, .lv3) .track { opacity: .28; }
+  .dw :is(.lv2, .lv3) .track.cur { opacity: 1; }
+  .dw :is(.lv2, .lv3) .track.done { opacity: .9; }
+  .dw .zone { fill: none; stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; opacity: .22; }
+  .dw .win .track, .dw .win .ink, .dw .win .prog { stroke: #66bb6a !important; opacity: 1 !important; }
+  .dw .win .guide { stroke: rgba(102,187,106,.35) !important; }
   .dw .prog { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
   .dw .demo { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
-  .dw .ink { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke: #fff; opacity: .9; }
+  .dw .ink { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke: #fff; opacity: .9; transition: stroke .3s; }
   .dw .start circle { stroke: #fff; stroke-width: 2.5; }
   .dw .start text, .dw .knob text { font: 800 9px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .dw .start .pulse, .dw .knob .pulse { animation: dwPulse 1.2s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
+  .dw .start .soft { opacity: .75; animation: dwSoft 1.1s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
+  @keyframes dwSoft { 0%, 100% { transform: scale(.7); opacity: .4; } 50% { transform: scale(1.25); opacity: .9; } }
   .dw .knob circle { stroke: #fff; stroke-width: 3; }
   .dw .done .guide { stroke: rgba(120,220,140,.45); }
   .dw .again { position: absolute; right: 18px; bottom: 18px; width: 64px; height: 64px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 30px; }
@@ -57,11 +67,21 @@
     const L = lvl(s), g = s.svg.querySelector('.tracks');
     s.svg.classList.remove('lv1', 'lv2', 'lv3'); s.svg.classList.add('lv' + L);
     s.root.querySelectorAll('.lvl i').forEach((x, i) => x.classList.toggle('on', i <= s.li));
-    g.innerHTML = s.strokes.map((d, i) => `<path class="track" d="${d}" stroke="${COLS[i % COLS.length]}"/><path class="prog" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="opacity:0"/>`).join('');
-    s.svg.querySelector('.inks').innerHTML = ''; s.inks = [];
-    starts(s, L === 1 ? false : s.o.showStart !== false);
-    if (L === 1) { s.si = 0; s.cur = 0; knob(s); }
-    else s.svg.querySelectorAll('.knob').forEach(k => k.remove());
+    g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="display:none"/>`).join('')
+      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}"/><path class="prog" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="opacity:0"/>`).join('');
+    s.svg.classList.remove('win');
+    s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = [];
+    if (L === 1) { starts(s, false); knob(s); }
+    else { s.svg.querySelectorAll('.knob').forEach(k => k.remove()); focus(s); }
+  }
+  // levels 2 and 3: light up the stroke to draw now (its boundary and start dot on level 2)
+  function focus(s) {
+    const L = lvl(s);
+    s.svg.querySelectorAll('.track').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === s.si); t.classList.toggle('done', i < s.si); });
+    s.svg.querySelectorAll('.zone').forEach(z => z.style.display = L === 2 && +z.dataset.i === s.si ? '' : 'none');
+    const g = s.svg.querySelector('.starts');
+    if (L === 2 && s.o.showStart !== false && s.si < s.strokes.length) { const q = s.per[s.si][0]; g.innerHTML = `<g class="start"><circle class="soft" cx="${q[0]}" cy="${q[1]}" r="5.5" fill="${COLS[s.si % COLS.length]}"/></g>`; }
+    else g.innerHTML = '';
   }
   function starts(s, show) {
     const g = s.svg.querySelector('.starts');
@@ -124,7 +144,7 @@
     const draw = () => p.setAttribute('d', 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'));
     draw();
     const move = ev => { const q = toLocal(s, ev), l = pts[pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 1.2) { pts.push(q); draw(); } };
-    const up = () => { off(); s.inks.push(pts); check(s); };
+    const up = () => { off(); s.inks.push(pts); s.strokeInk.push(p); check(s, pts); };
     const off = () => { s.svg.removeEventListener('pointermove', move); s.svg.removeEventListener('pointerup', up); s.svg.removeEventListener('pointercancel', up); };
     s.svg.addEventListener('pointermove', move); s.svg.addEventListener('pointerup', up); s.svg.addEventListener('pointercancel', up);
   }
@@ -153,29 +173,36 @@
     s.svg.querySelectorAll('.knob').forEach(k => k.remove());
     levelDone(s);
   }
-  // levels 2 and 3: most of each stroke covered, and most of the drawing inside the lines
-  function score(s) {
-    const drawn = s.inks.flat(), L = lvl(s), tolCover = L === 3 ? 8 : 10, tolInside = L === 3 ? 10 : 15;
-    if (!drawn.length) return { cover: 0, inside: 0 };
-    const near = (a, list, t) => list.some(b => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.hypot(a[0] - b[0], a[1] - b[1]) < t);
-    const cover = Math.min(...s.per.map(pts => pts.filter(a => near(a, drawn, tolCover)).length / pts.length));   // the worst-covered stroke
-    const all = s.per.flat(), inside = drawn.filter(a => near(a, all, tolInside)).length / drawn.length;
-    return { cover, inside };
-  }
-  function check(s) {
-    const { cover, inside } = score(s);
+  // levels 2 and 3, one stroke at a time: most of the stroke covered, and the drawing inside the lines
+  const near = (a, list, t) => list.some(b => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.hypot(a[0] - b[0], a[1] - b[1]) < t);
+  async function check(s, last) {
+    const L = lvl(s), samples = s.per[s.si], tolInside = L === 3 ? 10 : 16, tolCover = L === 3 ? 8 : 11;
+    const drawn = s.inks.flat();
+    const inside = last.filter(a => near(a, samples, tolInside)).length / Math.max(1, last.length);
+    if (inside < s.neat.inside && last.length > 6) {                    // went outside the lines: this stroke again
+      s.busy = true; s.tries++;
+      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say('Oh!');
+      await sleep(700); if (st !== s) return;
+      s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = [];
+      s.busy = false; return;
+    }
+    const cover = samples.filter(a => near(a, drawn, tolCover)).length / samples.length;
     s.last = { cover, inside };
-    if (cover >= s.neat.cover && inside >= s.neat.inside) { levelDone(s); return; }
-    const tooMuch = s.inks.length >= s.strokes.length + 3 || (inside < s.neat.inside - 0.25 && s.inks.flat().length > 40);
-    if (tooMuch) { restart(s, true); return; }
-    s.timer = setTimeout(() => { if (st === s && !s.done) restart(s, true); }, 8000);
+    if (cover < s.neat.cover) return;                                    // fine so far: keep drawing
+    s.o.sfx && s.o.sfx('pop');
+    s.strokeInk.forEach(p => p.setAttribute('stroke', COLS[s.si % COLS.length])); s.strokeInk = []; s.inks = [];
+    s.si++;
+    if (s.si < s.strokes.length) { focus(s); return; }
+    focus(s); levelDone(s);
   }
   async function levelDone(s) {
     clearTimeout(s.timer);
+    s.busy = true;
+    s.svg.classList.add('win');
     s.o.sfx && s.o.sfx('home');
     if (s.li < s.levels.length - 1) {
-      s.busy = true; s.o.say && s.o.say('Yes!');
-      await sleep(1100); if (st !== s) return;
+      s.o.say && s.o.say('Yes!');
+      await sleep(1300); if (st !== s) return;
       s.li++; begin(s, false); return;
     }
     s.done = true; s.svg.classList.add('done'); starts(s, false);
@@ -185,6 +212,7 @@
   }
   async function restart(s, sayIt) {
     clearTimeout(s.timer);
+    if (s.done) return;
     s.tries++;
     if (sayIt) { s.busy = true; s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say("Let's try again!"); await sleep(900); if (st !== s) return; }
     begin(s, false);
