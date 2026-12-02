@@ -131,7 +131,7 @@ onModelStatus(s => {
   if (s.kind !== kind()) return;
   if (s.state === 'downloading') status(`Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB`);
   else if (s.state === 'loading') status('Loading the speech model…');
-  else if (s.state === 'ready') status(`Speech model ready (${s.workers} of ${s.wanted} copies). Checking runs in the background, side by side, so listening never pauses.${s.note ? ' ' + s.note : ''}`);
+  else if (s.state === 'ready') status(`Speech model ready (${s.model}, ${s.device === 'webgpu' ? 'graphics chip' : 'processor'}, ${s.workers} of ${s.wanted} copies). Checking runs in the background, side by side, so listening never pauses.${s.note ? ' ' + s.note : ''}`);
   else if (s.state === 'error') status("Speech model problem: " + s.message);
 });
 setWorkers(+$('#workers').value); loadModel(kind()).catch(() => {});

@@ -1612,11 +1612,11 @@ const GAMES = [
 ];
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
-  return m.state === 'ready' ? `✓ Model ready on this tablet (${m.workers} of ${m.wanted} copies running).${m.note ? ' ' + esc(m.note) : ''}`
+  return m.state === 'ready' ? `✓ Model ready on this tablet, ${m.device === 'webgpu' ? 'on the graphics chip (fast)' : 'on the processor'}, ${m.workers} of ${m.wanted} cop${m.wanted === 1 ? 'y' : 'ies'} running.${m.note ? ' ' + esc(m.note) : ''}`
     : m.state === 'downloading' ? `Downloading the model: ${Math.round(m.loaded / 1e6)} of ${Math.round(m.total / 1e6)} MB…`
     : m.state === 'loading' ? 'Loading the model…'
     : m.state === 'error' ? 'Model problem: ' + esc(m.message)
-    : `Needs its speech model (${mb} MB, downloaded once).`;
+    : `Needs its speech model (${kind === 'words' ? 'about 130 MB, or 40 MB on tablets without a graphics chip it can use' : mb + ' MB'}, downloaded once).`;
 }
 function renderSayState() {
   for (const g of GAMES) if (g.kind) {
@@ -2461,7 +2461,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 07:30';
+const APP_VERSION = '3 Dec 2026, 08:15';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

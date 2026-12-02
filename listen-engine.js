@@ -8,13 +8,19 @@ const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 /* Two speech models:
    sounds: writes what it hears as speech sounds (IPA), so a 4 year old's "nana" still scores against banana
            (Say the word, speech therapy). About 355 MB.
-   words:  Whisper base (English), writes real words like dictation (Say the word, dictation, for older kids).
-           About 77 MB. */
+   words:  Whisper (English), writes real words like dictation (Say the word, dictation, for older kids).
+           On the graphics chip (WebGPU) when the device has one: Whisper base, about 130 MB, about 0.3 s a check
+           on a desktop PC. Otherwise on the processor: Whisper tiny, about 40 MB, about 2 s a check there.
+           (The sounds model was slower on the graphics chip, 1.1 s against 0.7 s, so it stays on the processor.)
+   Each model lists what to try, in order. */
 export const MODELS = {
-  sounds: { id: 'robg/speako-phoneme-recognizer', dtype: 'q8', mb: 355 },
-  words: { id: 'Xenova/whisper-base.en', dtype: 'q8', mb: 77 },
+  sounds: { mb: 355, tries: [{ id: 'robg/speako-phoneme-recognizer', device: 'wasm', dtype: 'q8' }] },
+  words: { mb: 130, tries: [
+    { id: 'onnx-community/whisper-base.en', device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, one: true },
+    { id: 'Xenova/whisper-tiny.en', device: 'wasm', dtype: 'q8' },
+  ] },
 };
-const MODEL = MODELS.sounds.id;
+const MODEL = MODELS.sounds.tries[0].id;
 
 /* ---------- the speech models, in background workers ---------- */
 /* Several workers can each hold a copy of a model, so pieces are checked side by side instead of in a line.
@@ -25,18 +31,28 @@ const MODEL = MODELS.sounds.id;
 const WORKER_SRC = `
 import { pipeline, env } from '${LIB}';
 env.allowLocalModels = false;
-let asr = null, loading = null;
-function load(id, dtype) {
+let asr = null, loading = null, used = null;
+async function tryLoad(tries) {
+  let last = null;
+  for (const t of tries) {
+    if (t.device === 'webgpu') { try { if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) continue; } catch (e) { continue; } }
+    try {
+      asr = await pipeline('automatic-speech-recognition', t.id, { dtype: t.dtype, device: t.device,
+        progress_callback: e => { if (e.status === 'progress' && e.total > 1e6) postMessage({ type: 'progress', file: e.file, loaded: e.loaded, total: e.total }); } });
+      used = t; return;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('No way to run this model on this device');
+}
+function load(tries) {
   if (asr) return Promise.resolve();
-  if (!loading) loading = pipeline('automatic-speech-recognition', id, { dtype, device: 'wasm',
-    progress_callback: e => { if (e.status === 'progress' && e.total > 1e6) postMessage({ type: 'progress', file: e.file, loaded: e.loaded, total: e.total }); } })
-    .then(p => { asr = p; }).catch(err => { loading = null; throw err; });
+  if (!loading) loading = tryLoad(tries).catch(err => { loading = null; throw err; });
   return loading;
 }
 self.onmessage = async e => {
   const m = e.data;
   try {
-    if (m.type === 'load') { await load(m.id, m.dtype); postMessage({ type: 'ready' }); }
+    if (m.type === 'load') { await load(m.tries); postMessage({ type: 'ready', device: used.device, id: used.id, one: !!used.one }); }
     else if (m.type === 'run') {
       const t0 = performance.now(), out = await asr(m.audio);
       postMessage({ type: 'result', id: m.id, text: (out.text || '').trim(), ms: Math.round(performance.now() - t0) });
@@ -54,7 +70,7 @@ function poolOf(kind = 'sounds') {
 }
 const readyCount = P => P.pool.filter(x => x.ready).length;
 const tell = (P, st) => statusFns.forEach(f => f({ kind: P.kind, ...st }));
-const tellReady = P => tell(P, { state: 'ready', workers: readyCount(P), wanted });
+const tellReady = P => tell(P, { state: 'ready', workers: readyCount(P), wanted: Math.min(wanted, P.max || 3), device: P.device, model: P.modelId });
 function spawn(P) {
   srcUrl = srcUrl || URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
   const x = { w: new Worker(srcUrl, { type: 'module' }), ready: false, job: null };
@@ -67,7 +83,9 @@ function spawn(P) {
       if (Date.now() - last > 400) { last = Date.now(); const f = Object.values(P.files); tell(P, { state: 'downloading', loaded: f.reduce((a, v) => a + v[0], 0), total: f.reduce((a, v) => a + v[1], 0) }); }
     }
     else if (m.type === 'ready') {
-      x.ready = true; tellReady(P);
+      x.ready = true; P.device = m.device; P.modelId = m.id;
+      if (m.one) P.max = 1;          // on the graphics chip one copy is enough (copies would share it anyway)
+      tellReady(P);
       if (P.readyRes) { P.readyRes(); P.readyRes = P.readyRej = null; }
       grow(P); pump(P);
     }
@@ -80,7 +98,7 @@ function spawn(P) {
   };
   x.w.onerror = e => fail(P, x, e.message || 'worker failed');
   P.pool.push(x);
-  x.w.postMessage({ type: 'load', id: MODELS[P.kind].id, dtype: MODELS[P.kind].dtype });
+  x.w.postMessage({ type: 'load', tries: MODELS[P.kind].tries });
   return x;
 }
 // a worker that can't load (often: not enough memory for another copy) is dropped; the others carry on
@@ -140,8 +158,8 @@ export function recognise(audio, kind = 'sounds') {
 // is the model already saved on this device? (without loading it)
 export async function modelSaved(kind = 'sounds') {
   try {
-    const c = await caches.open('transformers-cache'), id = MODELS[kind].id;
-    return (await c.keys()).some(r => r.url.includes(id) && r.url.includes('.onnx'));
+    const c = await caches.open('transformers-cache'), keys = await c.keys();
+    return MODELS[kind].tries.some(t => keys.some(r => r.url.includes(t.id) && r.url.includes('.onnx')));
   } catch (e) { return false; }
 }
 
