@@ -114,6 +114,9 @@
   #unlockBtn { width: 110px; height: 110px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 52px; box-shadow: 0 6px 0 rgba(0,0,0,.25); padding-left: 6px; }
   #unlockText { font-size: 30px; font-weight: 800; }
   .ep.locked { opacity: .45; }
+  .ep.rested .thumb::before { content: ''; position: absolute; inset: 0; background: rgba(12,20,36,.55); backdrop-filter: grayscale(1); -webkit-backdrop-filter: grayscale(1); }
+  .ep.rested .name { opacity: .45; }
+  .ep .again { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,.65); color: #fff; font-size: 15px; font-weight: 600; text-align: center; line-height: 1.25; z-index: 1; }
   .ep.locked .thumb::after { content: '🔒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 54px; }
   .ep .nothumb { display: block; font-size: 13px; font-weight: 500; opacity: .7; }
   #audioArt { width: min(52vh, 70vw); height: min(52vh, 70vw); object-fit: cover; border-radius: 24px; box-shadow: 0 8px 30px rgba(0,0,0,.4); margin-bottom: 14px; }
@@ -511,6 +514,8 @@ const DEFAULTS = {
   drawL1: true, drawL2: true, drawL3: true,   //   levels each drawing goes through: 1 slide, 2 draw on the guide, 3 draw on the colours
   breakMode: 'interval', // 'interval': games every so many seconds of watching; 'unlock': games first, then pick one to play to the end
   unlockGames: 5,        //   games to unlock the library
+  repeatGap: 6,          // no repeats: other picks before a file can be picked again (0 = off)
+  repeatSlack: 3,        //   always leave at least this many open, so a small folder doesn't lock them into one order
   bugsOrder: 'any',      //   'any' order, or 'count' (only the next one goes home)
   bugsMove: 'lots',      //   how much they wander: 'lots', 'little', 'still'
   wordsStart: 90, wordsStep: 5, wordsFloor: 75,   // dictation: % match needed (spelling or sound)
@@ -916,6 +921,7 @@ async function loadAll() {
   }
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
   unlocked = !!(await get('kv', 'unlocked'));
+  recentPicks = (await get('kv', 'recentPicks')) || [];
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
   run = { ...NEW_RUN, ...((await get('kv', 'run')) || {}) };
@@ -988,12 +994,14 @@ function renderHome() {
   $('#unlockBtn').classList.toggle('hidden', !locked);
   $('#unlockText').textContent = locked ? `Play ${breakCfg(activeFolder).unlockGames} games, then pick one!` : 'Pick one!';
   $('#home h1').classList.toggle('hidden', unlockMode() && run.stage === 0);
+  const blocked = repeatBlocked(vis);
   $('#episodes').innerHTML = vis.map(v => {
-    const started = v.position > 5 && v.duration && v.position < v.duration - 10;
+    const started = v.position > 5 && v.duration && v.position < v.duration - 10, wait = blocked.get(v.id);
     return `
-    <button class="ep ${locked ? 'locked' : ''}" data-id="${v.id}">
+    <button class="ep ${locked ? 'locked' : ''} ${wait ? 'rested' : ''}" data-id="${v.id}">
       <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : v.audio ? '🎵' : '📺'}
-        ${started ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
+        ${wait ? `<span class="again">Unlocks in ${wait} more pick${wait === 1 ? '' : 's'}</span>` : ''}
+        ${started && !wait ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
         <span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>` : ''}
       </div>
       <div class="name">${esc(v.name)}${v.audio && !v.thumb ? '<span class="nothumb">(no thumbnail)</span>' : ''}</div>
@@ -1004,6 +1012,8 @@ onTap($('#unlockBtn'), () => startUnlock());
 onTap($('#episodes'), async target => {
   const b = target.closest('.ep'); if (!b) return;
   if (b.classList.contains('locked')) { startUnlock(); return; }
+  if (b.classList.contains('rested')) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // picked too recently
+  notePick(b.dataset.id);
   if (unlockMode() && run.stage === 0) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
   if (target.closest('[data-restart]')) {
     const v = videos.find(x => x.id === b.dataset.id);
@@ -1119,8 +1129,9 @@ video.addEventListener('ended', async () => {
   if (unlockMode()) { unloadVideo(); renderHome(); show('home'); startUnlock(); return; }   // games again before the next one
   const vis = childVideos();
   if (S.autoNext && vis.length) {
-    const i = vis.findIndex(v => v.id === endedId);
-    playVideo(vis[(i + 1) % vis.length].id);
+    const i = vis.findIndex(v => v.id === endedId), blocked = repeatBlocked(vis);
+    const next = [...vis.slice(i + 1), ...vis.slice(0, i + 1)].find(v => !blocked.has(v.id) && v.id !== endedId) || vis[(i + 1) % vis.length];
+    notePick(next.id); playVideo(next.id);
     return;
   }
   unloadVideo(); renderHome(); show('home');
@@ -1247,6 +1258,26 @@ function breakCfg(folderId) {
 }
 const curCfg = () => breakCfg(playing && !unlockRun ? playing.folderId : activeFolder);
 const unlockMode = () => breakCfg(activeFolder).mode === 'unlock' && !S.noMedia;
+/* No repeats: the files picked most recently are greyed out until enough others have been picked. How many:
+   the folder's own setting or the default (6), but always leaving at least repeatSlack (3) open, so 5 files
+   grey out 2 and never lock them into the order they first picked. */
+let recentPicks = [];     // file ids, most recent first
+function repeatCfg(folderId) {
+  const f = folderId && folderId !== 'all' && mediaFolders.find(x => x.id === folderId), b = (f && f.breaks) || {};
+  const val = (k, d) => b[k] != null && b[k] !== '' ? +b[k] : d;
+  return { gap: Math.max(0, val('repeatGap', S.repeatGap)), slack: Math.max(1, val('repeatSlack', S.repeatSlack)) };
+}
+// the files greyed out in this list, each with how many more picks until it opens again
+function repeatBlocked(vis) {
+  const { gap, slack } = repeatCfg(stageFolder()), k = Math.min(gap, Math.max(0, vis.length - slack)), ids = new Set(vis.map(v => v.id));
+  const recent = recentPicks.filter(id => ids.has(id)).slice(0, k), out = new Map();
+  recent.forEach((id, i) => out.set(id, k - i));
+  return out;
+}
+function notePick(id) {
+  recentPicks = [id, ...recentPicks.filter(x => x !== id)].slice(0, 60);
+  put('kv', recentPicks, 'recentPicks');
+}
 function startUnlock() {
   if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
   goFullscreen(); keepAwake();
@@ -2101,7 +2132,7 @@ function renderVideos() {
   const loose = videos.filter(v => !v.folderId || !mediaFolders.some(x => x.id === v.folderId));
   $('#videoList').innerHTML = `
     <div class="ftiles">
-      ${mediaFolders.map(x => `<button class="ftile ${activeFolder === x.id ? 'watching' : ''}" data-open="${x.id}"><span class="fcog" data-fset="${x.id}" title="Settings for this folder">⚙${x.breaks && x.breaks.mode && x.breaks.mode !== 'default' ? '<i></i>' : ''}</span><span class="ficon">📁</span><b>${esc(x.name)}</b><span class="small">${count(x.id)} item${count(x.id) === 1 ? '' : 's'}${activeFolder === x.id ? ' · watching' : ''}</span></button>`).join('')}
+      ${mediaFolders.map(x => `<button class="ftile ${activeFolder === x.id ? 'watching' : ''}" data-open="${x.id}"><span class="fcog" data-fset="${x.id}" title="Settings for this folder">⚙${x.breaks && ((x.breaks.mode && x.breaks.mode !== 'default') || x.breaks.repeatGap != null || x.breaks.repeatSlack != null) ? '<i></i>' : ''}</span><span class="ficon">📁</span><b>${esc(x.name)}</b><span class="small">${count(x.id)} item${count(x.id) === 1 ? '' : 's'}${activeFolder === x.id ? ' · watching' : ''}</span></button>`).join('')}
       <button class="ftile fnew" id="newFolder">＋ New folder</button>
     </div>
     <div class="folder" data-fid="">
@@ -2128,6 +2159,8 @@ function folderSetHTML(f) {
       ${num('interval', 'Seconds of watching between games', 'Empty = the default', b.interval)}
       ${num('perBreak', 'Games each time', 'Empty = the default', b.perBreak)}
       ${num('unlockGames', 'Games to unlock', 'Empty = the default', b.unlockGames)}
+      <label><span>No repeats: other picks before a file can play again<small>Empty = the default. 0 = off</small></span><input type="number" min="0" data-fb="repeatGap" value="${b.repeatGap ?? ''}" placeholder="${S.repeatGap}" inputmode="numeric"></label>
+      <label><span>No repeats: always leave this many open<small>Empty = the default. At least 1</small></span><input type="number" min="1" data-fb="repeatSlack" value="${b.repeatSlack ?? ''}" placeholder="${S.repeatSlack}" inputmode="numeric"></label>
     </div></div></details>`;
 }
 $('#mediaCog').addEventListener('click', () => { renderMediaSettings(); $('#mediaMain').classList.add('hidden'); $('#mediaSettings').classList.remove('hidden'); $('#parent').scrollTop = 0; });
@@ -2626,6 +2659,10 @@ function fieldsHTML(list) {
 }
 const MF = k => MEDIA_FIELDS.find(f => f[0] === k);
 const BREAK_MODES = [['interval', 'Games every so often while it plays'], ['unlock', 'Games first, then pick one and it plays to the end'], ['none', 'No games (a reward folder)']];
+const REPEAT_FIELDS = [
+  ['repeatGap', 'Other picks before a file can play again', 'number', 'e.g. 6. 0 = off'],
+  ['repeatSlack', 'Always leave this many open', 'number', 'At least 1. With only a few files, fewer are greyed so they can still choose: 5 files and 3 here greys out 2'],
+];
 const BREAK_FIELDS = [
   ['breakMode', 'How games fit with the media', 'select', 'Games first suits songs: the library is locked until the games are done, then the song plays all the way through', BREAK_MODES],
   ['interval', 'Seconds of watching between games', 'number', 'For "every so often". e.g. 20, 30, 60'],
@@ -2637,6 +2674,7 @@ function renderMediaSettings() {
     [`wd${i}Folder`, 'Folder', 'folder', ''], [`wd${i}Minutes`, 'Minutes', 'number', '0 = stays on this phase'],
     [`wd${i}Fade`, 'Lower the volume', 'check', ''], [`wd${i}Breaks`, 'Word breaks', 'check', '']]);
   $('#mediaForm').innerHTML = `<section class="setsec"><h3 class="sec">Games and media: the default</h3><p class="secnote">How the games fit in with the media. Each folder can do it differently (songs: games first, then the whole song; a reward folder: no games): tap the ⚙ on the folder.</p><div class="setgrid">${BREAK_FIELDS.map(fieldHTML).join('')}</div></section>
+    <section class="setsec"><h3 class="sec">No repeats</h3><p class="secnote">Stops the same song or show being picked over and over. The files picked most recently are greyed out, with "Unlocks in 3 more picks" on them, until enough other files have been picked. Each folder can have its own numbers: tap the ⚙ on the folder.</p><div class="setgrid">${REPEAT_FIELDS.map(fieldHTML).join('')}</div></section>
     <div class="cols3">
       ${secHTML('Playing media files', '', ['resume', 'autoNext'].map(MF))}
       ${secHTML('When to stop or start wind-down', '', ['mainMinutes', 'episodeLimit'].map(MF))}
@@ -2671,7 +2709,7 @@ async function onSettingChange(e) {
   const k = e.target.dataset.k; if (!k) return;
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
-  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor', 'wordsStart', 'wordsStep', 'wordsFloor'].includes(k)) v = Math.min(100, v); }
+  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery' || k === 'repeatSlack') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor', 'wordsStart', 'wordsStep', 'wordsFloor'].includes(k)) v = Math.min(100, v); }
   if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; if (LE) LE.setWorkers(v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
@@ -2811,7 +2849,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 10:15 am';
+const APP_VERSION = '3 Dec 2026, 11:00 am';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
