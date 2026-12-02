@@ -62,7 +62,7 @@
     </div>
     <div class="row" style="margin-top:10px">
       <button class="btn main" id="addRef">● Grown-up: say it</button>
-      <span class="note">Say the word once or twice; each one becomes something to compare against. Another child saying it works too.</span>
+      <span class="note">Optional: words in the app already have a 📖 dictionary version. Saying it adds a 🎙 version to compare against; another child saying it works too.</span>
     </div>
     <div style="margin-top:8px"><b class="note">Compared against:</b> <span class="refs" id="refs"></span></div>
   </section>
@@ -93,163 +93,99 @@
 </main>
 
 <script type="module">
+import { createListener, loadModel, recognise, onModelStatus, bestMatch, refFor, queueLength } from './listen-engine.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const QUICK = ['banana', 'cookie', 'ball', 'dog', 'more', 'shoes', 'car', 'apple', 'sheep', 'bubbles'];
+const QUICK = ['banana', 'apple', 'ball', 'dog', 'horse', 'shoes', 'car', 'cup', 'sheep', 'bubbles'];
 const status = t => { $('#status').textContent = t; };
-let refs = [];          // { phones, who: 'grown-up' | 'his' }
+let refs = [];          // { phones, who: 'dictionary' | 'grown-up' | 'his' }
 let heard = [];         // pieces heard, newest first
 let misses = 0;         // misses since the last catch, for loosening
+let takeRef = false;
 
 /* ---------- word ---------- */
 $('#quick').innerHTML = QUICK.map(w => `<button class="btn sm" data-w="${w}">${w}</button>`).join('');
 $('#quick').addEventListener('click', e => { const w = e.target.dataset.w; if (w) { $('#word').value = w; newWord(); } });
 $('#word').addEventListener('change', newWord);
-function newWord() { refs = []; misses = 0; renderRefs(); showThr(); }
+function newWord() {
+  const d = refFor($('#word').value.trim());
+  refs = d ? [{ phones: d, who: 'dictionary' }] : []; misses = 0; renderRefs(); showThr();
+}
+const WHO = { dictionary: '📖 ', 'grown-up': '🎙 ', his: '⭐ ' };
 function renderRefs() {
-  $('#refs').innerHTML = refs.length ? refs.map((r, i) => `<span>${r.who === 'his' ? '⭐ ' : ''}${esc(r.phones || '(nothing)')} <button class="btn sm" data-del="${i}" aria-label="Remove">✕</button></span>`).join('') : '<span class="note">Nothing yet. Tap "Grown-up: say it".</span>';
+  $('#refs').innerHTML = refs.length ? refs.map((r, i) => `<span>${WHO[r.who]}${esc(r.phones || '(nothing)')} <button class="btn sm" data-del="${i}" aria-label="Remove">✕</button></span>`).join('') : '<span class="note">Nothing yet. Tap "Grown-up: say it".</span>';
 }
 $('#refs').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) { refs.splice(+d.dataset.del, 1); renderRefs(); } });
-renderRefs();
 
-/* ---------- speech model (on the tablet) ---------- */
-let asr = null;
-const modelReady = (async () => {
-  const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
-  env.allowLocalModels = false;
-  let last = 0;
-  asr = await pipeline('automatic-speech-recognition', 'robg/speako-phoneme-recognizer', {
-    dtype: 'q8', device: 'wasm',
-    progress_callback: e => { if (e.status === 'progress' && e.total > 1e6 && Date.now() - last > 500) { last = Date.now(); status(`Downloading the speech model: ${Math.round(e.loaded / 1e6)} of ${Math.round(e.total / 1e6)} MB`); } },
-  });
-  status('Speech model ready.');
-})().catch(err => status("Couldn't load the speech model: " + err.message));
-async function phones(audio) {
-  await modelReady; if (!asr) throw new Error('the speech model is not loaded');
-  const t0 = performance.now(), out = await asr(audio);
-  return { text: (out.text || '').trim(), ms: Math.round(performance.now() - t0) };
-}
+/* ---------- speech model ---------- */
+onModelStatus(s => {
+  if (s.state === 'downloading') status(`Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB`);
+  else if (s.state === 'loading') status('Loading the speech model…');
+  else if (s.state === 'ready') status('Speech model ready. Checking runs in the background, so listening never pauses.');
+  else if (s.state === 'error') status("Speech model problem: " + s.message);
+});
+loadModel().catch(() => {});
 
-/* ---------- matching sounds ---------- */
-// sounds in groups: a swap inside a group (one vowel for another, n for m, b for d) costs less than a swap across
-const VOWELS = 'iɪeɛæɑɔʌəɚɝouʊaɐɒɜy';
-const GROUPS = ['mnŋ', 'pb', 'td', 'kgʔ', 'bdg', 'ptk', 'fvθð', 'szʃʒ', 'ʧʤ', 'lɹrw', 'jiɪ', 'hʔ'];
-const isV = c => VOWELS.includes(c);
-// costs, tuned on examples: "nana", "bana", "mana" score 63 to 86% against "banana";
-// "cucumber", "ball", "cookie", "dog", "daddy" score 31 to 53%
-const C = { vv: 0.45, grp: 0.5, cc: 1.2, cv: 1.2, dropV: 1, dropC: 1.3, early: 0.7, add: 0.8 };
-function sub(a, b) {
-  if (a === b) return 0;
-  if (isV(a) && isV(b)) return C.vv;
-  if (isV(a) !== isV(b)) return C.cv;
-  return GROUPS.some(g => g.includes(a) && g.includes(b)) ? C.grp : C.cc;
-}
-const units = t => [...String(t).replace(/[\sːˈˌ.]/g, '')];
-/* How well is the word (the reference) found in what was heard? Extra sounds before and after the word are
-   free (babble around it). Leaving out sounds from the first half of the word costs less ("nana" for
-   "banana"); other sounds left out, added or swapped cost as set above. 100% = the word, sound for sound. */
-function match(heardTxt, refTxt) {
-  const h = units(heardTxt), r = units(refTxt), n = r.length, m = h.length;
-  if (!n || !m) return 0;
-  const weight = i => isV(r[i]) ? C.dropV : C.dropC;
-  const drop = i => weight(i) * (i < Math.ceil(n / 2) ? C.early : 1);
-  let prev = new Array(m + 1).fill(0);                       // free start in the heard piece
-  for (let i = 1; i <= n; i++) {
-    const cur = new Array(m + 1);
-    cur[0] = prev[0] + drop(i - 1);
-    for (let j = 1; j <= m; j++)
-      cur[j] = Math.min(prev[j - 1] + sub(r[i - 1], h[j - 1]), prev[j] + drop(i - 1), cur[j - 1] + C.add);
-    prev = cur;
-  }
-  let total = 0; for (let i = 0; i < n; i++) total += weight(i);
-  return Math.max(0, 1 - Math.min(...prev) / total);          // free end in the heard piece
-}
-const bestMatch = txt => refs.filter(r => r.phones).reduce((b, r) => { const s = match(txt, r.phones); return s > b.s ? { s, r } : b; }, { s: 0, r: null });
+/* ---------- limits ---------- */
 const thrNow = () => {
   const start = +$('#startThr').value / 100, step = +$('#step').value / 100, floor = +$('#floorThr').value / 100;
   return Math.max(floor, start - step * misses);
 };
 const showThr = () => { $('#thrNow').textContent = Math.round(thrNow() * 100) + '%'; };
 ['#startThr', '#step', '#floorThr'].forEach(s => $(s).addEventListener('change', showThr));
+newWord();
 
-/* ---------- listening: find each piece of speech ---------- */
-let ctx = null, stream = null, proc = null, listening = false, takeRef = false, busy = false, muteUntil = 0;
-const SR = 16000, FRAME = 1024;                     // 64 ms frames
-let ring = [], speech = null, floorRms = 0.003, quiet = 0;
-async function startListening() {
-  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  ctx = new AudioContext({ sampleRate: SR });
-  const src = ctx.createMediaStreamSource(stream);
-  proc = ctx.createScriptProcessor(FRAME, 1, 1);
-  proc.onaudioprocess = e => onFrame(new Float32Array(e.inputBuffer.getChannelData(0)));
-  src.connect(proc); proc.connect(ctx.destination);
-  listening = true;
-  $('#listen').textContent = '■ Stop listening'; $('#listen').className = 'btn stop big';
-}
-function stopListening() {
-  listening = false;
-  if (proc) proc.disconnect(); if (stream) stream.getTracks().forEach(t => t.stop()); if (ctx) ctx.close();
-  proc = stream = ctx = null; speech = null; ring = [];
-  $('#meter i').style.width = '0'; $('#meter').classList.remove('speech');
-  $('#listen').textContent = '▶ Start listening'; $('#listen').className = 'btn go big'; $('#state').textContent = '';
-}
-function onFrame(f) {
-  let e = 0; for (const v of f) e += v * v; const rms = Math.sqrt(e / f.length);
-  const now = performance.now();
-  // the quiet level follows the room: it drops straight away and rises slowly; speech is well above it
-  if (!speech) floorRms = rms < floorRms ? Math.max(rms, 0.0015) : floorRms * 0.98 + rms * 0.02;
-  const on = Math.max(floorRms * 4, 0.012), off = on * 0.6, meterMax = 0.25;
-  $('#meter i').style.width = Math.min(100, rms / meterMax * 100) + '%';
-  $('#meter b').style.left = Math.min(100, on / meterMax * 100) + '%';
-  if (now < muteUntil) { ring = []; speech = null; return; }   // the tablet is talking
-  ring.push(f); if (ring.length > 4) ring.shift();               // keep ~250 ms from before the start
-  if (!speech) {
-    if (rms > on) { speech = { frames: [...ring], loud: 1 }; quiet = 0; $('#meter').classList.add('speech'); }
-    return;
+/* ---------- listening ---------- */
+const meterMax = 0.25;
+const listener = createListener({
+  onLevel(rms, on, speaking) {
+    $('#meter i').style.width = Math.min(100, rms / meterMax * 100) + '%';
+    $('#meter b').style.left = Math.min(100, on / meterMax * 100) + '%';
+    $('#meter').classList.toggle('speech', speaking);
+  },
+  onPiece: piece,
+});
+async function piece(a) {
+  const forRef = takeRef; if (forRef) takeRef = false;
+  $('#state').textContent = queueLength() ? `Checking (${queueLength() + 1} waiting)…` : 'Checking…';
+  let p;
+  try { p = await recognise(a); } catch (err) { $('#state').textContent = 'Error: ' + err.message; return; }
+  if (forRef) {
+    refs.push({ phones: p.text, who: 'grown-up' }); renderRefs();
+    $('#addRef').classList.remove('on'); $('#state').textContent = 'Got it'; return;
   }
-  speech.frames.push(f);
-  if (rms > off) { quiet = 0; if (rms > on) speech.loud++; } else quiet++;
-  const len = speech.frames.length * FRAME / SR;
-  if (quiet >= 6 || len > 3.5) {                                 // ~0.4 s of quiet ends the piece
-    const s = speech; speech = null; $('#meter').classList.remove('speech');
-    if (s.loud >= 3) piece(s.frames);                            // at least ~0.2 s of voice
-  }
-}
-async function piece(frames) {
-  if (busy) return;                                              // still working on the last piece
-  const a = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => a.set(f, i * FRAME));
-  busy = true; $('#state').textContent = '…';
-  try {
-    const p = await phones(a);
-    if (takeRef) {
-      takeRef = false; refs.push({ phones: p.text, who: 'grown-up' }); renderRefs();
-      $('#addRef').classList.remove('on'); $('#state').textContent = 'Got it'; return;
-    }
-    if (!refs.some(r => r.phones)) { $('#state').textContent = 'Tap "Grown-up: say it" first'; return; }
-    const { s, r } = bestMatch(p.text), need = thrNow(), ok = s >= need;
-    heard.unshift({ n: heard.length + 1, word: $('#word').value.trim(), phones: p.text, score: s, need, ok, vs: r && r.phones, ms: p.ms, judge: null, audio: a });
-    if (ok) misses = 0; else misses++;
-    showThr(); renderHeard(); renderSummary();
-    if (ok) caught(); else $('#state').textContent = 'Listening…';
-  } catch (err) { $('#state').textContent = 'Error: ' + err.message; }
-  finally { busy = false; }
+  if (!refs.some(r => r.phones)) { $('#state').textContent = 'Tap "Grown-up: say it" first'; return; }
+  const { score, ref } = bestMatch(p.text, refs.map(r => r.phones)), need = thrNow(), ok = score >= need;
+  heard.unshift({ n: heard.length + 1, word: $('#word').value.trim(), phones: p.text, score, need, ok, vs: ref, ms: p.ms, judge: null, audio: a, misses });
+  if (ok) misses = 0; else misses++;
+  showThr(); renderHeard(); renderSummary();
+  if (ok) caught(); else $('#state').textContent = 'Listening…';
 }
 function caught() {
   $('#state').textContent = '✓ Yes!';
   const c = $('#heard .h'); if (c) c.classList.add('flash');
   if ($('#sayYes').checked && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(`Yes! ${$('#word').value.trim()}!`); u.rate = 0.9;
-    muteUntil = performance.now() + 4000;                         // don't listen to itself
-    u.onend = () => { muteUntil = performance.now() + 300; };
+    listener.mute(4000);
+    u.onend = () => listener.unmuteSoon();
     speechSynthesis.speak(u);
   }
 }
+async function startListening() {
+  await listener.start();
+  $('#listen').textContent = '■ Stop listening'; $('#listen').className = 'btn stop big';
+}
+function stopListening() {
+  listener.stop();
+  $('#meter i').style.width = '0'; $('#meter').classList.remove('speech');
+  $('#listen').textContent = '▶ Start listening'; $('#listen').className = 'btn go big'; $('#state').textContent = '';
+}
 $('#listen').addEventListener('click', async () => {
-  if (listening) { stopListening(); return; }
+  if (listener.on) { stopListening(); return; }
   try { await startListening(); $('#state').textContent = 'Listening…'; } catch (err) { status("Couldn't use the microphone: " + err.message); }
 });
 $('#addRef').addEventListener('click', async () => {
-  if (!listening) { try { await startListening(); } catch (err) { status("Couldn't use the microphone: " + err.message); return; } }
+  if (!listener.on) { try { await startListening(); } catch (err) { status("Couldn't use the microphone: " + err.message); return; } }
   takeRef = true; $('#addRef').classList.add('on'); $('#state').textContent = 'Say it now';
 });
 
@@ -260,7 +196,7 @@ function renderHeard() {
     <div class="h" data-i="${i}">
       <button class="btn sm play" aria-label="Play">▶</button>
       <div><div class="ph">${esc(h.phones || '(nothing)')}</div>
-        <div class="note">${pct(h.score)} like "${esc(h.vs || '')}", needed ${pct(h.need)} · ${(h.ms / 1000).toFixed(1)} s to work out</div></div>
+        <div class="note">${pct(h.score)} like "${esc(h.vs || '')}", needed ${pct(h.need)} (${h.misses} miss${h.misses === 1 ? '' : 'es'} before) · ${(h.ms / 1000).toFixed(1)} s to check</div></div>
       <div class="row">${h.ok ? '<span class="tag yes">caught</span>' : '<span class="tag no">not caught</span>'}
         <button class="btn sm ${h.judge === true ? 'on' : ''}" data-j="1">👍</button><button class="btn sm ${h.judge === false ? 'on' : ''}" data-j="0">✋</button></div>
     </div>`).join('');
@@ -269,9 +205,9 @@ $('#heard').addEventListener('click', e => {
   const row = e.target.closest('.h'); if (!row) return;
   const h = heard[+row.dataset.i];
   if (e.target.closest('.play')) {
-    const c = new AudioContext({ sampleRate: SR }), b = c.createBuffer(1, h.audio.length, SR); b.copyToChannel(h.audio, 0);
+    const c = new AudioContext({ sampleRate: 16000 }), b = c.createBuffer(1, h.audio.length, 16000); b.copyToChannel(h.audio, 0);
     const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(); s.onended = () => c.close();
-    muteUntil = performance.now() + h.audio.length / SR * 1000 + 300;
+    listener.mute(h.audio.length / 16 + 300);
   }
   const j = e.target.closest('[data-j]');
   if (j) {
@@ -290,13 +226,13 @@ function renderSummary() {
 renderSummary(); showThr();
 $('#copyCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['n', 'word', 'heard_sounds', 'score', 'needed', 'caught', 'you_accept', 'closest_reference', 'seconds'].join(',')];
-  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.phones, pct(h.score), pct(h.need), h.ok ? 'yes' : 'no', h.judge == null ? '' : h.judge ? 'yes' : 'no', h.vs, (h.ms / 1000).toFixed(1)].map(q).join(','));
+  const lines = [['n', 'word', 'heard_sounds', 'score', 'needed', 'misses_before', 'caught', 'you_accept', 'closest_reference', 'seconds'].join(',')];
+  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.phones, pct(h.score), pct(h.need), h.misses, h.ok ? 'yes' : 'no', h.judge == null ? '' : h.judge ? 'yes' : 'no', h.vs, (h.ms / 1000).toFixed(1)].map(q).join(','));
   lines.push('', 'references', ...refs.map(r => q(`${r.who}: ${r.phones}`)));
   try { await navigator.clipboard.writeText(lines.join('\n')); $('#copyMsg').textContent = `Copied ${heard.length} pieces. Paste them to Claude.`; }
   catch (err) { $('#copyMsg').textContent = "Couldn't copy here."; }
 });
-window.__listen = { match, phones, units };   // for testing from the console
+window.__listen = { recognise, bestMatch, refFor };   // for testing from the console
 </script>
 </body>
 </html>

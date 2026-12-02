@@ -27,6 +27,11 @@
   /* ---------- child home ---------- */
   #home { padding: 28px 32px 130px; overflow-y: auto; touch-action: pan-y; }
   #player, #quiz, #intro { touch-action: none; }
+  #playOnly { display: grid; place-items: center; min-height: 60vh; }
+  #playOnly.hidden { display: none; }
+  #playBtn { width: min(46vh, 60vw); height: min(46vh, 60vw); border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+    font-size: min(20vh, 26vw); box-shadow: 0 10px 0 rgba(0,0,0,.25); padding-left: 3%; }
+  #playBtn:active { transform: translateY(6px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
   #home h1 { margin: 6px 0 22px; font-size: 34px; letter-spacing: .5px; text-align: center; }
   #episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
   .ep { background: var(--bg2); border-radius: var(--radius); overflow: hidden; padding: 0; text-align: left;
@@ -99,6 +104,23 @@
   .cfill[data-c=bl] { left: 18px; bottom: 18px; } .cfill[data-c=br] { right: 18px; bottom: 18px; }
   .cornerpic { width: min(360px, 90vw); height: auto; display: block; margin: 8px auto; }
   #parent .cornerpic { margin: 8px 0; background: #16243a; border-radius: 12px; padding: 6px; }
+  /* Say it game: one big picture, the tablet listens */
+  #say { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #0c1424; touch-action: none; }
+  #say .big { width: min(58vh, 70vw); height: min(58vh, 70vw); background: var(--tile); border-radius: 32px; overflow: hidden; position: relative;
+    display: grid; place-items: center; box-shadow: 0 8px 0 rgba(0,0,0,.3); }
+  #say .big img { width: 100%; height: 100%; object-fit: cover; }
+  #say .big .emoji { font-size: min(30vh, 34vw); }
+  #say .sq { margin-top: 14px; font-size: 34px; font-weight: 800; color: #fff; text-align: center; }
+  #say .mic { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 10px; vertical-align: middle; opacity: .35; transition: opacity .1s, transform .1s; }
+  #say .mic.hearing { opacity: 1; transform: scale(1.4); }
+  #say .dots { margin-top: 10px; display: flex; gap: 8px; justify-content: center; min-height: 26px; }
+  #say .dots i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 800; }
+  #say .dots i.no { background: #3a4a66; color: #a9b4c4; } #say .dots i.yes { background: var(--good); color: #fff; } #say .dots i.wait { background: #2a3550; }
+  #sayDebug { position: absolute; left: 12px; bottom: 12px; max-width: min(46vw, 520px); background: rgba(0,0,0,.55); color: #e8edf5; border-radius: 12px;
+    padding: 8px 10px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; z-index: 5; }
+  #sayDebug .rowd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sayDebug .ok { color: #9fd496; } #sayDebug .miss { color: #f0a490; }
+  #sayDebug button { font: 600 13px system-ui, sans-serif; color: #1f1e1c; border: 0; border-radius: 8px; padding: 6px 10px; margin: 6px 6px 0 0; background: #e3ddd2; }
   /* show-it-first: one big picture before the choices */
   #intro { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #0c1424; transition: opacity .3s; }
   #intro.out { opacity: 0; }
@@ -228,6 +250,7 @@
 <section id="home" class="screen">
   <h1>Pick a show</h1>
   <div id="episodes"></div>
+  <div id="playOnly" class="hidden"><button id="playBtn" aria-label="Play">▶</button></div>
   <div id="homeStopped" class="empty hidden" style="font-size:40px;color:var(--ink)">All done for now! 🌙<br><span style="font-size:20px;color:var(--muted)">Ask a grown-up for more.</span></div>
   <div id="homeEmpty" class="empty hidden">
     No shows on this device yet.<br><span style="font-size:15px">Videos are kept on each device separately, so a computer or another tablet starts empty.</span><br>Grown-ups: hold two opposite corners of the screen at the same time for 2 seconds<br><span class="cornerslot"></span><br>or
@@ -252,6 +275,13 @@
   </div>
   <div id="grid"></div>
   <div id="intro" class="hidden"><div><div class="big" id="introPic"></div><div class="iword" id="introWord"></div></div></div>
+  <div id="say" class="hidden"><div>
+    <div class="big" id="sayPic"></div>
+    <div class="sq"><span class="mic" id="sayMic"></span><span id="sayQ">What's this?</span></div>
+    <div class="dots" id="sayDots"></div>
+  </div>
+    <div id="sayDebug" class="hidden"></div>
+  </div>
 </div>
 <div class="stars" id="stars"></div>
 
@@ -273,6 +303,7 @@
     <span class="title">Word Break: grown-ups</span>
     <button class="tab on" data-tab="eps">Media library</button>
     <button class="tab" data-tab="words">Words</button>
+    <button class="tab" data-tab="games">Games</button>
     <button class="tab" data-tab="set">Settings</button>
     <button class="tab" data-tab="prog">Progress</button>
     <button class="go" id="handOver">Done: hand to child ▶</button>
@@ -316,6 +347,25 @@
       </div>
       <div class="small" id="clipMsg"></div>
     </div>
+  </div>
+
+  <div class="pane hidden" data-pane="games">
+    <h2>Games</h2>
+    <p class="note">The games that fill a break. Both use the word group chosen on the Words tab. When more than one is on, breaks share them out.</p>
+    <div class="card" style="margin-bottom:16px"><div class="row"><h3 style="margin:0;margin-right:auto">🎮 Just the games (no videos)</h3><label class="row"><input type="checkbox" id="gNoMedia" style="width:28px;height:28px"> On</label></div>
+      <p class="note">The home screen shows one big ▶ button instead of the shows. Tapping it plays questions one after another, as many as they like, with no videos. Answers still go into Progress. Hold two opposite corners to stop. Turn it off to go back to shows with question breaks.</p></div>
+    <div class="cols3" style="margin-bottom:16px">
+      <div class="card"><div class="row"><h3 style="margin:0;margin-right:auto">🖼 Pick the picture</h3><label class="row"><input type="checkbox" id="gPick" style="width:28px;height:28px"> On</label></div>
+        <p class="note">Hears the question and taps the right picture. Its settings are on the Settings tab.</p></div>
+      <div class="card"><div class="row"><h3 style="margin:0;margin-right:auto">🗣 Say it</h3><label class="row"><input type="checkbox" id="gSay" style="width:28px;height:28px"> On</label></div>
+        <p class="note">One big picture and "What's this?". The tablet listens and says "Yes!" when what's said is close enough to the word. Each miss makes it a bit easier to catch. Needs the speech model on this tablet and the microphone.</p>
+        <div class="small" id="sayModelState"></div>
+        <div class="row"><button class="btn light" id="sayDownload">⬇ Get the speech model (355 MB, once)</button><button class="btn light" id="sayMicTest">🎙 Allow the microphone</button></div>
+        <div class="small" id="sayMicState"></div></div>
+    </div>
+    <div class="settings" id="gamesForm"></div>
+    <div class="card" style="margin-top:12px" id="sayNoRef"></div>
+    <div class="row" style="margin-top:12px"><a class="btn light" href="listen.html" style="text-decoration:none">🎙 Listening test</a><span class="small">Try the listening on its own, with scores for each thing it hears.</span></div>
   </div>
 
   <div class="pane hidden" data-pane="set">
@@ -401,6 +451,17 @@ const DEFAULTS = {
   wd3Folder: '', wd3Minutes: 0, wd3Fade: true,     // wind-down step 3 (0 minutes = no limit)
   fadeEvery: 5,          // minutes between each 10% volume drop (never below 10%)
   wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
+  noMedia: false,        // just the games: no videos, questions one after another
+  gamePick: true,        // games: pick the picture
+  gameSay: false,        //        say it (needs the speech model)
+  gameOrder: 'turns',    // when both are on: 'turns' or 'random'
+  sayStart: 75, sayStep: 5, sayFloor: 55,   // Say it: % match needed at first, less per miss, never below
+  sayRemind: 8,          // seconds without a catch before the word is modelled
+  sayGiveUp: 30,         // seconds before the tablet says the word and moves on
+  sayDebug: true,        // show what it heard (for grown-ups)
+  sayQ: "What's this?\nWhat is it?\nWhat's that one?",
+  sayHint: "{targetTileName}! Can you say {targetTileName}?\nIt's a {targetTileName}. You say it!",
+  sayEnd: "That's a {targetTileName}!\nIt's a {targetTileName}!",
   introShow: true,       // show the picture and say the word before the choices
   introHold: 0.5,        // seconds the picture stays after the word is said
   sayWordFirst: true,    // without the picture first: say the word on its own before the first question
@@ -700,7 +761,7 @@ function canRecord(tpl, tW, lW) {
 function phrasesInUse() {
   const seen = new Map();
   const add = (t, where) => { for (const p of linePieces(t)) if (p.key && !seen.has(p.key)) seen.set(p.key, { text: p.text, key: p.key, where }); };
-  for (const [k, where] of [['intro', 'Picture first'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(S[k])) add(v, where);
+  for (const [k, where] of [['intro', 'Picture first'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say it: question'], ['sayHint', 'Say it: help'], ['sayEnd', 'Say it: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   return [...seen.values()];
 }
@@ -832,6 +893,13 @@ document.addEventListener('contextmenu', e => { if (current !== 'parent') e.prev
 
 /* ---------------- child home ---------------- */
 function renderHome() {
+  // just the games: one big play button, no shows
+  $('#playOnly').classList.toggle('hidden', !S.noMedia);
+  if (S.noMedia) {
+    $('#home h1').textContent = "Let's play!"; $('#home h1').classList.remove('hidden');
+    $('#homeStopped').classList.add('hidden'); $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return;
+  }
+  $('#home h1').textContent = 'Pick a show';
   $('#homeStopped').classList.toggle('hidden', !stopped);
   $('#home h1').classList.toggle('hidden', stopped);
   if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
@@ -859,6 +927,7 @@ onTap($('#episodes'), async target => {
   playVideo(b.dataset.id, run.stage > 0);
 });
 $('#setupBtn').addEventListener('click', () => openPin('home'));
+onTap($('#playOnly'), target => { if (target.closest('#playBtn')) startPlayOnly(); });
 
 /* ---------------- player ---------------- */
 const video = $('#video');
@@ -1061,9 +1130,29 @@ const sayWordAlone = w => sayLine(pickLine('intro', S.intro, w) || '{targetTileN
 let quiz = null;          // { target, options, wrong, locked, start }
 let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
 
+let breakGame = 'pick', gameTurn = 0;
+// just the games: rounds of S.perBreak questions one after another, until a grown-up opens the corners
+let playOnly = false;
+function startPlayOnly() {
+  if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
+  goFullscreen(); keepAwake();
+  playOnly = true;
+  if (!session) beginSession();
+  warmSay();
+  startBreak();
+}
+function stopPlayOnly() { if (!playOnly) return; playOnly = false; endBreak(); }
+// which game this break plays: the ones switched on, taking turns or at random
+function pickGame() {
+  const on = [S.gamePick && 'pick', S.gameSay && sayReady() && 'say'].filter(Boolean);
+  if (!on.length) return S.gameSay && sayReady() ? 'say' : 'pick';
+  if (on.length === 1) return on[0];
+  return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
+}
 function startBreak() {
   video.pause();
   breakLeft = Math.max(1, S.perBreak | 0);
+  breakGame = pickGame();
   nextQuestion();
 }
 function pickTarget(pool) {
@@ -1076,6 +1165,7 @@ function pickTarget(pool) {
   return list[list.length - 1];
 }
 function nextQuestion() {
+  if (breakGame === 'say') { nextSay(); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1226,11 +1316,12 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', endSession);
 async function logAnswer() {
-  if (!playing) return;   // grown-up test questions aren't logged
+  if (!playing && !playOnly) return;   // grown-up test questions aren't logged
   if (!session) beginSession();
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
-    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro });
+    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro,
+    game: quiz.game || 'pick', heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -1239,11 +1330,230 @@ async function logAnswer() {
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#intro').classList.add('hidden');
+  if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
+    $('#say').classList.add('hidden');
+    breakLeft = Math.max(1, S.perBreak | 0); breakGame = pickGame();
+    if (breakGame !== 'say') endSay();
+    setTimeout(() => { if (playOnly) nextQuestion(); }, 600);
+    return;
+  }
+  playOnly = false;
+  endSay();
   quizGroupOverride = null;
   quiz = null;
   $('#quiz').classList.add('hidden');
   if (current === 'player' && playing) { lastT = video.currentTime; video.play().catch(() => {}); }
 }
+
+/* ---------------- Say it game ---------------- */
+/* One big picture and "What's this?". The tablet listens all the time (listen-engine.js); each piece it hears
+   is turned into sounds by the speech model in a background worker and compared with the word: its dictionary
+   sounds, the word's recording and versions caught before. Close enough gets praise. Each miss lowers the
+   match needed (S.sayStart, less S.sayStep a miss, never below S.sayFloor). After S.sayRemind seconds the word
+   is modelled; after S.sayGiveUp seconds the tablet says it and moves on. */
+let LE = null, listener = null, modelState = { state: 'off' };
+async function engine() {
+  if (LE) return LE;
+  LE = await import('./listen-engine.js');
+  LE.onModelStatus(s => { modelState = s; renderSayState(); });
+  return LE;
+}
+const sayReady = () => modelState.state === 'ready';
+// get the model going in the background (it's on the tablet once downloaded)
+async function warmSay() {
+  if (!S.gameSay) return;
+  try { const e = await engine(); if (await e.modelSaved() || modelState.state === 'loading') e.loadModel().catch(() => {}); } catch (err) {}
+}
+async function ensureListener() {
+  const e = await engine();
+  if (!listener) listener = e.createListener({
+    onLevel: (rms, on, speaking) => { const m = $('#sayMic'); if (m) m.classList.toggle('hearing', speaking); },
+    onPiece: sayPiece,
+  });
+  if (!listener.on) await listener.start();
+  return listener;
+}
+// say something without listening to itself
+async function talk(fn) {
+  if (listener) listener.mute(60000);
+  try { await fn(); } finally { if (listener) listener.unmuteSoon(400); }
+}
+// what the word is compared with: dictionary sounds, sounds of its recording, versions caught before
+async function sayRefs(w) {
+  const refs = [];
+  const d = LE && LE.refFor(w.label); if (d) refs.push(d);
+  if (w.wordAudio && !w.refPhones && sayReady()) {
+    try { w.refPhones = (await LE.recognise(await blobTo16k(w.wordAudio))).text; await saveWord(w); } catch (err) {}
+  }
+  if (w.refPhones) refs.push(w.refPhones);
+  for (const h of w.heardRefs || []) refs.push(h);
+  return refs;
+}
+async function blobTo16k(blob) {
+  const c = new AudioContext(), d = await c.decodeAudioData(await blob.arrayBuffer()); c.close();
+  const off = new OfflineAudioContext(1, Math.ceil(d.duration * 16000), 16000), s = off.createBufferSource();
+  s.buffer = d; s.connect(off.destination); s.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+const sayNeed = q => Math.max(S.sayFloor / 100, (S.sayStart - S.sayStep * q.misses) / 100);
+let sayTimers = [];
+async function nextSay() {
+  const all = quizWords();
+  if (!all.length) { endBreak(); return; }
+  const target = pickTarget(all);
+  lastTargetId = target.id;
+  const refs = await sayRefs(target);
+  if (!refs.length) { breakGame = 'pick'; nextQuestion(); return; }   // nothing to compare with: pick the picture instead
+  const q = quiz = { game: 'say', target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false };
+  $('#grid').innerHTML = ''; $('#qtext') && ($('#qtext').textContent = '');
+  $('#quiz').classList.remove('hidden'); $('#say').classList.remove('hidden');
+  $('#sayPic').innerHTML = picHTML(target, Math.floor(Math.min(innerHeight * 0.58, innerWidth * 0.7) * 0.6));
+  $('#sayQ').textContent = variants(S.sayQ)[0] || "What's this?";
+  $('#sayDots').innerHTML = '';
+  $('#sayDebug').classList.toggle('hidden', !S.sayDebug);
+  sayDebug();
+  try { await ensureListener(); } catch (err) { sayDebug('Microphone: ' + err.message); }
+  if (quiz !== q) return;
+  const line = pickLine('sayQ', S.sayQ, target);
+  $('#sayQ').textContent = line.replace(/\{(targetTileName|word)\}/g, target.label);
+  await talk(() => sayLine(line, target));
+  if (quiz !== q || q.done) return;
+  q.locked = false; q.start = Date.now();
+  clearSayTimers();
+  const remind = () => sayTimers.push(setTimeout(async () => {
+    if (quiz !== q || q.done || current === 'pin') return;
+    await talk(() => sayLine(pickLine('sayHint', S.sayHint, target), target));
+    remind();
+  }, Math.max(4, S.sayRemind) * 1000));
+  remind();
+  sayTimers.push(setTimeout(() => sayGiveUp(q), Math.max(10, S.sayGiveUp) * 1000));
+}
+const clearSayTimers = () => { sayTimers.forEach(clearTimeout); sayTimers = []; };
+async function sayPiece(audio) {
+  const q = quiz;
+  if (!q || q.game !== 'say' || q.done || q.locked || current === 'pin') return;
+  const dot = document.createElement('i'); dot.className = 'wait'; $('#sayDots').appendChild(dot);
+  let p;
+  try { p = await LE.recognise(audio); } catch (err) { dot.remove(); sayDebug('Model: ' + err.message); return; }
+  if (quiz !== q || q.done) { dot.remove(); return; }
+  const need = sayNeed(q), { score, ref } = LE.bestMatch(p.text, q.refs), ok = score >= need;
+  q.heard.push({ phones: p.text, score, need, ok, ref, ms: p.ms });
+  dot.className = ok ? 'yes' : 'no'; dot.textContent = ok ? '✓' : '';
+  if (ok) sayCaught(q, p.text, score);
+  else { q.misses++; q.wrong++; }
+  sayDebug();
+}
+async function sayCaught(q, phones, score) {
+  q.done = true; q.caught = true; clearSayTimers();
+  // learn this way of saying it, when it was a strong match
+  if (score >= 0.85 && phones && !(q.target.heardRefs || []).includes(phones)) {
+    q.target.heardRefs = [...(q.target.heardRefs || []), phones].slice(-6); saveWord(q.target);
+  }
+  chime(); burst($('#sayPic'));
+  logAnswer();
+  await talk(() => sayPraise(q.target));
+  await sleep(500);
+  if (quiz !== q) return;
+  breakLeft--;
+  $('#say').classList.add('hidden');
+  if (breakLeft > 0) nextQuestion(); else endBreak();
+}
+async function sayGiveUp(q) {
+  if (quiz !== q || q.done) return;
+  if (current === 'pin') { sayTimers.push(setTimeout(() => sayGiveUp(q), 2000)); return; }
+  q.done = true; clearSayTimers();
+  q.wrong = Math.max(1, q.wrong);
+  logAnswer();
+  await talk(() => sayLine(pickLine('sayEnd', S.sayEnd, q.target), q.target));
+  await sleep(600);
+  if (quiz !== q) return;
+  breakLeft--;
+  $('#say').classList.add('hidden');
+  if (breakLeft > 0) nextQuestion(); else endBreak();
+}
+function endSay() {
+  clearSayTimers();
+  $('#say').classList.add('hidden');
+  if (listener && listener.on) listener.stop();
+}
+// for grown-ups: what it heard, how close, what was needed
+function sayDebug(msg) {
+  const el = $('#sayDebug'); if (!el || !S.sayDebug) return;
+  const q = quiz && quiz.game === 'say' ? quiz : null;
+  if (!q) { el.innerHTML = msg ? esc(msg) : ''; return; }
+  const pctv = v => Math.round(v * 100) + '%';
+  el.innerHTML = `<div class="rowd"><b>${esc(q.target.label)}</b> · compared with: ${esc(q.refs.join(' / '))}</div>
+    <div class="rowd">Needs ${pctv(sayNeed(q))} now (start ${S.sayStart}%, −${S.sayStep}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${S.sayFloor}%)</div>
+    ${q.heard.slice(-4).map(h => `<div class="rowd ${h.ok ? 'ok' : 'miss'}">${h.ok ? '✓' : '✗'} ${esc(h.phones || '(nothing)')} ${pctv(h.score)} / ${pctv(h.need)} · ${(h.ms / 1000).toFixed(1)}s</div>`).join('')}
+    ${msg ? `<div class="rowd">${esc(msg)}</div>` : ''}
+    <div><button data-sd="ok">✓ Accept (grown-up)</button><button data-sd="skip">Skip</button></div>`;
+}
+$('#sayDebug').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-sd]'); if (!b) return; e.preventDefault();
+  const q = quiz; if (!q || q.game !== 'say' || q.done) return;
+  if (b.dataset.sd === 'ok') {
+    const last = q.heard[q.heard.length - 1];
+    if (last && !last.ok && last.phones && !(q.target.heardRefs || []).includes(last.phones)) { q.target.heardRefs = [...(q.target.heardRefs || []), last.phones].slice(-6); saveWord(q.target); }
+    $('#sayDots').insertAdjacentHTML('beforeend', '<i class="yes">✓</i>');
+    sayCaught(q, null, 0);
+  } else sayGiveUp(q);
+});
+
+/* ---------------- Games tab ---------------- */
+const GAME_FIELDS = [
+  ['#', 'When both games are on'],
+  ['gameOrder', 'Which game each break', 'select', '', [['turns', 'Take turns'], ['random', 'At random']]],
+  ['#', 'Say it: how close is close enough', 'It compares what it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
+  ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
+  ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
+  ['#', 'Say it: timing'],
+  ['sayRemind', 'Say the word for them after (seconds)', 'number', 'Then again each time this passes'],
+  ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
+  ['sayDebug', 'Show what it heard (for grown-ups)', 'check', 'A small panel in the corner: each thing heard, its match and what it needed, with ✓ Accept and Skip'],
+  ['#', 'Say it: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
+  ['sayQ', 'Question', 'lines', ''],
+  ['sayHint', 'Help (said after the seconds above)', 'lines', ''],
+  ['sayEnd', 'Moving on', 'lines', ''],
+];
+function renderSayState() {
+  const el = $('#sayModelState'); if (!el) return;
+  const s = modelState;
+  el.textContent = s.state === 'ready' ? '✓ Speech model ready on this tablet.'
+    : s.state === 'downloading' ? `Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB…`
+    : s.state === 'loading' ? 'Loading the speech model…'
+    : s.state === 'error' ? 'Speech model problem: ' + s.message
+    : 'Speech model not loaded yet.';
+  $('#sayDownload').classList.toggle('hidden', s.state === 'ready');
+}
+async function renderGames() {
+  $('#gNoMedia').checked = !!S.noMedia; $('#gPick').checked = !!S.gamePick; $('#gSay').checked = !!S.gameSay;
+  $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
+  renderSayState();
+  if (S.gameSay) { try { const e = await engine(); if (await e.modelSaved()) e.loadModel().catch(() => {}); } catch (err) {} }
+  // words Say it can't check yet
+  try {
+    const e = await engine();
+    const none = quizWords().filter(w => !e.refFor(w.label) && !w.wordAudio && !(w.heardRefs || []).length);
+    $('#sayNoRef').innerHTML = none.length
+      ? `<b>Say it can't check these words yet:</b> ${none.map(w => esc(w.label)).join(', ')}. Record each one (● Record on the Words tab) to give it something to compare with. Until then they use Pick the picture.`
+      : '<span class="small">Say it can check every word in the chosen group.</span>';
+  } catch (err) { $('#sayNoRef').textContent = ''; }
+}
+$('#gNoMedia').addEventListener('change', async e => { S.noMedia = e.target.checked; await saveSettings(); });
+$('#gPick').addEventListener('change', async e => { S.gamePick = e.target.checked; await saveSettings(); });
+$('#gSay').addEventListener('change', async e => { S.gameSay = e.target.checked; await saveSettings(); if (S.gameSay) { const en = await engine(); if (await en.modelSaved()) en.loadModel().catch(() => {}); } renderGames(); });
+$('#sayDownload').addEventListener('click', async () => { const e = await engine(); e.loadModel().catch(() => {}); });
+$('#sayMicTest').addEventListener('click', async () => {
+  try { const e = await engine(); const l = e.createListener(); await l.start(); l.stop(); $('#sayMicState').textContent = '✓ The microphone is allowed.'; }
+  catch (err) { $('#sayMicState').textContent = "Couldn't use the microphone: " + err.message; }
+});
+$('#gamesForm').addEventListener('change', onSettingChange);
+$('#gamesForm').addEventListener('click', e => {
+  const b = e.target.closest('[data-prev]'); if (!b) return; e.preventDefault();
+  const [a] = sampleNames(activeGroup);
+  sayLine(pickLine('preview', $(`#gamesForm [data-k="${b.dataset.prev}"]`).value) || '', a);
+});
 
 /* ---------------- parent access ---------------- */
 /* Two fingers held in opposite corners (top-left + bottom-right, or top-right + bottom-left) for 2 seconds
@@ -1281,6 +1591,7 @@ let pinReturn = 'home', pinEntry = '';
 function openPin(from) {
   pinReturn = from === 'pin' ? 'home' : from;
   if (from === 'player') video.pause();
+  if (playOnly) stopPlayOnly();
   if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
   pinEntry = ''; drawPin(); show('pin');
 }
@@ -1288,7 +1599,7 @@ function drawPin() { $('#pinDots').textContent = '●'.repeat(pinEntry.length) +
 $('#pinPad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('');
 $('#pinPad').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k; if (k == null) return;
-  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) { $('#quiz').classList.remove('hidden'); if (!quiz.locked) prompt(); } return; }
+  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) { $('#quiz').classList.remove('hidden'); if (!quiz.locked && quiz.game !== 'say') prompt(); } if (pinReturn === 'home') renderHome(); return; }
   if (k === '⌫') { pinEntry = pinEntry.slice(0, -1); drawPin(); return; }
   pinEntry += k; drawPin();
   if (pinEntry.length >= String(S.pin).length) {
@@ -1313,6 +1624,7 @@ function setTab(t) {
   if (t === 'eps') { openFolder = null; $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); }
   if (t === 'words') renderWords();
   if (t === 'set') renderSettings();
+  if (t === 'games') renderGames();
   if (t === 'prog') renderProgress();
 }
 $$('#parent .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -1323,6 +1635,7 @@ $('#handOver').addEventListener('click', () => {
   if (playing) unloadVideo();
   renderHome(); show('home'); goFullscreen();
   beginSession();
+  warmSay();
 });
 
 function busy(msg) {
@@ -1851,7 +2164,7 @@ function fieldHTML([k, label, type, help, opts]) {
   }
   else if (type === 'lines') input = `<textarea data-k="${k}" rows="4">${esc(S[k])}</textarea>`;
   else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? `min="0" step="${k === 'introHold' ? '0.1' : '1'}" inputmode="decimal"` : ''}>`;
-  if (['template', 'praise', 'nope', 'intro'].includes(k))
+  if (['template', 'praise', 'nope', 'intro', 'sayQ', 'sayHint', 'sayEnd'].includes(k))
     input = `<div style="display:flex;gap:8px;align-items:flex-start">${input.replace(/^<(input|textarea) /, '<$1 style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
   const wide = (type === 'text' && k !== 'pin') || type === 'lines' || type === 'voice';
   return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
@@ -1902,7 +2215,7 @@ async function onSettingChange(e) {
   const k = e.target.dataset.k; if (!k) return;
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
-  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); }
+  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor'].includes(k)) v = Math.min(100, v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
 }
@@ -1951,16 +2264,17 @@ async function renderProgress() {
   const rs = log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t);
   // per word
   const byWord = {};
-  for (const r of rs) { const k = r.word + '|' + (r.groupId || ''); (byWord[k] = byWord[k] || []).push(r); }
+  for (const r of rs) { const k = r.word + '|' + (r.groupId || '') + '|' + (r.game || 'pick'); (byWord[k] = byWord[k] || []).push(r); }
   const wordRows = Object.values(byWord).map(ws => {
-    const mix = {}; for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
+    const said = ws[0].game === 'say';
+    const mix = {}; if (!said) for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
     const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
-    return { word: ws[0].word, group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
+    return { word: ws[0].word + (said ? ' (said)' : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
       taps: avg(ws, r => r.wrong + 1), secs: avg(ws, r => r.ms) / 1000, recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
   }).sort((a, b) => a.first - b.first || b.n - a.n);
   // mix-ups, both directions counted together
   const pairs = {};
-  for (const r of rs) for (const p of r.picks || []) { const k = [r.word, p].sort().join(' ↔ '); pairs[k] = (pairs[k] || 0) + 1; }
+  for (const r of rs) if (r.game !== 'say') for (const p of r.picks || []) { const k = [r.word, p].sort().join(' ↔ '); pairs[k] = (pairs[k] || 0) + 1; }
   const pairRows = Object.entries(pairs).sort((a, b) => b[1] - a[1]).slice(0, 8);
   $('#progTable').innerHTML = `
     <h3 class="sec">Sessions</h3>
@@ -1975,7 +2289,7 @@ async function renderProgress() {
       <div><b>${rs.length ? (avg(rs, r => r.ms) / 1000).toFixed(1) + 's' : '-'}</b><span>average time to answer</span></div>
     </div>
     <h3 class="sec">By word</h3>
-    <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what was tapped instead.</p>
+    <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). Rows marked (said) are from Say it: there "Taps" counts tries, and "Right first try" means caught on the first try. "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what was tapped instead.</p>
     <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Seconds</th><th>Mixed up with</th><th>Last 10</th></tr>
     ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.secs.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('') || '<tr><td class="small" colspan="8">Nothing yet.</td></tr>'}</table>
     <h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td class="small" colspan="2">Nothing yet.</td></tr>'}</table>
@@ -1995,10 +2309,10 @@ $('#progTable').addEventListener('click', async e => {
   if (e.target.id === 'exportProg') {
     const { log, ss } = progData; const sel = new Map(ss.filter(x => !x.excluded).map(x => [x.id, x]));
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file'].join(',')];
+    const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file', 'game', 'said', 'heard'].join(',')];
     for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
       lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
-        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode].map(q).join(','));
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say it' : 'pick', r.game === 'say' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -2037,7 +2351,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '2 Dec 2026, 17:10';
+const APP_VERSION = '2 Dec 2026, 21:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
