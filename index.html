@@ -416,7 +416,7 @@
   </div>
 </section>
 
-<input type="file" id="fileVideos" accept="video/*,audio/*,image/*" multiple class="hidden">
+<input type="file" id="fileVideos" multiple class="hidden">
 <input type="file" id="fileImage" accept="image/*" class="hidden">
 <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="fileAudio" accept="audio/*" class="hidden">
@@ -2194,7 +2194,9 @@ $('#fileVideos').addEventListener('change', async e => {
   const base = n => n.replace(/\.[^.]+$/, '').trim().toLowerCase();
   const isImg = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif)$/i.test(f.name);
   const pics = new Map(files.filter(isImg).map(f => [base(f.name), f]));
-  const media = files.filter(f => !isImg(f));
+  // no "accept" filter on the picker: iPad Safari greys out MP3s for "audio/*". So other files are skipped here
+  const isMedia = f => /^(audio|video)\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|mp4|m4v|mov|webm|mkv|3gp)$/i.test(f.name);
+  const media = files.filter(f => !isImg(f) && isMedia(f)), skipped = files.filter(f => !isImg(f) && !isMedia(f)).map(f => f.name);
   const used = new Set(), unmatched = [];
   for (const [i, f] of media.entries()) {
     busy(`Adding ${i + 1} of ${media.length}: ${f.name}`);
@@ -2220,6 +2222,7 @@ $('#fileVideos').addEventListener('change', async e => {
   }
   busy(null); renderVideos();
   if (unmatched.length) alert(`These pictures didn't match a song or video with the same name, so they weren't added: ${unmatched.join(', ')}`);
+  if (skipped.length) alert(`These aren't songs, videos or pictures, so they weren't added: ${skipped.join(', ')}`);
 });
 /* The picture built into an MP3 (its ID3 tag's cover art, as music players show it), or null. Reads only the
    tag at the start of the file. Other formats (M4A, FLAC) aren't read: give those a picture with the same name. */
@@ -2917,7 +2920,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 11:30 am';
+const APP_VERSION = '3 Dec 2026, MP3 picker fix';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
