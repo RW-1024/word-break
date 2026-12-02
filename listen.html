@@ -151,28 +151,28 @@ async function to16k(blob) {
 }
 
 /* ---------- way 1: beats ---------- */
-// energy in the voice band (about 300 to 2500 Hz), 10 ms steps, smoothed; a beat is a peak that rises well
+// energy in the vowel band (about 600 to 2500 Hz, where vowels are loud and n, m, b, d are quiet), 10 ms steps; a beat is a peak that rises well
 // above the quiet before it and dips again before the next one
 async function beats(audio) {
   const off = new OfflineAudioContext(1, audio.length, 16000);
   const b = off.createBuffer(1, audio.length, 16000); b.copyToChannel(audio, 0);
   const s = off.createBufferSource(); s.buffer = b;
-  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+  const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
   const lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2500;
   s.connect(hp); hp.connect(lp); lp.connect(off.destination); s.start();
   const x = (await off.startRendering()).getChannelData(0);
-  const hop = 160, win = 400, env = [];
+  const hop = 160, win = 320, env = [];
   for (let i = 0; i + win <= x.length; i += hop) { let e = 0; for (let j = i; j < i + win; j++) e += x[j] * x[j]; env.push(Math.sqrt(e / win)); }
-  const sm = env.map((_, i) => { let s = 0, n = 0; for (let k = -3; k <= 3; k++) if (env[i + k] != null) { s += env[i + k]; n++; } return s / n; });
+  const sm = env.map((_, i) => { let s = 0, n = 0; for (let k = -1; k <= 1; k++) if (env[i + k] != null) { s += env[i + k]; n++; } return s / n; });
   const max = Math.max(...sm, 1e-9), sorted = [...sm].sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.2)] || 0;
-  const thr = Math.max(floor * 3, max * 0.18);
+  const thr = Math.max(floor * 3, max * 0.15);
   const peaks = [];
   let lastValley = Infinity, cand = null;
   for (let i = 1; i < sm.length - 1; i++) {
     lastValley = Math.min(lastValley, sm[i]);
     if (sm[i] >= sm[i - 1] && sm[i] > sm[i + 1] && sm[i] > thr) {
-      if (cand && (i - cand.i) * 10 < 110) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
-      if (cand && lastValley > Math.min(cand.v, sm[i]) * 0.65) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
+      if (cand && (i - cand.i) * 10 < 90) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
+      if (cand && lastValley > Math.min(cand.v, sm[i]) * 0.85) { if (sm[i] > cand.v) cand = { i, v: sm[i] }; continue; }
       if (cand) peaks.push(cand);
       cand = { i, v: sm[i] }; lastValley = Infinity;
     }
