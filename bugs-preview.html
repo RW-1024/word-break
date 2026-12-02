@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Number bugs preview</title>
+<style>body{margin:0;background:#0c1424;color:#fff;font:14px system-ui} .row{display:flex;flex-wrap:wrap;gap:10px;padding:10px} .cell{width:130px;height:155px;background:rgba(255,255,255,.06);border-radius:16px;position:relative}
+#game{position:relative;width:100vw;height:100vh}</style></head><body>
+<div id="sheet"></div><div id="game"></div>
+<script src="bugs.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.has('sheet')) {
+  document.getElementById('game').remove();
+  const css = document.createElement('div'); css.className = 'nb'; css.style.position = 'static';
+  NumberBugs.start({ root: document.createElement('div'), numbers: [0] }); NumberBugs.stop();   // loads the styles
+  document.getElementById('sheet').innerHTML = ['awake', ''].map(c => `<div class="nb" style="position:static;background:none"><div class="row">${[0,1,2,3,4,5,6,7,8,9,10].map(n => `<div class="cell">${NumberBugs.creatureSVG(n).replace('class="crt"', 'class="crt ' + c + '"')}</div>`).join('')}</div></div>`).join('');
+} else {
+  document.getElementById('sheet').remove();
+  NumberBugs.start({ root: document.getElementById('game'), numbers: (q.get('n') || '0,1,2,3,4,5').split(',').map(Number), order: q.get('order') || 'any',
+    say: t => { console.log('say', t); return new Promise(r => setTimeout(r, 300)); }, sfx: k => console.log('sfx', k),
+    onPlace: (n, r) => console.log('place', n, JSON.stringify(r)), onDone: () => console.log('done') });
+}
+</script></body></html>

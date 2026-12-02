@@ -286,6 +286,7 @@
   </div></div>
     <div id="sayDebug" class="hidden"><div class="head" id="sayHead"></div><div class="live" id="sayLive"></div></div>
   </div>
+  <div id="bugs" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
 </div>
 <div class="stars" id="stars"></div>
 
@@ -356,8 +357,6 @@
   <div class="pane hidden" data-pane="games">
     <h2>Games</h2>
     <p class="note">The games that fill a break. They all use the word group chosen on the Words tab. When more than one is ticked, breaks take turns between them (or go at random, below).</p>
-    <div class="card" style="margin-bottom:16px"><div class="row"><h3 style="margin:0;margin-right:auto">🎮 Just the games (no videos)</h3><label class="row"><input type="checkbox" id="gNoMedia" style="width:28px;height:28px"> On</label></div>
-      <p class="note">The home screen shows one big ▶ button instead of the shows. Tapping it plays questions one after another, as many as they like, with no videos. Answers still go into Progress. Hold two opposite corners to stop. Turn it off to go back to shows with question breaks.</p></div>
     <div class="row" style="margin-bottom:8px"><h3 style="margin:0;margin-right:auto">Games in the mix</h3>
       <button class="btn light" id="gAll">Select all</button><button class="btn light" id="gNone">Unselect all</button></div>
     <div class="cols3" style="margin-bottom:16px" id="gameList"></div>
@@ -387,6 +386,7 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
+<script src="bugs.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -450,10 +450,14 @@ const DEFAULTS = {
   wd3Folder: '', wd3Minutes: 0, wd3Fade: true,     // wind-down step 3 (0 minutes = no limit)
   fadeEvery: 5,          // minutes between each 10% volume drop (never below 10%)
   wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
-  noMedia: false,        // just the games: no videos, questions one after another
+  noMedia: false,        // "Just the games, no media" (chosen in the media library): rounds one after another, no videos
   gamePick: true,        // games: pick the picture
   gameSay: false,        //        say the word, speech therapy (needs the sounds model)
   gameWords: false,      //        say the word, dictation (needs the words model)
+  gameNumbers: false,    //        number bugs
+  bugsRange: '0-5',      // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10')
+  bugsOrder: 'any',      //   'any' order, or 'count' (only the next number goes home)
+  bugsMove: 'lots',      //   how much they wander: 'lots', 'little', 'still'
   wordsStart: 90, wordsStep: 5, wordsFloor: 75,   // dictation: % match needed (spelling or sound)
   gameOrder: 'turns',    // when both are on: 'turns' or 'random'
   sayStart: 75, sayStep: 5, sayFloor: 55,   // Say it: % match needed at first, less per miss, never below
@@ -1154,7 +1158,7 @@ function startPlayOnly() {
 function stopPlayOnly() { if (!playOnly) return; playOnly = false; endBreak(); }
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
-  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words'].filter(Boolean);
+  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
@@ -1176,6 +1180,7 @@ function pickTarget(pool) {
 }
 function nextQuestion() {
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
+  if (breakGame === 'numbers') { startBugs(); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1340,6 +1345,7 @@ async function logAnswer() {
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#intro').classList.add('hidden');
+  endBugs();
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
     breakLeft = Math.max(1, S.perBreak | 0); breakGame = pickGame();
@@ -1580,10 +1586,51 @@ $('#sayDebug').addEventListener('pointerdown', e => {
 // styles for the live list come with the engine
 engine().then(e => { const st = document.createElement('style'); st.textContent = e.LIVE_CSS; document.head.appendChild(st); }).catch(() => {});
 
+/* ---------------- Number bugs (bugs.js) ---------------- */
+/* The numbers sit on their homes in the middle of the screen, wake up into little creatures and scatter; the
+   child carries each one home. A whole round is one break. Each number placed is logged like an answer:
+   wrong = drops on the wrong home, picks = which homes. */
+const BUG_RANGES = { '0-5': [0, 1, 2, 3, 4, 5], '1-5': [1, 2, 3, 4, 5], '0-9': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+function startBugs() {
+  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
+  $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
+  quiz = { game: 'numbers', locked: true, start: Date.now() };
+  const q = quiz;
+  NumberBugs.start({
+    root: $('#bugs'), numbers: BUG_RANGES[S.bugsRange] || BUG_RANGES['0-5'], order: S.bugsOrder, movement: S.bugsMove,
+    say: t => { stopSpeech(); return speakRaw(t); },
+    sfx: k => {
+      if (!S.sounds) return;
+      if (k === 'squeak') tone([880, 1320], 0.07, 'sine', 0.18);
+      else if (k === 'pop') tone([520 + Math.random() * 300], 0.06, 'sine', 0.15);
+      else if (k === 'home') chime();
+      else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
+    },
+    onPlace: (n, r) => logBug(n, r),
+    onDone: () => { if (quiz !== q) return; breakLeft = 0; $('#bugs').classList.add('hidden'); endBreak(); },
+  });
+}
+function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
+async function logBug(n, r) {
+  if (!playing && !playOnly) return;
+  if (!session) beginSession();
+  const now = Date.now();
+  put('log', { t: now, sessionId: session.id, wordId: 'num' + n, word: String(n), groupId: 'numbers', wrong: r.wrong, picks: r.picks, ms: r.ms,
+    episode: playing ? playing.name : null, game: 'numbers' });
+  const ss = (await get('kv', 'sessions')) || [];
+  const cur = ss.find(x => x.id === session.id);
+  if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
+  await put('kv', ss, 'sessions');
+}
+
 /* ---------------- Games tab ---------------- */
 const GAME_FIELDS = [
   ['#', 'When more than one game is on'],
   ['gameOrder', 'Which game each break', 'select', '', [['turns', 'Take turns'], ['random', 'At random']]],
+  ['#', 'Number bugs'],
+  ['bugsRange', 'Numbers', 'select', '', [['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9'], ['1-10', '1 to 10']]],
+  ['bugsOrder', 'Which order', 'select', 'Counting order: only the next number can go home, and it wiggles to show it', [['any', 'Any order'], ['count', 'Counting order']]],
+  ['bugsMove', 'How much they wander', 'select', '', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Stay still']]],
   ['#', 'Say the word (speech therapy): how close is close enough', 'It compares the sounds it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
   ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
   ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
@@ -1608,6 +1655,7 @@ const GAME_FIELDS = [
 const GAMES = [
   { key: 'gamePick', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. Its settings are on the Settings tab.' },
   { key: 'gameSay', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.' },
+  { key: 'gameNumbers', icon: '🐞', name: 'Number bugs', note: 'The numbers wake up into little creatures (a ladybird 0, a caterpillar 1, a duck 2...) and scatter. They carry each one back to its home in the middle; then they all count out loud. One round fills a break.' },
   { key: 'gameWords', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.' },
 ];
 function modelLine(kind) {
@@ -1626,7 +1674,6 @@ function renderSayState() {
   if (quiz && quiz.game === 'say') sayHead();
 }
 async function renderGames() {
-  $('#gNoMedia').checked = !!S.noMedia;
   try { await engine(); } catch (err) {}
   $('#gameList').innerHTML = GAMES.map(g => `<div class="card"><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
       <input type="checkbox" data-game="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
@@ -1648,7 +1695,6 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gNoMedia').addEventListener('change', async e => { S.noMedia = e.target.checked; await saveSettings(); });
 $('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); });
 $('#gameList').addEventListener('click', async e => { const b = e.target.closest('[data-get]'); if (!b) return; const en = await engine(); en.loadModel(b.dataset.get).catch(() => {}); });
 $('#gAll').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, true); renderGames(); });
@@ -1787,11 +1833,12 @@ function videoRow(v) {
 let openFolder = null;   // null = top page, or a folder id
 function renderVideos() {
   storageInfo();
-  const picks = [['all', 'All media'], ...mediaFolders.map(f => [f.id, f.name])];
+  const picks = [['all', 'All media'], ['games', 'Just the games, no media'], ...mediaFolders.map(f => [f.id, f.name])];
+  const chosen = S.noMedia ? 'games' : activeFolder;
   $('#watchPick').innerHTML = picks.map(([id, n]) => {
-    const count = id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
-    return `<label class="pick"><input type="radio" name="watch" value="${id}" ${activeFolder === id ? 'checked' : ''}> ${esc(n)} <span class="small">(${count})</span></label>`;
-  }).join('');
+    const count = id === 'games' ? null : id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
+    return `<label class="pick"><input type="radio" name="watch" value="${id}" ${chosen === id ? 'checked' : ''}> ${esc(n)} ${count == null ? '' : `<span class="small">(${count})</span>`}</label>`;
+  }).join('') + (S.noMedia ? '<div class="small" style="flex-basis:100%">The home screen shows one big ▶ button; it plays the games ticked on the Games tab, one round after another, with no videos. Answers still go into Progress. Hold two opposite corners to stop.</div>' : '');
   const f = openFolder && mediaFolders.find(x => x.id === openFolder);
   if (!f) openFolder = null;
   const count = id => videos.filter(v => v.folderId === id).length;
@@ -1833,7 +1880,10 @@ $('#mediaCog').addEventListener('click', () => { renderMediaSettings(); $('#medi
 $('#mediaBack').addEventListener('click', () => { $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); });
 $('#watchPick').addEventListener('change', async e => {
   if (e.target.name !== 'watch') return;
-  activeFolder = e.target.value; await put('kv', activeFolder, 'activeFolder');
+  // "Just the games, no media" is a choice here, kept as its own setting so the chosen folder isn't lost
+  S.noMedia = e.target.value === 'games'; await saveSettings();
+  if (!S.noMedia) { activeFolder = e.target.value; await put('kv', activeFolder, 'activeFolder'); }
+  renderVideos();
 });
 $('#fileVideos').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -2357,7 +2407,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const groupName = id => (groupById(id) || {}).name || '';
+const groupName = id => id === 'numbers' ? 'Numbers' : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
   progData = await loadSessions();
@@ -2379,7 +2429,7 @@ async function renderProgress() {
     const said = ws[0].game === 'say' || ws[0].game === 'words';
     const mix = {}; if (!said) for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
     const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
-    return { word: ws[0].word + (said ? (ws[0].game === 'words' ? ' (said, dictation)' : ' (said)') : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
+    return { word: ws[0].word + (said ? (ws[0].game === 'words' ? ' (said, dictation)' : ' (said)') : ws[0].game === 'numbers' ? ' (number bugs)' : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
       taps: avg(ws, r => r.wrong + 1), secs: avg(ws, r => r.ms) / 1000, recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
   }).sort((a, b) => a.first - b.first || b.n - a.n);
   // mix-ups, both directions counted together
@@ -2422,7 +2472,7 @@ $('#progTable').addEventListener('click', async e => {
     const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file', 'game', 'said', 'heard'].join(',')];
     for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
       lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
-        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say the word (speech therapy)' : r.game === 'words' ? 'say the word (dictation)' : 'pick', r.game === 'say' || r.game === 'words' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say the word (speech therapy)' : r.game === 'words' ? 'say the word (dictation)' : r.game === 'numbers' ? 'number bugs' : 'pick', r.game === 'say' || r.game === 'words' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -2461,7 +2511,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 08:30';
+const APP_VERSION = '3 Dec 2026, 10:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
