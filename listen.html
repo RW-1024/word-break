@@ -79,9 +79,11 @@
       <label class="note">Loosen by <input type="number" id="step" value="5" min="0" max="30" style="width:60px">% each miss</label>
       <label class="note">Never below <input type="number" id="floorThr" value="55" min="10" max="90" style="width:60px">%</label>
       <label class="note"><input type="checkbox" id="sayYes" checked> Say "Yes!" when caught</label>
+      <label class="note"><input type="checkbox" id="talkListen" checked> Keep listening while it talks</label>
+      <label class="note">Model copies <input type="number" id="workers" value="2" min="1" max="3" style="width:60px"></label>
       <span class="note">Now needs: <b id="thrNow">75%</b></span>
     </div>
-    <div class="heard" id="heard"></div>
+    <div class="heard live" id="heard"></div>
   </section>
 
   <section class="card">
@@ -93,7 +95,8 @@
 </main>
 
 <script type="module">
-import { createListener, loadModel, recognise, onModelStatus, bestMatch, refFor, queueLength } from './listen-engine.js';
+import { createListener, loadModel, recognise, onModelStatus, bestMatch, refFor, queueLength, setWorkers, respell, closest, lineHTML, LIVE_CSS } from './listen-engine.js';
+{ const st = document.createElement('style'); st.textContent = LIVE_CSS; document.head.appendChild(st); }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const QUICK = ['banana', 'apple', 'ball', 'dog', 'horse', 'shoes', 'car', 'cup', 'sheep', 'bubbles'];
@@ -121,10 +124,11 @@ $('#refs').addEventListener('click', e => { const d = e.target.closest('[data-de
 onModelStatus(s => {
   if (s.state === 'downloading') status(`Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB`);
   else if (s.state === 'loading') status('Loading the speech model…');
-  else if (s.state === 'ready') status('Speech model ready. Checking runs in the background, so listening never pauses.');
+  else if (s.state === 'ready') status(`Speech model ready (${s.workers} of ${s.wanted} copies). Checking runs in the background, side by side, so listening never pauses.${s.note ? ' ' + s.note : ''}`);
   else if (s.state === 'error') status("Speech model problem: " + s.message);
 });
-loadModel().catch(() => {});
+setWorkers(+$('#workers').value); loadModel().catch(() => {});
+$('#workers').addEventListener('change', () => setWorkers(+$('#workers').value));
 
 /* ---------- limits ---------- */
 const thrNow = () => {
@@ -144,30 +148,33 @@ const listener = createListener({
     $('#meter').classList.toggle('speech', speaking);
   },
   onPiece: piece,
+  onSkip: info => { heard.unshift({ n: heard.length + 1, state: 'noise', ...info }); renderHeard(); },
 });
-async function piece(a) {
+async function piece(a, info) {
   const forRef = takeRef; if (forRef) takeRef = false;
-  $('#state').textContent = queueLength() ? `Checking (${queueLength() + 1} waiting)…` : 'Checking…';
+  const h = { n: heard.length + 1, state: 'wait', ...info, queue: queueLength(), audio: a, word: $('#word').value.trim() };
+  if (!forRef) { heard.unshift(h); renderHeard(); }
   let p;
-  try { p = await recognise(a); } catch (err) { $('#state').textContent = 'Error: ' + err.message; return; }
+  try { p = await recognise(a); } catch (err) { Object.assign(h, err.skipped ? { state: 'skipped' } : { state: 'error', msg: err.message }); renderHeard(); return; }
   if (forRef) {
     refs.push({ phones: p.text, who: 'grown-up' }); renderRefs();
     $('#addRef').classList.remove('on'); $('#state').textContent = 'Got it'; return;
   }
   if (!refs.some(r => r.phones)) { $('#state').textContent = 'Tap "Grown-up: say it" first'; return; }
-  const { score, ref } = bestMatch(p.text, refs.map(r => r.phones)), need = thrNow(), ok = score >= need;
-  heard.unshift({ n: heard.length + 1, word: $('#word').value.trim(), phones: p.text, score, need, ok, vs: ref, ms: p.ms, judge: null, audio: a, misses });
-  if (ok) misses = 0; else misses++;
+  const { score, ref } = bestMatch(p.text, refs.map(r => r.phones)), need = thrNow(), ok = score >= need && !h.talking;
+  Object.assign(h, { state: 'done', phones: p.text, score, need, ok, vs: ref, ms: p.ms, waited: p.waited, judge: null, misses,
+    target: { label: h.word, score, need, ok }, closest: closest(p.text), note: h.talking && score >= need ? 'not counted (heard while it talked)' : '' });
+  if (!h.talking) { if (ok) misses = 0; else misses++; }
   showThr(); renderHeard(); renderSummary();
   if (ok) caught(); else $('#state').textContent = 'Listening…';
 }
 function caught() {
   $('#state').textContent = '✓ Yes!';
-  const c = $('#heard .h'); if (c) c.classList.add('flash');
+  const c = $('#heard .h1'); if (c) c.classList.add('flash');
   if ($('#sayYes').checked && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(`Yes! ${$('#word').value.trim()}!`); u.rate = 0.9;
-    listener.mute(4000);
-    u.onend = () => listener.unmuteSoon();
+    if ($('#talkListen').checked) { listener.talking(true); u.onend = u.onerror = () => listener.talking(false); }
+    else { listener.mute(4000); u.onend = () => listener.unmuteSoon(); }
     speechSynthesis.speak(u);
   }
 }
@@ -192,17 +199,15 @@ $('#addRef').addEventListener('click', async () => {
 /* ---------- what it heard ---------- */
 const pct = v => Math.round(v * 100) + '%';
 function renderHeard() {
-  $('#heard').innerHTML = heard.slice(0, 30).map((h, i) => `
-    <div class="h" data-i="${i}">
-      <button class="btn sm play" aria-label="Play">▶</button>
-      <div><div class="ph">${esc(h.phones || '(nothing)')}</div>
-        <div class="note">${pct(h.score)} like "${esc(h.vs || '')}", needed ${pct(h.need)} (${h.misses} miss${h.misses === 1 ? '' : 'es'} before) · ${(h.ms / 1000).toFixed(1)} s to check</div></div>
-      <div class="row">${h.ok ? '<span class="tag yes">caught</span>' : '<span class="tag no">not caught</span>'}
-        <button class="btn sm ${h.judge === true ? 'on' : ''}" data-j="1">👍</button><button class="btn sm ${h.judge === false ? 'on' : ''}" data-j="0">✋</button></div>
+  $('#heard').innerHTML = heard.slice(0, 40).map((h, i) => h.state !== 'done' ? `<div class="h1" data-i="${i}">${lineHTML(h)}</div>` : `
+    <div class="h1" data-i="${i}">${lineHTML(h)}
+      <div class="row" style="margin:4px 0 6px"><button class="btn sm play" aria-label="Play">▶ Play</button>
+        <button class="btn sm ${h.judge === true ? 'on' : ''}" data-j="1">👍</button><button class="btn sm ${h.judge === false ? 'on' : ''}" data-j="0">✋</button>
+        <span class="note">${h.misses} miss${h.misses === 1 ? '' : 'es'} before</span></div>
     </div>`).join('');
 }
 $('#heard').addEventListener('click', e => {
-  const row = e.target.closest('.h'); if (!row) return;
+  const row = e.target.closest('.h1'); if (!row) return;
   const h = heard[+row.dataset.i];
   if (e.target.closest('.play')) {
     const c = new AudioContext({ sampleRate: 16000 }), b = c.createBuffer(1, h.audio.length, 16000); b.copyToChannel(h.audio, 0);
@@ -217,7 +222,7 @@ $('#heard').addEventListener('click', e => {
   }
 });
 function renderSummary() {
-  const js = heard.filter(h => h.judge != null);
+  const js = heard.filter(h => h.state === 'done' && h.judge != null);
   if (!js.length) { $('#summary').innerHTML = '<p class="note">Nothing judged yet.</p>'; return; }
   const agree = js.filter(h => h.ok === h.judge).length, falseYes = js.filter(h => h.ok && !h.judge).length, falseNo = js.filter(h => !h.ok && h.judge).length;
   $('#summary').innerHTML = `<table><tr><th>Judged</th><th>Agreed with you</th><th>Caught when you wouldn't</th><th>Missed when you would</th></tr>
@@ -226,8 +231,11 @@ function renderSummary() {
 renderSummary(); showThr();
 $('#copyCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['n', 'word', 'heard_sounds', 'score', 'needed', 'misses_before', 'caught', 'you_accept', 'closest_reference', 'seconds'].join(',')];
-  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.phones, pct(h.score), pct(h.need), h.misses, h.ok ? 'yes' : 'no', h.judge == null ? '' : h.judge ? 'yes' : 'no', h.vs, (h.ms / 1000).toFixed(1)].map(q).join(','));
+  const lines = [['n', 'word', 'what', 'heard_sounds', 'plain_letters', 'score', 'needed', 'misses_before', 'caught', 'you_accept', 'closest_reference', 'sounds_most_like', 'piece_s', 'waited_s', 'checked_s', 'while_talking', 'cut_at'].join(',')];
+  const sec = v => v == null ? '' : (v / 1000).toFixed(2);
+  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.state, h.phones, h.phones ? respell(h.phones) : '', h.score == null ? '' : pct(h.score), h.need == null ? '' : pct(h.need), h.misses ?? '',
+    h.state === 'done' ? (h.ok ? 'yes' : 'no') : '', h.judge == null ? '' : h.judge ? 'yes' : 'no', h.vs || '', (h.closest || []).map(([l, v]) => `${l} ${pct(v)}`).join('; '),
+    sec(h.dur), sec(h.waited), sec(h.ms), h.talking ? 'yes' : '', h.why || ''].map(q).join(','));
   lines.push('', 'references', ...refs.map(r => q(`${r.who}: ${r.phones}`)));
   try { await navigator.clipboard.writeText(lines.join('\n')); $('#copyMsg').textContent = `Copied ${heard.length} pieces. Paste them to Claude.`; }
   catch (err) { $('#copyMsg').textContent = "Couldn't copy here."; }

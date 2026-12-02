@@ -104,23 +104,27 @@
   .cfill[data-c=bl] { left: 18px; bottom: 18px; } .cfill[data-c=br] { right: 18px; bottom: 18px; }
   .cornerpic { width: min(360px, 90vw); height: auto; display: block; margin: 8px auto; }
   #parent .cornerpic { margin: 8px 0; background: #16243a; border-radius: 12px; padding: 6px; }
-  /* Say it game: one big picture, the tablet listens */
-  #say { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #0c1424; touch-action: none; }
+  /* Say it game: one big picture, the tablet listens; live list of what it hears on the right */
+  #say { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); background: #0c1424; touch-action: none; }
+  #say.live { grid-template-columns: 1fr min(42vw, 520px); }
+  #say .stage { display: grid; place-items: center; min-width: 0; }
   #say .big { width: min(58vh, 70vw); height: min(58vh, 70vw); background: var(--tile); border-radius: 32px; overflow: hidden; position: relative;
     display: grid; place-items: center; box-shadow: 0 8px 0 rgba(0,0,0,.3); }
+  #say.live .big { width: min(58vh, 46vw); height: min(58vh, 46vw); }
   #say .big img { width: 100%; height: 100%; object-fit: cover; }
-  #say .big .emoji { font-size: min(30vh, 34vw); }
+  #say .big .emoji { font-size: min(30vh, 26vw); }
   #say .sq { margin-top: 14px; font-size: 34px; font-weight: 800; color: #fff; text-align: center; }
   #say .mic { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 10px; vertical-align: middle; opacity: .35; transition: opacity .1s, transform .1s; }
   #say .mic.hearing { opacity: 1; transform: scale(1.4); }
-  #say .dots { margin-top: 10px; display: flex; gap: 8px; justify-content: center; min-height: 26px; }
+  #say .dots { margin-top: 10px; display: flex; gap: 8px; justify-content: center; min-height: 26px; flex-wrap: wrap; max-width: 60vw; }
   #say .dots i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 800; }
   #say .dots i.no { background: #3a4a66; color: #a9b4c4; } #say .dots i.yes { background: var(--good); color: #fff; } #say .dots i.wait { background: #2a3550; }
-  #sayDebug { position: absolute; left: 12px; bottom: 12px; max-width: min(46vw, 520px); background: rgba(0,0,0,.55); color: #e8edf5; border-radius: 12px;
-    padding: 8px 10px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; z-index: 5; }
-  #sayDebug .rowd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #sayDebug .ok { color: #9fd496; } #sayDebug .miss { color: #f0a490; }
-  #sayDebug button { font: 600 13px system-ui, sans-serif; color: #1f1e1c; border: 0; border-radius: 8px; padding: 6px 10px; margin: 6px 6px 0 0; background: #e3ddd2; }
+  #sayDebug { background: rgba(255,255,255,.06); color: #e8edf5; padding: 12px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  #sayDebug .head { font: 14px/1.4 system-ui, sans-serif; }
+  #sayDebug .head b { font-size: 17px; }
+  #sayDebug .need { font: 800 18px system-ui, sans-serif; }
+  #sayDebug button { font: 600 14px system-ui, sans-serif; color: #1f1e1c; border: 0; border-radius: 8px; padding: 8px 12px; margin: 0 6px 0 0; background: #e3ddd2; }
+  #sayDebug .live { overflow: hidden; flex: 1; }
   /* show-it-first: one big picture before the choices */
   #intro { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #0c1424; transition: opacity .3s; }
   #intro.out { opacity: 0; }
@@ -275,12 +279,12 @@
   </div>
   <div id="grid"></div>
   <div id="intro" class="hidden"><div><div class="big" id="introPic"></div><div class="iword" id="introWord"></div></div></div>
-  <div id="say" class="hidden"><div>
+  <div id="say" class="hidden"><div class="stage"><div>
     <div class="big" id="sayPic"></div>
     <div class="sq"><span class="mic" id="sayMic"></span><span id="sayQ">What's this?</span></div>
     <div class="dots" id="sayDots"></div>
-  </div>
-    <div id="sayDebug" class="hidden"></div>
+  </div></div>
+    <div id="sayDebug" class="hidden"><div class="head" id="sayHead"></div><div class="live" id="sayLive"></div></div>
   </div>
 </div>
 <div class="stars" id="stars"></div>
@@ -440,7 +444,7 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 5,                  // settings version, for one-off changes to saved settings
+  v: 6,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -456,11 +460,13 @@ const DEFAULTS = {
   gameSay: false,        //        say it (needs the speech model)
   gameOrder: 'turns',    // when both are on: 'turns' or 'random'
   sayStart: 75, sayStep: 5, sayFloor: 55,   // Say it: % match needed at first, less per miss, never below
-  sayRemind: 8,          // seconds without a catch before the word is modelled
-  sayGiveUp: 30,         // seconds before the tablet says the word and moves on
-  sayDebug: true,        // show what it heard (for grown-ups)
-  sayQ: "What's this?\nWhat is it?\nWhat's that one?",
-  sayHint: "{targetTileName}! Can you say {targetTileName}?\nIt's a {targetTileName}. You say it!",
+  sayRemind: 8,          // seconds of quiet before it says the word (then 2x, 3x that)
+  sayGiveUp: 60,         // seconds before the tablet says the word and moves on
+  sayDebug: true,        // show what it hears, live (for grown-ups)
+  sayListenTalk: true,   // keep listening while the tablet talks (test)
+  sayWorkers: 2,         // copies of the speech model checking side by side
+  sayQ: '{targetTileName}',
+  sayHint: '{targetTileName}',
   sayEnd: "That's a {targetTileName}!\nIt's a {targetTileName}!",
   introShow: true,       // show the picture and say the word before the choices
   introHold: 0.5,        // seconds the picture stays after the word is said
@@ -784,6 +790,12 @@ async function loadAll() {
     const OLD = { template: 'Which one is the {targetTileName}?', praise: 'Yes! The {targetTileName}!', nope: "No, that's the {lastClickedTileName}." };
     for (const k in OLD) if (S[k] === OLD[k]) S[k] = DEFAULTS[k];
     S.v = 5; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 6) {  // v6: Say it only says the word while it listens
+    if (S.sayQ === "What's this?\nWhat is it?\nWhat's that one?") S.sayQ = DEFAULTS.sayQ;
+    if (S.sayHint === "{targetTileName}! Can you say {targetTileName}?\nIt's a {targetTileName}. You say it!") S.sayHint = DEFAULTS.sayHint;
+    if (S.sayGiveUp === 30) S.sayGiveUp = 60;
+    S.v = 6; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1346,16 +1358,20 @@ function endBreak() {
 }
 
 /* ---------------- Say it game ---------------- */
-/* One big picture and "What's this?". The tablet listens all the time (listen-engine.js); each piece it hears
-   is turned into sounds by the speech model in a background worker and compared with the word: its dictionary
-   sounds, the word's recording and versions caught before. Close enough gets praise. Each miss lowers the
-   match needed (S.sayStart, less S.sayStep a miss, never below S.sayFloor). After S.sayRemind seconds the word
-   is modelled; after S.sayGiveUp seconds the tablet says it and moves on. */
+/* One big picture. The tablet says the word once and then listens all the time (listen-engine.js). Each piece
+   it hears (one per word or cluster of sounds) is turned into sounds by the speech model in background workers,
+   side by side, and compared with the word: its dictionary sounds, the word's recording and versions caught
+   before. Close enough gets praise. Each miss lowers the match needed (S.sayStart, less S.sayStep a miss, never
+   below S.sayFloor). It only says the word again after quiet: S.sayRemind seconds, then twice and three times
+   that; touching the picture says it too. After S.sayGiveUp seconds it says the word and moves on.
+   The live list on the right shows every piece: its sounds in plain letters and IPA, the match against the word,
+   the closest app words and the timings, so grown-ups can see it working and set how lenient it is. */
 let LE = null, listener = null, modelState = { state: 'off' };
 async function engine() {
   if (LE) return LE;
   LE = await import('./listen-engine.js');
-  LE.onModelStatus(s => { modelState = s; renderSayState(); });
+  LE.setWorkers(S.sayWorkers);
+  LE.onModelStatus(st => { modelState = st; renderSayState(); });
   return LE;
 }
 const sayReady = () => modelState.state === 'ready';
@@ -1364,19 +1380,27 @@ async function warmSay() {
   if (!S.gameSay) return;
   try { const e = await engine(); if (await e.modelSaved() || modelState.state === 'loading') e.loadModel().catch(() => {}); } catch (err) {}
 }
+let lastHeard = 0;      // when it last heard someone (performance.now)
 async function ensureListener() {
   const e = await engine();
   if (!listener) listener = e.createListener({
-    onLevel: (rms, on, speaking) => { const m = $('#sayMic'); if (m) m.classList.toggle('hearing', speaking); },
+    onLevel: (rms, on, speaking) => { if (speaking) lastHeard = performance.now(); const m = $('#sayMic'); if (m) m.classList.toggle('hearing', speaking); },
     onPiece: sayPiece,
+    onSkip: info => { lastHeard = performance.now(); if (quiz && quiz.game === 'say' && !quiz.done) liveAdd({ state: 'noise', ...info }); },
   });
   if (!listener.on) await listener.start();
   return listener;
 }
-// say something without listening to itself
+// say something; it keeps listening if S.sayListenTalk (and marks what it heard meanwhile), otherwise it stops
+let talkingNow = false;
 async function talk(fn) {
-  if (listener) listener.mute(60000);
-  try { await fn(); } finally { if (listener) listener.unmuteSoon(400); }
+  talkingNow = true;
+  if (listener) S.sayListenTalk ? listener.talking(true) : listener.mute(60000);
+  try { await fn(); } finally {
+    talkingNow = false;
+    if (listener) S.sayListenTalk ? listener.talking(false) : listener.unmuteSoon(300);
+    lastHeard = Math.max(lastHeard, performance.now());     // quiet is counted from the end of what it said
+  }
 }
 // what the word is compared with: dictionary sounds, sounds of its recording, versions caught before
 async function sayRefs(w) {
@@ -1391,12 +1415,18 @@ async function sayRefs(w) {
 }
 async function blobTo16k(blob) {
   const c = new AudioContext(), d = await c.decodeAudioData(await blob.arrayBuffer()); c.close();
-  const off = new OfflineAudioContext(1, Math.ceil(d.duration * 16000), 16000), s = off.createBufferSource();
-  s.buffer = d; s.connect(off.destination); s.start();
+  const off = new OfflineAudioContext(1, Math.ceil(d.duration * 16000), 16000), src = off.createBufferSource();
+  src.buffer = d; src.connect(off.destination); src.start();
   return (await off.startRendering()).getChannelData(0);
 }
+// the words to name in "Sounds most like": every app word with known sounds, plus this group's recorded ones
+function closestEntries() {
+  const list = Object.entries(LE.REF_PHONES);
+  for (const w of quizWords()) { if (w.refPhones) list.push([w.label, w.refPhones]); for (const h of w.heardRefs || []) list.push([w.label, h]); }
+  return list;
+}
 const sayNeed = q => Math.max(S.sayFloor / 100, (S.sayStart - S.sayStep * q.misses) / 100);
-let sayTimers = [];
+let sayTimer = null;
 async function nextSay() {
   const all = quizWords();
   if (!all.length) { endBreak(); return; }
@@ -1404,45 +1434,77 @@ async function nextSay() {
   lastTargetId = target.id;
   const refs = await sayRefs(target);
   if (!refs.length) { breakGame = 'pick'; nextQuestion(); return; }   // nothing to compare with: pick the picture instead
-  const q = quiz = { game: 'say', target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false };
-  $('#grid').innerHTML = ''; $('#qtext') && ($('#qtext').textContent = '');
+  const q = quiz = { game: 'say', target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
+  $('#grid').innerHTML = '';
   $('#quiz').classList.remove('hidden'); $('#say').classList.remove('hidden');
-  $('#sayPic').innerHTML = picHTML(target, Math.floor(Math.min(innerHeight * 0.58, innerWidth * 0.7) * 0.6));
-  $('#sayQ').textContent = variants(S.sayQ)[0] || "What's this?";
-  $('#sayDots').innerHTML = '';
+  $('#say').classList.toggle('live', !!S.sayDebug);
   $('#sayDebug').classList.toggle('hidden', !S.sayDebug);
-  sayDebug();
-  try { await ensureListener(); } catch (err) { sayDebug('Microphone: ' + err.message); }
+  const box = $('#sayPic').getBoundingClientRect().width || Math.min(innerHeight * 0.58, innerWidth * 0.46);
+  $('#sayPic').innerHTML = picHTML(target, Math.floor(box * 0.6));
+  $('#sayQ').textContent = "What's this?";
+  $('#sayDots').innerHTML = '';
+  $('#sayLive').innerHTML = '';
+  sayHead();
+  try { await ensureListener(); } catch (err) { sayHead('Microphone: ' + err.message); }
   if (quiz !== q) return;
-  const line = pickLine('sayQ', S.sayQ, target);
-  $('#sayQ').textContent = line.replace(/\{(targetTileName|word)\}/g, target.label);
-  await talk(() => sayLine(line, target));
+  q.locked = false;                                  // listening from here, also while it says the word
+  await talk(() => sayLine(pickLine('sayQ', S.sayQ, target) || '{targetTileName}', target));
   if (quiz !== q || q.done) return;
-  q.locked = false; q.start = Date.now();
-  clearSayTimers();
-  const remind = () => sayTimers.push(setTimeout(async () => {
-    if (quiz !== q || q.done || current === 'pin') return;
-    await talk(() => sayLine(pickLine('sayHint', S.sayHint, target), target));
-    remind();
-  }, Math.max(4, S.sayRemind) * 1000));
-  remind();
-  sayTimers.push(setTimeout(() => sayGiveUp(q), Math.max(10, S.sayGiveUp) * 1000));
+  q.start = Date.now();
+  clearInterval(sayTimer);
+  sayTimer = setInterval(() => sayTick(q), 500);
 }
-const clearSayTimers = () => { sayTimers.forEach(clearTimeout); sayTimers = []; };
-async function sayPiece(audio) {
+// says the word again only after enough quiet (S.sayRemind, then 2x and 3x that), and moves on in the end
+async function sayTick(q) {
+  if (quiz !== q || q.done || talkingNow || current === 'pin') return;
+  if (Date.now() - q.start > Math.max(10, S.sayGiveUp) * 1000) { sayGiveUp(q); return; }
+  const quietMs = performance.now() - lastHeard, gap = Math.max(3, S.sayRemind) * 1000 * Math.min(3, q.helps + 1);
+  if (quietMs < gap) return;
+  q.helps++;
+  await talk(() => sayLine(pickLine('sayHint', S.sayHint, q.target) || '{targetTileName}', q.target));
+  sayHead();
+}
+// touching the picture says the word (just the word)
+onTap($('#sayPic'), () => {
+  const q = quiz; if (!q || q.game !== 'say' || q.done || talkingNow) return;
+  talk(() => sayLine('{targetTileName}', q.target));
+});
+const clearSayTimers = () => { clearInterval(sayTimer); sayTimer = null; };
+async function sayPiece(audio, info) {
+  lastHeard = performance.now();
   const q = quiz;
   if (!q || q.game !== 'say' || q.done || q.locked || current === 'pin') return;
   const dot = document.createElement('i'); dot.className = 'wait'; $('#sayDots').appendChild(dot);
+  const line = liveAdd({ state: 'wait', ...info, queue: LE.queueLength() });
   let p;
-  try { p = await LE.recognise(audio); } catch (err) { dot.remove(); sayDebug('Model: ' + err.message); return; }
-  if (quiz !== q || q.done) { dot.remove(); return; }
-  const need = sayNeed(q), { score, ref } = LE.bestMatch(p.text, q.refs), ok = score >= need;
+  try { p = await LE.recognise(audio); }
+  catch (err) { dot.remove(); liveSet(line, err.skipped ? { state: 'skipped', ...info } : { state: 'error', msg: 'Model: ' + err.message }); return; }
+  if (quiz !== q) { dot.remove(); line.remove(); return; }
+  if (q.done) { dot.remove(); liveSet(line, { state: 'done', ...info, ...p, phones: p.text, closest: LE.closest(p.text, closestEntries()) }); return; }
+  const need = sayNeed(q), { score, ref } = LE.bestMatch(p.text, q.refs);
+  if (info.talking) {     // heard while the tablet was talking: shown, but it may be the tablet's own voice, so it doesn't count
+    dot.remove();
+    liveSet(line, { state: 'done', ...info, ...p, phones: p.text, target: { label: q.target.label, score, need, ok: false }, closest: LE.closest(p.text, closestEntries()), note: 'not counted (heard while the tablet talked)' });
+    return;
+  }
+  const ok = score >= need;
   q.heard.push({ phones: p.text, score, need, ok, ref, ms: p.ms });
+  liveSet(line, { state: 'done', ...info, ...p, phones: p.text, target: { label: q.target.label, score, need, ok }, closest: LE.closest(p.text, closestEntries()) });
   dot.className = ok ? 'yes' : 'no'; dot.textContent = ok ? '✓' : '';
   if (ok) sayCaught(q, p.text, score);
   else { q.misses++; q.wrong++; }
-  sayDebug();
+  sayHead();
 }
+// the live list: newest at the top
+function liveAdd(p) {
+  if (!S.sayDebug) return document.createElement('div');
+  const box = $('#sayLive'), el = document.createElement('div');
+  el.innerHTML = LE.lineHTML(p); el.className = 'lnwrap';
+  box.prepend(el);
+  while (box.children.length > 12) box.lastChild.remove();
+  return el;
+}
+const liveSet = (el, p) => { if (el && S.sayDebug) el.innerHTML = LE.lineHTML(p); };
 async function sayCaught(q, phones, score) {
   q.done = true; q.caught = true; clearSayTimers();
   // learn this way of saying it, when it was a strong match
@@ -1451,6 +1513,7 @@ async function sayCaught(q, phones, score) {
   }
   chime(); burst($('#sayPic'));
   logAnswer();
+  sayHead();
   await talk(() => sayPraise(q.target));
   await sleep(500);
   if (quiz !== q) return;
@@ -1460,10 +1523,10 @@ async function sayCaught(q, phones, score) {
 }
 async function sayGiveUp(q) {
   if (quiz !== q || q.done) return;
-  if (current === 'pin') { sayTimers.push(setTimeout(() => sayGiveUp(q), 2000)); return; }
   q.done = true; clearSayTimers();
   q.wrong = Math.max(1, q.wrong);
   logAnswer();
+  sayHead();
   await talk(() => sayLine(pickLine('sayEnd', S.sayEnd, q.target), q.target));
   await sleep(600);
   if (quiz !== q) return;
@@ -1476,17 +1539,18 @@ function endSay() {
   $('#say').classList.add('hidden');
   if (listener && listener.on) listener.stop();
 }
-// for grown-ups: what it heard, how close, what was needed
-function sayDebug(msg) {
-  const el = $('#sayDebug'); if (!el || !S.sayDebug) return;
+// for grown-ups: the word, what it needs now, and how the model copies are doing
+function sayHead(msg) {
+  const el = $('#sayHead'); if (!el || !S.sayDebug) return;
   const q = quiz && quiz.game === 'say' ? quiz : null;
   if (!q) { el.innerHTML = msg ? esc(msg) : ''; return; }
+  const w = LE ? LE.workerInfo() : { ready: 0, wanted: 0 };
   const pctv = v => Math.round(v * 100) + '%';
-  el.innerHTML = `<div class="rowd"><b>${esc(q.target.label)}</b> · compared with: ${esc(q.refs.join(' / '))}</div>
-    <div class="rowd">Needs ${pctv(sayNeed(q))} now (start ${S.sayStart}%, −${S.sayStep}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${S.sayFloor}%)</div>
-    ${q.heard.slice(-4).map(h => `<div class="rowd ${h.ok ? 'ok' : 'miss'}">${h.ok ? '✓' : '✗'} ${esc(h.phones || '(nothing)')} ${pctv(h.score)} / ${pctv(h.need)} · ${(h.ms / 1000).toFixed(1)}s</div>`).join('')}
-    ${msg ? `<div class="rowd">${esc(msg)}</div>` : ''}
-    <div><button data-sd="ok">✓ Accept (grown-up)</button><button data-sd="skip">Skip</button></div>`;
+  el.innerHTML = `<div><b>${esc(q.target.label)}</b> · compared with ${esc(q.refs.map(r => LE.respell(r)).join(' / '))}</div>
+    <div class="need">${q.done ? (q.caught ? '✓ Caught' : 'Moved on') : `Needs ${pctv(sayNeed(q))}`} <span style="font-weight:400;font-size:14px">(start ${S.sayStart}%, −${S.sayStep}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${S.sayFloor}%)</span></div>
+    <div>Said the word ${q.helps + 1} time${q.helps ? 's' : ''} · ${w.ready} of ${w.wanted} model copies checking${S.sayListenTalk ? ' · listens while talking' : ''}</div>
+    ${msg ? `<div>${esc(msg)}</div>` : ''}
+    <div><button data-sd="ok">✓ Accept</button><button data-sd="skip">Skip</button></div>`;
 }
 $('#sayDebug').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-sd]'); if (!b) return; e.preventDefault();
@@ -1498,6 +1562,8 @@ $('#sayDebug').addEventListener('pointerdown', e => {
     sayCaught(q, null, 0);
   } else sayGiveUp(q);
 });
+// styles for the live list come with the engine
+engine().then(e => { const st = document.createElement('style'); st.textContent = e.LIVE_CSS; document.head.appendChild(st); }).catch(() => {});
 
 /* ---------------- Games tab ---------------- */
 const GAME_FIELDS = [
@@ -1507,24 +1573,28 @@ const GAME_FIELDS = [
   ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
   ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
   ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
-  ['#', 'Say it: timing'],
-  ['sayRemind', 'Say the word for them after (seconds)', 'number', 'Then again each time this passes'],
+  ['#', 'Say it: talking and timing', 'While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
+  ['sayRemind', 'Say the word again after this many seconds of quiet', 'number', 'Then after twice and three times this. Any sound from them restarts the count'],
   ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
-  ['sayDebug', 'Show what it heard (for grown-ups)', 'check', 'A small panel in the corner: each thing heard, its match and what it needed, with ✓ Accept and Skip'],
+  ['sayListenTalk', 'Keep listening while the tablet talks (test)', 'check', 'Pieces heard meanwhile are marked 🔈 in the live list. If it catches its own voice, turn this off'],
+  ['#', 'Say it: what it hears', 'The live list shows each piece it hears: the sounds in plain letters and IPA, the match against the word, the words it sounds most like, and how long it took.'],
+  ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture, with ✓ Accept and Skip'],
+  ['sayWorkers', 'Copies of the speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
   ['#', 'Say it: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
-  ['sayQ', 'Question', 'lines', ''],
-  ['sayHint', 'Help (said after the seconds above)', 'lines', ''],
+  ['sayQ', 'First, when the picture shows', 'lines', ''],
+  ['sayHint', 'Again, after the quiet above', 'lines', ''],
   ['sayEnd', 'Moving on', 'lines', ''],
 ];
 function renderSayState() {
   const el = $('#sayModelState'); if (!el) return;
-  const s = modelState;
-  el.textContent = s.state === 'ready' ? '✓ Speech model ready on this tablet.'
-    : s.state === 'downloading' ? `Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB…`
-    : s.state === 'loading' ? 'Loading the speech model…'
-    : s.state === 'error' ? 'Speech model problem: ' + s.message
+  const m = modelState;
+  el.textContent = m.state === 'ready' ? `✓ Speech model ready on this tablet (${m.workers} of ${m.wanted} copies running).${m.note ? ' ' + m.note : ''}`
+    : m.state === 'downloading' ? `Downloading the speech model: ${Math.round(m.loaded / 1e6)} of ${Math.round(m.total / 1e6)} MB…`
+    : m.state === 'loading' ? 'Loading the speech model…'
+    : m.state === 'error' ? 'Speech model problem: ' + m.message
     : 'Speech model not loaded yet.';
-  $('#sayDownload').classList.toggle('hidden', s.state === 'ready');
+  $('#sayDownload').classList.toggle('hidden', m.state === 'ready');
+  if (quiz && quiz.game === 'say') sayHead();
 }
 async function renderGames() {
   $('#gNoMedia').checked = !!S.noMedia; $('#gPick').checked = !!S.gamePick; $('#gSay').checked = !!S.gameSay;
@@ -2216,6 +2286,7 @@ async function onSettingChange(e) {
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
   if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor'].includes(k)) v = Math.min(100, v); }
+  if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; if (LE) LE.setWorkers(v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
 }
@@ -2351,7 +2422,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '2 Dec 2026, 21:30';
+const APP_VERSION = '2 Dec 2026, 22:40';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

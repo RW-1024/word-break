@@ -2,11 +2,17 @@
 // runs in a background worker, so listening never pauses while a piece is being checked.
 // Used by the Say it game (index.html) and the listening test (listen.html).
 
-const SR = 16000, FRAME = 1024;          // 64 ms frames at 16 kHz
+const SR = 16000, FRAME = 512;           // 32 ms frames at 16 kHz
+const FMS = FRAME / SR * 1000;
 const MODEL = 'robg/speako-phoneme-recognizer';
 const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 
-/* ---------- the speech model, in a worker ---------- */
+/* ---------- the speech model, in background workers ---------- */
+/* Several workers can each hold a copy of the model, so pieces are checked side by side instead of in a line.
+   Each copy needs its own memory (a few hundred MB), so the number is a setting (1 to 3). The first worker
+   downloads the model; the others load it from the saved copy once the first is ready. When more pieces are
+   waiting than there are free workers, the newest is checked first, and a piece that has waited longer than
+   the limit is skipped (it's old news by then). */
 const WORKER_SRC = `
 import { pipeline, env } from '${LIB}';
 env.allowLocalModels = false;
@@ -29,47 +35,81 @@ self.onmessage = async e => {
     }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
 };`;
-let worker = null, nextId = 1, readyP = null;
-const pending = new Map();
 const statusFns = new Set();
 export const onModelStatus = fn => { statusFns.add(fn); return () => statusFns.delete(fn); };
 const tell = s => statusFns.forEach(f => f(s));
-function getWorker() {
-  if (worker) return worker;
-  worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })), { type: 'module' });
+let wanted = 2, maxWait = 6000, nextId = 1, readyP = null, readyRes = null, readyRej = null, srcUrl = null;
+const pool = [];        // { w, ready, job }
+const waiting = [];     // { id, audio, t0, res, rej }, oldest first
+const readyCount = () => pool.filter(x => x.ready).length;
+const tellReady = () => tell({ state: 'ready', workers: readyCount(), wanted });
+function spawn() {
+  srcUrl = srcUrl || URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+  const x = { w: new Worker(srcUrl, { type: 'module' }), ready: false, job: null };
   let last = 0;
-  worker.onmessage = e => {
+  x.w.onmessage = e => {
     const m = e.data;
-    if (m.type === 'progress') { if (Date.now() - last > 400) { last = Date.now(); tell({ state: 'downloading', loaded: m.loaded, total: m.total }); } }
-    else if (m.type === 'ready') { tell({ state: 'ready' }); const p = pending.get('load'); if (p) { pending.delete('load'); p.res(); } }
-    else if (m.type === 'result') { const p = pending.get(m.id); if (p) { pending.delete(m.id); p.res({ text: m.text, ms: m.ms }); } }
-    else if (m.type === 'error') {
-      const p = pending.get(m.id ?? 'load') || pending.get('load');
-      tell({ state: 'error', message: m.message });
-      if (p) { pending.delete(m.id ?? 'load'); p.rej(new Error(m.message)); }
-      if (m.id == null) readyP = null;
+    if (m.type === 'progress') { if (!readyCount() && Date.now() - last > 400) { last = Date.now(); tell({ state: 'downloading', loaded: m.loaded, total: m.total }); } }
+    else if (m.type === 'ready') {
+      x.ready = true; tellReady();
+      if (readyRes) { readyRes(); readyRes = readyRej = null; }
+      grow(); pump();
+    }
+    else if (m.type === 'result' || m.type === 'error') {
+      const j = x.job; x.job = null;
+      if (m.type === 'error' && !x.ready) { fail(x, m.message); return; }
+      if (j && j.id === m.id) m.type === 'result' ? j.res({ text: m.text, ms: m.ms, waited: j.started - j.t0 }) : j.rej(new Error(m.message));
+      pump();
     }
   };
-  worker.onerror = e => { tell({ state: 'error', message: e.message || 'worker failed' }); for (const [k, p] of pending) p.rej(new Error('worker failed')); pending.clear(); readyP = null; };
-  return worker;
+  x.w.onerror = e => fail(x, e.message || 'worker failed');
+  pool.push(x);
+  x.w.postMessage({ type: 'load' });
+  return x;
 }
+// a worker that can't load (often: not enough memory for another copy) is dropped; the others carry on
+function fail(x, message) {
+  const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1);
+  try { x.w.terminate(); } catch (e) {}
+  if (x.job) { x.job.rej(new Error(message)); x.job = null; }
+  if (readyCount()) { wanted = readyCount(); tell({ state: 'ready', workers: readyCount(), wanted, note: "Couldn't start another copy of the model: " + message }); pump(); return; }
+  tell({ state: 'error', message });
+  if (readyRej) { readyRej(new Error(message)); readyRes = readyRej = null; }
+  readyP = null;
+}
+// start the next copy once the one before is ready (so the download only happens once)
+function grow() {
+  if (pool.length < wanted && pool.every(x => x.ready)) spawn();
+  while (pool.length > wanted) { const x = pool.find(y => !y.job) || pool[pool.length - 1]; const i = pool.indexOf(x); pool.splice(i, 1); if (x.job) waiting.push(x.job); x.w.terminate(); }
+}
+export function setWorkers(n) { wanted = Math.max(1, Math.min(3, n | 0 || 1)); if (readyP) grow(); }
+export function setMaxWait(ms) { maxWait = Math.max(1000, +ms || 6000); }
+export const workerInfo = () => ({ ready: readyCount(), wanted, busy: pool.filter(x => x.job).length, waiting: waiting.length });
 // load the model (downloads it the first time, about 355 MB)
 export function loadModel() {
   if (readyP) return readyP;
   tell({ state: 'loading' });
-  readyP = new Promise((res, rej) => { pending.set('load', { res, rej }); getWorker().postMessage({ type: 'load' }); });
-  readyP.catch(() => { readyP = null; });
+  readyP = new Promise((res, rej) => { readyRes = res; readyRej = rej; });
+  readyP.catch(() => {});
+  if (!pool.length) spawn();
   return readyP;
 }
-let queued = 0;
-export const queueLength = () => queued;
-// turn a piece of audio (16 kHz Float32Array) into sounds; pieces are checked one after another
+function pump() {
+  const now = performance.now();
+  for (let i = waiting.length - 1; i >= 0; i--) if (now - waiting[i].t0 > maxWait) { const j = waiting.splice(i, 1)[0]; const e = new Error('skipped: waited too long'); e.skipped = true; j.rej(e); }
+  for (const x of pool) {
+    if (!x.ready || x.job || !waiting.length) continue;
+    const j = waiting.pop();                       // newest first
+    j.started = performance.now(); x.job = j;
+    x.w.postMessage({ type: 'run', id: j.id, audio: j.audio });
+  }
+}
+setInterval(() => { if (waiting.length) pump(); }, 500);
+export const queueLength = () => waiting.length;
+// turn a piece of audio (16 kHz Float32Array) into sounds -> { text, ms (checking), waited (ms in the queue) }
 export function recognise(audio) {
-  const id = nextId++; queued++;
-  return new Promise((res, rej) => {
-    pending.set(id, { res: v => { queued--; res(v); }, rej: e => { queued--; rej(e); } });
-    getWorker().postMessage({ type: 'run', id, audio }, []);
-  });
+  if (!readyP) loadModel();
+  return new Promise((res, rej) => { waiting.push({ id: nextId++, audio, t0: performance.now(), res, rej }); pump(); });
 }
 // is the model already saved on this device? (without loading it)
 export async function modelSaved() {
@@ -90,31 +130,55 @@ const WORKLET_SRC = `class Grab extends AudioWorkletProcessor {
   }
 }
 registerProcessor('grab', Grab);`;
-/* createListener({ onLevel(rms, onLevel, speaking), onPiece(audio) })
-   Cuts out each piece of speech: it starts when the sound rises well above the room's quiet level (keeping
-   ~250 ms from before) and ends after ~0.4 s of quiet, or at 3.5 s. Pieces shorter than ~0.2 s of voice
-   are ignored. */
-export function createListener({ onLevel = () => {}, onPiece = () => {} } = {}) {
+// does this frame sound like a voice (a steady pitch between 80 and 500 Hz)? Taps, bumps and hiss don't.
+function voiced(f) {
+  let best = 0;
+  for (let lag = 32; lag <= 200; lag += 2) {
+    let r = 0, a = 0, b = 0;
+    for (let i = 0; i + lag < f.length; i++) { const x = f[i], y = f[i + lag]; r += x * y; a += x * x; b += y * y; }
+    const c = r / (Math.sqrt(a * b) || 1); if (c > best) best = c;
+  }
+  return best > 0.5;
+}
+/* createListener({ onLevel(rms, on, speaking), onPiece(audio, info), onSkip(info), gapMs, maxMs })
+   Cuts out each piece of speech, one per word or cluster of sounds: it starts when the sound rises well above
+   the room's quiet level (keeping ~250 ms from before) and ends after a short quiet gap (gapMs, 160 ms), at a
+   dip of 130 ms or more between words in running speech (shorter dips are inside a word: "ba-na-na"), or at
+   maxMs (2 s). Pieces with almost no voice in them (taps, bumps)
+   go to onSkip straight away instead of the model. info = { dur, start, end, talking, why } (ms; talking: the
+   tablet was speaking during the piece). */
+export function createListener({ onLevel = () => {}, onPiece = () => {}, onSkip = () => {}, gapMs = 160, maxMs = 2000 } = {}) {
   let ctx = null, stream = null, node = null, src = null;
-  let ring = [], speech = null, floorRms = 0.003, quiet = 0, muteUntil = 0;
+  let ring = [], speech = null, floorRms = 0.003, quiet = 0, dip = 0, muteUntil = 0, talking = false, talkEnd = 0;
+  const PRE = 8;
+  function begin(pre) { speech = { frames: [...pre], loud: 0, voiced: 0, peak: 0, lastLoud: pre.length, start: performance.now() - pre.length * FMS, talking }; quiet = 0; dip = 0; }
+  function finish(why) {
+    const s = speech; speech = null;
+    const keep = Math.min(s.frames.length, s.lastLoud + 1 + 3);          // drop the quiet tail (quicker to check)
+    const info = { dur: Math.round(keep * FMS), start: s.start, end: performance.now(), talking: s.talking || talking || performance.now() - talkEnd < 300, why };
+    if (s.voiced < 3) { onSkip({ ...info, why: 'noise' }); return; }
+    const a = new Float32Array(keep * FRAME); for (let i = 0; i < keep; i++) a.set(s.frames[i], i * FRAME);
+    onPiece(a, info);
+  }
   function frame(f) {
     let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i];
     const rms = Math.sqrt(e / f.length), now = performance.now();
-    if (!speech) floorRms = rms < floorRms ? Math.max(rms, 0.0015) : floorRms * 0.98 + rms * 0.02;
+    if (!speech) floorRms = rms < floorRms ? Math.max(rms, 0.0015) : floorRms * 0.985 + rms * 0.015;
     const on = Math.max(floorRms * 4, 0.012), off = on * 0.6;
     onLevel(rms, on, !!speech);
     if (now < muteUntil) { ring = []; speech = null; return; }
-    ring.push(f); if (ring.length > 4) ring.shift();
-    if (!speech) { if (rms > on) { speech = { frames: [...ring], loud: 1 }; quiet = 0; } return; }
-    speech.frames.push(f);
-    if (rms > off) { quiet = 0; if (rms > on) speech.loud++; } else quiet++;
-    if (quiet >= 6 || speech.frames.length * FRAME / SR > 3.5) {
-      const s = speech; speech = null;
-      if (s.loud >= 3) {
-        const a = new Float32Array(s.frames.length * FRAME); s.frames.forEach((x, i) => a.set(x, i * FRAME));
-        onPiece(a);
-      }
-    }
+    ring.push(f); if (ring.length > PRE) ring.shift();
+    if (!speech) { if (rms > on) begin(ring.slice(0, -1)); else return; }
+    const s = speech;
+    s.frames.push(f);
+    if (rms > on) { s.loud++; s.lastLoud = s.frames.length - 1; if (voiced(f)) s.voiced++; }
+    s.peak = Math.max(s.peak * 0.97, rms);
+    quiet = rms > off ? 0 : quiet + 1;
+    dip = rms < s.peak * 0.25 ? dip + 1 : 0;
+    const dur = s.frames.length * FMS;
+    if (quiet * FMS >= gapMs) finish('gap');
+    else if (dip >= 4 && dur > 500) { finish('dip'); }   // a dip of 130 ms between words; shorter dips are inside a word
+    else if (dur >= maxMs) { finish('long'); if (rms > on) begin(ring.slice(-2)); }
   }
   return {
     async start() {
@@ -140,6 +204,8 @@ export function createListener({ onLevel = () => {}, onPiece = () => {} } = {}) 
     // ignore everything for a while (the tablet is talking)
     mute(ms) { muteUntil = Math.max(muteUntil, performance.now() + ms); speech = null; ring = []; },
     unmuteSoon(ms = 300) { muteUntil = performance.now() + ms; },
+    // or keep listening while it talks, and mark the pieces heard meanwhile
+    talking(onOff) { talking = onOff; if (speech && onOff) speech.talking = true; if (!onOff) talkEnd = performance.now(); },
     get on() { return !!ctx; },
   };
 }
@@ -184,3 +250,66 @@ export const bestMatch = (heard, refs) => refs.filter(Boolean).reduce((b, r) => 
 // how each built-in word sounds (from the CMU pronouncing dictionary, written the way the model writes sounds)
 export const REF_PHONES = {"cup": "kʌp", "eyes": "aɪz", "eating": "itɪŋ", "T. rex": "ti ɹɛks", "red": "ɹɛd", "shoes": "ʃuz", "car": "kɑɹ", "apple": "æpəl", "up the ladder": "ʌp ðə lædɚ", "happy": "hæpi", "horse": "hɔɹs", "slide": "slaɪd", "hot": "hɑt", "Daddy": "dædi", "Mummy": "mʌmi", "orange": "ɔɹənʤ", "banana": "bənænə", "down the slide": "daʊn ðə slaɪd", "cold": "koʊld", "bus": "bʌs", "ladder": "lædɚ", "cow": "kaʊ", "nose": "noʊz", "brontosaurus": "bɹɔntəsɔɹəs", "hat": "hæt", "drinking": "dɹɪŋkɪŋ", "sad": "sæd", "spoon": "spun", "sleeping": "slipɪŋ", "yellow": "jɛloʊ", "carrot": "kæɹət", "triceratops": "tɹaɪsɛɹətɔps", "angry": "æŋgɹi", "jumper": "ʤʌmpɚ", "pig": "pɪg", "mouth": "maʊθ", "truck": "tɹʌk", "plate": "pleɪt", "on the swing": "ɑn ðə swɪŋ", "Brother": "bɹʌðɚ", "open": "oʊpən", "swing": "swɪŋ", "running": "ɹʌnɪŋ", "bike": "baɪk", "closed": "kloʊzd", "rice cracker": "ɹaɪs kɹækɚ", "ears": "ɪɹz", "bread": "bɹɛd", "stegosaurus": "stɛgəsɔɹəs", "green": "gɹin", "surprised": "sɚpɹaɪzd", "sheep": "ʃip", "Sister": "sɪstɚ", "bowl": "boʊl", "socks": "sɑks", "scared": "skɛɹd", "blue": "blu", "seesaw": "sisɔ", "across the bridge": "əkɹɔs ðə bɹɪʤ", "cheese": "ʧiz", "pants": "pænts", "train": "tɹeɪn", "jumping": "ʤʌmpɪŋ", "sandwich": "sændwɪʧ", "hands": "hændz", "dog": "dɔg", "bed": "bɛd", "full": "fʊl", "plane": "pleɪn", "sleepy": "slipi", "sitting": "sɪtɪŋ", "jacket": "ʤækət", "empty": "ɛmpti", "roundabout": "ɹaʊndəbaʊt", "bath": "bæθ", "egg": "ɛg", "cat": "kæt", "purple": "pɝpəl", "feet": "fit", "through the tunnel": "θɹu ðə tʌnəl", "t-shirt": "ti ʃɝt", "washing": "wɑʃɪŋ", "grapes": "gɹeɪps", "duck": "dʌk", "pink": "pɪŋk", "tummy": "tʌmi", "boat": "boʊt", "toothbrush": "tuθbɹəʃ", "silly": "sɪli", "wet": "wɛt", "monkey bars": "mʌŋki bɑɹz", "dirty": "dɝti", "chair": "ʧɛɹ", "hair": "hɛɹ", "reading": "ɹidɪŋ", "beans": "binz", "chicken": "ʧɪkən", "brown": "bɹaʊn", "worried": "wɝid", "strawberry": "stɹɔbɛɹi", "digger": "dɪgɚ", "bridge": "bɹɪʤ", "brushing teeth": "bɹʌʃɪŋ tiθ", "tunnel": "tʌnəl", "ball": "bɔl", "clean": "klin", "peas": "piz", "watermelon": "wɔtɚmɛlən", "black": "blæk", "rabbit": "ɹæbət", "crying": "kɹaɪɪŋ", "fire engine": "faɪɚ ɛnʤən", "fish": "fɪʃ", "book": "bʊk", "pizza": "pitsə", "peanuts": "pinəts", "white": "waɪt", "tractor": "tɹæktɚ", "broccoli": "bɹɑkəli", "frog": "fɹɑg", "door": "dɔɹ", "ferry": "fɛɹi", "milk": "mɪlk", "towel": "taʊəl", "bird": "bɝd", "snackaball": "snækəbɔl", "sandpit": "sændpɪt", "in the sandpit": "ɪn ðə sændpɪt", "pterodactyl": "tɛɹədæktəl", "ankylosaurus": "æŋkəloʊsɔɹəs", "chickpeas": "ʧɪkpiz", "pyjamas": "pəʤɑməz"};
 export const refFor = label => REF_PHONES[label] || REF_PHONES[String(label).toLowerCase()] || null;
+
+/* ---------- reading the sounds ---------- */
+// IPA written in plain letters, split into beats: bɪnænə -> "bi-na-nuh". Approximate, for reading at a glance.
+const TWO = { 'eɪ': 'ay', 'aɪ': 'eye', 'aʊ': 'ow', 'ɔɪ': 'oy', 'oʊ': 'oh', 'tʃ': 'ch', 'dʒ': 'j' };
+const ONE = { b: 'b', d: 'd', g: 'g', 'ɡ': 'g', k: 'k', p: 'p', t: 't', m: 'm', n: 'n', 'ŋ': 'ng', f: 'f', v: 'v', 'θ': 'th', 'ð': 'th',
+  s: 's', z: 'z', 'ʃ': 'sh', 'ʒ': 'zh', 'ʧ': 'ch', 'ʤ': 'j', h: 'h', l: 'l', 'ɫ': 'l', 'ɹ': 'r', r: 'r', 'ɾ': 'd', w: 'w', j: 'y', 'ʔ': '', x: 'kh',
+  i: 'ee', 'ɪ': 'i', e: 'ay', 'ɛ': 'e', 'æ': 'a', 'ɑ': 'ah', 'ɒ': 'o', 'ɔ': 'aw', 'ʌ': 'u', 'ə': 'uh', 'ɐ': 'uh', 'ɚ': 'er', 'ɝ': 'er', 'ɜ': 'er',
+  o: 'oh', u: 'oo', 'ʊ': 'oo', a: 'ah', y: 'ew' };
+export function respell(ipa) {
+  return String(ipa || '').replace(/[ːˈˌ.]/g, '').split(/\s+/).filter(Boolean).map(word => {
+    const t = []; const ch = [...word];
+    for (let i = 0; i < ch.length; i++) {
+      const two = ch[i] + (ch[i + 1] || '');
+      if (TWO[two]) { t.push({ s: TWO[two], v: isV(ch[i]) }); i++; }
+      else if (ch[i] in ONE) { if (ONE[ch[i]]) t.push({ s: ONE[ch[i]], v: isV(ch[i]) }); }
+      else t.push({ s: ch[i], v: false });
+    }
+    const vi = t.map((x, i) => x.v ? i : -1).filter(i => i >= 0);
+    const cut = new Set();
+    for (let k = 0; k + 1 < vi.length; k++) {
+      const c = vi[k + 1] - vi[k] - 1;                 // consonants between two vowels
+      cut.add(c <= 1 ? vi[k] + 1 : vi[k] + 2);         // V-CV, or VC-CV
+    }
+    return t.map((x, i) => (cut.has(i) ? '-' : '') + x.s).join('');
+  }).join(' ');
+}
+// which words does this sound most like? -> [[label, score]], best first. Scored both ways, so a short word
+// hidden inside a long piece doesn't win.
+export function closest(heard, entries = Object.entries(REF_PHONES), n = 3) {
+  if (!units(heard).length) return [];
+  const best = {};
+  for (const [label, ref] of entries) { if (!ref) continue; const sc = (match(heard, ref) + match(ref, heard)) / 2; if (!(label in best) || sc > best[label]) best[label] = sc; }
+  return Object.entries(best).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+/* ---------- the live list: one line per piece heard ---------- */
+export const LIVE_CSS = `
+.live { display: grid; gap: 6px; align-content: start; }
+.live .ln { border-radius: 12px; padding: 8px 12px; background: rgba(127,127,127,.12); }
+.live .ln.ok { background: rgba(47,158,90,.25); } .live .ln.miss { background: rgba(192,80,58,.18); }
+.live .ln.dim { opacity: .55; padding: 4px 12px; font-size: 13px; }
+.live .top { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.live .ipa { font: 700 26px/1.2 "Noto Sans", "DejaVu Sans", "Segoe UI", system-ui, sans-serif; }
+.live .plain { font: 800 24px/1.2 system-ui, sans-serif; }
+.live .verdict { margin-left: auto; font: 800 18px system-ui, sans-serif; white-space: nowrap; }
+.live .sub { font-size: 14px; opacity: .85; }
+.live .wait { font: 600 20px system-ui, sans-serif; opacity: .7; }`;
+const P = v => Math.round(v * 100) + '%', S1 = ms => (ms / 1000).toFixed(1) + ' s';
+// p = { state: 'wait'|'done'|'skipped'|'noise'|'error', dur, phones, target: { label, score, need, ok }, closest, waited, ms, talking, msg }
+export function lineHTML(p) {
+  const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const talk = p.talking ? ' · 🔈 while the tablet talked' : '';
+  if (p.state === 'noise') return `<div class="ln dim">· ${S1(p.dur)} of sound with no voice, ignored${talk}</div>`;
+  if (p.state === 'skipped') return `<div class="ln dim">· ${S1(p.dur)} piece skipped (newer ones were checked first)${talk}</div>`;
+  if (p.state === 'error') return `<div class="ln dim">· ${e(p.msg)}</div>`;
+  if (p.state === 'wait') return `<div class="ln"><span class="wait">… checking ${S1(p.dur)} piece</span><div class="sub">${p.queue ? p.queue + ' waiting' : ''}${talk}</div></div>`;
+  const t = p.target;
+  return `<div class="ln ${t ? (t.ok ? 'ok' : 'miss') : ''}">
+    <div class="top"><span class="plain">${e(respell(p.phones) || '(nothing)')}</span><span class="ipa">${e(p.phones || '')}</span>
+      ${t ? `<span class="verdict">${t.ok ? '✓' : '✗'} ${e(t.label)} ${P(t.score)} <small>/ ${P(t.need)}</small></span>` : ''}</div>
+    <div class="sub">${p.closest && p.closest.length ? 'Sounds most like: ' + p.closest.map(([l, s]) => `${e(l)} ${P(s)}`).join(' · ') : ''}</div>
+    <div class="sub">${S1(p.dur)} piece · waited ${S1(p.waited || 0)} · checked in ${S1(p.ms || 0)}${talk}${p.note ? ' · ' + e(p.note) : ''}</div></div>`;
+}
