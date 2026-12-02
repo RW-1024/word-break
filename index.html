@@ -104,7 +104,7 @@
   .cfill[data-c=bl] { left: 18px; bottom: 18px; } .cfill[data-c=br] { right: 18px; bottom: 18px; }
   .cornerpic { width: min(360px, 90vw); height: auto; display: block; margin: 8px auto; }
   #parent .cornerpic { margin: 8px 0; background: #16243a; border-radius: 12px; padding: 6px; }
-  /* Say it game: one big picture, the tablet listens; live list of what it hears on the right */
+  /* Say the word games: one big picture, the tablet listens; live list of what it hears on the right */
   #say { position: absolute; inset: 0; z-index: 4; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); background: #0c1424; touch-action: none; }
   #say.live { grid-template-columns: 1fr min(42vw, 520px); }
   #say .stage { display: grid; place-items: center; min-width: 0; }
@@ -355,18 +355,13 @@
 
   <div class="pane hidden" data-pane="games">
     <h2>Games</h2>
-    <p class="note">The games that fill a break. Both use the word group chosen on the Words tab. When more than one is on, breaks share them out.</p>
+    <p class="note">The games that fill a break. They all use the word group chosen on the Words tab. When more than one is ticked, breaks take turns between them (or go at random, below).</p>
     <div class="card" style="margin-bottom:16px"><div class="row"><h3 style="margin:0;margin-right:auto">🎮 Just the games (no videos)</h3><label class="row"><input type="checkbox" id="gNoMedia" style="width:28px;height:28px"> On</label></div>
       <p class="note">The home screen shows one big ▶ button instead of the shows. Tapping it plays questions one after another, as many as they like, with no videos. Answers still go into Progress. Hold two opposite corners to stop. Turn it off to go back to shows with question breaks.</p></div>
-    <div class="cols3" style="margin-bottom:16px">
-      <div class="card"><div class="row"><h3 style="margin:0;margin-right:auto">🖼 Pick the picture</h3><label class="row"><input type="checkbox" id="gPick" style="width:28px;height:28px"> On</label></div>
-        <p class="note">Hears the question and taps the right picture. Its settings are on the Settings tab.</p></div>
-      <div class="card"><div class="row"><h3 style="margin:0;margin-right:auto">🗣 Say it</h3><label class="row"><input type="checkbox" id="gSay" style="width:28px;height:28px"> On</label></div>
-        <p class="note">One big picture and "What's this?". The tablet listens and says "Yes!" when what's said is close enough to the word. Each miss makes it a bit easier to catch. Needs the speech model on this tablet and the microphone.</p>
-        <div class="small" id="sayModelState"></div>
-        <div class="row"><button class="btn light" id="sayDownload">⬇ Get the speech model (355 MB, once)</button><button class="btn light" id="sayMicTest">🎙 Allow the microphone</button></div>
-        <div class="small" id="sayMicState"></div></div>
-    </div>
+    <div class="row" style="margin-bottom:8px"><h3 style="margin:0;margin-right:auto">Games in the mix</h3>
+      <button class="btn light" id="gAll">Select all</button><button class="btn light" id="gNone">Unselect all</button></div>
+    <div class="cols3" style="margin-bottom:16px" id="gameList"></div>
+    <div class="row" style="margin-bottom:16px"><button class="btn light" id="sayMicTest">🎙 Allow the microphone</button><span class="small" id="sayMicState">The Say the word games need it.</span></div>
     <div class="settings" id="gamesForm"></div>
     <div class="card" style="margin-top:12px" id="sayNoRef"></div>
     <div class="row" style="margin-top:12px"><a class="btn light" href="listen.html" style="text-decoration:none">🎙 Listening test</a><span class="small">Try the listening on its own, with scores for each thing it hears.</span></div>
@@ -457,7 +452,9 @@ const DEFAULTS = {
   wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
   noMedia: false,        // just the games: no videos, questions one after another
   gamePick: true,        // games: pick the picture
-  gameSay: false,        //        say it (needs the speech model)
+  gameSay: false,        //        say the word, speech therapy (needs the sounds model)
+  gameWords: false,      //        say the word, dictation (needs the words model)
+  wordsStart: 90, wordsStep: 5, wordsFloor: 75,   // dictation: % match needed (spelling or sound)
   gameOrder: 'turns',    // when both are on: 'turns' or 'random'
   sayStart: 75, sayStep: 5, sayFloor: 55,   // Say it: % match needed at first, less per miss, never below
   sayRemind: 8,          // seconds of quiet before it says the word (then 2x, 3x that)
@@ -768,7 +765,7 @@ function canRecord(tpl, tW, lW) {
 function phrasesInUse() {
   const seen = new Map();
   const add = (t, where) => { for (const p of linePieces(t)) if (p.key && !seen.has(p.key)) seen.set(p.key, { text: p.text, key: p.key, where }); };
-  for (const [k, where] of [['intro', 'Picture first'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say it: question'], ['sayHint', 'Say it: help'], ['sayEnd', 'Say it: moving on']]) for (const v of variants(S[k])) add(v, where);
+  for (const [k, where] of [['intro', 'Picture first'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   return [...seen.values()];
 }
@@ -792,7 +789,7 @@ async function loadAll() {
     for (const k in OLD) if (S[k] === OLD[k]) S[k] = DEFAULTS[k];
     S.v = 5; await put('kv', S, 'settings');
   }
-  if (saved && (saved.v || 1) < 6) {  // v6: Say it only says the word while it listens
+  if (saved && (saved.v || 1) < 6) {  // v6: Say the word only says the word while it listens
     if (S.sayQ === "What's this?\nWhat is it?\nWhat's that one?") S.sayQ = DEFAULTS.sayQ;
     if (S.sayHint === "{targetTileName}! Can you say {targetTileName}?\nIt's a {targetTileName}. You say it!") S.sayHint = DEFAULTS.sayHint;
     if (S.sayGiveUp === 30) S.sayGiveUp = 60;
@@ -1157,8 +1154,8 @@ function startPlayOnly() {
 function stopPlayOnly() { if (!playOnly) return; playOnly = false; endBreak(); }
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
-  const on = [S.gamePick && 'pick', S.gameSay && sayReady() && 'say'].filter(Boolean);
-  if (!on.length) return S.gameSay && sayReady() ? 'say' : 'pick';
+  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words'].filter(Boolean);
+  if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
 }
@@ -1178,7 +1175,7 @@ function pickTarget(pool) {
   return list[list.length - 1];
 }
 function nextQuestion() {
-  if (breakGame === 'say') { nextSay(); return; }
+  if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1334,7 +1331,7 @@ async function logAnswer() {
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
     wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro,
-    game: quiz.game || 'pick', heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
+    game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : 'pick', heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -1346,7 +1343,7 @@ function endBreak() {
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
     breakLeft = Math.max(1, S.perBreak | 0); breakGame = pickGame();
-    if (breakGame !== 'say') endSay();
+    if (breakGame === 'pick') endSay();
     setTimeout(() => { if (playOnly) nextQuestion(); }, 600);
     return;
   }
@@ -1358,7 +1355,7 @@ function endBreak() {
   if (current === 'player' && playing) { lastT = video.currentTime; video.play().catch(() => {}); }
 }
 
-/* ---------------- Say it game ---------------- */
+/* ---------------- Say the word games (speech therapy: sounds model; dictation: words model) ---------------- */
 /* One big picture. The tablet says the word once and then listens all the time (listen-engine.js). Each piece
    it hears (one per word or cluster of sounds) is turned into sounds by the speech model in background workers,
    side by side, and compared with the word: its dictionary sounds, the word's recording and versions caught
@@ -1367,19 +1364,23 @@ function endBreak() {
    that; touching the picture says it too. After S.sayGiveUp seconds it says the word and moves on.
    The live list on the right shows every piece: its sounds in plain letters and IPA, the match against the word,
    the closest app words and the timings, so grown-ups can see it working and set how lenient it is. */
-let LE = null, listener = null, modelState = { state: 'off' };
+let LE = null, listener = null;
+const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
+const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
   LE = await import('./listen-engine.js');
   LE.setWorkers(S.sayWorkers);
-  LE.onModelStatus(st => { modelState = st; renderSayState(); });
+  LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
 }
-const sayReady = () => modelState.state === 'ready';
+const sayReady = (kind = 'sounds') => modelStates[kind].state === 'ready';
 // get the model going in the background (it's on the tablet once downloaded)
 async function warmSay() {
-  if (!S.gameSay) return;
-  try { const e = await engine(); if (await e.modelSaved() || modelState.state === 'loading') e.loadModel().catch(() => {}); } catch (err) {}
+  for (const kind of ['sounds', 'words']) {
+    if (!S[KIND_GAME[kind]]) continue;
+    try { const e = await engine(); if (await e.modelSaved(kind)) e.loadModel(kind).catch(() => {}); } catch (err) {}
+  }
 }
 let lastHeard = 0;      // when it last heard someone (performance.now)
 async function ensureListener() {
@@ -1387,7 +1388,7 @@ async function ensureListener() {
   if (!listener) listener = e.createListener({
     onLevel: (rms, on, speaking) => { if (speaking) lastHeard = performance.now(); const m = $('#sayMic'); if (m) m.classList.toggle('hearing', speaking); },
     onPiece: sayPiece,
-    onSkip: info => { lastHeard = performance.now(); if (quiz && quiz.game === 'say' && !quiz.done) liveAdd({ state: 'noise', ...info }); },
+    onSkip: info => { lastHeard = performance.now(); if (quiz && quiz.game === 'say' && !quiz.done) liveAdd({ kind: quiz.kind, state: 'noise', ...info }); },
   });
   if (!listener.on) await listener.start();
   return listener;
@@ -1407,7 +1408,7 @@ async function talk(fn) {
 async function sayRefs(w) {
   const refs = [];
   const d = LE && LE.refFor(w.label); if (d) refs.push(d);
-  if (w.wordAudio && !w.refPhones && sayReady()) {
+  if (w.wordAudio && !w.refPhones && sayReady('sounds')) {
     try { w.refPhones = (await LE.recognise(await blobTo16k(w.wordAudio))).text; await saveWord(w); } catch (err) {}
   }
   if (w.refPhones) refs.push(w.refPhones);
@@ -1426,16 +1427,27 @@ function closestEntries() {
   for (const w of quizWords()) { if (w.refPhones) list.push([w.label, w.refPhones]); for (const h of w.heardRefs || []) list.push([w.label, h]); }
   return list;
 }
-const sayNeed = q => Math.max(S.sayFloor / 100, (S.sayStart - S.sayStep * q.misses) / 100);
+const sayNeed = q => q.kind === 'words'
+  ? Math.max(S.wordsFloor / 100, (S.wordsStart - S.wordsStep * q.misses) / 100)
+  : Math.max(S.sayFloor / 100, (S.sayStart - S.sayStep * q.misses) / 100);
+// how close one piece is to the word: sounds (speech therapy) or written words (dictation)
+function scorePiece(q, text) {
+  if (q.kind === 'words') return { score: LE.wordScore(text, q.target.label), ref: q.target.label };
+  return LE.bestMatch(text, q.refs);
+}
+function closestFor(q, text) {
+  if (q.kind === 'words') return LE.closestWords(text, [...new Set([...Object.keys(LE.REF_PHONES), ...quizWords().map(w => w.label)])]);
+  return LE.closest(text, closestEntries());
+}
 let sayTimer = null;
-async function nextSay() {
+async function nextSay(kind = 'sounds') {
   const all = quizWords();
   if (!all.length) { endBreak(); return; }
   const target = pickTarget(all);
   lastTargetId = target.id;
-  const refs = await sayRefs(target);
+  const refs = kind === 'words' ? [target.label] : await sayRefs(target);
   if (!refs.length) { breakGame = 'pick'; nextQuestion(); return; }   // nothing to compare with: pick the picture instead
-  const q = quiz = { game: 'say', target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
+  const q = quiz = { game: 'say', kind, target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
   $('#grid').innerHTML = '';
   $('#quiz').classList.remove('hidden'); $('#say').classList.remove('hidden');
   $('#say').classList.toggle('live', !!S.sayDebug);
@@ -1476,21 +1488,22 @@ async function sayPiece(audio, info) {
   const q = quiz;
   if (!q || q.game !== 'say' || q.done || q.locked || current === 'pin') return;
   const dot = document.createElement('i'); dot.className = 'wait'; $('#sayDots').appendChild(dot);
-  const line = liveAdd({ state: 'wait', ...info, queue: LE.queueLength() });
+  const kind = q.kind, line = liveAdd({ kind, state: 'wait', ...info, queue: LE.queueLength(kind) });
   let p;
-  try { p = await LE.recognise(audio); }
-  catch (err) { dot.remove(); liveSet(line, err.skipped ? { state: 'skipped', ...info } : { state: 'error', msg: 'Model: ' + err.message }); return; }
+  try { p = await LE.recognise(audio, kind); }
+  catch (err) { dot.remove(); liveSet(line, err.skipped ? { kind, state: 'skipped', ...info } : { kind, state: 'error', msg: 'Model: ' + err.message }); return; }
   if (quiz !== q) { dot.remove(); line.remove(); return; }
-  if (q.done) { dot.remove(); liveSet(line, { state: 'done', ...info, ...p, phones: p.text, closest: LE.closest(p.text, closestEntries()) }); return; }
-  const need = sayNeed(q), { score, ref } = LE.bestMatch(p.text, q.refs);
+  const base = { kind, state: 'done', ...info, ...p, phones: p.text, closest: closestFor(q, p.text) };
+  if (q.done) { dot.remove(); liveSet(line, base); return; }
+  const need = sayNeed(q), { score, ref } = scorePiece(q, p.text);
   if (info.talking) {     // heard while the tablet was talking: shown, but it may be the tablet's own voice, so it doesn't count
     dot.remove();
-    liveSet(line, { state: 'done', ...info, ...p, phones: p.text, target: { label: q.target.label, score, need, ok: false }, closest: LE.closest(p.text, closestEntries()), note: 'not counted (heard while the tablet talked)' });
+    liveSet(line, { ...base, target: { label: q.target.label, score, need, ok: false }, note: 'not counted (heard while the tablet talked)' });
     return;
   }
   const ok = score >= need;
   q.heard.push({ phones: p.text, score, need, ok, ref, ms: p.ms });
-  liveSet(line, { state: 'done', ...info, ...p, phones: p.text, target: { label: q.target.label, score, need, ok }, closest: LE.closest(p.text, closestEntries()) });
+  liveSet(line, { ...base, target: { label: q.target.label, score, need, ok } });
   dot.className = ok ? 'yes' : 'no'; dot.textContent = ok ? '✓' : '';
   if (ok) sayCaught(q, p.text, score);
   else { q.misses++; q.wrong++; }
@@ -1509,7 +1522,7 @@ const liveSet = (el, p) => { if (el && S.sayDebug) el.innerHTML = LE.lineHTML(p)
 async function sayCaught(q, phones, score) {
   q.done = true; q.caught = true; clearSayTimers();
   // learn this way of saying it, when it was a strong match
-  if (score >= 0.85 && phones && !(q.target.heardRefs || []).includes(phones)) {
+  if (q.kind !== 'words' && score >= 0.85 && phones && !(q.target.heardRefs || []).includes(phones)) {
     q.target.heardRefs = [...(q.target.heardRefs || []), phones].slice(-6); saveWord(q.target);
   }
   chime(); burst($('#sayPic'));
@@ -1545,10 +1558,11 @@ function sayHead(msg) {
   const el = $('#sayHead'); if (!el || !S.sayDebug) return;
   const q = quiz && quiz.game === 'say' ? quiz : null;
   if (!q) { el.innerHTML = msg ? esc(msg) : ''; return; }
-  const w = LE ? LE.workerInfo() : { ready: 0, wanted: 0 };
-  const pctv = v => Math.round(v * 100) + '%';
-  el.innerHTML = `<div><b>${esc(q.target.label)}</b> · compared with ${esc(q.refs.map(r => LE.respell(r)).join(' / '))}</div>
-    <div class="need">${q.done ? (q.caught ? '✓ Caught' : 'Moved on') : `Needs ${pctv(sayNeed(q))}`} <span style="font-weight:400;font-size:14px">(start ${S.sayStart}%, −${S.sayStep}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${S.sayFloor}%)</span></div>
+  const w = LE ? LE.workerInfo(q.kind) : { ready: 0, wanted: 0 };
+  const pctv = v => Math.round(v * 100) + '%', W = q.kind === 'words';
+  const [st, sp, fl] = W ? [S.wordsStart, S.wordsStep, S.wordsFloor] : [S.sayStart, S.sayStep, S.sayFloor];
+  el.innerHTML = `<div><b>${esc(q.target.label)}</b> · ${W ? 'dictation: listening for the word' : 'speech therapy: compared with ' + esc(q.refs.map(r => LE.respell(r)).join(' / '))}</div>
+    <div class="need">${q.done ? (q.caught ? '✓ Caught' : 'Moved on') : `Needs ${pctv(sayNeed(q))}`} <span style="font-weight:400;font-size:14px">(start ${st}%, −${sp}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${fl}%)</span></div>
     <div>Said the word ${q.helps + 1} time${q.helps ? 's' : ''} · ${w.ready} of ${w.wanted} model copies checking${S.sayListenTalk ? ' · listens while talking' : ''}</div>
     ${msg ? `<div>${esc(msg)}</div>` : ''}
     ${S.sayButtons ? '<div><button data-sd="ok">✓ Accept</button><button data-sd="skip">Skip</button></div>' : ''}`;
@@ -1568,54 +1582,77 @@ engine().then(e => { const st = document.createElement('style'); st.textContent 
 
 /* ---------------- Games tab ---------------- */
 const GAME_FIELDS = [
-  ['#', 'When both games are on'],
+  ['#', 'When more than one game is on'],
   ['gameOrder', 'Which game each break', 'select', '', [['turns', 'Take turns'], ['random', 'At random']]],
-  ['#', 'Say it: how close is close enough', 'It compares what it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
+  ['#', 'Say the word (speech therapy): how close is close enough', 'It compares the sounds it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
   ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
   ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
   ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
-  ['#', 'Say it: talking and timing', 'While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
+  ['#', 'Say the word (dictation): how close is close enough', 'It writes down the words it hears and checks them against the word, by spelling and by sound (\"bandana\" for banana scores 86%). Stricter to start with than speech therapy, since older children say whole words.'],
+  ['wordsStart', 'Match needed at first (%)', 'number', 'e.g. 90'],
+  ['wordsStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['wordsFloor', 'Never below (%)', 'number', 'e.g. 75'],
+  ['#', 'Say the word: talking and timing', 'While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
   ['sayRemind', 'Say the word again after this many seconds of quiet', 'number', 'Then after twice and three times this. Any sound from them restarts the count'],
   ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
   ['sayListenTalk', 'Keep listening while the tablet talks (test)', 'check', 'Pieces heard meanwhile are marked 🔈 in the live list. If it catches its own voice, turn this off'],
-  ['#', 'Say it: what it hears', 'The live list shows each piece it hears: the sounds in plain letters and IPA, the match against the word, the words it sounds most like, and how long it took.'],
+  ['#', 'Say the word: what it hears', 'The live list shows each piece it hears: the sounds in plain letters and IPA (speech therapy) or the words it wrote (dictation), the match against the word, the words it sounds most like, and how long it took.'],
   ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture. Just to look at: nothing in it can be tapped unless the buttons below are on'],
   ['sayButtons', 'Show ✓ Accept and Skip buttons', 'check', 'Above the live list, for a grown-up to accept a try or move on. Off when children play alone, since they can tap them'],
-  ['sayWorkers', 'Copies of the speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
-  ['#', 'Say it: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
+  ['sayWorkers', 'Copies of each speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
+  ['#', 'Say the word: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
   ['sayQ', 'First, when the picture shows', 'lines', ''],
   ['sayHint', 'Again, after the quiet above', 'lines', ''],
   ['sayEnd', 'Moving on', 'lines', ''],
 ];
+const GAMES = [
+  { key: 'gamePick', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. Its settings are on the Settings tab.' },
+  { key: 'gameSay', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.' },
+  { key: 'gameWords', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.' },
+];
+function modelLine(kind) {
+  const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
+  return m.state === 'ready' ? `✓ Model ready on this tablet (${m.workers} of ${m.wanted} copies running).${m.note ? ' ' + esc(m.note) : ''}`
+    : m.state === 'downloading' ? `Downloading the model: ${Math.round(m.loaded / 1e6)} of ${Math.round(m.total / 1e6)} MB…`
+    : m.state === 'loading' ? 'Loading the model…'
+    : m.state === 'error' ? 'Model problem: ' + esc(m.message)
+    : `Needs its speech model (${mb} MB, downloaded once).`;
+}
 function renderSayState() {
-  const el = $('#sayModelState'); if (!el) return;
-  const m = modelState;
-  el.textContent = m.state === 'ready' ? `✓ Speech model ready on this tablet (${m.workers} of ${m.wanted} copies running).${m.note ? ' ' + m.note : ''}`
-    : m.state === 'downloading' ? `Downloading the speech model: ${Math.round(m.loaded / 1e6)} of ${Math.round(m.total / 1e6)} MB…`
-    : m.state === 'loading' ? 'Loading the speech model…'
-    : m.state === 'error' ? 'Speech model problem: ' + m.message
-    : 'Speech model not loaded yet.';
-  $('#sayDownload').classList.toggle('hidden', m.state === 'ready');
+  for (const g of GAMES) if (g.kind) {
+    const el = document.querySelector(`#gameList [data-model="${g.kind}"]`); if (!el) continue;
+    el.innerHTML = modelLine(g.kind) + (modelStates[g.kind].state === 'ready' || modelStates[g.kind].state === 'downloading' || modelStates[g.kind].state === 'loading' ? '' : ` <button class="btn light" data-get="${g.kind}">⬇ Get it</button>`);
+  }
   if (quiz && quiz.game === 'say') sayHead();
 }
 async function renderGames() {
-  $('#gNoMedia').checked = !!S.noMedia; $('#gPick').checked = !!S.gamePick; $('#gSay').checked = !!S.gameSay;
+  $('#gNoMedia').checked = !!S.noMedia;
+  try { await engine(); } catch (err) {}
+  $('#gameList').innerHTML = GAMES.map(g => `<div class="card"><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
+      <input type="checkbox" data-game="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
+      <h3 style="margin:2px 0 0">${g.icon} ${esc(g.name)}</h3></label>
+      <p class="note">${esc(g.note)}</p>${g.kind ? `<div class="small" data-model="${g.kind}"></div>` : ''}</div>`).join('');
   $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
   renderSayState();
-  if (S.gameSay) { try { const e = await engine(); if (await e.modelSaved()) e.loadModel().catch(() => {}); } catch (err) {} }
-  // words Say it can't check yet
+  warmSay();
+  // words speech therapy can't check yet
   try {
-    const e = await engine();
-    const none = quizWords().filter(w => !e.refFor(w.label) && !w.wordAudio && !(w.heardRefs || []).length);
+    const none = quizWords().filter(w => !LE.refFor(w.label) && !w.wordAudio && !(w.heardRefs || []).length);
     $('#sayNoRef').innerHTML = none.length
-      ? `<b>Say it can't check these words yet:</b> ${none.map(w => esc(w.label)).join(', ')}. Record each one (● Record on the Words tab) to give it something to compare with. Until then they use Pick the picture.`
-      : '<span class="small">Say it can check every word in the chosen group.</span>';
+      ? `<b>Say the word (speech therapy) can't check these words yet:</b> ${none.map(w => esc(w.label)).join(', ')}. Record each one (● Record on the Words tab) to give it something to compare with. Until then they use Pick the picture. Dictation can check every word.`
+      : '<span class="small">Both Say the word games can check every word in the chosen group.</span>';
   } catch (err) { $('#sayNoRef').textContent = ''; }
 }
+async function setGame(key, on) {
+  S[key] = on; await saveSettings();
+  const g = GAMES.find(x => x.key === key);
+  if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
+}
 $('#gNoMedia').addEventListener('change', async e => { S.noMedia = e.target.checked; await saveSettings(); });
-$('#gPick').addEventListener('change', async e => { S.gamePick = e.target.checked; await saveSettings(); });
-$('#gSay').addEventListener('change', async e => { S.gameSay = e.target.checked; await saveSettings(); if (S.gameSay) { const en = await engine(); if (await en.modelSaved()) en.loadModel().catch(() => {}); } renderGames(); });
-$('#sayDownload').addEventListener('click', async () => { const e = await engine(); e.loadModel().catch(() => {}); });
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); });
+$('#gameList').addEventListener('click', async e => { const b = e.target.closest('[data-get]'); if (!b) return; const en = await engine(); en.loadModel(b.dataset.get).catch(() => {}); });
+$('#gAll').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, true); renderGames(); });
+$('#gNone').addEventListener('click', async () => { for (const g of GAMES) await setGame(g.key, false); renderGames(); });
 $('#sayMicTest').addEventListener('click', async () => {
   try { const e = await engine(); const l = e.createListener(); await l.start(); l.stop(); $('#sayMicState').textContent = '✓ The microphone is allowed.'; }
   catch (err) { $('#sayMicState').textContent = "Couldn't use the microphone: " + err.message; }
@@ -2287,7 +2324,7 @@ async function onSettingChange(e) {
   const k = e.target.dataset.k; if (!k) return;
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
-  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor'].includes(k)) v = Math.min(100, v); }
+  if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor', 'wordsStart', 'wordsStep', 'wordsFloor'].includes(k)) v = Math.min(100, v); }
   if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; if (LE) LE.setWorkers(v); }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
@@ -2339,15 +2376,15 @@ async function renderProgress() {
   const byWord = {};
   for (const r of rs) { const k = r.word + '|' + (r.groupId || '') + '|' + (r.game || 'pick'); (byWord[k] = byWord[k] || []).push(r); }
   const wordRows = Object.values(byWord).map(ws => {
-    const said = ws[0].game === 'say';
+    const said = ws[0].game === 'say' || ws[0].game === 'words';
     const mix = {}; if (!said) for (const r of ws) for (const p of r.picks || []) mix[p] = (mix[p] || 0) + 1;
     const top = Object.entries(mix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([w, n]) => `${esc(w)} (${n})`).join(', ');
-    return { word: ws[0].word + (said ? ' (said)' : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
+    return { word: ws[0].word + (said ? (ws[0].game === 'words' ? ' (said, dictation)' : ' (said)') : ''), group: groupName(ws[0].groupId), n: ws.length, first: ws.filter(r => !r.wrong).length / ws.length,
       taps: avg(ws, r => r.wrong + 1), secs: avg(ws, r => r.ms) / 1000, recent: ws.slice(-10).map(r => r.wrong ? '✗' : '✓').join(''), top };
   }).sort((a, b) => a.first - b.first || b.n - a.n);
   // mix-ups, both directions counted together
   const pairs = {};
-  for (const r of rs) if (r.game !== 'say') for (const p of r.picks || []) { const k = [r.word, p].sort().join(' ↔ '); pairs[k] = (pairs[k] || 0) + 1; }
+  for (const r of rs) if (r.game !== 'say' && r.game !== 'words') for (const p of r.picks || []) { const k = [r.word, p].sort().join(' ↔ '); pairs[k] = (pairs[k] || 0) + 1; }
   const pairRows = Object.entries(pairs).sort((a, b) => b[1] - a[1]).slice(0, 8);
   $('#progTable').innerHTML = `
     <h3 class="sec">Sessions</h3>
@@ -2362,7 +2399,7 @@ async function renderProgress() {
       <div><b>${rs.length ? (avg(rs, r => r.ms) / 1000).toFixed(1) + 's' : '-'}</b><span>average time to answer</span></div>
     </div>
     <h3 class="sec">By word</h3>
-    <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). Rows marked (said) are from Say it: there "Taps" counts tries, and "Right first try" means caught on the first try. "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what was tapped instead.</p>
+    <p class="secnote">Hardest first. "Taps" is the average number of taps to reach the right picture (1.0 = always first try). Rows marked (said) are from the Say the word games: there "Taps" counts tries, and "Right first try" means caught on the first try. "Seconds" is the average time to the right tap; it drops as a word gets easier. "Mixed up with" is what was tapped instead.</p>
     <table class="prog"><tr><th>Word</th><th>Group</th><th>Asked</th><th>Right first try</th><th>Taps</th><th>Seconds</th><th>Mixed up with</th><th>Last 10</th></tr>
     ${wordRows.map(w => `<tr><td>${esc(w.word)}</td><td class="small">${esc(w.group)}</td><td>${w.n}</td><td>${Math.round(100 * w.first)}%</td><td>${w.taps.toFixed(1)}</td><td>${w.secs.toFixed(1)}</td><td>${w.top || ''}</td><td class="ticks">${w.recent}</td></tr>`).join('') || '<tr><td class="small" colspan="8">Nothing yet.</td></tr>'}</table>
     <h3 class="sec">Most mixed-up pairs</h3><table class="prog"><tr><th>Pair</th><th>Times</th></tr>${pairRows.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td class="small" colspan="2">Nothing yet.</td></tr>'}</table>
@@ -2385,7 +2422,7 @@ $('#progTable').addEventListener('click', async e => {
     const lines = [['session_started', 'answered_at', 'group', 'word', 'right_first_try', 'taps', 'tapped_instead', 'seconds', 'picture_shown_first', 'media_file', 'game', 'said', 'heard'].join(',')];
     for (const r of log.filter(r => sel.has(r.sessionId)).sort((a, b) => a.t - b.t))
       lines.push([new Date(sel.get(r.sessionId).start).toISOString(), new Date(r.t).toISOString(), groupName(r.groupId), r.word,
-        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say it' : 'pick', r.game === 'say' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
+        r.wrong ? 'no' : 'yes', r.wrong + 1, (r.picks || []).join('; '), (r.ms / 1000).toFixed(1), r.shownFirst ? 'yes' : 'no', r.episode, r.game === 'say' ? 'say the word (speech therapy)' : r.game === 'words' ? 'say the word (dictation)' : 'pick', r.game === 'say' || r.game === 'words' ? (r.said ? 'yes' : 'no') : '', (r.heard || []).join('; ')].map(q).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `word-break-progress-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -2424,7 +2461,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '2 Dec 2026, 23:35';
+const APP_VERSION = '3 Dec 2026, 07:30';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

@@ -56,6 +56,11 @@
 
   <section class="card">
     <h2>1. The word</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="note">Listen for <select id="kind" style="font-size:16px;padding:6px">
+        <option value="sounds">Sounds (speech therapy, younger children)</option>
+        <option value="words">Words (dictation, older children)</option></select></label>
+    </div>
     <div class="row">
       <input type="text" id="word" value="banana" style="width:200px" aria-label="Word">
       <span id="quick" class="row"></span>
@@ -95,7 +100,7 @@
 </main>
 
 <script type="module">
-import { createListener, loadModel, recognise, onModelStatus, bestMatch, refFor, queueLength, setWorkers, respell, closest, lineHTML, LIVE_CSS } from './listen-engine.js';
+import { createListener, loadModel, recognise, onModelStatus, bestMatch, refFor, queueLength, setWorkers, respell, closest, lineHTML, LIVE_CSS, wordScore, closestWords } from './listen-engine.js';
 { const st = document.createElement('style'); st.textContent = LIVE_CSS; document.head.appendChild(st); }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,13 +126,16 @@ function renderRefs() {
 $('#refs').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) { refs.splice(+d.dataset.del, 1); renderRefs(); } });
 
 /* ---------- speech model ---------- */
+const kind = () => $('#kind').value;
 onModelStatus(s => {
+  if (s.kind !== kind()) return;
   if (s.state === 'downloading') status(`Downloading the speech model: ${Math.round(s.loaded / 1e6)} of ${Math.round(s.total / 1e6)} MB`);
   else if (s.state === 'loading') status('Loading the speech model…');
   else if (s.state === 'ready') status(`Speech model ready (${s.workers} of ${s.wanted} copies). Checking runs in the background, side by side, so listening never pauses.${s.note ? ' ' + s.note : ''}`);
   else if (s.state === 'error') status("Speech model problem: " + s.message);
 });
-setWorkers(+$('#workers').value); loadModel().catch(() => {});
+setWorkers(+$('#workers').value); loadModel(kind()).catch(() => {});
+$('#kind').addEventListener('change', () => { status('Loading the speech model…'); loadModel(kind()).catch(() => {}); misses = 0; showThr(); });
 $('#workers').addEventListener('change', () => setWorkers(+$('#workers').value));
 
 /* ---------- limits ---------- */
@@ -152,18 +160,20 @@ const listener = createListener({
 });
 async function piece(a, info) {
   const forRef = takeRef; if (forRef) takeRef = false;
-  const h = { n: heard.length + 1, state: 'wait', ...info, queue: queueLength(), audio: a, word: $('#word').value.trim() };
+  const K = forRef ? 'sounds' : kind();
+  const h = { kind: K, n: heard.length + 1, state: 'wait', ...info, queue: queueLength(K), audio: a, word: $('#word').value.trim() };
   if (!forRef) { heard.unshift(h); renderHeard(); }
   let p;
-  try { p = await recognise(a); } catch (err) { Object.assign(h, err.skipped ? { state: 'skipped' } : { state: 'error', msg: err.message }); renderHeard(); return; }
+  try { p = await recognise(a, K); } catch (err) { Object.assign(h, err.skipped ? { state: 'skipped' } : { state: 'error', msg: err.message }); renderHeard(); return; }
   if (forRef) {
     refs.push({ phones: p.text, who: 'grown-up' }); renderRefs();
     $('#addRef').classList.remove('on'); $('#state').textContent = 'Got it'; return;
   }
-  if (!refs.some(r => r.phones)) { $('#state').textContent = 'Tap "Grown-up: say it" first'; return; }
-  const { score, ref } = bestMatch(p.text, refs.map(r => r.phones)), need = thrNow(), ok = score >= need && !h.talking;
-  Object.assign(h, { state: 'done', phones: p.text, score, need, ok, vs: ref, ms: p.ms, waited: p.waited, judge: null, misses,
-    target: { label: h.word, score, need, ok }, closest: closest(p.text), note: h.talking && score >= need ? 'not counted (heard while it talked)' : '' });
+  if (K === 'sounds' && !refs.some(r => r.phones)) { $('#state').textContent = 'Tap "Grown-up: say it" first'; return; }
+  const { score, ref } = K === 'words' ? { score: wordScore(p.text, h.word), ref: h.word } : bestMatch(p.text, refs.map(r => r.phones));
+  const need = thrNow(), ok = score >= need && !h.talking;
+  Object.assign(h, { state: 'done', phones: p.text, text: p.text, score, need, ok, vs: ref, ms: p.ms, waited: p.waited, judge: null, misses,
+    target: { label: h.word, score, need, ok }, closest: K === 'words' ? closestWords(p.text) : closest(p.text), note: h.talking && score >= need ? 'not counted (heard while it talked)' : '' });
   if (!h.talking) { if (ok) misses = 0; else misses++; }
   showThr(); renderHeard(); renderSummary();
   if (ok) caught(); else $('#state').textContent = 'Listening…';
@@ -233,7 +243,7 @@ $('#copyCsv').addEventListener('click', async () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [['n', 'word', 'what', 'heard_sounds', 'plain_letters', 'score', 'needed', 'misses_before', 'caught', 'you_accept', 'closest_reference', 'sounds_most_like', 'piece_s', 'waited_s', 'checked_s', 'while_talking', 'cut_at'].join(',')];
   const sec = v => v == null ? '' : (v / 1000).toFixed(2);
-  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.state, h.phones, h.phones ? respell(h.phones) : '', h.score == null ? '' : pct(h.score), h.need == null ? '' : pct(h.need), h.misses ?? '',
+  for (const h of [...heard].reverse()) lines.push([h.n, h.word, h.state, h.phones, h.phones && h.kind !== 'words' ? respell(h.phones) : '', h.score == null ? '' : pct(h.score), h.need == null ? '' : pct(h.need), h.misses ?? '',
     h.state === 'done' ? (h.ok ? 'yes' : 'no') : '', h.judge == null ? '' : h.judge ? 'yes' : 'no', h.vs || '', (h.closest || []).map(([l, v]) => `${l} ${pct(v)}`).join('; '),
     sec(h.dur), sec(h.waited), sec(h.ms), h.talking ? 'yes' : '', h.why || ''].map(q).join(','));
   lines.push('', 'references', ...refs.map(r => q(`${r.who}: ${r.phones}`)));

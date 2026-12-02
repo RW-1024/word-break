@@ -4,118 +4,144 @@
 
 const SR = 16000, FRAME = 512;           // 32 ms frames at 16 kHz
 const FMS = FRAME / SR * 1000;
-const MODEL = 'robg/speako-phoneme-recognizer';
 const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+/* Two speech models:
+   sounds: writes what it hears as speech sounds (IPA), so a 4 year old's "nana" still scores against banana
+           (Say the word, speech therapy). About 355 MB.
+   words:  Whisper base (English), writes real words like dictation (Say the word, dictation, for older kids).
+           About 77 MB. */
+export const MODELS = {
+  sounds: { id: 'robg/speako-phoneme-recognizer', dtype: 'q8', mb: 355 },
+  words: { id: 'Xenova/whisper-base.en', dtype: 'q8', mb: 77 },
+};
+const MODEL = MODELS.sounds.id;
 
-/* ---------- the speech model, in background workers ---------- */
-/* Several workers can each hold a copy of the model, so pieces are checked side by side instead of in a line.
-   Each copy needs its own memory (a few hundred MB), so the number is a setting (1 to 3). The first worker
-   downloads the model; the others load it from the saved copy once the first is ready. When more pieces are
-   waiting than there are free workers, the newest is checked first, and a piece that has waited longer than
-   the limit is skipped (it's old news by then). */
+/* ---------- the speech models, in background workers ---------- */
+/* Several workers can each hold a copy of a model, so pieces are checked side by side instead of in a line.
+   Each copy needs its own memory, so the number is a setting (1 to 3). The first worker downloads the model;
+   the others load it from the saved copy once the first is ready. When more pieces are waiting than there
+   are free workers, the newest is checked first, and a piece that has waited longer than the limit is skipped
+   (it's old news by then). */
 const WORKER_SRC = `
 import { pipeline, env } from '${LIB}';
 env.allowLocalModels = false;
 let asr = null, loading = null;
-function load() {
+function load(id, dtype) {
   if (asr) return Promise.resolve();
-  if (!loading) loading = pipeline('automatic-speech-recognition', '${MODEL}', { dtype: 'q8', device: 'wasm',
-    progress_callback: e => { if (e.status === 'progress' && e.total > 1e6) postMessage({ type: 'progress', loaded: e.loaded, total: e.total }); } })
+  if (!loading) loading = pipeline('automatic-speech-recognition', id, { dtype, device: 'wasm',
+    progress_callback: e => { if (e.status === 'progress' && e.total > 1e6) postMessage({ type: 'progress', file: e.file, loaded: e.loaded, total: e.total }); } })
     .then(p => { asr = p; }).catch(err => { loading = null; throw err; });
   return loading;
 }
 self.onmessage = async e => {
   const m = e.data;
   try {
-    if (m.type === 'load') { await load(); postMessage({ type: 'ready' }); }
+    if (m.type === 'load') { await load(m.id, m.dtype); postMessage({ type: 'ready' }); }
     else if (m.type === 'run') {
-      await load();
       const t0 = performance.now(), out = await asr(m.audio);
       postMessage({ type: 'result', id: m.id, text: (out.text || '').trim(), ms: Math.round(performance.now() - t0) });
     }
   } catch (err) { postMessage({ type: 'error', id: m.id, message: String(err && err.message || err) }); }
 };`;
+// status messages: { kind, state: 'loading'|'downloading'|'ready'|'error', loaded, total, workers, wanted, message, note }
 const statusFns = new Set();
 export const onModelStatus = fn => { statusFns.add(fn); return () => statusFns.delete(fn); };
-const tell = s => statusFns.forEach(f => f(s));
-let wanted = 2, maxWait = 6000, nextId = 1, readyP = null, readyRes = null, readyRej = null, srcUrl = null;
-const pool = [];        // { w, ready, job }
-const waiting = [];     // { id, audio, t0, res, rej }, oldest first
-const readyCount = () => pool.filter(x => x.ready).length;
-const tellReady = () => tell({ state: 'ready', workers: readyCount(), wanted });
-function spawn() {
+let wanted = 2, maxWait = 6000, nextId = 1, srcUrl = null;
+const P0 = {};
+function poolOf(kind = 'sounds') {
+  if (!MODELS[kind]) throw new Error('No model called ' + kind);
+  return P0[kind] || (P0[kind] = { kind, pool: [], waiting: [], readyP: null, readyRes: null, readyRej: null, files: {} });
+}
+const readyCount = P => P.pool.filter(x => x.ready).length;
+const tell = (P, st) => statusFns.forEach(f => f({ kind: P.kind, ...st }));
+const tellReady = P => tell(P, { state: 'ready', workers: readyCount(P), wanted });
+function spawn(P) {
   srcUrl = srcUrl || URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
   const x = { w: new Worker(srcUrl, { type: 'module' }), ready: false, job: null };
   let last = 0;
   x.w.onmessage = e => {
     const m = e.data;
-    if (m.type === 'progress') { if (!readyCount() && Date.now() - last > 400) { last = Date.now(); tell({ state: 'downloading', loaded: m.loaded, total: m.total }); } }
+    if (m.type === 'progress') {
+      if (readyCount(P)) return;
+      P.files[m.file || '?'] = [m.loaded, m.total];       // the words model comes in two files
+      if (Date.now() - last > 400) { last = Date.now(); const f = Object.values(P.files); tell(P, { state: 'downloading', loaded: f.reduce((a, v) => a + v[0], 0), total: f.reduce((a, v) => a + v[1], 0) }); }
+    }
     else if (m.type === 'ready') {
-      x.ready = true; tellReady();
-      if (readyRes) { readyRes(); readyRes = readyRej = null; }
-      grow(); pump();
+      x.ready = true; tellReady(P);
+      if (P.readyRes) { P.readyRes(); P.readyRes = P.readyRej = null; }
+      grow(P); pump(P);
     }
     else if (m.type === 'result' || m.type === 'error') {
       const j = x.job; x.job = null;
-      if (m.type === 'error' && !x.ready) { fail(x, m.message); return; }
+      if (m.type === 'error' && !x.ready) { fail(P, x, m.message); return; }
       if (j && j.id === m.id) m.type === 'result' ? j.res({ text: m.text, ms: m.ms, waited: j.started - j.t0 }) : j.rej(new Error(m.message));
-      pump();
+      pump(P);
     }
   };
-  x.w.onerror = e => fail(x, e.message || 'worker failed');
-  pool.push(x);
-  x.w.postMessage({ type: 'load' });
+  x.w.onerror = e => fail(P, x, e.message || 'worker failed');
+  P.pool.push(x);
+  x.w.postMessage({ type: 'load', id: MODELS[P.kind].id, dtype: MODELS[P.kind].dtype });
   return x;
 }
 // a worker that can't load (often: not enough memory for another copy) is dropped; the others carry on
-function fail(x, message) {
-  const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1);
+function fail(P, x, message) {
+  const i = P.pool.indexOf(x); if (i >= 0) P.pool.splice(i, 1);
   try { x.w.terminate(); } catch (e) {}
   if (x.job) { x.job.rej(new Error(message)); x.job = null; }
-  if (readyCount()) { wanted = readyCount(); tell({ state: 'ready', workers: readyCount(), wanted, note: "Couldn't start another copy of the model: " + message }); pump(); return; }
-  tell({ state: 'error', message });
-  if (readyRej) { readyRej(new Error(message)); readyRes = readyRej = null; }
-  readyP = null;
+  if (readyCount(P)) { P.max = readyCount(P); tell(P, { state: 'ready', workers: readyCount(P), wanted: P.max, note: "Couldn't start another copy of the model: " + message }); pump(P); return; }
+  tell(P, { state: 'error', message });
+  if (P.readyRej) { P.readyRej(new Error(message)); P.readyRes = P.readyRej = null; }
+  P.readyP = null;
 }
 // start the next copy once the one before is ready (so the download only happens once)
-function grow() {
-  if (pool.length < wanted && pool.every(x => x.ready)) spawn();
-  while (pool.length > wanted) { const x = pool.find(y => !y.job) || pool[pool.length - 1]; const i = pool.indexOf(x); pool.splice(i, 1); if (x.job) waiting.push(x.job); x.w.terminate(); }
+function grow(P) {
+  const want = Math.min(wanted, P.max || 3);
+  if (P.pool.length < want && P.pool.every(x => x.ready)) spawn(P);
+  while (P.pool.length > want) { const x = P.pool.find(y => !y.job) || P.pool[P.pool.length - 1]; P.pool.splice(P.pool.indexOf(x), 1); if (x.job) P.waiting.push(x.job); x.w.terminate(); }
 }
-export function setWorkers(n) { wanted = Math.max(1, Math.min(3, n | 0 || 1)); if (readyP) grow(); }
+export function setWorkers(n) { wanted = Math.max(1, Math.min(3, n | 0 || 1)); for (const P of Object.values(P0)) if (P.readyP) { grow(P); tellReady(P); } }
 export function setMaxWait(ms) { maxWait = Math.max(1000, +ms || 6000); }
-export const workerInfo = () => ({ ready: readyCount(), wanted, busy: pool.filter(x => x.job).length, waiting: waiting.length });
-// load the model (downloads it the first time, about 355 MB)
-export function loadModel() {
-  if (readyP) return readyP;
-  tell({ state: 'loading' });
-  readyP = new Promise((res, rej) => { readyRes = res; readyRej = rej; });
-  readyP.catch(() => {});
-  if (!pool.length) spawn();
-  return readyP;
+export const workerInfo = (kind = 'sounds') => { const P = poolOf(kind); return { ready: readyCount(P), wanted: Math.min(wanted, P.max || 3), busy: P.pool.filter(x => x.job).length, waiting: P.waiting.length }; };
+// load a model (downloads it the first time)
+export function loadModel(kind = 'sounds') {
+  const P = poolOf(kind);
+  if (P.readyP) return P.readyP;
+  tell(P, { state: 'loading' });
+  P.readyP = new Promise((res, rej) => { P.readyRes = res; P.readyRej = rej; });
+  P.readyP.catch(() => {});
+  if (!P.pool.length) spawn(P);
+  return P.readyP;
 }
-function pump() {
+// stop a model's workers and free their memory
+export function unloadModel(kind = 'sounds') {
+  const P = poolOf(kind);
+  for (const x of P.pool) { try { x.w.terminate(); } catch (e) {} if (x.job) x.job.rej(new Error('stopped')); }
+  P.pool = []; P.readyP = null; P.max = 0;
+  tell(P, { state: 'off' });
+}
+function pump(P) {
   const now = performance.now();
-  for (let i = waiting.length - 1; i >= 0; i--) if (now - waiting[i].t0 > maxWait) { const j = waiting.splice(i, 1)[0]; const e = new Error('skipped: waited too long'); e.skipped = true; j.rej(e); }
-  for (const x of pool) {
-    if (!x.ready || x.job || !waiting.length) continue;
-    const j = waiting.pop();                       // newest first
+  for (let i = P.waiting.length - 1; i >= 0; i--) if (now - P.waiting[i].t0 > maxWait) { const j = P.waiting.splice(i, 1)[0]; const e = new Error('skipped: waited too long'); e.skipped = true; j.rej(e); }
+  for (const x of P.pool) {
+    if (!x.ready || x.job || !P.waiting.length) continue;
+    const j = P.waiting.pop();                       // newest first
     j.started = performance.now(); x.job = j;
     x.w.postMessage({ type: 'run', id: j.id, audio: j.audio });
   }
 }
-setInterval(() => { if (waiting.length) pump(); }, 500);
-export const queueLength = () => waiting.length;
-// turn a piece of audio (16 kHz Float32Array) into sounds -> { text, ms (checking), waited (ms in the queue) }
-export function recognise(audio) {
-  if (!readyP) loadModel();
-  return new Promise((res, rej) => { waiting.push({ id: nextId++, audio, t0: performance.now(), res, rej }); pump(); });
+setInterval(() => { for (const P of Object.values(P0)) if (P.waiting.length) pump(P); }, 500);
+export const queueLength = (kind = 'sounds') => poolOf(kind).waiting.length;
+// a piece of audio (16 kHz Float32Array) -> { text (sounds or words), ms (checking), waited (ms in the queue) }
+export function recognise(audio, kind = 'sounds') {
+  const P = poolOf(kind);
+  if (!P.readyP) loadModel(kind);
+  return new Promise((res, rej) => { P.waiting.push({ id: nextId++, audio, t0: performance.now(), res, rej }); pump(P); });
 }
 // is the model already saved on this device? (without loading it)
-export async function modelSaved() {
+export async function modelSaved(kind = 'sounds') {
   try {
-    const c = await caches.open('transformers-cache');
-    return (await c.keys()).some(r => r.url.includes(MODEL) && r.url.includes('.onnx'));
+    const c = await caches.open('transformers-cache'), id = MODELS[kind].id;
+    return (await c.keys()).some(r => r.url.includes(id) && r.url.includes('.onnx'));
   } catch (e) { return false; }
 }
 
@@ -285,6 +311,45 @@ export function closest(heard, entries = Object.entries(REF_PHONES), n = 3) {
   return Object.entries(best).sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
+/* ---------- matching words (dictation) ---------- */
+const norm = t => String(t || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+function lev(a, b) {
+  const m = a.length, n = b.length; if (!m || !n) return Math.max(m, n);
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+/* How close is what was written to the word, 0 to 1? Looks for the word anywhere in what was heard ("it's a
+   banana" counts), by spelling, and by sound when both are words with known sounds ("bandana" is close to
+   banana in spelling, "nana" is close in sound). */
+export function wordScore(text, label) {
+  const H = norm(text).split(' ').filter(Boolean), T = norm(label);
+  if (!H.length || !T) return 0;
+  const tn = T.split(' ').length, tRef = refFor(label);
+  let best = 0;
+  for (let w = Math.max(1, tn - 1); w <= tn + 1; w++)
+    for (let i = 0; i + w <= H.length; i++) {
+      const win = H.slice(i, i + w).join(' ');
+      let sc = sim(win, T);
+      const hRef = tRef && refFor(win);
+      if (hRef) sc = Math.max(sc, (match(hRef, tRef) + match(tRef, hRef)) / 2);
+      if (sc > best) best = sc;
+    }
+  return best;
+}
+// which app words is this closest to? -> [[label, score]]
+export function closestWords(text, labels = Object.keys(REF_PHONES), n = 3) {
+  if (!norm(text)) return [];
+  const best = {};
+  for (const l of labels) { const sc = wordScore(text, l); if (!(l in best) || sc > best[l]) best[l] = sc; }
+  return Object.entries(best).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
 /* ---------- the live list: one line per piece heard ---------- */
 export const LIVE_CSS = `
 .live { display: grid; gap: 6px; align-content: start; }
@@ -298,7 +363,7 @@ export const LIVE_CSS = `
 .live .sub { font-size: 14px; opacity: .85; }
 .live .wait { font: 600 20px system-ui, sans-serif; opacity: .7; }`;
 const P = v => Math.round(v * 100) + '%', S1 = ms => (ms / 1000).toFixed(1) + ' s';
-// p = { state: 'wait'|'done'|'skipped'|'noise'|'error', dur, phones, target: { label, score, need, ok }, closest, waited, ms, talking, msg }
+// p = { kind: 'sounds'|'words', state: 'wait'|'done'|'skipped'|'noise'|'error', dur, phones, text (words), target: { label, score, need, ok }, closest, waited, ms, talking, msg }
 export function lineHTML(p) {
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const talk = p.talking ? ' · 🔈 while the tablet talked' : '';
@@ -308,7 +373,8 @@ export function lineHTML(p) {
   if (p.state === 'wait') return `<div class="ln"><span class="wait">… checking ${S1(p.dur)} piece</span><div class="sub">${p.queue ? p.queue + ' waiting' : ''}${talk}</div></div>`;
   const t = p.target;
   return `<div class="ln ${t ? (t.ok ? 'ok' : 'miss') : ''}">
-    <div class="top"><span class="plain">${e(respell(p.phones) || '(nothing)')}</span><span class="ipa">${e(p.phones || '')}</span>
+    <div class="top">${p.kind === 'words' ? `<span class="plain">${p.text ? '“' + e(p.text) + '”' : '(nothing)'}</span>`
+      : `<span class="plain">${e(respell(p.phones) || '(nothing)')}</span><span class="ipa">${e(p.phones || '')}</span>`}
       ${t ? `<span class="verdict">${t.ok ? '✓' : '✗'} ${e(t.label)} ${P(t.score)} <small>/ ${P(t.need)}</small></span>` : ''}</div>
     <div class="sub">${p.closest && p.closest.length ? 'Sounds most like: ' + p.closest.map(([l, s]) => `${e(l)} ${P(s)}`).join(' · ') : ''}</div>
     <div class="sub">${S1(p.dur)} piece · waited ${S1(p.waited || 0)} · checked in ${S1(p.ms || 0)}${talk}${p.note ? ' · ' + e(p.note) : ''}</div></div>`;
