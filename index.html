@@ -463,6 +463,7 @@ const DEFAULTS = {
   sayRemind: 8,          // seconds of quiet before it says the word (then 2x, 3x that)
   sayGiveUp: 60,         // seconds before the tablet says the word and moves on
   sayDebug: true,        // show what it hears, live (for grown-ups)
+  sayButtons: false,     // ✓ Accept and Skip buttons above the live list (children can tap them)
   sayListenTalk: true,   // keep listening while the tablet talks (test)
   sayWorkers: 2,         // copies of the speech model checking side by side
   sayQ: '{targetTileName}',
@@ -1550,7 +1551,7 @@ function sayHead(msg) {
     <div class="need">${q.done ? (q.caught ? '✓ Caught' : 'Moved on') : `Needs ${pctv(sayNeed(q))}`} <span style="font-weight:400;font-size:14px">(start ${S.sayStart}%, −${S.sayStep}% a miss, ${q.misses} miss${q.misses === 1 ? '' : 'es'}, floor ${S.sayFloor}%)</span></div>
     <div>Said the word ${q.helps + 1} time${q.helps ? 's' : ''} · ${w.ready} of ${w.wanted} model copies checking${S.sayListenTalk ? ' · listens while talking' : ''}</div>
     ${msg ? `<div>${esc(msg)}</div>` : ''}
-    <div><button data-sd="ok">✓ Accept</button><button data-sd="skip">Skip</button></div>`;
+    ${S.sayButtons ? '<div><button data-sd="ok">✓ Accept</button><button data-sd="skip">Skip</button></div>' : ''}`;
 }
 $('#sayDebug').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-sd]'); if (!b) return; e.preventDefault();
@@ -1578,7 +1579,8 @@ const GAME_FIELDS = [
   ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
   ['sayListenTalk', 'Keep listening while the tablet talks (test)', 'check', 'Pieces heard meanwhile are marked 🔈 in the live list. If it catches its own voice, turn this off'],
   ['#', 'Say it: what it hears', 'The live list shows each piece it hears: the sounds in plain letters and IPA, the match against the word, the words it sounds most like, and how long it took.'],
-  ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture, with ✓ Accept and Skip'],
+  ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture. Just to look at: nothing in it can be tapped unless the buttons below are on'],
+  ['sayButtons', 'Show ✓ Accept and Skip buttons', 'check', 'Above the live list, for a grown-up to accept a try or move on. Off when children play alone, since they can tap them'],
   ['sayWorkers', 'Copies of the speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
   ['#', 'Say it: voice lines', 'One version per line. They can be recorded in pieces like the other lines (Words tab).'],
   ['sayQ', 'First, when the picture shows', 'lines', ''],
@@ -2422,7 +2424,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '2 Dec 2026, 22:40';
+const APP_VERSION = '2 Dec 2026, 23:35';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
