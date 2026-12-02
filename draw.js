@@ -3,7 +3,7 @@
    1 Slide: each stroke is a coloured track with a numbered knob at its start; they slide the knob along the
      track (it stays on the track), stroke 1 then stroke 2.
    2 Draw with a boundary: one stroke at a time. The stroke to draw is bright, with a pale boundary in its own
-     colour (the allowed area) and a soft pulsing dot where it starts; the strokes still to come are dull. Most of
+     colour (the allowed area) and, after a second, a gentle white pulse where it starts (gone once they touch down); the strokes still to come are dull. Most of
      the stroke covered and most of the drawing inside the boundary moves on to the next stroke; going well
      outside it says "Oh!" and that stroke starts again.
    3 Draw on the colours: the same, but no boundary and no start dot: the drawing has to stay on the line.
@@ -33,8 +33,8 @@
   .dw .start circle { stroke: #fff; stroke-width: 2.5; }
   .dw .start text, .dw .knob text { font: 800 9px system-ui, sans-serif; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .dw .start .pulse, .dw .knob .pulse { animation: dwPulse 1.2s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
-  .dw .start .soft { opacity: .75; animation: dwSoft 1.1s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
-  @keyframes dwSoft { 0%, 100% { transform: scale(.7); opacity: .4; } 50% { transform: scale(1.25); opacity: .9; } }
+  .dw .start .soft { fill: #fff; stroke: none; opacity: 0; animation: dwSoft 1.6s infinite ease-in-out; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+  @keyframes dwSoft { 0%, 100% { transform: scale(.8); opacity: .15; } 50% { transform: scale(1.35); opacity: .55; } }
   .dw .knob circle { stroke: #fff; stroke-width: 3; }
   .dw .done .guide { stroke: rgba(120,220,140,.45); }
   .dw .again { position: absolute; right: 18px; bottom: 18px; width: 64px; height: 64px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 30px; }
@@ -79,9 +79,21 @@
     const L = lvl(s);
     s.svg.querySelectorAll('.track').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === s.si); t.classList.toggle('done', i < s.si); });
     s.svg.querySelectorAll('.zone').forEach(z => z.style.display = L === 2 && +z.dataset.i === s.si ? '' : 'none');
-    const g = s.svg.querySelector('.starts');
-    if (L === 2 && s.o.showStart !== false && s.si < s.strokes.length) { const q = s.per[s.si][0]; g.innerHTML = `<g class="start"><circle class="soft" cx="${q[0]}" cy="${q[1]}" r="5.5" fill="${COLS[s.si % COLS.length]}"/></g>`; }
-    else g.innerHTML = '';
+    hintLater(s);
+  }
+  /* level 2: a second after the stroke lights up, a gentle white pulse over where it starts; it goes as soon as
+     they touch down, and comes back (after a second) only if that stroke has to start again */
+  function hintOff(s) { clearTimeout(s.hintT); const g = s.svg.querySelector('.starts'); if (g && lvl(s) !== 1) g.innerHTML = ''; }
+  function hintLater(s) {
+    hintOff(s);
+    if (lvl(s) !== 2 || s.o.showStart === false || s.si >= s.strokes.length || s.inks.length) return;
+    const show = () => {
+      if (st !== s || lvl(s) !== 2 || s.si >= s.strokes.length || s.inks.length) return;
+      if (s.busy) { s.hintT = setTimeout(show, 300); return; }
+      const q = s.per[s.si][0];
+      s.svg.querySelector('.starts').innerHTML = `<g class="start"><circle class="soft" cx="${q[0]}" cy="${q[1]}" r="7"/></g>`;
+    };
+    s.hintT = setTimeout(show, 1000);
   }
   function starts(s, show) {
     const g = s.svg.querySelector('.starts');
@@ -129,6 +141,7 @@
     }
     s.o.say && s.o.say(LINES[lvl(s)]);
     s.busy = false;
+    if (lvl(s) === 2) hintLater(s);
   }
   function toLocal(s, e) {
     const pt = s.svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -139,6 +152,7 @@
     e.preventDefault(); s.svg.setPointerCapture(e.pointerId);
     clearTimeout(s.timer);
     if (lvl(s) === 1) { slide(s, e); return; }
+    hintOff(s);
     const pts = [toLocal(s, e)];
     const p = el('path', { class: 'ink' }); s.svg.querySelector('.inks').appendChild(p);
     const draw = () => p.setAttribute('d', 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'));
@@ -184,7 +198,7 @@
       s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say('Oh!');
       await sleep(700); if (st !== s) return;
       s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = [];
-      s.busy = false; return;
+      s.busy = false; hintLater(s); return;
     }
     const cover = samples.filter(a => near(a, drawn, tolCover)).length / samples.length;
     s.last = { cover, inside };
@@ -205,7 +219,7 @@
       await sleep(1300); if (st !== s) return;
       s.li++; begin(s, false); return;
     }
-    s.done = true; s.svg.classList.add('done'); starts(s, false);
+    hintOff(s); s.done = true; s.svg.classList.add('done'); starts(s, false);
     s.o.say && s.o.say(`Yes! ${s.o.glyph}!`);
     await sleep(1800); if (st !== s) return;
     s.o.onDone && s.o.onDone({ tries: s.tries, ...(s.last || {}) });
@@ -217,6 +231,6 @@
     if (sayIt) { s.busy = true; s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say("Let's try again!"); await sleep(900); if (st !== s) return; }
     begin(s, false);
   }
-  function stop() { if (!st) return; clearTimeout(st.timer); st.o.root.innerHTML = ''; st = null; }
+  function stop() { if (!st) return; clearTimeout(st.timer); clearTimeout(st.hintT); st.o.root.innerHTML = ''; st = null; }
   window.DrawIt = { start, stop, get state() { return st; } };
 })();

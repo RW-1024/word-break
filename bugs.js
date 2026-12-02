@@ -302,8 +302,7 @@
   const CSS = `
   .nb { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 50%, #1b2a44 0%, #0c1424 70%); touch-action: none; user-select: none; }
   .nb .homes { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; gap: var(--gap); }
-  .nb.edges .homes.top { top: 1.5%; transform: none; }
-  .nb.edges .homes.bot { top: auto; bottom: 1.5%; transform: none; }
+  .nb.edges .home { position: absolute; }
   .nb .home.off { opacity: .35; }
   .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: rgba(255,255,255,calc(.24 * var(--hint, 1))); display: grid; place-items: center; transition: background .3s; }
   .nb .home svg { width: 100%; height: 100%; }
@@ -471,19 +470,36 @@
     if (!document.getElementById('nbCss')) { const s = document.createElement('style'); s.id = 'nbCss'; s.textContent = CSS; document.head.appendChild(s); }
     ALT = o.alt || {};
     const root = o.root, nums = (o.items || o.numbers).slice();
-    /* layout 'edges': every home (o.homes, e.g. the whole alphabet) in two rows, along the top and the bottom,
-       with the animals in the middle; homes not in this round are shown dim. Otherwise one row in the middle. */
-    const edges = o.layout === 'edges', all = edges ? (o.homes || nums).slice() : nums, half = Math.ceil(all.length / 2);
-    root.innerHTML = edges ? '<div class="nb edges"><div class="homes top"></div><div class="homes bot"></div></div>' : '<div class="nb"><div class="homes"></div></div>';
+    /* layout 'edges': every home (o.homes, e.g. the whole alphabet) around the outside, with the animals in the
+       middle; homes not in this round are shown dim. Reading order: along the top, a few down the right side,
+       then a few down the left side and along the bottom. Each side column stops short of the far corner, so
+       the right side (ending at M) doesn't run on into Z, and A doesn't run down into N. Otherwise one row. */
+    const edges = o.layout === 'edges', all = edges ? (o.homes || nums).slice() : nums;
+    root.innerHTML = edges ? '<div class="nb edges"></div>' : '<div class="nb"><div class="homes"></div></div>';
     const nb = root.firstChild, W = nb.clientWidth || innerWidth, H = nb.clientHeight || innerHeight;
-    const n = edges ? half : nums.length, gap = Math.max(4, Math.min(16, W * 0.01));
-    const w = Math.floor(Math.min((W * 0.96 - gap * (n - 1)) / n, (H * (edges ? 0.15 : 0.26)) / 1.19, 140)), h = Math.round(w * 1.19);
+    const gap = Math.max(4, Math.min(16, W * 0.01));
+    let w, h, ring = null;
+    if (edges) {
+      const N = all.length, size = S => { const T = Math.ceil((N - 2 * S) / 2);
+        return { S, T, w: Math.floor(Math.min((W * 0.96 - gap * (T - 1)) / T, (H * 0.97 - (S + 1) * gap) / (S + 2.6) / 1.19, 150)) }; };
+      // as many down each side (3 to 6) as makes the homes biggest: 3 on a landscape tablet, more in portrait
+      ring = [3, 4, 5, 6].map(size).filter(r => r.T > 0 && N - r.T - 2 * r.S > 0).reduce((a, b) => b.w > a.w ? b : a);
+      w = ring.w; h = Math.round(w * 1.19);
+      const { S, T } = ring, x0 = (W - (T * w + (T - 1) * gap)) / 2, y0 = H * 0.015, yb = H - H * 0.015 - h, step = w + gap, vs = h + gap;
+      const xr = x0 + (T - 1) * step, pos = [];
+      for (let i = 0; i < T; i++) pos.push([x0 + i * step, y0]);                 // top, left to right
+      for (let j = 0; j < S; j++) pos.push([xr, y0 + (j + 1) * vs]);              // down the right side
+      for (let j = 0; j < S; j++) pos.push([x0, yb - (S - j) * vs]);              // down the left side
+      for (let i = 0; pos.length < N; i++) pos.push([x0 + i * step, yb]);         // along the bottom
+      ring.pos = pos;
+      ring.area = { x1: x0 + step + 6, x2: xr - gap - 6, y1: y0 + vs + 4, y2: yb - gap - 4 };   // the middle, for the animals
+    } else w = Math.floor(Math.min((W * 0.96 - gap * (nums.length - 1)) / nums.length, (H * 0.26) / 1.19, 140)), h = Math.round(w * 1.19);
     nb.style.setProperty('--hint', o.hint == null ? 1 : Math.max(0, Math.min(1, o.hint)));
     nb.style.setProperty('--w', w + 'px'); nb.style.setProperty('--h', h + 'px'); nb.style.setProperty('--gap', gap + 'px');
     const homesEl = nb;
-    st = { o, nb, W, H, w, h, edges, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots', items: nums };
+    st = { o, nb, W, H, w, h, edges, area: ring && ring.area, timers: [], bugs: [], start: Date.now(), lastPlace: Date.now(), done: false, order: o.order || 'any', move: o.movement || 'lots', items: nums };
     const homeHTML = k => `<div class="home ${nums.includes(k) ? '' : 'off'}" data-n="${k}">${homeSVG(k)}</div>`;
-    if (edges) { nb.querySelector('.top').innerHTML = all.slice(0, half).map(homeHTML).join(''); nb.querySelector('.bot').innerHTML = all.slice(half).map(homeHTML).join(''); }
+    if (edges) { nb.innerHTML = all.map(homeHTML).join(''); nb.querySelectorAll('.home').forEach((e, i) => { e.style.left = ring.pos[i][0] + 'px'; e.style.top = ring.pos[i][1] + 'px'; }); }
     else nb.querySelector('.homes').innerHTML = nums.map(homeHTML).join('');
     const homeAt = k => { const r = homesEl.querySelector(`[data-n="${k}"]`).getBoundingClientRect(), b = nb.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top }; };
     for (const k of nums) {
@@ -506,7 +522,11 @@
   // a spot in the top or bottom band (the homes are in the middle)
   function spot(s, near, range = 0.18) {
     let top = [s.H * 0.03, s.H * 0.37 - s.h], bot = [s.H * 0.63, s.H * 0.97 - s.h];
-    if (s.edges) { top = [s.H * 0.2, s.H * 0.5 - s.h * 0.5]; bot = [s.H * 0.5, s.H * 0.8 - s.h]; }   // the middle, between the rows of homes
+    if (s.edges) {                                         // the middle, inside the ring of homes
+      const a = s.area, x2 = Math.max(a.x1, a.x2 - s.w);
+      const x = near ? Math.min(x2, Math.max(a.x1, near.x + rnd(-s.W * range, s.W * range))) : rnd(a.x1, x2);
+      return { x, y: rnd(a.y1, Math.max(a.y1, a.y2 - s.h)) };
+    }
     let band = Math.random() < 0.5 ? top : bot, x;
     if (near) { band = near.y < s.H / 2 ? top : bot; x = Math.min(s.W - s.w - 8, Math.max(8, near.x + rnd(-s.W * range, s.W * range))); }
     else x = rnd(8, s.W - s.w - 8);
