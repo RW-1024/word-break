@@ -136,13 +136,13 @@
       path.style.transition = 'opacity .4s'; path.style.opacity = 0;
       await sleep(600); path.remove(); if (st === s) s.busy = false; return;
     }
-    s.ink.push(...pts);
+    // fill in between the points (a quick swipe leaves gaps), so a fast line counts the same as a slow one
+    for (let i = 0; i < pts.length; i++) {
+      if (i) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.floor(d2(pts[i - 1], pts[i]) / 1.5); for (let k = 1; k < n; k++) s.ink.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); }
+      s.ink.push(pts[i]);
+    }
     const before = s.got.filter(Boolean).length;
-    s.samples.forEach((list, i) => {
-      if (s.got[i]) return;
-      const cov = list.filter(q => s.ink.some(p => Math.abs(p[0] - q[0]) < TOL_COVER && Math.abs(p[1] - q[1]) < TOL_COVER && d2(p, q) < TOL_COVER)).length / list.length;
-      if (cov >= 0.7) s.got[i] = true;
-    });
+    s.segs.forEach(([a, b], i) => { if (!s.got[i] && along(s.dots[a], s.dots[b], s.ink) >= 0.8) s.got[i] = true; });
     if (s.got.filter(Boolean).length > before) s.o.sfx && s.o.sfx('pop');
     mark(s);
     // their white line goes, so the blue joined lines show what has worked
@@ -159,6 +159,22 @@
     s.o.say && s.o.say(s.obj.name + '!');
     await sleep(2800); if (st !== s) return;
     s.o.onDone && s.o.onDone({ tries: s.tries });
+  }
+  /* how much of the line from A to B their drawing runs along (0 to 1). Each bit of drawing close to the line counts
+     only for the stretch of line beside it, so drawing that just touches the two dots (joining 1 to 2, then 3 to 4)
+     doesn't join 2 to 3 as well */
+  function along(A, B, pts) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, L = Math.sqrt(L2), r = 2.5 / L, spans = [];
+    for (const p of pts) {
+      const t = ((p[0] - A[0]) * dx + (p[1] - A[1]) * dy) / L2;
+      if (t < -0.05 || t > 1.05) continue;
+      if (Math.abs((p[0] - A[0]) * dy - (p[1] - A[1]) * dx) / L > TOL_COVER) continue;
+      spans.push([Math.max(0, t - r), Math.min(1, t + r)]);
+    }
+    spans.sort((x, y) => x[0] - y[0]);
+    let got = 0, end = 0;
+    for (const [x, y] of spans) { if (y <= end) continue; got += y - Math.max(x, end); end = y; }
+    return got;
   }
   function stop() { if (!st) return; st.o.root.innerHTML = ''; st = null; }
   window.DotIt = { start, stop, ensureCss, placeLabels, get state() { return st; } };

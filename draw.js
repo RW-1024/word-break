@@ -26,8 +26,9 @@
      show how it'll look, and their own lines fill in with colour as each part is finished */
   .dw .guideart { opacity: .16; transition: opacity 1s; pointer-events: none; }
   .dw.styled .gl { display: none; }
-  .dw.styled .track { opacity: .75; }
-  .dw.styled .track.cur { opacity: 1; }
+  .dw.styled svg .track { opacity: .55; }
+  .dw.styled svg .track.done { opacity: 0; }
+  .dw.styled svg .track.cur { opacity: 1; }
   .dw.styled .ink { opacity: 1; }
   .dw .fills > * { animation: dwArt .6s ease-out; }
   .dw .scenefin .guideart { opacity: 0; }
@@ -93,7 +94,7 @@
     s.root.querySelectorAll('.lvl i').forEach((x, i) => x.classList.toggle('on', i <= s.li));
     const W = i => s.o.styles ? Math.max(2.5, s.o.styles[i].w || 3) : null;
     g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="display:none${W(i) ? `;stroke-width:${W(i) + 12}` : ''}"/>`).join('')
-      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${s.col(i)}"${W(i) ? ` style="stroke-width:${W(i)}"` : ''}/><path class="prog" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="opacity:0"/>`).join('');
+      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${s.col(i)}"${W(i) ? ` style="stroke-width:1.3;stroke-dasharray:1.5 3.5"` : ''}/><path class="prog" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="opacity:0"/>`).join('');
     s.svg.querySelector('.fills').innerHTML = ''; s.drawn = []; s.inkOf = [];
     s.svg.classList.remove('win'); s.svg.querySelector('.arts').innerHTML = '';
     s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = []; s.drawing = null;
@@ -130,8 +131,13 @@
     const y = style || (s.o.styles && s.o.styles[j]) || {}, pts = (s.drawn && s.drawn[j] && s.drawn[j].length > 2) ? s.drawn[j] : s.per[j];
     if (y.down) {
       let q = pts[0][0] <= pts[pts.length - 1][0] ? pts.slice() : pts.slice().reverse();
-      if (q[0][0] < 24) q.unshift([-60, q[0][1]]);
-      if (q[q.length - 1][0] > 216) q.push([300, q[q.length - 1][1]]);
+      if (y.span) {            // half of a long line: fill across its whole half, so the two halves meet
+        if (q[0][0] > y.span[0]) q.unshift([y.span[0], q[0][1]]);
+        if (q[q.length - 1][0] < y.span[1]) q.push([y.span[1], q[q.length - 1][1]]);
+      } else {
+        if (q[0][0] < 24) q.unshift([-60, q[0][1]]);
+        if (q[q.length - 1][0] > 216) q.push([300, q[q.length - 1][1]]);
+      }
       return `<path d="${pd(q)} L${q[q.length - 1][0]} 240 L${q[0][0]} 240 Z" fill="${y.down}"/>`;
     }
     if (y.rainbow) {
@@ -273,6 +279,7 @@
     const dist = a => Math.min(...samples.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
     const inside = last.filter(a => near(a, samples, tolInside)).length / last.length;
     const far = Math.max(...last.map(dist)), farMax = s.o.styles ? tolInside * 1.8 : s.neat.far;
+    if (s.o.multi) return checkPiece(s, last, samples, { tiny, inside, far, farMax: Math.min(tolInside, 15) + 1, tolCover });   // shapes: every piece stays inside the pale boundary
     const cover = samples.filter(a => near(a, last, tolCover)).length / samples.length;
     s.last = { cover, inside, far: Math.round(far) };
     if (!tiny && (inside < s.neat.inside || far > farMax || cover < s.neat.cover)) {   // outside the lines, or not the whole stroke
@@ -285,6 +292,33 @@
     s.o.sfx && s.o.sfx('pop');
     s.strokeInk.forEach(p => p.setAttribute('stroke', s.col(s.si))); (s.inkOf = s.inkOf || [])[s.si] = s.strokeInk; s.strokeInk = []; s.inks = [];
     s.drawn[s.si] = last;
+    partDone(s, s.si);
+    s.si++;
+    if (s.si < s.strokes.length) { focus(s); return; }
+    focus(s); levelDone(s);
+  }
+  /* shapes (o.multi): as many lines as they like for each shape. Each piece is kept if it stays in the lines, and
+     taken away with "Oh!" if it doesn't; the shape is done once all of it is drawn (tighter than the letters, so
+     three sides of a square isn't enough) */
+  async function checkPiece(s, last, samples, c) {
+    if (!c.tiny && (c.inside < 0.9 || c.far > c.farMax)) {
+      s.busy = true; s.tries++;
+      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say('Oh! In the lines.');
+      const p = s.strokeInk.pop(); s.inks.pop();
+      if (p) { p.style.transition = 'opacity .4s'; p.style.opacity = 0; }
+      await sleep(600); if (st !== s) return;
+      if (p) p.remove();
+      s.busy = false; if (!s.inks.length) hintLater(s); return;
+    }
+    const all = s.inks.flat(), tol = Math.max(5, c.tolCover - 5);
+    const cover = samples.filter(a => near(a, all, tol)).length / samples.length;
+    s.last = { cover, inside: c.inside, far: Math.round(c.far), pieces: s.inks.length };
+    if (cover < 0.9) { s.o.sfx && s.o.sfx('pop'); return; }          // good so far: keep going
+    s.o.sfx && s.o.sfx('pop');
+    s.strokeInk.forEach(p => p.setAttribute('stroke', s.col(s.si))); (s.inkOf = s.inkOf || [])[s.si] = s.strokeInk; s.strokeInk = []; s.inks = [];
+    // their pieces in order round the shape, for colouring it in
+    const idx = a => { let k = 0, m = Infinity; samples.forEach((b, i) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < m) { m = d; k = i; } }); return k; };
+    s.drawn[s.si] = all.map(a => [idx(a), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
     partDone(s, s.si);
     s.si++;
     if (s.si < s.strokes.length) { focus(s); return; }
