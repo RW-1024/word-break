@@ -426,6 +426,8 @@
 <script src="glyphs.js"></script>
 <script src="bugs.js"></script>
 <script src="draw.js"></script>
+<script src="pictures.js"></script>
+<script src="dots.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -509,6 +511,13 @@ const DEFAULTS = {
   abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
   gameDrawNum: false,    // draw the number
   gameDrawLet: false,    // draw the letter
+  gameShapes: false,     // draw shapes (circle, star ...), through the three drawing levels
+  shapeL1: true, shapeL2: true, shapeL3: true,
+  gameObjects: false,    // draw objects: dot to dot, then it turns into the real thing
+  gameScenes: false,     // draw a scene, part by part; letter animals come out to play at the end
+  sceneHelp: 'boundary', //   'boundary' (pale boundary round each stroke) or 'lines' (just the coloured lines)
+  sceneAnimals: true,    //   the animals at the end
+  picOrder: 'random',    //   shapes, objects and scenes: 'random' or 'order'
   drawOrder: 'order',    //   'order' or 'random'
   drawStart: true,       //   numbered dots where each stroke starts
   drawDemo: true,        //   draw it for them first, each stroke in its own colour
@@ -1328,7 +1337,8 @@ async function finishUnlock() {
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
   const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
-    S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet'].filter(Boolean);
+    S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
+    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
@@ -1353,6 +1363,7 @@ function nextQuestion() {
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
   if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
   if (DRAW_SETS[breakGame]) { startDraw(breakGame); return; }
+  if (PIC_GAMES[breakGame]) { PIC_GAMES[breakGame](); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1851,13 +1862,84 @@ async function startDraw(kind) {
     },
   });
 }
+/* Draw shapes, Draw objects (dot to dot) and Draw a scene. Each finished picture is one game. */
+async function nextPicture(kind, list) {
+  let i = (await get('kv', kind + 'Next')) || 0;
+  const last = (await get('kv', kind + 'Last')) ?? -1;
+  if (S.picOrder === 'random') { i = Math.floor(Math.random() * list.length); if (i === last && list.length > 1) i = (i + 1) % list.length; }
+  i = i % list.length;
+  await put('kv', (i + 1) % list.length, kind + 'Next'); await put('kv', i, kind + 'Last');
+  return list[i];
+}
+function picGameSetup(kind) {
+  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
+  $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
+  quiz = { game: kind, locked: true, start: Date.now() };
+  return quiz;
+}
+const picSay = t => { stopSpeech(); return speakRaw(t); };
+function picDone(kind, q, name, tries) {
+  if (quiz !== q) return;
+  logItem(kind, name, Math.max(0, tries - 1), [], Date.now() - q.start);
+  breakLeft--; gameItemDone();
+  if (breakLeft > 0) nextQuestion(); else { endDraw(); endBreak(); }
+}
+const shapeLevels = () => { const l = [S.shapeL1 && 1, S.shapeL2 && 2, S.shapeL3 && 3].filter(Boolean); return l.length ? l : [1]; };
+const PIC_GAMES = {
+  async shapes() {
+    const sh = await nextPicture('shapes', PICTURES.SHAPES), q = picGameSetup('shapes');
+    DrawIt.start({ root: $('#draw'), strokes: sh.strokes, glyph: sh.name, title: sh.name, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: shapeLevels(), say: picSay, sfx: bugSfx,
+      finale: async svg => {      // it fills in with its colour and does its little move
+        DotIt.ensureCss(); svg.classList.add('shapefin');
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce')); g.innerHTML = sh.art;
+        svg.querySelector('.arts').appendChild(g);
+        picSay(sh.name + '!'); await sleep(2600);
+      },
+      onDone: r => picDone('shapes', q, sh.name, r.tries) });
+  },
+  async objects() {
+    const obj = await nextPicture('objects', PICTURES.OBJECTS), q = picGameSetup('objects');
+    DotIt.start({ root: $('#draw'), obj, say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
+  },
+  async scenes() {
+    const list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
+    const sc = await nextPicture('scenes', list), q = picGameSetup('scenes');
+    const strokes = sc.parts.flatMap(p => p.strokes), cols = sc.parts.flatMap(p => p.strokes.map(() => p.col));
+    DrawIt.start({ root: $('#draw'), strokes, cols, parts: sc.parts.map(p => ({ n: p.strokes.length, name: p.name, art: p.art })), viewBox: '0 0 240 150', wide: true,
+      glyph: sc.name, title: `Let's draw ${sc.name}!`, showStart: S.drawStart, showDemo: false, neat: S.drawNeat, levels: [S.sceneHelp === 'lines' ? 3 : 2], say: picSay, sfx: bugSfx,
+      finale: (svg, root) => sceneFinale(sc, svg, root),
+      onDone: r => picDone('scenes', q, sc.name, r.tries) });
+  },
+};
+// the finished scene: the sky fills in, then a few animals that suit the place come out to enjoy it
+async function sceneFinale(sc, svg, root) {
+  const NSV = 'http://www.w3.org/2000/svg', sky = svg.querySelector('.sky');
+  DotIt.ensureCss(); svg.classList.add('scenefin');
+  let extra = '';
+  if (sc.rain) extra += '<g class="act">' + Array.from({ length: 22 }, (_, i) => `<path class="drop" style="--i:${i % 6}" d="M${10 + i * 10.5} ${40 + (i * 37) % 50} l-2 7" stroke="#e1f5fe" stroke-width="1.5" stroke-linecap="round"/>`).join('') + '</g>';
+  if (sc.id === 'night') extra += '<g class="act">' + [[30, 20], [70, 40], [150, 16], [228, 70], [20, 60]].map(([x, y], i) => `<circle class="twinkle" style="--i:${i}" cx="${x}" cy="${y}" r="1.6" fill="#fff9c4"/>`).join('') + '</g>';
+  sky.innerHTML = `<rect x="-200" y="-200" width="640" height="550" fill="${sc.sky}" opacity="0"/>${extra}`;
+  sky.getBoundingClientRect(); sky.querySelector('rect').setAttribute('opacity', '1');
+  bugSfx('home'); picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`);
+  await sleep(1400);
+  if (!S.sceneAnimals || !window.NumberBugs) { await sleep(1500); return; }
+  NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
+  const who = sc.animals.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(3, sc.animals.length)).map(k => Math.random() < 0.5 ? k : k.toLowerCase());
+  const dw = root.querySelector('.dw'), m = svg.getScreenCTM(), r = dw.getBoundingClientRect();
+  const swims = k => sc.swim && 'WJXN'.includes(k.toUpperCase());
+  const ys = who.map((k, i) => m.f - r.top + ((swims(k) ? sc.swim + 14 : sc.ground) + (i - 1) * 4) * m.d);
+  picSay('Look who came to play!');
+  await NumberBugs.visit({ root: dw, letters: who, ys, size: Math.round(32 * m.a), sounds: S.sounds });
+}
 const drawLevels = () => { const l = [S.drawL1 && 1, S.drawL2 && 2, S.drawL3 && 3].filter(Boolean); return l.length ? l : [1]; };
 // the three levels, with a picture of each; none ticked means level 1 (shown as a grey tick)
 const DRAW_LEVELS = [
   ['drawL1', 1, 'Slide', 'A knob on each coloured stroke: they slide it along, 1 then 2. It stays on the track, so it\'s about the shape, not being neat.'],
-  ['drawL2', 2, 'Draw with a boundary', 'One stroke at a time, bright with a pale boundary in its own colour (it\'s fine to go over the line inside it) and a soft pulsing dot where it starts. Going well outside: "Oh!" and that stroke again.'],
+  ['drawL2', 2, 'Draw with a boundary', 'One stroke at a time, bright with a pale boundary in its own colour (it\'s fine to go over the line inside it). A second later a gentle white pulse shows where to start. Going outside or stopping short: "Oh!" and that stroke again.'],
   ['drawL3', 3, 'Draw on the colours', 'The same strokes in order, the next one dull until its turn, but no boundary and no start dot: stay on the line.'],
 ];
+const SHAPE_LEVELS = DRAW_LEVELS.map(([k, n, t, d]) => ['shapeL' + n, n, t, d.replace('1 then 2', 'all the way round')]);
+const shapeLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each shape goes through every ticked level, easiest first, then fills in with colour. One shape is one game.</p>${levelCards(SHAPE_LEVELS, 'shapel')}`;
 const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'Everyone joins in: all 26.']];
 const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d]) => `<label class="lvcard"><img src="img/games/${pic}${n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
 const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">One game goes through every ticked level, easiest first.</p>${levelCards(ABC_LEVELS, 'abcl')}`;
@@ -1865,12 +1947,12 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
 }
-function endDraw() { if (window.DrawIt) DrawIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+function endDraw() { if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly) return;
   if (!session) beginSession();
@@ -1938,6 +2020,14 @@ const DRAW_FIELDS = [
   ['drawNeat', 'How neat it has to be', 'select', 'Easy: most of it covered and most of the drawing on the shape. It doesn\'t check the order or direction', [['easy', 'Easy'], ['normal', 'Tidier']]],
 ];
 
+const PIC_ORDER = ['picOrder', 'Which one next', 'select', 'Shared by the three picture games. Any: a different one each time', [['random', 'Any'], ['order', 'In order']]];
+const SHAPE_FIELDS = [['#', 'Drawing', 'Shapes use the same "show where to start", "draw it for them first" and "how neat" settings as the numbers and letters.'], PIC_ORDER];
+const OBJ_FIELDS = [['#', 'Dot to dot', 'Joining the dots in any order counts; the numbers show the way round.'], PIC_ORDER];
+const SCENE_FIELDS = [
+  ['#', 'Scenes', 'The parts are drawn one at a time; each colours in as it is finished. Uses the same "how neat" setting as the letters.'],
+  ['sceneHelp', 'Help with each line', 'select', 'A pale boundary shows how far off the line is still fine', [['boundary', 'A pale boundary round each line'], ['lines', 'Just the coloured lines']]],
+  ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Two or three letter animals that suit the place (penguins on the ice, a lion on the savanna), for about five seconds'],
+  PIC_ORDER];
 const GAMES = [
   { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
@@ -1946,6 +2036,9 @@ const GAMES = [
   { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
   { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
+  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '20 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
+  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '20 things: a ball, a tree, a kite, a house, a fish, a car, a snowman... Numbered dots to join with a finger, in one go or a bit at a time. Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS },
+  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '14 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, the pond and more. It says each part (the hills, the sun, a tree) and each colours in when it\'s drawn. At the end the sky fills in and two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -2837,7 +2930,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -2942,7 +3035,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 12:30 pm';
+const APP_VERSION = '3 Dec 2026, 2:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

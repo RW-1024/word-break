@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pictures preview</title>
+<style>body{margin:0;background:#0c1424;color:#fff;font:12px system-ui} .g{display:flex;flex-wrap:wrap;gap:6px;padding:6px} .c{background:#16223a;border-radius:8px;text-align:center} svg{display:block}</style></head><body>
+<div class="g" id="g"></div>
+<script src="glyphs.js"></script><script src="bugs.js"></script><script src="pictures.js"></script><script src="dots.js"></script>
+<script>
+const q = new URLSearchParams(location.search), g = document.getElementById('g'), P = window.PICTURES;
+DotIt.ensureCss();
+if (q.get('sheet') === 'shapes') g.innerHTML = P.SHAPES.map(s => `<div class="c"><svg viewBox="0 0 100 140" width="120" height="168">${s.art}</svg>${s.name}</div>`).join('');
+if (q.get('sheet') === 'objects') g.innerHTML = P.OBJECTS.map(o => `<div class="c"><svg viewBox="0 0 140 140" width="170" height="170">${o.art}${q.get('dots') ? o.chains.flatMap(c => c.pts).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="#fff"/>`).join('') : ''}</svg>${o.name}</div>`).join('');
+if (q.get('sheet') === 'scenes') g.innerHTML = P.SCENES.map(s => `<div class="c"><svg viewBox="0 0 240 150" width="372" height="232"><rect x="0" y="0" width="240" height="150" fill="${s.sky}"/>${s.parts.map(p => p.art).join('')}</svg>${s.name}</div>`).join('');
+</script></body></html>

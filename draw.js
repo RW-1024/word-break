@@ -19,7 +19,14 @@
   const NS = 'http://www.w3.org/2000/svg';
   const CSS = `
   .dw { position: absolute; inset: 0; background: #0c1424; display: grid; place-items: center; touch-action: none; user-select: none; }
-  .dw svg { height: 86vh; width: min(86vh * .74, 94vw); overflow: visible; touch-action: none; }
+  .dw > svg { height: 86vh; width: min(86vh * .74, 94vw); overflow: visible; touch-action: none; }
+  .dw.wide > svg { width: 100vw; height: min(100vw * .625, 100vh); }
+  .dw .art { animation: dwArt .5s ease-out; }
+  .dw .shapefin :is(.tracks, .gl, .inks, .starts) { opacity: 0; transition: opacity .5s; }
+  .dw .scenefin :is(.tracks, .gl, .starts) { opacity: 0; transition: opacity .8s; }
+  .dw .scenefin .inks { opacity: 0; transition: opacity .8s; }
+  @keyframes dwArt { from { opacity: 0; } to { opacity: 1; } }
+  .dw .sky rect { transition: opacity 1s; }
   .dw .guide { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
   .dw .lv2 .guide, .dw .lv3 .guide { stroke: transparent; }
   .dw .track { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .3s, stroke .3s; }
@@ -50,15 +57,21 @@
   function start(o) {
     stop();
     if (!document.getElementById('dwCss')) { const s = document.createElement('style'); s.id = 'dwCss'; s.textContent = CSS; document.head.appendChild(s); }
-    const strokes = (window.GLYPHS && GLYPHS.write[o.glyph]) || [];
+    /* any picture, not only numbers and letters: o.strokes (pen strokes), o.viewBox, o.cols (a colour per stroke),
+       o.parts ([{ n: strokes in it, name, art }]: each part colours in with its art once its strokes are done),
+       o.title (what it says first), o.finale(svg) (awaited at the very end, before onDone) */
+    const strokes = o.strokes || (window.GLYPHS && GLYPHS.write[o.glyph]) || [];
     const levels = (o.levels && o.levels.length ? o.levels : [1]).slice().sort();
-    o.root.innerHTML = `<div class="dw"><svg viewBox="0 0 100 140"><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
-      <g class="tracks"></g><g class="demos"></g><g class="inks"></g><g class="starts"></g></svg>
+    o.root.innerHTML = `<div class="dw ${o.wide ? 'wide' : ''}"><svg viewBox="${o.viewBox || '0 0 100 140'}"><g class="sky"></g><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
+      <g class="arts"></g><g class="tracks"></g><g class="demos"></g><g class="inks"></g><g class="starts"></g></svg>
       <div class="lvl">${levels.map(() => '<i></i>').join('')}</div><button class="again" aria-label="Start again">↺</button></div>`;
     const svg = o.root.querySelector('svg');
     // points along each stroke, about every 2.5 units, to check against
     const per = [...o.root.querySelectorAll('.guide')].map(p => { const L = p.getTotalLength(), pts = []; for (let l = 0; l <= L; l += 2.5) { const q = p.getPointAtLength(l); pts.push([q.x, q.y]); } return pts; });
-    st = { o, root: o.root, svg, strokes, per, levels, li: 0, inks: [], tries: 1, done: false, busy: true, timer: null, neat: NEAT[o.neat] || NEAT.easy };
+    // which part each stroke belongs to
+    const partOf = []; (o.parts || []).forEach((p, k) => { for (let j = 0; j < p.n; j++) partOf.push(k); });
+    st = { o, root: o.root, svg, strokes, per, levels, li: 0, inks: [], tries: 1, done: false, busy: true, timer: null, neat: NEAT[o.neat] || NEAT.easy, partOf,
+      col: i => (o.cols && o.cols[i]) || COLS[i % COLS.length] };
     o.root.querySelector('.again').addEventListener('click', () => { if (!st.done) restart(st, false); });
     svg.addEventListener('pointerdown', e => down(st, e));
     begin(st);
@@ -69,9 +82,9 @@
     const L = lvl(s), g = s.svg.querySelector('.tracks');
     s.svg.classList.remove('lv1', 'lv2', 'lv3'); s.svg.classList.add('lv' + L);
     s.root.querySelectorAll('.lvl i').forEach((x, i) => x.classList.toggle('on', i <= s.li));
-    g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="display:none"/>`).join('')
-      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}"/><path class="prog" data-i="${i}" d="${d}" stroke="${COLS[i % COLS.length]}" style="opacity:0"/>`).join('');
-    s.svg.classList.remove('win');
+    g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="display:none"/>`).join('')
+      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${s.col(i)}"/><path class="prog" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="opacity:0"/>`).join('');
+    s.svg.classList.remove('win'); s.svg.querySelector('.arts').innerHTML = '';
     s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = []; s.drawing = null;
     if (L === 1) { starts(s, false); knob(s); }
     else { s.svg.querySelectorAll('.knob').forEach(k => k.remove()); focus(s); }
@@ -81,10 +94,21 @@
     const L = lvl(s);
     s.svg.querySelectorAll('.track').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === s.si); t.classList.toggle('done', i < s.si); });
     s.svg.querySelectorAll('.zone').forEach(z => z.style.display = L === 2 && +z.dataset.i === s.si ? '' : 'none');
+    if (s.si > 0 && s.si < s.strokes.length) sayPart(s);
     hintLater(s);
   }
   /* level 2: a second after the stroke lights up, a gentle white pulse over where it starts; it goes as soon as
      they touch down, and comes back (after a second) only if that stroke has to start again */
+  // the last stroke of a part: it colours in
+  function partDone(s, i) {
+    const k = s.partOf[i]; if (k == null || s.partOf[i + 1] === k) return;
+    const g = s.svg.querySelector('.arts'), a = document.createElementNS(NS, 'g');
+    a.setAttribute('class', 'art'); a.innerHTML = s.o.parts[k].art; g.appendChild(a);
+  }
+  function sayPart(s) {
+    const k = s.partOf[s.si]; if (k == null || s.partOf[s.si - 1] === k || !s.o.say) return;
+    s.o.say(s.o.parts[k].name);
+  }
   function hintOff(s) { clearTimeout(s.hintT); const g = s.svg.querySelector('.starts'); if (g && lvl(s) !== 1) g.innerHTML = ''; }
   function hintLater(s) {
     hintOff(s);
@@ -101,7 +125,7 @@
     const g = s.svg.querySelector('.starts');
     g.innerHTML = !show ? '' : s.strokes.map((d, i) => {
       const q = s.per[i][0];
-      return `<g class="start"><circle class="pulse" cx="${q[0]}" cy="${q[1]}" r="6.5" fill="${COLS[i % COLS.length]}"/>${s.strokes.length > 1 ? `<text x="${q[0]}" y="${q[1]}">${i + 1}</text>` : ''}</g>`;
+      return `<g class="start"><circle class="pulse" cx="${q[0]}" cy="${q[1]}" r="6.5" fill="${s.col(i)}"/>${s.strokes.length > 1 ? `<text x="${q[0]}" y="${q[1]}">${i + 1}</text>` : ''}</g>`;
     }).join('');
   }
   // level 1: the knob for the stroke being slid, and the coloured trail behind it
@@ -110,7 +134,7 @@
     if (s.si >= s.strokes.length) return;
     const path = s.svg.querySelectorAll('.track')[s.si], q = path.getPointAtLength(s.cur);
     const k = el('g', { class: 'knob' });
-    k.innerHTML = `<circle class="${s.cur ? '' : 'pulse'}" cx="${q.x}" cy="${q.y}" r="8.5" fill="${COLS[s.si % COLS.length]}"/>${s.strokes.length > 1 ? `<text x="${q.x}" y="${q.y}">${s.si + 1}</text>` : ''}`;
+    k.innerHTML = `<circle class="${s.cur ? '' : 'pulse'}" cx="${q.x}" cy="${q.y}" r="8.5" fill="${s.col(s.si)}"/>${s.strokes.length > 1 ? `<text x="${q.x}" y="${q.y}">${s.si + 1}</text>` : ''}`;
     s.svg.appendChild(k);
     const prog = s.svg.querySelector(`.prog[data-i="${s.si}"]`), L = path.getTotalLength();
     prog.style.opacity = 1; prog.style.strokeDasharray = `${s.cur} ${L + 10}`;
@@ -119,7 +143,7 @@
   async function demo(s) {
     const g = s.svg.querySelector('.demos'); g.innerHTML = '';
     for (const [i, d] of s.strokes.entries()) {
-      const p = el('path', { d, class: 'demo', stroke: COLS[i % COLS.length] });
+      const p = el('path', { d, class: 'demo', stroke: s.col(i) });
       g.appendChild(p);
       const L = p.getTotalLength(), t = Math.max(600, L * 9);
       p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
@@ -137,11 +161,11 @@
     s.busy = true;
     paint(s);
     if (first) {
-      s.o.say && s.o.say(String(s.o.glyph));
-      await sleep(700); if (st !== s) return;
+      s.o.say && s.o.say(String(s.o.title || s.o.glyph));
+      await sleep(s.o.parts ? 2300 : 700); if (st !== s) return;
       if (s.o.showDemo !== false) { await demo(s); if (st !== s) return; }
     }
-    s.o.say && s.o.say(LINES[lvl(s)]);
+    s.o.say && s.o.say(s.o.parts ? s.o.parts[0].name : LINES[lvl(s)]);
     s.busy = false;
     if (lvl(s) === 2) hintLater(s);
   }
@@ -192,6 +216,7 @@
     if (s.si >= s.strokes.length) return;
     const pr = s.svg.querySelector(`.prog[data-i="${s.si}"]`); if (pr) pr.style.strokeDasharray = 'none';
     s.o.sfx && s.o.sfx('pop');
+    partDone(s, s.si);
     s.si++; s.cur = 0;
     if (s.si < s.strokes.length) { knob(s); return; }
     s.svg.querySelectorAll('.knob').forEach(k => k.remove());
@@ -215,7 +240,8 @@
       s.busy = false; hintLater(s); return;
     }
     s.o.sfx && s.o.sfx('pop');
-    s.strokeInk.forEach(p => p.setAttribute('stroke', COLS[s.si % COLS.length])); s.strokeInk = []; s.inks = [];
+    s.strokeInk.forEach(p => p.setAttribute('stroke', s.col(s.si))); s.strokeInk = []; s.inks = [];
+    partDone(s, s.si);
     s.si++;
     if (s.si < s.strokes.length) { focus(s); return; }
     focus(s); levelDone(s);
@@ -223,7 +249,7 @@
   async function levelDone(s) {
     clearTimeout(s.timer);
     s.busy = true;
-    s.svg.classList.add('win');
+    if (!s.o.parts) s.svg.classList.add('win');
     s.o.sfx && s.o.sfx('home');
     if (s.li < s.levels.length - 1) {
       s.o.say && s.o.say('Yes!');
@@ -231,8 +257,8 @@
       s.li++; begin(s, false); return;
     }
     hintOff(s); s.done = true; s.svg.classList.add('done'); starts(s, false);
-    s.o.say && s.o.say(`Yes! ${s.o.glyph}!`);
-    await sleep(1800); if (st !== s) return;
+    if (s.o.finale) { await s.o.finale(s.svg, s.root); if (st !== s) return; }
+    else { s.o.say && s.o.say(`Yes! ${s.o.title || s.o.glyph}!`); await sleep(1800); if (st !== s) return; }
     s.o.onDone && s.o.onDone({ tries: s.tries, ...(s.last || {}) });
   }
   async function restart(s, sayIt) {
