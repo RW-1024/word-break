@@ -38,10 +38,30 @@
     { id: 'cloud', name: 'Cloud', col: '#eceff1', strokes: ['M28 96 C14 96 12 76 26 74 C24 58 44 52 50 62 C56 46 80 50 76 68 C90 68 92 96 74 96 L28 96'], action: 'float' },
     { id: 'raindrop', name: 'Raindrop', col: '#29b6f6', strokes: ['M50 34 C60 56 76 70 76 86 C76 102 64 110 50 110 C36 110 24 102 24 86 C24 70 40 56 50 34'], action: 'drop' },
     { id: 'lightning', name: 'Lightning', col: '#ffd600', strokes: ['M60 30 L32 78 L52 78 L40 114 L72 62 L52 62 L60 30'], action: 'flash' },
+    { id: 'octagon', name: 'Octagon', col: '#c62828', strokes: [poly(regular(50, 74, 34, 8, -Math.PI / 2 + Math.PI / 8))] },
+    { id: 'trapezoid', name: 'Trapezoid', col: '#5c6bc0', strokes: ['M30 48 L70 48 L86 100 L14 100 L30 48'] },
+    { id: 'parallelogram', name: 'Parallelogram', col: '#26a69a', strokes: ['M32 50 L88 50 L68 98 L12 98 L32 50'] },
+    { id: 'righttriangle', name: 'Right-angle triangle', col: '#9ccc65', strokes: ['M22 38 L22 104 L84 104 L22 38'] },
+    { id: 'kiteshape', name: 'Kite', col: '#ff7043', strokes: ['M50 30 L76 64 L50 114 L24 64 L50 30'], action: 'float' },
+    { id: 'arch', name: 'Arch', col: '#8d6e63', strokes: ['M14 104 L14 62 C14 34 86 34 86 62 L86 104 L66 104 L66 70 C66 54 34 54 34 70 L34 104 L14 104'] },
+    { id: 'ring', name: 'Ring', col: '#f06292', strokes: [circlePath(50, 72, 32), circlePath(50, 72, 14)], fills: ['#f06292', '#0c1424'], evenodd: true, action: 'spin' },
+    { id: 'egg', name: 'Egg', col: '#fff3e0', strokes: ['M50 30 C30 30 22 64 22 84 C22 104 34 112 50 112 C66 112 78 104 78 84 C78 64 70 30 50 30'], action: 'wobble' },
+    { id: 'mountains', name: 'Mountains', col: '#78909c', strokes: ['M10 104 L32 52 L48 78 L66 38 L90 104 L10 104'] },
+    { id: 'stairs', name: 'Stairs', col: '#ff8f00', strokes: ['M12 108 L12 88 L32 88 L32 68 L52 68 L52 48 L72 48 L72 28 L90 28'], open: true, w: 10 },
+    { id: 'loops', name: 'Loops', col: '#ab47bc', strokes: ['M8 92 C26 92 38 72 30 62 C22 54 14 68 28 80 C42 92 58 72 50 62 C42 54 34 68 48 80 C62 92 78 72 70 62 C62 54 54 68 68 80 C76 88 86 90 94 86'], open: true, w: 8, action: 'rock' },
+    { id: 'figure8', name: 'Figure eight', col: '#29b6f6', strokes: ['M50 72 C72 60 72 34 50 34 C28 34 28 60 50 72 C76 84 76 112 50 112 C24 112 24 84 50 72'], action: 'spin' },
+    { id: 'shield', name: 'Shield', col: '#1e88e5', strokes: ['M20 40 L80 40 L80 70 C80 92 64 106 50 114 C36 106 20 92 20 70 L20 40'] },
+    { id: 'bubble', name: 'Speech bubble', col: '#eceff1', strokes: ['M22 44 L78 44 C86 44 88 48 88 56 L88 80 C88 88 86 92 78 92 L46 92 L30 108 L34 92 L22 92 C14 92 12 88 12 80 L12 56 C12 48 14 44 22 44'], action: 'beat' },
+    { id: 'cross', name: 'Cross', col: '#e53935', strokes: ['M22 44 L78 100', 'M78 44 L22 100'], open: true, action: 'spin' },
+    { id: 'bumps', name: 'Bumps', col: '#66bb6a', strokes: ['M10 100 C10 64 30 64 30 100 C30 64 50 64 50 100 C50 64 70 64 70 100 C70 64 90 64 90 100'], open: true, w: 10, action: 'rock' },
+    { id: 'houseshape', name: 'House shape', col: '#ffb74d', strokes: ['M20 106 L20 66 L50 36 L80 66 L80 106 L20 106'] },
+    { id: 'bowtie', name: 'Bow tie', col: '#d81b60', strokes: ['M16 50 L50 72 L84 50 L84 96 L50 74 L16 96 L16 50'], action: 'wobble' },
+    { id: 'leafshape', name: 'Leaf', col: '#7cb342', strokes: ['M50 30 C82 50 82 92 50 114 C18 92 18 50 50 30'], action: 'fall' },
+    { id: 'quarter', name: 'Quarter circle', col: '#7e57c2', strokes: ['M20 106 L20 46 C54 46 80 72 80 106 L20 106'] },
   ];
   for (const s of SHAPES) s.art = s.open
     ? s.strokes.map(d => `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w || 16}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')
-    : `<path d="${s.art || s.strokes.join(' ') + ' Z'}" fill="${s.col}" stroke="${s.col}" stroke-width="10" stroke-linejoin="round"/>`;
+    : `<path d="${s.art || s.strokes.join(' ') + ' Z'}" fill="${s.col}" stroke="${s.col}" stroke-width="10" stroke-linejoin="round"${s.evenodd ? ' fill-rule="evenodd"' : ''}/>`;
 
   /* ---------------- dot to dot objects ----------------
      levels: three paths (about 9 dots, about 20 with more detail, about 45 on the same lines). Every dot joins the
@@ -133,7 +153,20 @@
     leaf: (x, y, flip = 1) => ({ name: 'A big leaf', col: '#1b5e20', strokes: [`M${x} ${y} C${x + 10 * flip} ${y - 40} ${x + 40 * flip} ${y - 50} ${x + 56 * flip} ${y - 46} C${x + 50 * flip} ${y - 20} ${x + 30 * flip} ${y} ${x} ${y}`],
       art: `<path d="M${x} ${y} C${x + 10 * flip} ${y - 40} ${x + 40 * flip} ${y - 50} ${x + 56 * flip} ${y - 46} C${x + 50 * flip} ${y - 20} ${x + 30 * flip} ${y} ${x} ${y} Z" fill="#2e7d32"/><path d="M${x} ${y} L${x + 48 * flip} ${y - 40}" stroke="#81c784" stroke-width="2"/>`, hide: [x + 20 * flip, y] }),
     vine: (x) => ({ name: 'A vine', col: '#2e7d32', strokes: [`M${x} 0 C${x - 12} 20 ${x + 12} 40 ${x} 60 C${x - 10} 74 ${x + 8} 86 ${x} 96`],
-      art: `<path d="M${x} 0 C${x - 12} 20 ${x + 12} 40 ${x} 60 C${x - 10} 74 ${x + 8} 86 ${x} 96" stroke="#388e3c" stroke-width="4" fill="none"/>` + [18, 44, 70, 90].map((y, i) => `<ellipse cx="${x + (i % 2 ? 7 : -7)}" cy="${y}" rx="6" ry="3.5" fill="#66bb6a" transform="rotate(${i % 2 ? 30 : -30} ${x + (i % 2 ? 7 : -7)} ${y})"/>`).join('') }),
+      art: `<path d="M${x} 0 C${x - 12} 20 ${x + 12} 40 ${x} 60 C${x - 10} 74 ${x + 8} 86 ${x} 96" stroke="#388e3c" stroke-width="4" fill="none"/>` }),
+    // a rainforest tree: a tall trunk and a wide, bumpy canopy
+    jtree: (x, y) => ({ name: 'A jungle tree', col: '#1b5e20', strokes: [`M${x} ${y} C${x - 4} ${y - 30} ${x + 4} ${y - 50} ${x} ${y - 64}`, `M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} L${x - 46} ${y - 62}`],
+      art: `<path d="M${x} ${y} C${x - 4} ${y - 30} ${x + 4} ${y - 50} ${x} ${y - 64}" stroke="#5d4037" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} Z" fill="#2e7d32"/><circle cx="${x - 20}" cy="${y - 80}" r="9" fill="#388e3c"/><circle cx="${x + 18}" cy="${y - 88}" r="10" fill="#388e3c"/>`, hide: [x, y] }),
+    // a fern: fronds curving out from one spot (their lines get little leaflets when they colour in)
+    fern: (x, y, s = 1) => ({ name: 'A fern', col: '#2e7d32', strokes: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`],
+      art: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x - 2 * s} ${y - 24 * s} ${x + 2 * s} ${y - 40 * s} ${x + 6 * s} ${y - 48 * s}`].map(d => `<path d="${d}" stroke="#2e7d32" stroke-width="2" fill="none"/><path d="${d}" stroke="#43a047" stroke-width="10" stroke-dasharray="2.5 2" fill="none"/>`).join(''), hide: [x, y] }),
+    // a banana plant: a stem and two big leaves
+    banana: (x, y) => ({ name: 'A banana plant', col: '#1b5e20', strokes: [`M${x} ${y} C${x + 2} ${y - 20} ${x - 2} ${y - 40} ${x} ${y - 54}`, `M${x} ${y - 52} C${x - 14} ${y - 72} ${x - 40} ${y - 70} ${x - 50} ${y - 52} C${x - 34} ${y - 56} ${x - 16} ${y - 50} ${x} ${y - 52}`, `M${x} ${y - 52} C${x + 14} ${y - 72} ${x + 40} ${y - 70} ${x + 50} ${y - 52} C${x + 34} ${y - 56} ${x + 16} ${y - 50} ${x} ${y - 52}`],
+      art: `<path d="M${x} ${y} C${x + 2} ${y - 20} ${x - 2} ${y - 40} ${x} ${y - 54}" stroke="#558b2f" stroke-width="6" fill="none"/><path d="M${x} ${y - 52} C${x - 14} ${y - 72} ${x - 40} ${y - 70} ${x - 50} ${y - 52} C${x - 34} ${y - 56} ${x - 16} ${y - 50} ${x} ${y - 52} Z M${x} ${y - 52} C${x + 14} ${y - 72} ${x + 40} ${y - 70} ${x + 50} ${y - 52} C${x + 34} ${y - 56} ${x + 16} ${y - 50} ${x} ${y - 52} Z" fill="#43a047"/><path d="M${x + 3} ${y - 36} C${x + 12} ${y - 34} ${x + 16} ${y - 26} ${x + 14} ${y - 18}" stroke="#fdd835" stroke-width="5" fill="none" stroke-linecap="round"/>`, hide: [x, y] }),
+    flower: (x, y, col = '#ec407a') => ({ name: 'A flower', col: '#43a047', strokes: [`M${x} ${y} L${x} ${y - 20}`, circlePath(x, y - 26, 6)],
+      art: `<path d="M${x} ${y} L${x} ${y - 20}" stroke="#43a047" stroke-width="3"/><circle cx="${x}" cy="${y - 26}" r="6" fill="${col}"/><circle cx="${x}" cy="${y - 26}" r="2.2" fill="#fff59d"/>` }),
+    sunflower: (x, y) => ({ name: 'A sunflower', col: '#43a047', strokes: [`M${x} ${y} L${x} ${y - 40}`, circlePath(x, y - 50, 10)],
+      art: `<path d="M${x} ${y} L${x} ${y - 40}" stroke="#43a047" stroke-width="4"/>` + Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<ellipse cx="${f(x + Math.cos(a) * 12)}" cy="${f(y - 50 + Math.sin(a) * 12)}" rx="5" ry="2.8" fill="#fdd835" transform="rotate(${i * 30} ${f(x + Math.cos(a) * 12)} ${f(y - 50 + Math.sin(a) * 12)})"/>`; }).join('') + `<circle cx="${x}" cy="${y - 50}" r="8" fill="#6d4c41"/>`, hide: [x, y] }),
     mountains: (snow = true) => ({ name: 'The mountains', col: '#546e7a', strokes: ['M0 110 L50 40 L90 84', 'M90 84 L140 26 L190 78 L240 46'],
       art: `<path d="M0 110 L50 40 L90 84 L140 26 L190 78 L240 46 L300 46 L300 230 L-60 230 L-60 110 Z" fill="#78909c"/>${snow ? '<path d="M38 57 L50 40 L62 57 L56 53 L50 58 L44 53 Z M126 46 L140 26 L154 46 L147 42 L140 48 L133 42 Z M228 54 L240 46 L240 58 Z" fill="#fff"/>' : ''}` }),
     moon: (cx, cy) => ({ name: 'The moon', col: '#fdd835', strokes: [`M${cx + 6} ${cy - 16} C${cx - 14} ${cy - 14} ${cx - 18} ${cy + 10} ${cx + 6} ${cy + 16} C${cx - 4} ${cy + 8} ${cx - 4} ${cy - 8} ${cx + 6} ${cy - 16}`],
@@ -174,7 +207,11 @@
     rock: (x, y, s = 1) => [[`M${x - 20 * s} ${y} L${x + 20 * s} ${y}`, '#5d4037', 'The bottom of the rock']],
     acacia: (x, y) => [[`M${x} ${y - 24} L${x - 12} ${y - 38}`, '#6d4c41', 'The branches'], [`M${x} ${y - 24} L${x + 12} ${y - 38}`, '#6d4c41']],
     leaf: (x, y, flip = 1) => [[`M${x} ${y} L${x + 48 * flip} ${y - 40}`, '#81c784', 'The middle of the leaf']],
-    vine: x => [[dotC(x - 7, 18, 3.5), '#66bb6a', 'The leaves'], [dotC(x + 7, 44, 3.5), '#66bb6a'], [dotC(x - 7, 70, 3.5), '#66bb6a']],
+    jtree: (x, y) => [[`M${x - 3} ${y} C${x - 10} ${y - 4} ${x - 18} ${y} ${x - 22} ${y + 4}`, '#5d4037', 'The roots'], [`M${x + 3} ${y} C${x + 10} ${y - 4} ${x + 18} ${y} ${x + 22} ${y + 4}`, '#5d4037'], [`M${x} ${y - 40} L${x + 20} ${y - 58}`, '#5d4037', 'A branch']],
+    fern: (x, y, s = 1) => [[`M${x} ${y} C${x - 2 * s} ${y - 24 * s} ${x + 2 * s} ${y - 40 * s} ${x + 6 * s} ${y - 48 * s}`, '#2e7d32', 'The middle frond'], [`M${x} ${y} C${x - 14 * s} ${y - 8 * s} ${x - 26 * s} ${y - 10 * s} ${x - 34 * s} ${y - 6 * s}`, '#2e7d32', 'The low fronds'], [`M${x} ${y} C${x + 14 * s} ${y - 8 * s} ${x + 26 * s} ${y - 10 * s} ${x + 34 * s} ${y - 6 * s}`, '#2e7d32']],
+    banana: (x, y) => [[`M${x} ${y - 52} C${x - 16} ${y - 64} ${x - 34} ${y - 62} ${x - 48} ${y - 53}`, '#a5d6a7', 'The middle of the leaves'], [`M${x} ${y - 52} C${x + 16} ${y - 64} ${x + 34} ${y - 62} ${x + 48} ${y - 53}`, '#a5d6a7'], [`M${x + 3} ${y - 36} C${x + 12} ${y - 34} ${x + 16} ${y - 26} ${x + 14} ${y - 18}`, '#fdd835', 'The bananas']],
+    flower: (x, y) => [[`M${x} ${y - 8} C${x + 8} ${y - 14} ${x + 12} ${y - 10} ${x + 10} ${y - 6}`, '#66bb6a', 'A leaf']],
+    sunflower: (x, y) => [[circlePath(x, y - 50, 4), '#4e342e', 'The middle'], [`M${x} ${y - 18} C${x + 10} ${y - 26} ${x + 16} ${y - 22} ${x + 14} ${y - 16}`, '#66bb6a', 'A leaf']],
     mountains: (snow = true) => snow ? [['M38 57 L44 53 L50 58 L56 53 L62 57', '#90a4ae', 'The snow'], ['M126 46 L133 42 L140 48 L147 42 L154 46', '#90a4ae']] : [],
     fence: y => [[`M0 ${y + 10} L120 ${y + 10}`, '#8d6e63', 'The bottom rail'], [`M120 ${y + 10} L240 ${y + 10}`, '#8d6e63'], ...Array.from({ length: 6 }, (_, i) => [`M${20 + i * 40} ${y - 8} L${20 + i * 40} ${y + 18}`, '#8d6e63', i ? null : 'The posts'])],
     barn: (x, y) => [[`M${x - 10} ${y} L${x - 10} ${y - 22} L${x + 10} ${y - 22} L${x + 10} ${y}`, '#eceff1', 'The door'], [`M${x - 10} ${y - 22} L${x + 10} ${y}`, '#eceff1'], [`M${x + 10} ${y - 22} L${x - 10} ${y}`, '#eceff1']],
@@ -205,6 +242,11 @@
     acacia: () => [L('#6d4c41', 5), L('#33691e', 2.5, { fill: '#689f38' })],
     leaf: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     vine: () => [L('#388e3c', 4)],
+    jtree: () => [L('#5d4037', 9), L('#1b5e20', 2.5, { fill: '#2e7d32' })],
+    fern: () => [L('#2e7d32', 3, { dash: '#43a047' }), L('#2e7d32', 3, { dash: '#43a047' })],
+    banana: () => [L('#558b2f', 6), L('#1b5e20', 2.5, { fill: '#43a047' }), L('#1b5e20', 2.5, { fill: '#43a047' })],
+    flower: (x, y, col = '#ec407a') => [L('#43a047', 3), L(col, 2, { fill: col })],
+    sunflower: () => [L('#43a047', 4), L('#f9a825', 3, { fill: '#fdd835', petals: true })],
     mountains: () => [L('#546e7a', 3, { down: '#78909c', span: [-60, 92] }), L('#546e7a', 3, { down: '#78909c', span: [88, 300], say: 'More mountains' })],
     moon: () => [L('#fdd835', 2.5, { fill: '#fff176' })],
     fence: () => [L('#a1887f', 4), L('#a1887f', 4)],
@@ -221,14 +263,15 @@
     sun: () => L('#ffb300', 3.5), rainbow: () => L('#8e24aa', 5.8), tree: (x, y, s = 1) => L('#e53935', 2, { fill: '#e53935' }),
     pine: (x, y, s = 1) => null, bush: () => L('#33691e', 2.5), ball: () => L('#fff', 2.5), water: () => L('#81d4fa', 2.5),
     iceberg: () => L('#81d4fa', 2.5), palm: () => L('#43a047', 7), seaweed: () => L('#66bb6a', 5), rock: () => L('#5d4037', 2.5),
-    acacia: () => L('#6d4c41', 5), leaf: () => L('#81c784', 2), vine: () => L('#388e3c', 2, { fill: '#66bb6a' }), mountains: () => L('#fff', 3.5),
+    acacia: () => L('#6d4c41', 5), leaf: () => L('#81c784', 2), jtree: () => L('#5d4037', 4), fern: () => L('#2e7d32', 3, { dash: '#43a047' }), banana: (x, y) => null, flower: () => L('#66bb6a', 3), sunflower: () => null, mountains: () => L('#fff', 3.5),
     fence: () => L('#8d6e63', 5), barn: () => L('#eceff1', 2.5), reeds: () => null, lily: () => L('#f48fb1', 2, { fill: '#f48fb1' }), cactus: () => L('#388e3c', 8),
   };
+  const BANANA_MORE = [L('#a5d6a7', 1.5), L('#a5d6a7', 1.5), L('#fdd835', 5)], SUNFLOWER_MORE = [L('#4e342e', 2, { fill: '#6d4c41' }), L('#66bb6a', 3)];
   const PINE_MORE = [L('#5d4037', 6), L('#fff', 4)], REEDS_MORE = [L('#689f38', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
   for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => {
     const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a);
     p.styles = STYLE[k] ? STYLE[k](...a) : p.strokes.map(() => L(p.col));
-    p.more.forEach((m, i) => { m[3] = k === 'pine' ? PINE_MORE[i] : k === 'reeds' ? REEDS_MORE[i] : k === 'kite' ? KITE_MORE[i] : (MORE_STYLE[k] && MORE_STYLE[k](...a)) || L(m[1]); });
+    p.more.forEach((m, i) => { m[3] = k === 'pine' ? PINE_MORE[i] : k === 'reeds' ? REEDS_MORE[i] : k === 'kite' ? KITE_MORE[i] : k === 'banana' ? BANANA_MORE[i] : k === 'sunflower' ? SUNFLOWER_MORE[i] : (MORE_STYLE[k] && MORE_STYLE[k](...a)) || L(m[1]); });
     return p;
   }; }
   /* sky: the colour behind it all once it's finished; ground: where the animals walk (or swim, for water);
@@ -241,14 +284,93 @@
     { id: 'beach', name: 'the beach', sky: '#80deea', ground: 124, swim: 100, animals: ['W', 'J', 'X', 'S'], parts: [P.water(94, '#29b6f6', 'The sea'), P.ground(116, '#ffe082', 'The sand', '#f9a825'), P.sun(40, 30), P.palm(196, 130)] },
     { id: 'undersea', name: 'under the sea', sky: '#0277bd', ground: 128, swim: 80, animals: ['J', 'X', 'W', 'N'], parts: [P.ground(132, '#ffe082', 'The sea floor', '#f9a825'), P.seaweed(40, 134, 56), P.rock(120, 134, 1.2, '#6d4c41'), P.seaweed(196, 134, 64)] },
     { id: 'savanna', name: 'the savanna', sky: '#ffe0b2', ground: 120, animals: ['L', 'G', 'Z', 'E'], parts: [P.ground(112, '#d4b04c', 'The grass', '#9e7d1e'), P.sun(196, 36, 16), P.acacia(70, 122), P.bush(170, 126, 0.8)] },
-    { id: 'jungle', name: 'the jungle', sky: '#a5d6a7', ground: 120, animals: ['T', 'I', 'S'], parts: [P.ground(112, '#558b2f', 'The ground', '#33691e'), P.vine(30), P.leaf(60, 126, 1), P.leaf(196, 126, -1), P.vine(210)] },
+    { id: 'jungle', name: 'the jungle', sky: '#a5d6a7', ground: 122, animals: ['T', 'I', 'S'], parts: [P.ground(112, '#558b2f', 'The ground', '#33691e'), P.jtree(150, 118), P.vine(28), P.banana(76, 126), P.fern(214, 128, 0.9), P.fern(26, 132, 0.8)] },
     { id: 'outback', name: 'the outback', sky: '#ffcc80', ground: 120, animals: ['K', 'V'], parts: [P.dune(110), P.sun(52, 34, 16), P.rock(176, 122, 1.6, '#bf360c'), P.cactus(92, 124)] },
     { id: 'mountains', name: 'the snowy mountains', sky: '#bbdefb', ground: 124, animals: ['Y', 'M', 'G'], parts: [P.mountains(), P.ground(118, '#eceff1', 'The snow', '#90a4ae'), P.pine(56, 130, 1, true), P.pine(190, 130, 0.9, true)] },
     { id: 'night', name: 'a forest at night', sky: '#1a237e', ground: 122, animals: ['O', 'M', 'K'], parts: [P.ground(114, '#33691e', 'The ground', '#1b5e20'), P.moon(196, 34), P.star(110, 26), P.pine(50, 126), P.pine(150, 126, 0.8)] },
-    { id: 'farm', name: 'the farm', sky: '#81d4fa', ground: 124, animals: ['D', 'C', 'Q', 'M'], parts: [P.hills(100), P.barn(176, 112), P.fence(116), P.sun(40, 30)] },
+    { id: 'farm', name: 'the farm', sky: '#81d4fa', ground: 124, animals: ['D', 'C', 'Q', 'M'], parts: [P.hills(100), P.barn(176, 112), P.fence(116), P.sun(40, 30), P.sunflower(96, 132)] },
+    { id: 'garden', name: 'a flower garden', sky: '#b3e5fc', ground: 122, animals: ['R', 'M', 'B', 'Q'], parts: [P.ground(112, '#66bb6a', 'The grass', '#2e7d32'), P.sun(206, 30), P.sunflower(36, 128), P.flower(82, 130, '#e53935'), P.flower(118, 130, '#ffb300'), P.bush(170, 128), P.flower(220, 130, '#ab47bc')] },
     { id: 'pond', name: 'the pond', sky: '#b2ebf2', ground: 114, swim: 128, animals: ['A', 'F', 'H'], parts: [P.ground(104, '#66bb6a', 'The grass', '#2e7d32'), P.water(120, '#4fc3f7', 'The pond'), P.reeds(30, 120), P.lily(150, 130), P.reeds(210, 120)] },
     { id: 'rainbowland', name: 'rainbow land', sky: '#f3e5f5', ground: 120, animals: ['U', 'F', 'R'], unicorn: true, parts: [P.hills(104, '#f8bbd0', '#ec407a'), P.rainbow(120, 100, 76), P.cloud(30, 46, 1), P.cloud(176, 40, 1.1), P.star(120, 46)] },
   ];
+
+  /* more dot-to-dot pictures, of real things. l2 is the level 2 path (about 10 to 22 dots); level 1 is that path cut
+     down to its 9 most important corners, level 3 is it with more dots along the lines. base(pts, fill, edge) fills
+     the dots' own shape, so the finished picture is the shape they joined */
+  const base = (pts, fill, edge = 'none', w = 3) => `<path d="M${pts.map(p => p.join(' ')).join(' L')} Z" fill="${fill}" stroke="${edge}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const scallop = (cx, cy, r1, r2, n, a0 = 90) => Array.from({ length: n }, (_, i) => { const a = (a0 + i * 360 / n) * Math.PI / 180, r = i % 2 ? r2 : r1; return [f(cx + Math.cos(a) * r), f(cy + Math.sin(a) * r)]; });
+  const MORE_OBJ = [];
+  const add = (id, name, action, l2, art) => MORE_OBJ.push({ id, name, action, l2, art: typeof art === 'function' ? art(l2) : art });
+  { const ring = scallop(70, 48, 20, 32, 16);
+    add('sunflower', 'A sunflower', 'sway', [[70, 130], [70, 104], [50, 92], [48, 106], [70, 104], ...ring, [70, 68]],
+      `<path d="M70 68 L70 130" stroke="#43a047" stroke-width="6"/><path d="M70 104 C58 88 44 92 48 106 C56 110 64 108 70 104 Z" fill="#66bb6a"/>${base(ring, '#fdd835', '#f9a825')}<circle cx="70" cy="48" r="16" fill="#6d4c41"/><circle cx="66" cy="44" r="2" fill="#4e342e"/><circle cx="74" cy="50" r="2" fill="#4e342e"/><circle cx="70" cy="40" r="2" fill="#4e342e"/>`); }
+  add('tulip', 'A tulip', 'sway', [[70, 130], [70, 110], [46, 90], [52, 108], [70, 110], [70, 74], [50, 70], [44, 38], [57, 52], [70, 30], [83, 52], [96, 38], [90, 70], [70, 74]],
+    p => `<path d="M70 74 L70 130" stroke="#43a047" stroke-width="5"/><path d="M70 110 C60 92 46 88 46 90 C46 100 52 108 70 110 Z" fill="#66bb6a"/>${base(p.slice(5), '#e53935', '#c62828')}<path d="M70 30 L64 66" stroke="#ef9a9a" stroke-width="2.5"/>`);
+  add('cactus', 'A cactus', 'wobble', [[56, 126], [56, 84], [36, 84], [36, 58], [44, 58], [44, 74], [56, 74], [56, 34], [62, 24], [78, 24], [84, 34], [84, 64], [96, 64], [96, 44], [104, 44], [104, 74], [84, 74], [84, 126], [56, 126]],
+    p => `${base(p, '#43a047', '#2e7d32', 4)}<path d="M64 40 l-4 -2 M76 52 l4 -2 M64 70 l-4 -2 M76 96 l4 -2 M64 108 l-4 2 M40 66 l-4 0 M100 52 l4 0" stroke="#e8f5e9" stroke-width="1.6" stroke-linecap="round"/><circle cx="70" cy="22" r="6" fill="#ec407a"/><path d="M40 126 L100 126 L94 138 L46 138 Z" fill="#a1887f"/>`);
+  add('palm', 'A palm tree', 'sway', [[60, 130], [63, 104], [66, 78], [70, 44], [40, 54], [56, 40], [34, 24], [62, 30], [72, 8], [80, 30], [106, 22], [86, 40], [102, 56], [70, 44]],
+    p => `<path d="M60 130 C62 104 66 78 70 44" stroke="#8d6e63" stroke-width="9" stroke-linecap="round" fill="none"/>${base(p.slice(3), '#43a047', '#2e7d32')}<circle cx="66" cy="50" r="5" fill="#6d4c41"/><circle cx="75" cy="51" r="5" fill="#6d4c41"/>`);
+  add('pinetree', 'A pine tree', 'sway', [[62, 128], [62, 112], [30, 112], [50, 90], [36, 90], [56, 66], [44, 66], [70, 30], [96, 66], [84, 66], [104, 90], [90, 90], [110, 112], [78, 112], [78, 128], [62, 128]],
+    p => `<rect x="62" y="108" width="16" height="20" fill="#6d4c41"/>${base(p.slice(1, 14), '#2e7d32', '#1b5e20')}<path d="M70 18 l3 7 l7 0 l-6 4 l2 7 l-6 -4 l-6 4 l2 -7 l-6 -4 l7 0 Z" fill="#fdd835"/><circle cx="56" cy="98" r="3" fill="#e53935"/><circle cx="84" cy="80" r="3" fill="#1e88e5"/><circle cx="66" cy="58" r="3" fill="#fdd835"/>`);
+  add('acorn', 'An acorn', 'wobble', [[70, 16], [70, 30], [94, 36], [102, 52], [90, 56], [86, 84], [70, 106], [54, 84], [50, 56], [38, 52], [46, 36], [70, 30]],
+    `<path d="M50 54 C50 84 60 100 70 106 C80 100 90 84 90 54 Z" fill="#d7a86e"/><path d="M38 52 C40 36 56 30 70 30 C84 30 100 36 102 52 C90 58 50 58 38 52 Z" fill="#795548"/><path d="M46 44 l6 4 M58 38 l6 4 M74 38 l6 4 M88 42 l6 4" stroke="#5d4037" stroke-width="2"/><path d="M70 30 L70 16" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>`);
+  add('banana', 'A banana', 'wobble', [[28, 40], [34, 36], [44, 62], [64, 86], [92, 98], [118, 94], [120, 100], [96, 112], [64, 106], [38, 86], [26, 58], [28, 40]],
+    p => `${base(p, '#fdd835', '#f9a825')}<path d="M34 44 C38 70 60 94 96 102" stroke="#f9a825" stroke-width="2" fill="none"/><path d="M28 40 L34 36 L32 32 L26 36 Z M118 94 L120 100 L126 98 Z" fill="#6d4c41"/>`);
+  add('pear', 'A pear', 'wobble', [[70, 16], [70, 30], [84, 38], [88, 60], [106, 84], [104, 108], [86, 122], [54, 122], [36, 108], [34, 84], [52, 60], [56, 38], [70, 30]],
+    p => `${base(p.slice(1), '#c0ca33', '#9e9d24')}<path d="M70 30 L74 16" stroke="#6d4c41" stroke-width="4" stroke-linecap="round"/><path d="M74 22 C84 12 96 16 94 22 C86 28 80 28 74 22 Z" fill="#43a047"/><ellipse cx="52" cy="96" rx="5" ry="10" fill="#e6ee9c"/>`);
+  add('strawberry', 'A strawberry', 'bounce', [[70, 18], [70, 34], [92, 34], [108, 48], [104, 74], [90, 100], [70, 122], [50, 100], [36, 74], [32, 48], [48, 34], [70, 34]],
+    p => `${base(p.slice(1), '#e53935', '#c62828')}` + [[56, 52], [76, 50], [92, 58], [48, 70], [66, 70], [86, 76], [56, 90], [76, 92], [68, 108]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.8" ry="2.6" fill="#fff59d"/>`).join('') + `<path d="M48 34 L58 26 L64 36 L70 22 L76 36 L82 26 L92 34 L70 42 Z" fill="#43a047"/><path d="M70 22 L70 14" stroke="#2e7d32" stroke-width="3"/>`);
+  add('carrot', 'A carrot', 'wobble', [[52, 14], [64, 36], [70, 8], [76, 36], [90, 14], [84, 40], [82, 70], [76, 100], [70, 126], [62, 100], [56, 70], [54, 40], [64, 36]],
+    p => `<path d="M64 36 L52 14 M70 36 L70 8 M76 36 L90 14" stroke="#43a047" stroke-width="7" stroke-linecap="round"/>${base(p.slice(5), '#fb8c00', '#ef6c00')}<path d="M58 56 l8 0 M74 72 l6 0 M62 88 l6 0 M70 106 l4 0" stroke="#ef6c00" stroke-width="2.5" stroke-linecap="round"/>`);
+  { const outer = E(70, 50, 56, 56, 0, 180, 9), inner = E(70, 50, 46, 46, 180, 0, 7);
+    add('watermelon', 'A watermelon', 'bounce', [[14, 50], ...outer, [24, 50], ...inner.slice(1)],
+      `${base(outer, '#2e7d32')}${base(E(70, 50, 50, 50, 0, 180, 13), '#e8f5e9')}${base(E(70, 50, 45, 45, 0, 180, 13), '#ef5350')}` + [[52, 64], [70, 72], [88, 64], [62, 84], [80, 84], [70, 60]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2" ry="3" fill="#212121"/>`).join('')); }
+  add('cupcake', 'A cupcake', 'bounce', [[48, 124], [40, 72], [34, 66], [38, 52], [50, 48], [54, 36], [70, 26], [86, 36], [90, 48], [102, 52], [106, 66], [100, 72], [92, 124], [48, 124]],
+    p => `<path d="M40 72 L100 72 L92 124 L48 124 Z" fill="#4fc3f7"/><path d="M54 72 L58 124 M70 72 L70 124 M86 72 L82 124" stroke="#0288d1" stroke-width="2.5"/>${base(p.slice(1, 12), '#f8bbd0', '#ec407a')}<circle cx="70" cy="20" r="7" fill="#e53935"/><path d="M52 58 l4 2 M66 44 l3 3 M84 54 l4 -1 M74 62 l3 -2" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`);
+  add('pizza', 'A slice of pizza', 'wobble', [[70, 128], [26, 34], [22, 26], [34, 18], [52, 14], [70, 12], [88, 14], [106, 18], [118, 26], [114, 34], [70, 128]],
+    p => `${base(p.slice(0, 10), '#ffca28', '#e0a050', 4)}<path d="M26 34 C50 24 90 24 114 34 L118 26 C90 10 50 10 22 26 Z" fill="#d7a86e"/>` + [[60, 50], [82, 54], [70, 78], [58, 64], [74, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#e53935"/>`).join(''));
+  add('bus', 'A bus', 'drive', [[16, 104], [16, 40], [22, 32], [118, 32], [124, 40], [124, 104], [112, 104], ...E(100, 104, 12, 12, 0, -180, 3), [52, 104], ...E(40, 104, 12, 12, 0, -180, 3), [16, 104]],
+    `<rect x="16" y="32" width="108" height="72" rx="8" fill="#fdd835"/><rect x="24" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="48" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="72" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="100" y="42" width="16" height="40" rx="3" fill="#90caf9"/><path d="M16 72 L96 72" stroke="#f57f17" stroke-width="4"/><circle cx="40" cy="106" r="11" fill="#263238"/><circle cx="40" cy="106" r="4" fill="#b0bec5"/><circle cx="100" cy="106" r="11" fill="#263238"/><circle cx="100" cy="106" r="4" fill="#b0bec5"/>`);
+  add('train', 'A train', 'drive', [[14, 104], [14, 40], [50, 40], [50, 62], [92, 62], [92, 40], [104, 40], [104, 62], [126, 62], [126, 104], [134, 112], [14, 112], [14, 104]],
+    `<rect x="14" y="40" width="36" height="66" fill="#e53935"/><rect x="22" y="48" width="20" height="16" fill="#bbdefb"/><rect x="50" y="62" width="76" height="44" fill="#1e88e5"/><rect x="92" y="34" width="12" height="28" fill="#424242"/><path d="M90 34 L106 34" stroke="#212121" stroke-width="5"/><path d="M126 104 L134 112 L14 112 L14 104 Z" fill="#616161"/><circle cx="34" cy="112" r="11" fill="#263238"/><circle cx="70" cy="112" r="9" fill="#263238"/><circle cx="104" cy="112" r="9" fill="#263238"/><circle class="steam" style="--i:0" cx="98" cy="22" r="6" fill="#eceff1"/><circle class="steam" style="--i:1" cx="106" cy="12" r="5" fill="#eceff1"/>`);
+  add('rocket', 'A rocket', 'launch', [[70, 10], [86, 30], [90, 90], [106, 108], [106, 122], [90, 112], [50, 112], [34, 122], [34, 108], [50, 90], [54, 30], [70, 10]],
+    p => `<path d="M58 112 L70 136 L82 112 Z" fill="#ff7043"/><path d="M50 90 L34 108 L34 122 L50 112 Z M90 90 L106 108 L106 122 L90 112 Z" fill="#e53935"/><path d="M70 10 C86 30 90 60 90 112 L50 112 C50 60 54 30 70 10 Z" fill="#eceff1"/><path d="M70 10 C78 20 82 28 84 36 L56 36 C58 28 62 20 70 10 Z" fill="#e53935"/><circle cx="70" cy="62" r="10" fill="#4fc3f7" stroke="#90a4ae" stroke-width="3"/>`);
+  add('plane', 'A plane', 'fly', [[12, 74], [22, 60], [56, 60], [80, 30], [94, 30], [84, 60], [112, 60], [124, 48], [132, 48], [126, 74], [84, 74], [96, 104], [82, 104], [56, 74], [12, 74]],
+    `<path d="M12 74 C12 64 18 60 30 60 L112 60 L124 48 L132 48 L126 74 Z" fill="#eceff1"/><path d="M56 60 L80 30 L94 30 L84 60 Z M56 74 L84 74 L96 104 L82 104 Z" fill="#1e88e5"/><path d="M12 74 C14 66 18 62 24 62 L24 70 Z" fill="#90caf9"/>` + [36, 48, 60, 72, 84, 96].map(x => `<circle cx="${x}" cy="66" r="2.5" fill="#90caf9"/>`).join(''));
+  add('truck', 'A truck', 'drive', [[14, 100], [14, 46], [86, 46], [86, 62], [110, 62], [126, 80], [126, 100], [113, 100], ...E(102, 100, 11, 11, 0, -180, 3), [47, 100], ...E(36, 100, 11, 11, 0, -180, 3), [14, 100]],
+    `<rect x="14" y="46" width="72" height="54" fill="#43a047"/><path d="M86 62 L110 62 L126 80 L126 100 L86 100 Z" fill="#e53935"/><path d="M92 68 L108 68 L118 80 L92 80 Z" fill="#bbdefb"/><circle cx="36" cy="102" r="11" fill="#263238"/><circle cx="36" cy="102" r="4" fill="#b0bec5"/><circle cx="102" cy="102" r="11" fill="#263238"/><circle cx="102" cy="102" r="4" fill="#b0bec5"/>`);
+  add('catface', 'A cat', 'wobble', [[30, 72], [28, 22], [56, 44], [70, 42], [84, 44], [112, 22], [110, 72], [104, 90], [90, 104], [70, 110], [50, 104], [36, 90], [30, 72]],
+    p => `${base(p, '#ffb74d', '#fb8c00')}<path d="M34 30 L52 46 L36 56 Z M106 30 L88 46 L104 56 Z" fill="#f8bbd0"/><ellipse cx="54" cy="70" rx="6" ry="8" fill="#212121"/><ellipse cx="86" cy="70" rx="6" ry="8" fill="#212121"/><circle cx="56" cy="67" r="2" fill="#fff"/><circle cx="88" cy="67" r="2" fill="#fff"/><path d="M64 84 L76 84 L70 90 Z" fill="#ec407a"/><path d="M70 90 Q64 98 58 94 M70 90 Q76 98 82 94 M60 86 L36 82 M60 90 L38 94 M80 86 L104 82 M80 90 L102 94" stroke="#5d4037" stroke-width="2" fill="none"/>`);
+  add('butterfly', 'A butterfly', 'fly', [[70, 46], [54, 22], [24, 20], [16, 44], [34, 64], [24, 90], [36, 112], [58, 104], [70, 80], [82, 104], [104, 112], [116, 90], [106, 64], [124, 44], [116, 20], [86, 22], [70, 46]],
+    p => `${base(p, '#ab47bc', '#7b1fa2')}<circle cx="42" cy="42" r="9" fill="#fdd835"/><circle cx="98" cy="42" r="9" fill="#fdd835"/><circle cx="46" cy="94" r="6" fill="#4fc3f7"/><circle cx="94" cy="94" r="6" fill="#4fc3f7"/><path d="M70 34 L70 104" stroke="#4e342e" stroke-width="7" stroke-linecap="round"/><path d="M70 34 L60 20 M70 34 L80 20" stroke="#4e342e" stroke-width="2.5"/>`);
+  add('snail', 'A snail', 'drive', [[14, 112], ...E(64, 80, 32, 32, 90, 450, 10).slice(0, 9), [64, 112], [112, 112], [124, 100], [128, 80], [118, 98], [112, 112]],
+    `<path d="M14 112 L112 112 C120 112 126 104 124 96 C122 90 116 92 112 100 C108 104 96 106 90 104 L40 104 Z" fill="#bcaaa4"/><circle cx="64" cy="80" r="32" fill="#ff8a65"/><path d="M64 80 C64 74 72 72 74 78 C76 88 62 92 56 84 C48 72 62 60 74 64 C88 70 88 92 74 100" stroke="#bf360c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M120 92 L128 78 M116 92 L118 76" stroke="#8d6e63" stroke-width="2.5"/><circle cx="128" cy="78" r="3" fill="#5d4037"/><circle cx="118" cy="76" r="3" fill="#5d4037"/>`);
+  add('bird', 'A bird', 'fly', [[20, 70], [36, 54], [60, 50], [78, 30], [94, 30], [104, 40], [118, 44], [104, 50], [100, 64], [86, 84], [60, 90], [40, 84], [20, 70]],
+    p => `${base(p, '#42a5f5', '#1e88e5')}<path d="M48 64 C60 56 76 62 74 74 C64 80 52 76 48 64 Z" fill="#1565c0"/><path d="M104 40 L118 44 L104 50 Z" fill="#ffb300"/><circle cx="92" cy="40" r="3.5" fill="#212121"/><path d="M60 90 L56 104 M72 88 L72 104" stroke="#ff8f00" stroke-width="3"/>`);
+  add('turtle', 'A turtle', 'drive', [[16, 96], [24, 70], [44, 52], [70, 46], [96, 52], [114, 68], [122, 80], [130, 78], [132, 88], [120, 96], [110, 96], [110, 112], [96, 112], [96, 96], [44, 96], [44, 112], [30, 112], [30, 96], [16, 96]],
+    `<path d="M110 96 L110 112 L96 112 L96 96 Z M44 96 L44 112 L30 112 L30 96 Z M114 76 C122 72 132 76 132 86 C130 94 122 96 116 92 Z" fill="#8bc34a"/><path d="M16 96 C18 66 42 46 70 46 C98 46 120 66 122 96 Z" fill="#2e7d32"/><path d="M50 62 L70 56 L90 62 L84 82 L56 82 Z" fill="#43a047" stroke="#1b5e20" stroke-width="2"/><circle cx="126" cy="82" r="2.5" fill="#212121"/>`);
+  add('castle', 'A castle', 'glow', [[16, 124], [16, 40], [28, 40], [28, 50], [40, 50], [40, 40], [52, 40], [52, 60], [88, 60], [88, 40], [100, 40], [100, 50], [112, 50], [112, 40], [124, 40], [124, 124], [82, 124], [82, 100], [70, 90], [58, 100], [58, 124], [16, 124]],
+    p => `${base(p.slice(0, 16).concat([[124, 124]]), '#b0bec5', '#78909c')}<path d="M58 124 L58 100 L70 90 L82 100 L82 124 Z" fill="#6d4c41"/><rect class="win" x="26" y="70" width="12" height="16" rx="6" fill="#455a64"/><rect class="win" x="102" y="70" width="12" height="16" rx="6" fill="#455a64"/><path d="M70 60 L70 30 L86 36 L70 42" stroke="#455a64" stroke-width="2.5" fill="#e53935"/>`);
+  add('tent', 'A tent', 'wobble', [[70, 6], [86, 12], [70, 18], [130, 120], [86, 120], [70, 82], [54, 120], [10, 120], [70, 18]],
+    `<path d="M70 18 L130 120 L10 120 Z" fill="#ff7043"/><path d="M70 18 L86 120 L54 120 Z" fill="#ffab91"/><path d="M70 82 L86 120 L54 120 Z" fill="#4e342e"/><path d="M70 18 L70 6" stroke="#5d4037" stroke-width="3"/><path d="M70 6 L86 12 L70 18 Z" fill="#fdd835"/>`);
+  add('lighthouse', 'A lighthouse', 'glow', [[44, 128], [54, 46], [44, 46], [44, 36], [56, 36], [56, 22], [70, 10], [84, 22], [84, 36], [96, 36], [96, 46], [86, 46], [96, 128], [44, 128]],
+    `<path d="M44 128 L54 46 L86 46 L96 128 Z" fill="#eceff1"/><path d="M52 64 L88 64 L90 80 L50 80 Z M48 96 L92 96 L94 112 L46 112 Z" fill="#e53935"/><rect x="44" y="36" width="52" height="10" fill="#424242"/><rect class="win" x="56" y="22" width="28" height="14" fill="#fff59d"/><path d="M56 22 L70 10 L84 22 Z" fill="#e53935"/><path d="M84 30 L130 18 L130 42 Z M56 30 L10 18 L10 42 Z" fill="#fff9c4" opacity=".55"/>`);
+  add('crown', 'A crown', 'shine', [[20, 104], [20, 72], [20, 40], [32, 55], [44, 70], [57, 50], [70, 30], [83, 50], [96, 70], [108, 55], [120, 40], [120, 72], [120, 104], [70, 104], [20, 104]],
+    p => `${base(p, '#fdd835', '#f9a825', 4)}<rect x="20" y="88" width="100" height="16" fill="#f9a825"/><circle cx="70" cy="30" r="6" fill="#e53935"/><circle cx="20" cy="40" r="5" fill="#1e88e5"/><circle cx="120" cy="40" r="5" fill="#1e88e5"/><circle cx="46" cy="96" r="4" fill="#43a047"/><circle cx="70" cy="96" r="4" fill="#e53935"/><circle cx="94" cy="96" r="4" fill="#43a047"/>`);
+  add('bell', 'A bell', 'rock', [[70, 14], [70, 22], [52, 30], [44, 52], [42, 80], [30, 96], [30, 104], [110, 104], [110, 96], [98, 80], [96, 52], [88, 30], [70, 22]],
+    p => `${base(p.slice(1), '#ffca28', '#f9a825', 4)}<circle cx="70" cy="110" r="8" fill="#f57f17"/><path d="M70 22 L70 12" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/><path d="M54 40 C50 54 50 70 48 82" stroke="#fff59d" stroke-width="4" fill="none" stroke-linecap="round"/>`);
+  add('volcano', 'A volcano', 'wobble', [[8, 124], [30, 84], [46, 44], [58, 52], [70, 40], [82, 52], [94, 44], [110, 84], [132, 124], [70, 124], [8, 124]],
+    p => `<circle class="steam" style="--i:0" cx="62" cy="28" r="9" fill="#9e9e9e"/><circle class="steam" style="--i:1" cx="78" cy="18" r="11" fill="#bdbdbd"/>${base(p, '#795548', '#5d4037')}<path d="M46 44 L58 52 L70 40 L82 52 L94 44 L86 64 L76 58 L70 76 L62 58 L54 66 Z" fill="#ff7043"/>`);
+  add('shell', 'A shell', 'rock', [[58, 118], [24, 70], [30, 50], [44, 34], [56, 28], [70, 24], [84, 28], [96, 34], [110, 50], [116, 70], [82, 118], [58, 118]],
+    p => `${base(p, '#f8bbd0', '#ec407a')}` + [[30, 50], [44, 34], [56, 28], [70, 24], [84, 28], [96, 34], [110, 50]].map(([x, y]) => `<path d="M70 116 L${x} ${y}" stroke="#ec407a" stroke-width="2.5"/>`).join('') + `<path d="M56 118 L84 118 L80 128 L60 128 Z" fill="#f48fb1"/>`);
+  add('teapot', 'A teapot', 'steam', [[40, 112], [30, 90], [32, 64], [46, 50], [62, 46], [70, 34], [78, 46], [94, 50], [108, 64], [128, 50], [122, 66], [110, 90], [100, 112], [40, 112]],
+    `<path d="M30 74 C10 70 10 100 32 98" stroke="#1e88e5" stroke-width="7" fill="none"/><path d="M108 66 L128 48 L124 66 L110 90 Z" fill="#1e88e5"/><path d="M40 112 C26 100 26 64 46 52 C60 44 80 44 94 52 C114 64 114 100 100 112 Z" fill="#42a5f5"/><path d="M50 50 C56 40 84 40 90 50 Z" fill="#1565c0"/><circle cx="70" cy="36" r="5" fill="#1565c0"/><path d="M40 82 L100 82" stroke="#bbdefb" stroke-width="5"/>` + [118, 128].map((x, i) => `<path class="steam" style="--i:${i}" d="M${x} 40 q-5 -6 0 -12 q5 -6 0 -12" stroke="#cfd8dc" stroke-width="3" fill="none" stroke-linecap="round"/>`).join(''));
+  add('helicopter', 'A helicopter', 'fly', [[22, 70], [32, 54], [56, 48], [82, 54], [96, 66], [118, 62], [120, 52], [128, 52], [126, 74], [96, 80], [82, 92], [36, 92], [22, 80], [22, 70]],
+    `<path d="M96 66 L118 62 L120 52 L128 52 L126 74 L96 80 Z" fill="#fb8c00"/><path d="M22 76 C22 56 38 48 56 48 C78 48 96 58 96 76 C96 88 84 92 72 92 L36 92 C26 92 22 86 22 76 Z" fill="#ffa726"/><path d="M30 66 C32 56 42 52 52 52 L52 72 L30 72 Z" fill="#bbdefb"/><path d="M56 48 L56 36 M12 34 L100 34" stroke="#455a64" stroke-width="4" stroke-linecap="round"/><path d="M36 92 L32 104 M72 92 L76 104 M22 104 L88 104" stroke="#455a64" stroke-width="3.5" stroke-linecap="round"/>`);
+  /* level 1 from level 2: the 9 dots that matter most to the shape (the sharpest corners), in the same order */
+  const simplify = (pts, keep = 9) => { let q = pts.map((p, i) => ({ p, i })); const area = (a, b, c) => Math.abs((b.p[0] - a.p[0]) * (c.p[1] - a.p[1]) - (c.p[0] - a.p[0]) * (b.p[1] - a.p[1]));
+    while (q.length > keep) { let k = 1, m = Infinity; for (let j = 1; j < q.length - 1; j++) { const v = area(q[j - 1], q[j], q[j + 1]); if (v < m) { m = v; k = j; } } q.splice(k, 1); } return q.map(x => x.p); };
+  for (const o of MORE_OBJ) OBJECTS.push({ id: o.id, name: o.name, action: o.action, art: o.art, levels: [simplify(o.l2), o.l2] });
   for (const o of OBJECTS) o.levels.push(dense(o.levels[1]));
   window.PICTURES = { SHAPES, OBJECTS, SCENES };
 })();

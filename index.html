@@ -1030,7 +1030,6 @@ onTap($('#episodes'), async target => {
   const b = target.closest('.ep'); if (!b) return;
   if (b.classList.contains('locked')) { startUnlock(fileFolder(videos.find(x => x.id === b.dataset.id))); return; }
   if (b.classList.contains('rested')) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // picked too recently
-  notePick(b.dataset.id);
   if (gatedFile(videos.find(x => x.id === b.dataset.id))) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
   if (target.closest('[data-restart]')) {
     const v = videos.find(x => x.id === b.dataset.id);
@@ -1115,7 +1114,8 @@ video.addEventListener('timeupdate', () => {
   if (watched >= cfg.interval && breaksOn() && (run.stage > 0 || cfg.mode === 'interval') && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
 let stopped = false;
-function unloadVideo() { video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
+// no repeats: one stopped nearly at the end counts as played; one stopped part-way stays free, to carry on from where it was
+function unloadVideo() { if (playing && playing.duration && video.currentTime > playing.duration * 0.9) notePick(playing.id); video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
 function playWindDown() {
   if (!windList.length || windIdx >= windList.length) { windList = shuffle(childVideos()); windIdx = 0; }
   const v = windList[windIdx++];
@@ -1123,6 +1123,7 @@ function playWindDown() {
 }
 video.addEventListener('ended', async () => {
   const endedId = playing && playing.id;
+  if (endedId) notePick(endedId);   // no repeats: a file counts once it has been played to the end
   if (playing) { playing.position = 0; put('videos', playing); }
   run.count++;
   const prevStage = run.stage;
@@ -1149,7 +1150,7 @@ video.addEventListener('ended', async () => {
   if (S.autoNext && vis.length) {
     const i = vis.findIndex(v => v.id === endedId), blocked = repeatBlocked(vis);
     const next = [...vis.slice(i + 1), ...vis.slice(0, i + 1)].find(v => !blocked.has(v.id) && v.id !== endedId) || vis[(i + 1) % vis.length];
-    notePick(next.id); playVideo(next.id);
+    playVideo(next.id);
     return;
   }
   unloadVideo(); renderHome(); show('home');
@@ -1289,7 +1290,8 @@ function pickPhrase(folderId) {
   return (p || PICK_PHRASES[0]).replace(/[.!?\s]+$/, '');
 }
 const lowerFirst = t => t.charAt(0).toLowerCase() + t.slice(1);
-/* No repeats: the files picked most recently are greyed out until enough others have been picked. How many:
+/* No repeats: the files played most recently (to the end, or nearly) are greyed out until enough others have been.
+   One stopped part-way (a quick trip to Settings, an update) isn't counted, so it can be picked to carry on. How many:
    the folder's own setting or the default (6), but always leaving at least repeatSlack (3) open, so 5 files
    grey out 2 and never lock them into the order they first picked. */
 let recentPicks = [];     // file ids, most recent first
@@ -1895,7 +1897,7 @@ const PIC_GAMES = {
       finale: async svg => {      // it fills in with its colour and does its little move
         DotIt.ensureCss(); svg.classList.add('shapefin');
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce'));
-        g.innerHTML = DrawIt.ownPicture(sh.strokes.map(() => sh.open ? { col: sh.col, w: sh.w || 12 } : { col: sh.col, w: 6, fill: sh.col }));   // their own shape, coloured in
+        g.innerHTML = DrawIt.ownPicture(sh.strokes.map((_, i) => sh.open ? { col: sh.col, w: sh.w || 12 } : { col: sh.col, w: 6, fill: (sh.fills && sh.fills[i]) || sh.col }));   // their own shape, coloured in
         svg.querySelector('.arts').appendChild(g);
         picSay(sh.name + '!'); await sleep(2600);
       },
@@ -3065,7 +3067,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 7:30 pm';
+const APP_VERSION = '3 Dec 2026, 8:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

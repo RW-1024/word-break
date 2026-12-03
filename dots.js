@@ -39,6 +39,8 @@
   .act-swim, .act-zoom { animation: aSwim 2.4s ease-in-out; }
   @keyframes aSwim { 0% { transform: translateX(0); } 40% { transform: translateX(-30%); } 45% { transform: translateX(-30%) scaleX(-1); } 90% { transform: translateX(10%) scaleX(-1); } 100% { transform: translateX(0); } }
   .act-drive { animation: aDrive 2.6s ease-in forwards; }
+  .act-launch { animation: aLaunch 2.6s ease-in forwards; }
+  @keyframes aLaunch { 0%, 20% { transform: translate(0, 0); } 10% { transform: translate(2%, 0); } 15% { transform: translate(-2%, 0); } 100% { transform: translate(0, -170%); } }
   @keyframes aDrive { 0% { transform: translateX(0); } 20% { transform: translateX(-6%); } 100% { transform: translateX(160%); } }
   .act-fall { animation: aFall 2.6s ease-in-out; }
   @keyframes aFall { 0% { transform: translate(0, 0) rotate(0); } 33% { transform: translate(14%, 10%) rotate(18deg); } 66% { transform: translate(-10%, 20%) rotate(-14deg); } 100% { transform: translate(0, 0) rotate(0); } }

@@ -144,6 +144,11 @@
       const [cx, cy, r] = y.rainbow;
       return ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => { const k = (r - i * 5.5) / r; return `<path d="${pd(pts.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]))}" stroke="${c}" stroke-width="5.8" fill="none" stroke-linecap="round"/>`; }).join('');
     }
+    if (y.dash) return `<path d="${pd(pts)}" fill="none" stroke="${y.col}" stroke-width="2"/><path d="${pd(pts)}" fill="none" stroke="${y.dash}" stroke-width="10" stroke-dasharray="2.5 2"/>`;   // a fern frond: leaflets along their line
+    if (y.petals) {           // a sunflower's head: petals round their circle
+      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      return pts.filter((_, i) => i % Math.max(1, Math.round(pts.length / 12)) === 0).map(p => { const a = Math.atan2(p[1] - cy, p[0] - cx); return `<ellipse cx="${(p[0] + Math.cos(a) * 3).toFixed(1)}" cy="${(p[1] + Math.sin(a) * 3).toFixed(1)}" rx="5" ry="2.8" fill="${y.fill}" transform="rotate(${(a * 180 / Math.PI).toFixed(0)} ${(p[0] + Math.cos(a) * 3).toFixed(1)} ${(p[1] + Math.sin(a) * 3).toFixed(1)})"/>`; }).join('') + `<path d="${pd(pts)} Z" fill="#6d4c41" stroke="${y.col}" stroke-width="2"/>`;
+    }
     if (y.fill) return `<path d="${pd(pts)} Z" fill="${y.fill}" stroke="${y.col || 'none'}" stroke-width="${y.w || 3}" stroke-linejoin="round"/>`;
     return `<path d="${pd(pts)}" fill="none" stroke="${y.col || s.col(j)}" stroke-width="${y.w || 3}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }

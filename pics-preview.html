@@ -5,9 +5,10 @@
 <script>
 const q = new URLSearchParams(location.search), g = document.getElementById('g'), P = window.PICTURES;
 DotIt.ensureCss();
-if (q.get('sheet') === 'shapes') g.innerHTML = P.SHAPES.map(s => `<div class="c"><svg viewBox="0 0 100 140" width="120" height="168">${s.art}</svg>${s.name}</div>`).join('');
+const from = +q.get('from') || 0;
+if (q.get('sheet') === 'shapes') g.innerHTML = P.SHAPES.slice(from, from + 20).map(s => `<div class="c"><svg viewBox="0 0 100 140" width="120" height="168">${s.art}</svg>${s.name}</div>`).join('');
 const lv = +q.get('dots') || 0;
-if (q.get('sheet') === 'objects') g.innerHTML = P.OBJECTS.map(o => { const d = lv ? o.levels[lv - 1] : [], fs = d.length > 25 ? 4.6 : d.length > 12 ? 6 : 7, lab = lv ? DotIt.placeLabels(d, fs) : [];
+if (q.get('sheet') === 'objects') g.innerHTML = P.OBJECTS.slice(from, from + 20).map(o => { const d = lv ? o.levels[lv - 1] : [], fs = d.length > 25 ? 4.6 : d.length > 12 ? 6 : 7, lab = lv ? DotIt.placeLabels(d, fs) : [];
   return `<div class="c"><svg viewBox="-5 -5 150 150" width="${lv ? 300 : 170}" height="${lv ? 300 : 170}">${lv ? `<g opacity=".15">${o.art}</g><path d="M${d.map(p => p.join(' ')).join(' L')}" fill="none" stroke="#4fc3f7" stroke-width="1" opacity=".5"/>` + d.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${d.length > 25 ? 1.8 : 2.6}" fill="#fff"/><text x="${lab[i][0].toFixed(1)}" y="${(lab[i][1] + fs * .36).toFixed(1)}" font-size="${fs}" font-weight="700" fill="#ffd54f" text-anchor="middle" paint-order="stroke" stroke="#0c1424" stroke-width="1.6">${i + 1}</text>`).join('') : o.art}</svg>${o.name} ${lv ? '(' + d.length + ')' : ''}</div>`; }).join('');
 if (q.get('sheet') === 'scenes') g.innerHTML = P.SCENES.map(s => `<div class="c"><svg viewBox="0 0 240 150" width="372" height="232"><rect x="0" y="0" width="240" height="150" fill="${s.sky}"/>${s.parts.map(p => p.art).join('')}</svg>${s.name}</div>`).join('');
 </script></body></html>
