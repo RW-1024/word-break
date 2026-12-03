@@ -11,7 +11,7 @@
   .dd { position: absolute; inset: 0; background: #0c1424; display: grid; place-items: center; touch-action: none; user-select: none; }
   .dd svg { height: 88vh; width: min(88vh, 94vw); overflow: visible; touch-action: none; }
   .dd .dot circle { fill: #fff; transition: fill .3s, r .3s; }
-  .dd .dot text { font: 700 7px system-ui, sans-serif; fill: #ffd54f; text-anchor: middle; pointer-events: none; }
+  .dd .dot text { font-weight: 700; font-family: system-ui, sans-serif; fill: #ffd54f; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #0c1424; stroke-width: 1.6px; }
   .dd .dot.got circle { fill: #66bb6a; }
   .dd .dot.got text { fill: rgba(255,255,255,.45); }
   .dd .dot.next circle { animation: ddNext 1.2s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
@@ -61,18 +61,37 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  /* where each number goes: outward from the middle of the picture, beside its dot. Two numbers on one dot go on
+     opposite sides; a number that would sit on another number, a dot or a line is turned round its dot until it's clear */
+  function placeLabels(dots, fs) {
+    const cx = dots.reduce((a, p) => a + p[0], 0) / dots.length, cy = dots.reduce((a, p) => a + p[1], 0) / dots.length;
+    const R = fs * 1.05 + 2.2, out = [], segPts = [];
+    for (let i = 1; i < dots.length; i++) for (let t = 0.15; t < 0.9; t += 0.15) segPts.push([dots[i - 1][0] + (dots[i][0] - dots[i - 1][0]) * t, dots[i - 1][1] + (dots[i][1] - dots[i - 1][1]) * t]);
+    const clash = (q, i) => out.some(o => Math.abs(o[0] - q[0]) < fs * 1.15 && Math.abs(o[1] - q[1]) < fs * 0.9)
+      || dots.some((p, j) => j !== i && d2(p, q) < fs * 0.75) || segPts.some(p => d2(p, q) < fs * 0.55);
+    dots.forEach((p, i) => {
+      let a = Math.atan2(p[1] - cy, p[0] - cx); if (!isFinite(a)) a = -Math.PI / 2;
+      const twin = dots.slice(0, i).filter(q => d2(q, p) < 2).length;   // numbers already on this dot
+      if (twin) a += Math.PI * twin;
+      let best = null;
+      for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+        const q = [p[0] + Math.cos(a + da) * R, p[1] + Math.sin(a + da) * R];
+        if (!clash(q, i)) { best = q; break; }
+      }
+      out.push(best || [p[0] + Math.cos(a) * R, p[1] + Math.sin(a) * R]);
+    });
+    return out;
+  }
   function start(o) {
     stop(); ensureCss();
-    const obj = o.obj, dots = [], segs = [];
-    for (const ch of obj.chains) {
-      const first = dots.length;
-      ch.pts.forEach((p, j) => { dots.push(p); if (j) segs.push([dots.length - 2, dots.length - 1]); });
-      if (ch.closed && ch.pts.length > 2) segs.push([dots.length - 1, first]);
-    }
+    // o.path: the dots in order, each joined to the next (the level's path); a dot visited twice has two numbers
+    const obj = o.obj, dots = o.path || obj.levels[0], segs = [];
+    for (let i = 1; i < dots.length; i++) if (d2(dots[i - 1], dots[i]) > 0.5) segs.push([i - 1, i]);
+    const fs = dots.length > 25 ? 4.6 : dots.length > 12 ? 6 : 7, labels = placeLabels(dots, fs);
     // points along each line between two dots
     const samples = segs.map(([a, b]) => { const A = dots[a], B = dots[b], n = Math.max(2, Math.ceil(d2(A, B) / 2)); return Array.from({ length: n + 1 }, (_, i) => [A[0] + (B[0] - A[0]) * i / n, A[1] + (B[1] - A[1]) * i / n]); });
     o.root.innerHTML = `<div class="dd"><svg viewBox="0 0 140 140"><g class="obj act">${obj.art}</g><g class="segs">${segs.map(([a, b], i) => `<path class="seg" data-i="${i}" d="M${dots[a][0]} ${dots[a][1]} L${dots[b][0]} ${dots[b][1]}"/>`).join('')}</g>
-      <g class="inks"></g><g class="dots">${dots.map((p, i) => `<g class="dot" data-i="${i}"><circle cx="${p[0]}" cy="${p[1]}" r="2.6"/><text x="${p[0] + (p[0] < 70 ? -6 : 6)}" y="${p[1] - 4}">${i + 1}</text></g>`).join('')}</g></svg>
+      <g class="inks"></g><g class="dots" style="font-size:${fs}px">${dots.map((p, i) => `<g class="dot" data-i="${i}"><circle cx="${p[0]}" cy="${p[1]}" r="${dots.length > 25 ? 1.8 : 2.6}"/><text x="${labels[i][0].toFixed(1)}" y="${(labels[i][1] + fs * 0.36).toFixed(1)}">${i + 1}</text></g>`).join('')}</g></svg>
       <button class="again" aria-label="Start again">↺</button></div>`;
     const svg = o.root.querySelector('svg');
     st = { o, obj, svg, dots, segs, samples, got: segs.map(() => false), ink: [], tries: 1, busy: true, done: false, drawing: null };
@@ -140,5 +159,5 @@
     s.o.onDone && s.o.onDone({ tries: s.tries });
   }
   function stop() { if (!st) return; st.o.root.innerHTML = ''; st = null; }
-  window.DotIt = { start, stop, ensureCss, get state() { return st; } };
+  window.DotIt = { start, stop, ensureCss, placeLabels, get state() { return st; } };
 })();

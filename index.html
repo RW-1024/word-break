@@ -514,6 +514,7 @@ const DEFAULTS = {
   gameShapes: false,     // draw shapes (circle, star ...), through the three drawing levels
   shapeL1: true, shapeL2: true, shapeL3: true,
   gameObjects: false,    // draw objects: dot to dot, then it turns into the real thing
+  objL1: true, objL2: true, objL3: true,   //   levels, taking turns: about 9 dots, about 20 with more detail, about 45
   gameScenes: false,     // draw a scene, part by part; letter animals come out to play at the end
   sceneL1: true, sceneL2: true, sceneL3: true,   //   levels, taking turns: 1 the main shapes with a boundary, 2 every line with a boundary, 3 every line, no boundary
   sceneAnimals: true,    //   the animals at the end
@@ -1900,7 +1901,9 @@ const PIC_GAMES = {
   },
   async objects() {
     const obj = await nextPicture('objects', PICTURES.OBJECTS), q = picGameSetup('objects');
-    DotIt.start({ root: $('#draw'), obj, say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
+    const lvls = [S.objL1 && 1, S.objL2 && 2, S.objL3 && 3].filter(Boolean), turn = (await get('kv', 'objTurn')) || 0;
+    const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'objTurn');
+    DotIt.start({ root: $('#draw'), obj, path: obj.levels[lv - 1], say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
   },
   async scenes() {
     const list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
@@ -1947,6 +1950,12 @@ const DRAW_LEVELS = [
 ];
 const SHAPE_LEVELS = DRAW_LEVELS.map(([k, n, t, d]) => ['shapeL' + n, n, t, d.replace('1 then 2', 'all the way round')]);
 const shapeLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each shape goes through every ticked level, easiest first, then fills in with colour. One shape is one game.</p>${levelCards(SHAPE_LEVELS, 'shapel')}`;
+const OBJ_LEVELS = [
+  ['objL1', 1, 'Up to about 9', 'The simple shape: a ball, a kite, a boat with one sail.'],
+  ['objL2', 2, 'Up to about 20', 'More detail: both of the boat\'s sails, the car\'s wheel arches, the house\'s chimney and door, the flower\'s petals and leaf.'],
+  ['objL3', 3, 'Up to about 45', 'The level 2 picture with dots all the way along its lines, for counting higher.'],
+];
+const objLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">How many dots. The ticked levels take turns, one picture each. Every dot joins the next number; a dot they come back through has two numbers, one on each side.</p>${levelCards(OBJ_LEVELS, 'objl')}`;
 const SCENE_LEVELS = [
   ['sceneL1', 1, 'The main shapes', 'The big parts only (the hills, the sun, the tree, the bush), each with a pale boundary. 4 to 7 lines.'],
   ['sceneL2', 2, 'Every line', 'The whole picture: the sun\'s rays, the apples, the tree\'s trunk, the bottom of the bush, the fence posts. Still with the pale boundary.'],
@@ -1960,7 +1969,7 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2035,7 +2044,7 @@ const DRAW_FIELDS = [
 
 const PIC_ORDER = ['picOrder', 'Which one next', 'select', 'Shared by the three picture games. Any: a different one each time', [['random', 'Any'], ['order', 'In order']]];
 const SHAPE_FIELDS = [['#', 'Drawing', 'Shapes use the same "show where to start", "draw it for them first" and "how neat" settings as the numbers and letters.'], PIC_ORDER];
-const OBJ_FIELDS = [['#', 'Dot to dot', 'Joining the dots in any order counts; the numbers show the way round.'], PIC_ORDER];
+const OBJ_FIELDS = [['#', 'Dot to dot', 'Joining the dots in any order counts; the numbers show the way round.'], PIC_ORDER];   // levels below
 const SCENE_FIELDS = [
   ['#', 'Scenes', 'The parts are drawn one at a time; each colours in as it is finished. Uses the same "how neat" setting as the letters.'],
   ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Two or three letter animals that suit the place (penguins on the ice, a lion on the savanna), for about five seconds'],
@@ -2049,7 +2058,7 @@ const GAMES = [
   { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '20 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
-  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '20 things: a ball, a tree, a kite, a house, a fish, a car, a snowman... Numbered dots to join with a finger, in one go or a bit at a time. Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS },
+  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '20 things: a ball, a tree, a kite, a house, a fish, a car, a snowman... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
   { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '14 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, the pond and more. It says each part (the hills, the sun, a tree) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end the sky fills in and two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -3047,7 +3056,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 4:00 pm';
+const APP_VERSION = '3 Dec 2026, 6:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
