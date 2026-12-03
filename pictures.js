@@ -97,7 +97,7 @@
       art: `<path d="M0 ${y + 6} C30 ${y - 22} 70 ${y - 22} 104 ${y} C134 ${y - 26} 186 ${y - 28} 240 ${y - 2} L300 ${y - 2} L300 230 L-60 230 L-60 ${y + 6} Z" fill="${col}"/>` }),
     ground: (y, col, name = 'The ground', edge = col) => ({ name, col: edge, strokes: [`M0 ${y} C60 ${y - 6} 180 ${y + 6} 240 ${y}`], art: `<path d="M0 ${y} C60 ${y - 6} 180 ${y + 6} 240 ${y} L300 ${y} L300 230 L-60 230 L-60 ${y} Z" fill="${col}"/>` }),
     sun: (cx, cy, r = 14) => ({ name: 'The sun', col: '#ffb300', strokes: [circlePath(cx, cy, r)],
-      art: Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<path d="M${f(cx + Math.cos(a) * (r + 4))} ${f(cy + Math.sin(a) * (r + 4))} L${f(cx + Math.cos(a) * (r + 11))} ${f(cy + Math.sin(a) * (r + 11))}" stroke="#ffb300" stroke-width="3" stroke-linecap="round"/>`; }).join('') + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fdd835"/>` }),
+      art: Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M${f(cx + Math.cos(a) * (r + 5))} ${f(cy + Math.sin(a) * (r + 5))} L${f(cx + Math.cos(a) * (r + 15))} ${f(cy + Math.sin(a) * (r + 15))}" stroke="#ffb300" stroke-width="3.5" stroke-linecap="round"/>`; }).join('') + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fdd835"/>` }),
     cloud: (x, y, s = 1, col = '#eceff1') => ({ name: 'A cloud', col: '#90a4ae', strokes: [`M${x} ${y} C${x - 14 * s} ${y} ${x - 14 * s} ${y - 18 * s} ${x} ${y - 18 * s} C${x + 2 * s} ${y - 32 * s} ${x + 26 * s} ${y - 34 * s} ${x + 30 * s} ${y - 20 * s} C${x + 46 * s} ${y - 24 * s} ${x + 52 * s} ${y} ${x + 38 * s} ${y} L${x} ${y}`],
       art: `<path d="M${x} ${y} C${x - 14 * s} ${y} ${x - 14 * s} ${y - 18 * s} ${x} ${y - 18 * s} C${x + 2 * s} ${y - 32 * s} ${x + 26 * s} ${y - 34 * s} ${x + 30 * s} ${y - 20 * s} C${x + 46 * s} ${y - 24 * s} ${x + 52 * s} ${y} ${x + 38 * s} ${y} Z" fill="${col}"/>` }),
     rainbow: (cx, cy, r) => ({ name: 'A rainbow', col: '#e53935', strokes: [`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`],
@@ -132,7 +132,7 @@
     moon: (cx, cy) => ({ name: 'The moon', col: '#fdd835', strokes: [`M${cx + 6} ${cy - 16} C${cx - 14} ${cy - 14} ${cx - 18} ${cy + 10} ${cx + 6} ${cy + 16} C${cx - 4} ${cy + 8} ${cx - 4} ${cy - 8} ${cx + 6} ${cy - 16}`],
       art: `<path d="M${cx + 6} ${cy - 16} C${cx - 14} ${cy - 14} ${cx - 18} ${cy + 10} ${cx + 6} ${cy + 16} C${cx - 4} ${cy + 8} ${cx - 4} ${cy - 8} ${cx + 6} ${cy - 16} Z" fill="#fff176"/>` }),
     fence: (y) => ({ name: 'A fence', col: '#8d6e63', strokes: [`M0 ${y} L240 ${y}`],
-      art: `<path d="M0 ${y} L240 ${y} M0 ${y + 10} L240 ${y + 10}" stroke="#a1887f" stroke-width="4"/>` + Array.from({ length: 12 }, (_, i) => `<path d="M${10 + i * 20} ${y - 8} L${10 + i * 20} ${y + 18}" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/>`).join('') }),
+      art: `<path d="M0 ${y} L240 ${y} M0 ${y + 10} L240 ${y + 10}" stroke="#a1887f" stroke-width="4"/>` + Array.from({ length: 6 }, (_, i) => `<path d="M${20 + i * 40} ${y - 8} L${20 + i * 40} ${y + 18}" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/>`).join('') }),
     barn: (x, y) => ({ name: 'A barn', col: '#b71c1c', strokes: [`M${x - 24} ${y} L${x - 24} ${y - 30} L${x} ${y - 50} L${x + 24} ${y - 30} L${x + 24} ${y}`],
       art: `<path d="M${x - 24} ${y} L${x - 24} ${y - 30} L${x} ${y - 50} L${x + 24} ${y - 30} L${x + 24} ${y} Z" fill="#c62828"/><path d="M${x - 28} ${y - 28} L${x} ${y - 52} L${x + 28} ${y - 28}" stroke="#eceff1" stroke-width="4" fill="none"/><rect x="${x - 10}" y="${y - 22}" width="20" height="22" fill="#eceff1"/><path d="M${x - 10} ${y - 22} L${x + 10} ${y} M${x + 10} ${y - 22} L${x - 10} ${y}" stroke="#c62828" stroke-width="2.5"/>`, hide: [x, y] }),
     reeds: (x, y) => ({ name: 'Reeds', col: '#558b2f', strokes: [`M${x} ${y} L${x - 4} ${y - 40}`, `M${x + 10} ${y} L${x + 14} ${y - 34}`],
@@ -147,12 +147,42 @@
     cactus: (x, y) => ({ name: 'A cactus', col: '#1b5e20', strokes: [`M${x} ${y} L${x} ${y - 40}`, `M${x - 14} ${y - 30} L${x - 14} ${y - 18} L${x} ${y - 18}`],
       art: `<path d="M${x} ${y} L${x} ${y - 40} M${x - 14} ${y - 32} L${x - 14} ${y - 18} L${x} ${y - 18} M${x + 12} ${y - 26} L${x + 12} ${y - 14} L${x} ${y - 14}" stroke="#388e3c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`, hide: [x, y] }),
   };
+  /* levels 2 and 3 draw every line in the picture, not just the main shapes: these are the extra lines for each
+     part, as [path, colour, what it says first]. extra: art that goes with a line that's only drawn then */
+  const ray = (cx, cy, r, i) => { const a = i * Math.PI / 4; return `M${f(cx + Math.cos(a) * (r + 5))} ${f(cy + Math.sin(a) * (r + 5))} L${f(cx + Math.cos(a) * (r + 15))} ${f(cy + Math.sin(a) * (r + 15))}`; };
+  const dotC = (x, y, r = 2.6) => circlePath(f(x), f(y), r);
+  const wave = y => `M0 ${y} C20 ${y - 6} 40 ${y - 6} 60 ${y} C80 ${y + 6} 100 ${y + 6} 120 ${y} C140 ${y - 6} 160 ${y - 6} 180 ${y} C200 ${y + 6} 220 ${y + 6} 240 ${y}`;
+  const MORE = {
+    sun: (cx, cy, r = 14) => Array.from({ length: 8 }, (_, i) => [ray(cx, cy, r, i), '#ffb300', i ? null : "The sun's rays"]),
+    rainbow: (cx, cy, r) => [[`M${cx - r + 27} ${cy} A${r - 27} ${r - 27} 0 0 1 ${cx + r - 27} ${cy}`, '#8e24aa', 'The inside of the rainbow']],
+    tree: (x, y, s = 1) => [[dotC(x - 6 * s, y - 46 * s, 2.5 * s), '#e53935', 'The apples'], [dotC(x + 7 * s, y - 36 * s, 2.5 * s), '#e53935']],
+    pine: (x, y, s = 1, snow = false) => [[`M${x} ${y} L${x} ${y - 10 * s}`, '#795548', 'The trunk'], ...(snow ? [[`M${x - 6 * s} ${y - 37 * s} L${x + 6 * s} ${y - 37 * s}`, '#90a4ae', 'The snow']] : [])],
+    bush: (x, y, s = 1) => [[`M${x - 18 * s} ${y} L${x + 18 * s} ${y}`, '#33691e', 'The bottom of the bush']],
+    ball: (x, y, r = 7) => [[`M${x - r} ${y} Q${x} ${y - 4} ${x + r} ${y}`, '#c62828', 'The stripe']],
+    kite: (x, y) => [[`M${x} ${y - 14} L${x} ${y + 16}`, '#e53935', 'Across the kite'], [`M${x - 10} ${y} L${x + 10} ${y}`, '#e53935'], [`M${x} ${y + 16} C${x - 8} ${y + 26} ${x + 8} ${y + 34} ${x - 4} ${y + 46}`, '#757575', 'The tail']],
+    water: y => [[wave(y + 16), '#81d4fa', 'A wave']],
+    iceberg: (x, y) => [[`M${x + 4} ${y - 50} L${x + 10} ${y}`, '#4fc3f7', 'The side of the iceberg']],
+    palm: (x, y) => [[-16, -38], [26, -36], [6, -72]].map(([dx, dy], i) => [`M${x + 6} ${y - 56} Q${x + 6 + dx / 2} ${y - 56 + dy / 2 - 8} ${x + dx} ${y + dy}`, '#2e7d32', i ? null : 'More leaves']),
+    seaweed: (x, y, h = 50) => [[`M${x + 8} ${y} C${x + 2} ${y - h / 4} ${x + 14} ${y - h / 2} ${x + 8} ${y - h * 0.7}`, '#66bb6a', 'More seaweed']],
+    rock: (x, y, s = 1) => [[`M${x - 20 * s} ${y} L${x + 20 * s} ${y}`, '#5d4037', 'The bottom of the rock']],
+    acacia: (x, y) => [[`M${x} ${y - 24} L${x - 12} ${y - 38}`, '#6d4c41', 'The branches'], [`M${x} ${y - 24} L${x + 12} ${y - 38}`, '#6d4c41']],
+    leaf: (x, y, flip = 1) => [[`M${x} ${y} L${x + 48 * flip} ${y - 40}`, '#81c784', 'The middle of the leaf']],
+    vine: x => [[dotC(x - 7, 18, 3.5), '#66bb6a', 'The leaves'], [dotC(x + 7, 44, 3.5), '#66bb6a'], [dotC(x - 7, 70, 3.5), '#66bb6a']],
+    mountains: (snow = true) => snow ? [['M38 57 L44 53 L50 58 L56 53 L62 57', '#90a4ae', 'The snow'], ['M126 46 L133 42 L140 48 L147 42 L154 46', '#90a4ae']] : [],
+    fence: y => [[`M0 ${y + 10} L240 ${y + 10}`, '#8d6e63', 'The bottom rail'], ...Array.from({ length: 6 }, (_, i) => [`M${20 + i * 40} ${y - 8} L${20 + i * 40} ${y + 18}`, '#8d6e63', i ? null : 'The posts'])],
+    barn: (x, y) => [[`M${x - 10} ${y} L${x - 10} ${y - 22} L${x + 10} ${y - 22} L${x + 10} ${y}`, '#eceff1', 'The door'], [`M${x - 10} ${y - 22} L${x + 10} ${y}`, '#eceff1'], [`M${x + 10} ${y - 22} L${x - 10} ${y}`, '#eceff1']],
+    reeds: (x, y) => [[`M${x + 5} ${y} L${x + 5} ${y - 28}`, '#558b2f', 'Another reed'], [`M${x - 4} ${y - 45} L${x - 4} ${y - 33}`, '#6d4c41', 'The tops'], [`M${x + 14} ${y - 39} L${x + 14} ${y - 29}`, '#6d4c41']],
+    lily: (x, y) => [[dotC(x - 4, y - 3, 4), '#f48fb1', 'A flower']],
+    cactus: (x, y) => [[`M${x + 12} ${y - 26} L${x + 12} ${y - 14} L${x} ${y - 14}`, '#1b5e20', 'Another arm']],
+  };
+  const EXTRA = { water: y => `<path d="${wave(y + 16)}" stroke="#81d4fa" stroke-width="2.5" fill="none"/>` };
+  for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => { const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a); return p; }; }
   /* sky: the colour behind it all once it's finished; ground: where the animals walk (or swim, for water);
      animals: letters that suit the place (capital or lower case at random) */
   const SCENES = [
     { id: 'meadow', name: 'a sunny meadow', sky: '#81d4fa', ground: 118, animals: ['R', 'B', 'D', 'C'], parts: [P.hills(100), P.sun(196, 30), P.tree(60, 124), P.bush(170, 124), P.ball(118, 128)] },
     { id: 'rainbow', name: 'a rainbow after the rain', sky: '#b3e5fc', ground: 118, animals: ['R', 'Q', 'C'], parts: [P.hills(104), P.rainbow(120, 96, 70), P.sun(40, 32), P.cloud(160, 44, 1.1)] },
-    { id: 'rainy', name: 'a rainy day', sky: '#90a4ae', ground: 120, rain: true, animals: ['H', 'D', 'Q'], parts: [P.hills(104), P.cloud(40, 40, 1.2, '#cfd8dc'), P.cloud(150, 34, 1.3, '#cfd8dc'), P.puddle(120, 126), P.tree(200, 124, 0.9)] },
+    { id: 'rainy', name: 'a rainy day', sky: '#90a4ae', ground: 120, rain: true, animals: ['H', 'D', 'Q'], parts: [P.hills(104), P.cloud(40, 52, 1.2, '#cfd8dc'), P.cloud(150, 50, 1.3, '#cfd8dc'), P.puddle(120, 126), P.tree(200, 124, 0.9)] },
     { id: 'icysea', name: 'an icy sea', sky: '#b3e5fc', ground: 114, swim: 132, animals: ['P', 'N', 'W'], parts: [P.water(110, '#4fc3f7'), P.iceberg(80, 110), P.iceberg(186, 112), P.sun(206, 30, 12)] },
     { id: 'beach', name: 'the beach', sky: '#80deea', ground: 124, swim: 100, animals: ['W', 'J', 'X', 'S'], parts: [P.water(94, '#29b6f6', 'The sea'), P.ground(116, '#ffe082', 'The sand', '#f9a825'), P.sun(40, 30), P.palm(196, 130)] },
     { id: 'undersea', name: 'under the sea', sky: '#0277bd', ground: 128, swim: 80, animals: ['J', 'X', 'W', 'N'], parts: [P.ground(132, '#ffe082', 'The sea floor', '#f9a825'), P.seaweed(40, 134, 56), P.rock(120, 134, 1.2, '#6d4c41'), P.seaweed(196, 134, 64)] },

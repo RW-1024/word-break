@@ -106,6 +106,7 @@
     a.setAttribute('class', 'art'); a.innerHTML = s.o.parts[k].art; g.appendChild(a);
   }
   function sayPart(s) {
+    if (s.o.names) { const n = s.o.names[s.si]; if (n && s.o.say) s.o.say(n); return; }   // what to say at each stroke, if given
     const k = s.partOf[s.si]; if (k == null || s.partOf[s.si - 1] === k || !s.o.say) return;
     s.o.say(s.o.parts[k].name);
   }
@@ -165,7 +166,7 @@
       await sleep(s.o.parts ? 2300 : 700); if (st !== s) return;
       if (s.o.showDemo !== false) { await demo(s); if (st !== s) return; }
     }
-    s.o.say && s.o.say(s.o.parts ? s.o.parts[0].name : LINES[lvl(s)]);
+    s.o.say && s.o.say(s.o.names ? s.o.names[0] : s.o.parts ? s.o.parts[0].name : LINES[lvl(s)]);
     s.busy = false;
     if (lvl(s) === 2) hintLater(s);
   }
@@ -226,13 +227,15 @@
   const near = (a, list, t) => list.some(b => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.hypot(a[0] - b[0], a[1] - b[1]) < t);
   async function check(s, last) {
     const L = lvl(s), samples = s.per[s.si], tolInside = L === 3 ? 11 : 17, tolCover = L === 3 ? 9 : 12;
-    if (last.length < 3) { s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = []; return; }   // just a tap
+    // just a tap: ignored, unless the line to draw is a tiny one (an apple, a flower) and the tap is on it
+    const tiny = samples.length <= 10 && last.some(a => near(a, samples, tolInside));
+    if (last.length < 3 && !tiny) { s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = []; return; }
     const dist = a => Math.min(...samples.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
     const inside = last.filter(a => near(a, samples, tolInside)).length / last.length;
     const far = Math.max(...last.map(dist));
     const cover = samples.filter(a => near(a, last, tolCover)).length / samples.length;
     s.last = { cover, inside, far: Math.round(far) };
-    if (inside < s.neat.inside || far > s.neat.far || cover < s.neat.cover) {   // outside the lines, or not the whole stroke
+    if (!tiny && (inside < s.neat.inside || far > s.neat.far || cover < s.neat.cover)) {   // outside the lines, or not the whole stroke
       s.busy = true; s.tries++;
       s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say(cover < s.neat.cover && inside >= s.neat.inside && far <= s.neat.far ? 'Oh! All the way along.' : 'Oh! Try again.');
       await sleep(800); if (st !== s) return;
