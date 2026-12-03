@@ -145,6 +145,8 @@
     });
     if (s.got.filter(Boolean).length > before) s.o.sfx && s.o.sfx('pop');
     mark(s);
+    // their white line goes, so the blue joined lines show what has worked
+    path.style.transition = 'opacity .35s'; path.style.opacity = 0; setTimeout(() => path.remove(), 400);
     if (s.got.every(Boolean)) finish(s);
   }
   async function finish(s) {

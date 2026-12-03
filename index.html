@@ -181,6 +181,7 @@
   #parent header .title { font-weight: 700; margin-right: auto; font-size: 18px; }
   .tab { background: transparent; color: #cfd6e0; padding: 10px 14px; border-radius: 10px; }
   .tab.on { background: #3a4657; color: #fff; }
+  .resetrep { background: #ffb74d; color: #3e2100; font-weight: 700; padding: 10px 14px; border-radius: 10px; margin-left: auto; margin-right: 8px; }
   .go { background: var(--good); color: #082; color: #04210f; font-weight: 700; padding: 10px 16px; border-radius: 10px; }
   .pane { padding: 18px; max-width: 1100px; margin: 0 auto; }
   .pane h2 { margin: 6px 0 4px; font-size: 20px; }
@@ -348,6 +349,7 @@
     <button class="tab" data-tab="games">Games</button>
     <button class="tab" data-tab="set">Settings</button>
     <button class="tab" data-tab="prog">Progress</button>
+    <button class="resetrep" id="resetRepeat" title="Every song and show can be picked again straight away">Reset do not repeat</button>
     <button class="go" id="handOver">Done: hand to child ▶</button>
   </header>
 
@@ -2196,6 +2198,11 @@ function setTab(t) {
 }
 $$('#parent .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 function resetRun() { run = { ...NEW_RUN }; windList = []; saveRun(); video.volume = 1; stopped = false; put('kv', false, 'stopped'); }
+// the orange button: every file can be picked again straight away
+$('#resetRepeat').addEventListener('click', e => {
+  recentPicks = []; put('kv', [], 'recentPicks');
+  const b = e.currentTarget; b.textContent = 'Done ✓'; setTimeout(() => b.textContent = 'Reset do not repeat', 1800);
+});
 $('#handOver').addEventListener('click', () => {
   stopRecording();
   resetRun();
@@ -3043,6 +3050,8 @@ async function checkForUpdate() {
     if (v === APP_VERSION) { msg.textContent = 'This is the newest version.'; return; }
     msg.textContent = `Updating to ${v}…`;
     const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update().catch(() => {});
+    // come back to Settings after the reload, not the children's screen
+    try { sessionStorage.setItem('wbBackToSettings', String(Date.now())); } catch (e) {}
     location.reload();
   } catch (err) { msg.textContent = "Couldn't check (no internet?)."; }
 }
@@ -3056,7 +3065,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 6:30 pm';
+const APP_VERSION = '3 Dec 2026, 6:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
@@ -3218,7 +3227,10 @@ addEventListener('resize', () => { if (quiz) renderGrid(); });
   const log = await getAll('log');
   for (const r of log.slice(-200)) { const w = words.find(x => x.id === r.wordId); if (w && r.wrong) w._misses = (w._misses || 0) + 1; }
   $$('.cornerslot').forEach(el => el.innerHTML = CORNERS_PIC);
-  renderHome(); show('home'); beginSession();
+  // just updated from Settings (within the last two minutes): back to Settings, not the children's screen
+  let back = 0; try { back = +sessionStorage.getItem('wbBackToSettings') || 0; sessionStorage.removeItem('wbBackToSettings'); } catch (e) {}
+  if (Date.now() - back < 120000) { renderHome(); openParent('set'); $('#updateMsg') && ($('#updateMsg').textContent = 'Updated.'); }
+  else { renderHome(); show('home'); beginSession(); }
   importPackFromLink(); addEventListener('hashchange', importPackFromLink);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
