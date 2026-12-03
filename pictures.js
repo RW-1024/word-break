@@ -176,7 +176,54 @@
     cactus: (x, y) => [[`M${x + 12} ${y - 26} L${x + 12} ${y - 14} L${x} ${y - 14}`, '#1b5e20', 'Another arm']],
   };
   const EXTRA = { water: y => `<path d="${wave(y + 16)}" stroke="#81d4fa" stroke-width="2.5" fill="none"/>` };
-  for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => { const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a); return p; }; }
+  /* how each main line looks when they draw it, and how it colours in: col and w (their line), fill (close it and
+     fill), down (fill everything below it), rainbow (the six bands along their arc). Extra lines use the 4th item. */
+  const L = (col, w = 3, more = {}) => ({ col, w, ...more });
+  const STYLE = {
+    hills: (y = 100, col = '#66bb6a', dark = '#43a047') => [L(dark, 3, { down: col })],
+    ground: (y, col, name, edge = col) => [L(edge, 3, { down: col })],
+    sun: () => [L('#ffb300', 3, { fill: '#fdd835' })],
+    cloud: (x, y, s = 1, col = '#eceff1') => [L('#90a4ae', 2.5, { fill: col })],
+    rainbow: (cx, cy, r) => [L('#e53935', 5.8, { rainbow: [cx, cy, r] })],
+    tree: (x, y, s = 1) => [L('#795548', 8 * s), L('#2e7d32', 2.5, { fill: '#43a047' })],
+    pine: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
+    bush: () => [L('#33691e', 2.5, { fill: '#558b2f' })],
+    ball: () => [L('#c62828', 2.5, { fill: '#e53935' })],
+    kite: () => [L('#e65100', 2.5, { fill: '#fb8c00' })],
+    water: (y, col = '#29b6f6') => [L('#0277bd', 3, { down: col })],
+    iceberg: () => [L('#4fc3f7', 2.5, { fill: '#e1f5fe' })],
+    palm: () => [L('#8d6e63', 7), L('#43a047', 7)],
+    seaweed: () => [L('#43a047', 7)],
+    rock: (x, y, s = 1, col = '#8d6e63') => [L('#5d4037', 2.5, { fill: col })],
+    acacia: () => [L('#6d4c41', 5), L('#33691e', 2.5, { fill: '#689f38' })],
+    leaf: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
+    vine: () => [L('#388e3c', 4)],
+    mountains: () => [L('#546e7a', 3, { down: '#78909c' })],
+    moon: () => [L('#fdd835', 2.5, { fill: '#fff176' })],
+    fence: () => [L('#a1887f', 4)],
+    barn: () => [L('#b71c1c', 2.5, { fill: '#c62828' })],
+    reeds: () => [L('#689f38', 3.5), L('#689f38', 3.5)],
+    lily: () => [L('#2e7d32', 2.5, { fill: '#43a047' })],
+    puddle: () => [L('#0277bd', 2.5, { fill: '#4fc3f7' })],
+    dune: () => [L('#e65100', 3, { down: '#e57c3a' })],
+    star: () => [L('#fdd835', 2.5, { fill: '#fff59d' })],
+    cactus: () => [L('#388e3c', 8), L('#388e3c', 8)],
+  };
+  // extra lines' looks, by part (the rest are a plain line in their colour)
+  const MORE_STYLE = {
+    sun: () => L('#ffb300', 3.5), rainbow: () => L('#8e24aa', 5.8), tree: (x, y, s = 1) => L('#e53935', 2, { fill: '#e53935' }),
+    pine: (x, y, s = 1) => null, bush: () => L('#33691e', 2.5), ball: () => L('#fff', 2.5), water: () => L('#81d4fa', 2.5),
+    iceberg: () => L('#81d4fa', 2.5), palm: () => L('#43a047', 7), seaweed: () => L('#66bb6a', 5), rock: () => L('#5d4037', 2.5),
+    acacia: () => L('#6d4c41', 5), leaf: () => L('#81c784', 2), vine: () => L('#388e3c', 2, { fill: '#66bb6a' }), mountains: () => L('#fff', 3.5),
+    fence: () => L('#8d6e63', 5), barn: () => L('#eceff1', 2.5), reeds: () => null, lily: () => L('#f48fb1', 2, { fill: '#f48fb1' }), cactus: () => L('#388e3c', 8),
+  };
+  const PINE_MORE = [L('#5d4037', 6), L('#fff', 4)], REEDS_MORE = [L('#689f38', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
+  for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => {
+    const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a);
+    p.styles = STYLE[k] ? STYLE[k](...a) : p.strokes.map(() => L(p.col));
+    p.more.forEach((m, i) => { m[3] = k === 'pine' ? PINE_MORE[i] : k === 'reeds' ? REEDS_MORE[i] : k === 'kite' ? KITE_MORE[i] : (MORE_STYLE[k] && MORE_STYLE[k](...a)) || L(m[1]); });
+    return p;
+  }; }
   /* sky: the colour behind it all once it's finished; ground: where the animals walk (or swim, for water);
      animals: letters that suit the place (capital or lower case at random) */
   const SCENES = [

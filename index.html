@@ -1891,7 +1891,8 @@ const PIC_GAMES = {
     DrawIt.start({ root: $('#draw'), strokes: sh.strokes, glyph: sh.name, title: sh.name, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: shapeLevels(), say: picSay, sfx: bugSfx,
       finale: async svg => {      // it fills in with its colour and does its little move
         DotIt.ensureCss(); svg.classList.add('shapefin');
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce')); g.innerHTML = sh.art;
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce'));
+        g.innerHTML = DrawIt.ownPicture(sh.strokes.map(() => sh.open ? { col: sh.col, w: sh.w || 12 } : { col: sh.col, w: 6, fill: sh.col }));   // their own shape, coloured in
         svg.querySelector('.arts').appendChild(g);
         picSay(sh.name + '!'); await sleep(2600);
       },
@@ -1907,9 +1908,10 @@ const PIC_GAMES = {
     // the ticked levels take turns: 1 just the main shapes, 2 every line, 3 every line without the boundary
     const lvls = [S.sceneL1 && 1, S.sceneL2 && 2, S.sceneL3 && 3].filter(Boolean), turn = (await get('kv', 'sceneTurn')) || 0;
     const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'sceneTurn');
-    const lines = p => [...p.strokes.map((d, i) => [d, p.col, i ? null : p.name]), ...(lv >= 2 ? p.more : [])];
+    const lines = p => [...p.strokes.map((d, i) => [d, p.styles[i].col, i ? null : p.name, p.styles[i]]), ...(lv >= 2 ? p.more : [])];
     const all = sc.parts.map(lines);
-    DrawIt.start({ root: $('#draw'), strokes: all.flat().map(l => l[0]), cols: all.flat().map(l => l[1]), names: all.flat().map(l => l[2] || null),
+    DrawIt.start({ root: $('#draw'), strokes: all.flat().map(l => l[0]), cols: all.flat().map(l => l[3].col || l[1]), names: all.flat().map(l => l[2] || null),
+      styles: all.flat().map(l => l[3]), guideArt: sc.parts.map(p => p.art).join(''),
       parts: sc.parts.map((p, k) => ({ n: all[k].length, name: p.name, art: p.art })), viewBox: '0 0 240 150', wide: true,
       glyph: sc.name, title: `Let's draw ${sc.name}!`, showStart: S.drawStart, showDemo: false, neat: S.drawNeat, levels: [lv === 3 ? 3 : 2], say: picSay, sfx: bugSfx,
       finale: (svg, root) => sceneFinale(sc, svg, root),
@@ -3045,7 +3047,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 3:15 pm';
+const APP_VERSION = '3 Dec 2026, 4:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

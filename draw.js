@@ -22,9 +22,18 @@
   .dw > svg { height: 86vh; width: min(86vh * .74, 94vw); overflow: visible; touch-action: none; }
   .dw.wide > svg { width: 100vw; height: min(100vw * .625, 100vh); }
   .dw .art { animation: dwArt .5s ease-out; }
+  /* pictures drawn in their own colours (o.styles): thin lines in the real colour, a faint picture underneath to
+     show how it'll look, and their own lines fill in with colour as each part is finished */
+  .dw .guideart { opacity: .16; transition: opacity 1s; pointer-events: none; }
+  .dw.styled .gl { display: none; }
+  .dw.styled .track { opacity: .75; }
+  .dw.styled .track.cur { opacity: 1; }
+  .dw.styled .ink { opacity: 1; }
+  .dw .fills > * { animation: dwArt .6s ease-out; }
+  .dw .scenefin .guideart { opacity: 0; }
   .dw .shapefin :is(.tracks, .gl, .inks, .starts) { opacity: 0; transition: opacity .5s; }
   .dw .scenefin :is(.tracks, .gl, .starts) { opacity: 0; transition: opacity .8s; }
-  .dw .scenefin .inks { opacity: 0; transition: opacity .8s; }
+
   @keyframes dwArt { from { opacity: 0; } to { opacity: 1; } }
   .dw .sky rect { transition: opacity 1s; }
   .dw .guide { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
@@ -62,8 +71,8 @@
        o.title (what it says first), o.finale(svg) (awaited at the very end, before onDone) */
     const strokes = o.strokes || (window.GLYPHS && GLYPHS.write[o.glyph]) || [];
     const levels = (o.levels && o.levels.length ? o.levels : [1]).slice().sort();
-    o.root.innerHTML = `<div class="dw ${o.wide ? 'wide' : ''}"><svg viewBox="${o.viewBox || '0 0 100 140'}"><g class="sky"></g><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
-      <g class="arts"></g><g class="tracks"></g><g class="demos"></g><g class="inks"></g><g class="starts"></g></svg>
+    o.root.innerHTML = `<div class="dw ${o.wide ? 'wide' : ''} ${o.styles ? 'styled' : ''}"><svg viewBox="${o.viewBox || '0 0 100 140'}"><g class="sky"></g><g class="guideart">${o.guideArt || ''}</g><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
+      <g class="arts"></g><g class="fills"></g><g class="tracks"></g><g class="demos"></g><g class="inks"></g><g class="starts"></g></svg>
       <div class="lvl">${levels.map(() => '<i></i>').join('')}</div><button class="again" aria-label="Start again">↺</button></div>`;
     const svg = o.root.querySelector('svg');
     // points along each stroke, about every 2.5 units, to check against
@@ -82,8 +91,10 @@
     const L = lvl(s), g = s.svg.querySelector('.tracks');
     s.svg.classList.remove('lv1', 'lv2', 'lv3'); s.svg.classList.add('lv' + L);
     s.root.querySelectorAll('.lvl i').forEach((x, i) => x.classList.toggle('on', i <= s.li));
-    g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="display:none"/>`).join('')
-      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${s.col(i)}"/><path class="prog" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="opacity:0"/>`).join('');
+    const W = i => s.o.styles ? Math.max(2.5, s.o.styles[i].w || 3) : null;
+    g.innerHTML = s.strokes.map((d, i) => `<path class="zone" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="display:none${W(i) ? `;stroke-width:${W(i) + 12}` : ''}"/>`).join('')
+      + s.strokes.map((d, i) => `<path class="track" data-i="${i}" d="${d}" stroke="${s.col(i)}"${W(i) ? ` style="stroke-width:${W(i)}"` : ''}/><path class="prog" data-i="${i}" d="${d}" stroke="${s.col(i)}" style="opacity:0"/>`).join('');
+    s.svg.querySelector('.fills').innerHTML = ''; s.drawn = []; s.inkOf = [];
     s.svg.classList.remove('win'); s.svg.querySelector('.arts').innerHTML = '';
     s.svg.querySelector('.inks').innerHTML = ''; s.inks = []; s.si = 0; s.cur = 0; s.strokeInk = []; s.drawing = null;
     if (L === 1) { starts(s, false); knob(s); }
@@ -102,9 +113,36 @@
   // the last stroke of a part: it colours in
   function partDone(s, i) {
     const k = s.partOf[i]; if (k == null || s.partOf[i + 1] === k) return;
+    if (s.o.styles) {        // their own lines, filled in
+      const g = s.svg.querySelector('.fills');
+      // in drawing order, so a tree's canopy goes over its trunk; their ink for this part moves into the picture
+      s.partOf.forEach((kk, j) => { if (kk === k) { g.insertAdjacentHTML('beforeend', ownFill(s, j)); ((s.inkOf || [])[j] || []).forEach(p => p.remove()); } });
+      return;
+    }
     const g = s.svg.querySelector('.arts'), a = document.createElementNS(NS, 'g');
     a.setAttribute('class', 'art'); a.innerHTML = s.o.parts[k].art; g.appendChild(a);
   }
+  /* the colour for one line, from what they drew (or the guide line if they didn't draw it, e.g. a slide level):
+     fill closes it with a straight line and fills it; down fills everything below it (hills, the sea);
+     rainbow draws the six bands along their arc */
+  const pd = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+  function ownFill(s, j, style) {
+    const y = style || (s.o.styles && s.o.styles[j]) || {}, pts = (s.drawn && s.drawn[j] && s.drawn[j].length > 2) ? s.drawn[j] : s.per[j];
+    if (y.down) {
+      let q = pts[0][0] <= pts[pts.length - 1][0] ? pts.slice() : pts.slice().reverse();
+      if (q[0][0] < 24) q.unshift([-60, q[0][1]]);
+      if (q[q.length - 1][0] > 216) q.push([300, q[q.length - 1][1]]);
+      return `<path d="${pd(q)} L${q[q.length - 1][0]} 240 L${q[0][0]} 240 Z" fill="${y.down}"/>`;
+    }
+    if (y.rainbow) {
+      const [cx, cy, r] = y.rainbow;
+      return ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => { const k = (r - i * 5.5) / r; return `<path d="${pd(pts.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]))}" stroke="${c}" stroke-width="5.8" fill="none" stroke-linecap="round"/>`; }).join('');
+    }
+    if (y.fill) return `<path d="${pd(pts)} Z" fill="${y.fill}" stroke="${y.col || 'none'}" stroke-width="${y.w || 3}" stroke-linejoin="round"/>`;
+    return `<path d="${pd(pts)}" fill="none" stroke="${y.col || s.col(j)}" stroke-width="${y.w || 3}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  // their whole drawing, coloured in, as SVG (Draw shapes uses it for the end)
+  const ownPicture = styles => st ? styles.map((y, j) => ownFill(st, j, y)).join('') : '';
   function sayPart(s) {
     if (s.o.names) { const n = s.o.names[s.si]; if (n && s.o.say) s.o.say(n); return; }   // what to say at each stroke, if given
     const k = s.partOf[s.si]; if (k == null || s.partOf[s.si - 1] === k || !s.o.say) return;
@@ -186,6 +224,7 @@
     s.drawing = e.pointerId;
     const pts = [p0];
     const p = el('path', { class: 'ink' }); s.svg.querySelector('.inks').appendChild(p);
+    if (s.o.styles) { const y = s.o.styles[s.si]; p.style.stroke = y.col || s.col(s.si); p.style.strokeWidth = Math.max(2.5, y.w || 3); }
     const draw = () => p.setAttribute('d', 'M' + pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' L'));
     draw();
     const move = ev => {
@@ -226,24 +265,26 @@
   // levels 2 and 3, one stroke at a time: most of the stroke covered, and the drawing inside the lines
   const near = (a, list, t) => list.some(b => Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.hypot(a[0] - b[0], a[1] - b[1]) < t);
   async function check(s, last) {
-    const L = lvl(s), samples = s.per[s.si], tolInside = L === 3 ? 11 : 17, tolCover = L === 3 ? 9 : 12;
-    // just a tap: ignored, unless the line to draw is a tiny one (an apple, a flower) and the tap is on it
-    const tiny = samples.length <= 10 && last.some(a => near(a, samples, tolInside));
+    const L = lvl(s), samples = s.per[s.si], w = s.o.styles ? Math.max(2.5, s.o.styles[s.si].w || 3) / 2 : 0;
+    const tolInside = s.o.styles ? w + (L === 3 ? 4 : 7) : L === 3 ? 11 : 17, tolCover = s.o.styles ? w + (L === 3 ? 4 : 6) : L === 3 ? 9 : 12;
+    // a tiny line (an apple, a flower): a little dash right on it is enough, but not a tap or a big circle
+    const tiny = samples.length <= 10 && last.length >= 2 && last.every(a => near(a, samples, tolInside + 2));
     if (last.length < 3 && !tiny) { s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = []; return; }
     const dist = a => Math.min(...samples.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
     const inside = last.filter(a => near(a, samples, tolInside)).length / last.length;
-    const far = Math.max(...last.map(dist));
+    const far = Math.max(...last.map(dist)), farMax = s.o.styles ? tolInside * 1.8 : s.neat.far;
     const cover = samples.filter(a => near(a, last, tolCover)).length / samples.length;
     s.last = { cover, inside, far: Math.round(far) };
-    if (!tiny && (inside < s.neat.inside || far > s.neat.far || cover < s.neat.cover)) {   // outside the lines, or not the whole stroke
+    if (!tiny && (inside < s.neat.inside || far > farMax || cover < s.neat.cover)) {   // outside the lines, or not the whole stroke
       s.busy = true; s.tries++;
-      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say(cover < s.neat.cover && inside >= s.neat.inside && far <= s.neat.far ? 'Oh! All the way along.' : 'Oh! Try again.');
+      s.o.sfx && s.o.sfx('nope'); s.o.say && s.o.say(cover < s.neat.cover && inside >= s.neat.inside && far <= farMax ? 'Oh! All the way along.' : 'Oh! Try again.');
       await sleep(800); if (st !== s) return;
       s.strokeInk.forEach(p => p.remove()); s.strokeInk = []; s.inks = [];
       s.busy = false; hintLater(s); return;
     }
     s.o.sfx && s.o.sfx('pop');
-    s.strokeInk.forEach(p => p.setAttribute('stroke', s.col(s.si))); s.strokeInk = []; s.inks = [];
+    s.strokeInk.forEach(p => p.setAttribute('stroke', s.col(s.si))); (s.inkOf = s.inkOf || [])[s.si] = s.strokeInk; s.strokeInk = []; s.inks = [];
+    s.drawn[s.si] = last;
     partDone(s, s.si);
     s.si++;
     if (s.si < s.strokes.length) { focus(s); return; }
@@ -272,5 +313,5 @@
     begin(s, false);
   }
   function stop() { if (!st) return; clearTimeout(st.timer); clearTimeout(st.hintT); st.o.root.innerHTML = ''; st = null; }
-  window.DrawIt = { start, stop, get state() { return st; } };
+  window.DrawIt = { start, stop, ownPicture, get state() { return st; } };
 })();
