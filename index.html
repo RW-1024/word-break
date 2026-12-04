@@ -2094,7 +2094,8 @@ async function startSpell() {
   const q = quiz;
   NumberBugs.ensureCss(); NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
   SpellIt.start({ root: $('#spell'), word, display: word, lower, order: S.spellOrder, extra: S.spellExtra, faint: !!S.spellFaint,
-    picture: NumberBugs.creatureSVG(lower ? first.toLowerCase() : first.toUpperCase()),
+    ...(() => { const a = window.FirstIt ? FirstIt.animal(first.toUpperCase(), S.abcUrchin) : {}; return { photo: a.photo, emoji: a.emoji }; })(),   // a photo of the animal on the left
+    hint: NumberBugs.creatureSVG(lower ? word[0].toLowerCase() : word[0].toUpperCase()),   // the first letter's tile is its animal
     say: picSay, sfx: bugSfx,
     onDone: r => {
       if (quiz !== q) return;
@@ -3251,7 +3252,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 8:10 pm';
+const APP_VERSION = '4 Dec 2026, 8:20 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

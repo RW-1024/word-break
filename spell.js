@@ -2,7 +2,10 @@
    them, if that's on), and letter tiles underneath: the word's letters plus some that aren't in it. They drag a
    tile to its space, or tap it and it goes to the next space it fits. In order (the default), only the next
    space takes a letter. Each letter placed is said; when it's spelled it says the letters, then the word.
-   SpellIt.start({ root, word, display, lower, order: 'order'|'any', extra, faint, picture(svg), say(text) -> Promise,
+   The picture on the left is a photo of the animal (its emoji if the photo can't load), and the tile for the word's
+   first letter is that letter's animal, as a hint to get started; the rest are plain letters.
+   SpellIt.start({ root, word, display, lower, order: 'order'|'any', extra, faint, photo (url), emoji, hint (svg of the
+     first letter's animal), say(text) -> Promise,
      sfx(kind), onDone({ wrong, ms }) })  SpellIt.stop()
    WORDS: the 26 animals in three levels, by how hard they are to spell. */
 (() => {
@@ -15,8 +18,10 @@
   const COLS = ['#ffcdd2', '#ffe0b2', '#fff59d', '#c8e6c9', '#b2ebf2', '#bbdefb', '#d1c4e9', '#f8bbd0'];
   const CSS = `
   .sp { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .sp .pic { position: absolute; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,0) 70%); cursor: pointer; }
-  .sp .pic .crt { width: 100%; height: 100%; overflow: visible; }
+  .sp .pic { position: absolute; display: grid; place-items: center; border-radius: 22px; overflow: hidden; background: #26344f; box-shadow: 0 6px 18px rgba(0,0,0,.4); cursor: pointer; }
+  .sp .pic .emo { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; }
+  .sp .pic img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }   /* the photo over the emoji */
+  .sp .tile .crt { width: 96%; height: 96%; overflow: visible; }
   .sp .pic.yay { animation: spJump .5s 3 ease-in-out; }
   @keyframes spJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9%) rotate(-4deg); } }
   .sp .slot { position: absolute; border-radius: 14px; background: rgba(255,255,255,.08); border: 3px solid rgba(255,255,255,.16); display: grid; place-items: center; color: #fff; }
@@ -54,10 +59,12 @@
     const pool = shuffle([...letters, ...others.slice(0, nExtra).map(c => o.lower ? c : c.toUpperCase())]);
     // where things go: the picture on the left (on top, upright), the spaces and then the tiles on the right
     const area = wide ? { x: W * 0.39, y: H * 0.06, w: W * 0.58, h: H * 0.9 } : { x: W * 0.04, y: H * 0.36, w: W * 0.92, h: H * 0.6 };
-    const pw = wide ? Math.min(W * 0.34, H * 0.8) : Math.min(W * 0.6, H * 0.3);
+    const pw = wide ? Math.min(W * 0.34, H * 0.8 * 4 / 3) : Math.min(W * 0.7, H * 0.3 * 4 / 3), ph = pw * 0.75;   // a 4:3 photo
     const pic = document.createElement('div'); pic.className = 'pic';
-    Object.assign(pic.style, { width: pw + 'px', height: pw + 'px', left: (wide ? W * 0.2 - pw / 2 : W / 2 - pw / 2) + 'px', top: (wide ? H / 2 - pw / 2 : H * 0.03) + 'px' });
-    pic.innerHTML = o.picture || ''; const crt = pic.querySelector('svg'); if (crt) crt.classList.add('awake');
+    Object.assign(pic.style, { width: pw + 'px', height: ph + 'px', left: (wide ? W * 0.2 - pw / 2 : W / 2 - pw / 2) + 'px', top: (wide ? H / 2 - ph / 2 : H * 0.03) + 'px' });
+    pic.innerHTML = `<div class="emo" style="font-size:${ph * 0.6}px">${o.emoji || ''}</div>` + (o.photo ? `<img alt="" src="${o.photo}" referrerpolicy="no-referrer">` : '');
+    const img = pic.querySelector('img');
+    if (img) { img.onerror = () => img.remove(); img.onload = () => { const e = pic.querySelector('.emo'); if (e) e.remove(); }; }   // the emoji is only for when the photo can't load
     sp.appendChild(pic);
     // the spaces: a gap for a space, a dash for a hyphen
     const units = chars.reduce((n, c) => n + (c === ' ' ? 0.6 : c === '-' ? 0.5 : 1), 0);
@@ -81,12 +88,15 @@
       if (t > best.t) best = { t, rows, cols };
     }
     const t = Math.floor(best.t), th = t * 1.19, tg = t * 0.18;
+    let hinted = false;     // the first letter's tile (one of them, if the word has it twice) is its letter animal
     const tiles = pool.map((ch, i) => {
       const r = Math.floor(i / best.cols), inRow = Math.min(best.cols, n - r * best.cols), c = i % best.cols;
       const hx = area.x + (area.w - (inRow * t + (inRow - 1) * tg)) / 2 + c * (t + tg), hy = top + r * (th + tg * 0.8);
       const el = document.createElement('div'); el.className = 'tile';
       Object.assign(el.style, { width: t + 'px', height: th + 'px', background: COLS[i % COLS.length] });
-      el.innerHTML = glyph(ch); sp.appendChild(el);
+      if (o.hint && !hinted && ch === letters[0]) { hinted = true; el.classList.add('animal'); el.innerHTML = o.hint; const c = el.querySelector('svg'); if (c) c.classList.add('awake'); }
+      else el.innerHTML = glyph(ch);
+      sp.appendChild(el);
       const tl = { el, ch, hx, hy, placed: false };
       el.style.transform = `translate(${hx}px, ${hy}px)`;
       return tl;
