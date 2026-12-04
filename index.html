@@ -1978,12 +1978,13 @@ const PIC_GAMES = {
       onDone: r => picDone('shapes', q, sh.name, r.tries) });
   },
   async objects() {
-    const gen = gameGen, obj = await nextPicture('objects', PICTURES.OBJECTS);
-    const lvls = [S.objL1 && 1, S.objL2 && 2, S.objL3 && 3].filter(Boolean), turn = (await get('kv', 'objTurn')) || 0;
+    // each picture has the dots its shape needs, and that puts it in a level; the ticked levels take turns
+    const gen = gameGen, lvls = [S.objL1 && 1, S.objL2 && 2, S.objL3 && 3].filter(Boolean), turn = (await get('kv', 'objTurn')) || 0;
     const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'objTurn');
+    const obj = await nextPicture('objects' + lv, PICTURES.OBJECTS.filter(o => o.level === lv));
     if (gen !== gameGen) return;
     const q = picGameSetup('objects');
-    DotIt.start({ root: $('#draw'), obj, path: obj.levels[lv - 1], say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
+    DotIt.start({ root: $('#draw'), obj, path: obj.dots, say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
   },
   async scenes() {
     const list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
@@ -2048,11 +2049,11 @@ const DRAW_LEVELS = [
 const SHAPE_LEVELS = DRAW_LEVELS.map(([k, n, t, d]) => ['shapeL' + n, n, t, d.replace('1 then 2', 'all the way round')]);
 const shapeLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each shape goes through every ticked level, easiest first, then fills in with colour. One shape is one game.</p>${levelCards(SHAPE_LEVELS, 'shapel')}`;
 const OBJ_LEVELS = [
-  ['objL1', 1, 'Up to about 9', 'The simple shape: a ball, a kite, a boat with one sail.'],
-  ['objL2', 2, 'Up to about 20', 'More detail: both of the boat\'s sails, the car\'s wheel arches, the house\'s chimney and door, the flower\'s petals and leaf.'],
-  ['objL3', 3, 'Up to about 45', 'The level 2 picture with dots all the way along its lines, for counting higher.'],
+  ['objL1', 1, 'Up to 12 dots', 'The simpler shapes: a kite, a boat, a cup, a crown, a tent, a slice of pizza, a rocket...'],
+  ['objL2', 2, '13 to 16 dots', 'A ball, a house, a car, a fish, a snowman, a cat, a plane, a train...'],
+  ['objL3', 3, '17 or more', 'The ones with more curves and parts: the sun, an apple, a tree, a balloon, a bus, a cactus, a castle...'],
 ];
-const objLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">How many dots. The ticked levels take turns, one picture each. Every dot joins the next number; a dot they come back through has two numbers, one on each side.</p>${levelCards(OBJ_LEVELS, 'objl')}`;
+const objLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each picture has the dots its shape needs (a dot at each corner, enough round a curve, none along a straight line), and that sets its level. The ticked levels take turns, one picture each. Every dot joins the next number; a dot they come back through has two numbers, one on each side.</p>${levelCards(OBJ_LEVELS, 'objl')}`;
 const SCENE_LEVELS = [
   ['sceneL1', 1, 'The main shapes', 'The big parts only (the hills, the sun, the tree, the bush), each with a pale boundary. 4 to 7 lines.'],
   ['sceneL2', 2, 'Every line', 'The whole picture: the sun\'s rays, the apples, the tree\'s trunk, the bottom of the bush, the fence posts. Still with the pale boundary.'],
@@ -3257,7 +3258,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 8:30 pm';
+const APP_VERSION = '4 Dec 2026, 8:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

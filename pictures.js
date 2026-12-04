@@ -314,8 +314,12 @@
     p => `<rect x="62" y="108" width="16" height="20" fill="#6d4c41"/>${base(p.slice(1, 14), '#2e7d32', '#1b5e20')}<path d="M70 18 l3 7 l7 0 l-6 4 l2 7 l-6 -4 l-6 4 l2 -7 l-6 -4 l7 0 Z" fill="#fdd835"/><circle cx="56" cy="98" r="3" fill="#e53935"/><circle cx="84" cy="80" r="3" fill="#1e88e5"/><circle cx="66" cy="58" r="3" fill="#fdd835"/>`);
   add('acorn', 'An acorn', 'wobble', [[70, 16], [70, 30], [94, 36], [102, 52], [90, 56], [86, 84], [70, 106], [54, 84], [50, 56], [38, 52], [46, 36], [70, 30]],
     `<path d="M50 54 C50 84 60 100 70 106 C80 100 90 84 90 54 Z" fill="#d7a86e"/><path d="M38 52 C40 36 56 30 70 30 C84 30 100 36 102 52 C90 58 50 58 38 52 Z" fill="#795548"/><path d="M46 44 l6 4 M58 38 l6 4 M74 38 l6 4 M88 42 l6 4" stroke="#5d4037" stroke-width="2"/><path d="M70 30 L70 16" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/>`);
-  add('banana', 'A banana', 'wobble', [[28, 40], [34, 36], [44, 62], [64, 86], [92, 98], [118, 94], [120, 100], [96, 112], [64, 106], [38, 86], [26, 58], [28, 40]],
-    p => `${base(p, '#fdd835', '#f9a825')}<path d="M34 44 C38 70 60 94 96 102" stroke="#f9a825" stroke-width="2" fill="none"/><path d="M28 40 L34 36 L32 32 L26 36 Z M118 94 L120 100 L126 98 Z" fill="#6d4c41"/>`);
+  { // a banana: up the stem, along the inside curve to the tip, back round the outside, then down the middle to the tip
+    const inner = [[45, 57], [53, 66], [60, 72], [67, 77], [76, 82], [87, 87], [101, 91], [114, 95]], outer = [[114, 107], [100, 110], [82, 112], [66, 110], [51, 104], [39, 94], [31, 79], [28, 62]];
+    const mid = [[35, 53], [39, 68], [48, 82], [61, 92], [77, 98], [98, 101]];
+    const body = [[37, 46], ...inner, [122, 100], ...outer, [31, 46]];
+    add('banana', 'A banana', 'wobble', [[31, 46], [30, 34], [37, 33], ...body, ...mid, [122, 100]],
+      `${base(body, '#fdd835', '#f9a825')}<path d="M${[[31, 46], ...mid, [122, 100]].map(p => p.join(' ')).join(' L')}" stroke="#f9a825" stroke-width="2.5" fill="none" stroke-linejoin="round"/><path d="M31 46 L30 34 L37 33 L37 46 Z" fill="#6d4c41"/><path d="M122 100 l4 -2 l-1 5 Z" fill="#6d4c41"/>`); }
   add('pear', 'A pear', 'wobble', [[70, 16], [70, 30], [84, 38], [88, 60], [106, 84], [104, 108], [86, 122], [54, 122], [36, 108], [34, 84], [52, 60], [56, 38], [70, 30]],
     p => `${base(p.slice(1), '#c0ca33', '#9e9d24')}<path d="M70 30 L74 16" stroke="#6d4c41" stroke-width="4" stroke-linecap="round"/><path d="M74 22 C84 12 96 16 94 22 C86 28 80 28 74 22 Z" fill="#43a047"/><ellipse cx="52" cy="96" rx="5" ry="10" fill="#e6ee9c"/>`);
   add('strawberry', 'A strawberry', 'bounce', [[70, 18], [70, 34], [92, 34], [108, 48], [104, 74], [90, 100], [70, 122], [50, 100], [36, 74], [32, 48], [48, 34], [70, 34]],
@@ -329,7 +333,7 @@
     p => `<path d="M40 72 L100 72 L92 124 L48 124 Z" fill="#4fc3f7"/><path d="M54 72 L58 124 M70 72 L70 124 M86 72 L82 124" stroke="#0288d1" stroke-width="2.5"/>${base(p.slice(1, 12), '#f8bbd0', '#ec407a')}<circle cx="70" cy="20" r="7" fill="#e53935"/><path d="M52 58 l4 2 M66 44 l3 3 M84 54 l4 -1 M74 62 l3 -2" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`);
   add('pizza', 'A slice of pizza', 'wobble', [[70, 128], [26, 34], [22, 26], [34, 18], [52, 14], [70, 12], [88, 14], [106, 18], [118, 26], [114, 34], [70, 128]],
     p => `${base(p.slice(0, 10), '#ffca28', '#e0a050', 4)}<path d="M26 34 C50 24 90 24 114 34 L118 26 C90 10 50 10 22 26 Z" fill="#d7a86e"/>` + [[60, 50], [82, 54], [70, 78], [58, 64], [74, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#e53935"/>`).join(''));
-  add('bus', 'A bus', 'drive', [[16, 104], [16, 40], [22, 32], [118, 32], [124, 40], [124, 104], [112, 104], ...E(100, 104, 12, 12, 0, -180, 3), [52, 104], ...E(40, 104, 12, 12, 0, -180, 3), [16, 104]],
+  add('bus', 'A bus', 'drive', [[16, 104], [16, 40], [22, 32], [118, 32], [124, 40], [124, 104], ...E(100, 104, 12, 12, 0, 180, 5), ...E(40, 104, 12, 12, 0, 180, 5), [16, 104]],   // down under each wheel
     `<rect x="16" y="32" width="108" height="72" rx="8" fill="#fdd835"/><rect x="24" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="48" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="72" y="42" width="18" height="18" rx="3" fill="#bbdefb"/><rect x="100" y="42" width="16" height="40" rx="3" fill="#90caf9"/><path d="M16 72 L96 72" stroke="#f57f17" stroke-width="4"/><circle cx="40" cy="106" r="11" fill="#263238"/><circle cx="40" cy="106" r="4" fill="#b0bec5"/><circle cx="100" cy="106" r="11" fill="#263238"/><circle cx="100" cy="106" r="4" fill="#b0bec5"/>`);
   add('train', 'A train', 'drive', [[14, 104], [14, 40], [50, 40], [50, 62], [92, 62], [92, 40], [104, 40], [104, 62], [126, 62], [126, 104], [134, 112], [14, 112], [14, 104]],
     `<rect x="14" y="40" width="36" height="66" fill="#e53935"/><rect x="22" y="48" width="20" height="16" fill="#bbdefb"/><rect x="50" y="62" width="76" height="44" fill="#1e88e5"/><rect x="92" y="34" width="12" height="28" fill="#424242"/><path d="M90 34 L106 34" stroke="#212121" stroke-width="5"/><path d="M126 104 L134 112 L14 112 L14 104 Z" fill="#616161"/><circle cx="34" cy="112" r="11" fill="#263238"/><circle cx="70" cy="112" r="9" fill="#263238"/><circle cx="104" cy="112" r="9" fill="#263238"/><circle class="steam" style="--i:0" cx="98" cy="22" r="6" fill="#eceff1"/><circle class="steam" style="--i:1" cx="106" cy="12" r="5" fill="#eceff1"/>`);
@@ -337,7 +341,7 @@
     p => `<path d="M58 112 L70 136 L82 112 Z" fill="#ff7043"/><path d="M50 90 L34 108 L34 122 L50 112 Z M90 90 L106 108 L106 122 L90 112 Z" fill="#e53935"/><path d="M70 10 C86 30 90 60 90 112 L50 112 C50 60 54 30 70 10 Z" fill="#eceff1"/><path d="M70 10 C78 20 82 28 84 36 L56 36 C58 28 62 20 70 10 Z" fill="#e53935"/><circle cx="70" cy="62" r="10" fill="#4fc3f7" stroke="#90a4ae" stroke-width="3"/>`);
   add('plane', 'A plane', 'fly', [[12, 74], [22, 60], [56, 60], [80, 30], [94, 30], [84, 60], [112, 60], [124, 48], [132, 48], [126, 74], [84, 74], [96, 104], [82, 104], [56, 74], [12, 74]],
     `<path d="M12 74 C12 64 18 60 30 60 L112 60 L124 48 L132 48 L126 74 Z" fill="#eceff1"/><path d="M56 60 L80 30 L94 30 L84 60 Z M56 74 L84 74 L96 104 L82 104 Z" fill="#1e88e5"/><path d="M12 74 C14 66 18 62 24 62 L24 70 Z" fill="#90caf9"/>` + [36, 48, 60, 72, 84, 96].map(x => `<circle cx="${x}" cy="66" r="2.5" fill="#90caf9"/>`).join(''));
-  add('truck', 'A truck', 'drive', [[14, 100], [14, 46], [86, 46], [86, 62], [110, 62], [126, 80], [126, 100], [113, 100], ...E(102, 100, 11, 11, 0, -180, 3), [47, 100], ...E(36, 100, 11, 11, 0, -180, 3), [14, 100]],
+  add('truck', 'A truck', 'drive', [[14, 100], [14, 46], [86, 46], [86, 62], [110, 62], [126, 80], [126, 100], ...E(102, 100, 11, 11, 0, 180, 5), ...E(36, 100, 11, 11, 0, 180, 5), [14, 100]],   // down under each wheel
     `<rect x="14" y="46" width="72" height="54" fill="#43a047"/><path d="M86 62 L110 62 L126 80 L126 100 L86 100 Z" fill="#e53935"/><path d="M92 68 L108 68 L118 80 L92 80 Z" fill="#bbdefb"/><circle cx="36" cy="102" r="11" fill="#263238"/><circle cx="36" cy="102" r="4" fill="#b0bec5"/><circle cx="102" cy="102" r="11" fill="#263238"/><circle cx="102" cy="102" r="4" fill="#b0bec5"/>`);
   add('catface', 'A cat', 'wobble', [[30, 72], [28, 22], [56, 44], [70, 42], [84, 44], [112, 22], [110, 72], [104, 90], [90, 104], [70, 110], [50, 104], [36, 90], [30, 72]],
     p => `${base(p, '#ffb74d', '#fb8c00')}<path d="M34 30 L52 46 L36 56 Z M106 30 L88 46 L104 56 Z" fill="#f8bbd0"/><ellipse cx="54" cy="70" rx="6" ry="8" fill="#212121"/><ellipse cx="86" cy="70" rx="6" ry="8" fill="#212121"/><circle cx="56" cy="67" r="2" fill="#fff"/><circle cx="88" cy="67" r="2" fill="#fff"/><path d="M64 84 L76 84 L70 90 Z" fill="#ec407a"/><path d="M70 90 Q64 98 58 94 M70 90 Q76 98 82 94 M60 86 L36 82 M60 90 L38 94 M80 86 L104 82 M80 90 L102 94" stroke="#5d4037" stroke-width="2" fill="none"/>`);
@@ -359,7 +363,7 @@
     p => `${base(p, '#fdd835', '#f9a825', 4)}<rect x="20" y="88" width="100" height="16" fill="#f9a825"/><circle cx="70" cy="30" r="6" fill="#e53935"/><circle cx="20" cy="40" r="5" fill="#1e88e5"/><circle cx="120" cy="40" r="5" fill="#1e88e5"/><circle cx="46" cy="96" r="4" fill="#43a047"/><circle cx="70" cy="96" r="4" fill="#e53935"/><circle cx="94" cy="96" r="4" fill="#43a047"/>`);
   add('bell', 'A bell', 'rock', [[70, 14], [70, 22], [52, 30], [44, 52], [42, 80], [30, 96], [30, 104], [110, 104], [110, 96], [98, 80], [96, 52], [88, 30], [70, 22]],
     p => `${base(p.slice(1), '#ffca28', '#f9a825', 4)}<circle cx="70" cy="110" r="8" fill="#f57f17"/><path d="M70 22 L70 12" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/><path d="M54 40 C50 54 50 70 48 82" stroke="#fff59d" stroke-width="4" fill="none" stroke-linecap="round"/>`);
-  add('volcano', 'A volcano', 'wobble', [[8, 124], [30, 84], [46, 44], [58, 52], [70, 40], [82, 52], [94, 44], [110, 84], [132, 124], [70, 124], [8, 124]],
+  add('volcano', 'A volcano', 'wobble', [[8, 124], [46, 44], [58, 52], [70, 40], [82, 52], [94, 44], [132, 124], [8, 124]],
     p => `<circle class="steam" style="--i:0" cx="62" cy="28" r="9" fill="#9e9e9e"/><circle class="steam" style="--i:1" cx="78" cy="18" r="11" fill="#bdbdbd"/>${base(p, '#795548', '#5d4037')}<path d="M46 44 L58 52 L70 40 L82 52 L94 44 L86 64 L76 58 L70 76 L62 58 L54 66 Z" fill="#ff7043"/>`);
   add('shell', 'A shell', 'rock', [[58, 118], [24, 70], [30, 50], [44, 34], [56, 28], [70, 24], [84, 28], [96, 34], [110, 50], [116, 70], [82, 118], [58, 118]],
     p => `${base(p, '#f8bbd0', '#ec407a')}` + [[30, 50], [44, 34], [56, 28], [70, 24], [84, 28], [96, 34], [110, 50]].map(([x, y]) => `<path d="M70 116 L${x} ${y}" stroke="#ec407a" stroke-width="2.5"/>`).join('') + `<path d="M56 118 L84 118 L80 128 L60 128 Z" fill="#f48fb1"/>`);
@@ -371,6 +375,25 @@
   const simplify = (pts, keep = 9) => { let q = pts.map((p, i) => ({ p, i })); const area = (a, b, c) => Math.abs((b.p[0] - a.p[0]) * (c.p[1] - a.p[1]) - (c.p[0] - a.p[0]) * (b.p[1] - a.p[1]));
     while (q.length > keep) { let k = 1, m = Infinity; for (let j = 1; j < q.length - 1; j++) { const v = area(q[j - 1], q[j], q[j + 1]); if (v < m) { m = v; k = j; } } q.splice(k, 1); } return q.map(x => x.p); };
   for (const o of MORE_OBJ) OBJECTS.push({ id: o.id, name: o.name, action: o.action, art: o.art, levels: [simplify(o.l2), o.l2] });
-  for (const o of OBJECTS) o.levels.push(dense(o.levels[1]));
+  /* One set of dots per picture, as many as its shape needs: a dot at each corner and enough round a curve for it to
+     look round, none part-way along a straight line (they'd just give the picture away). A dot that sits on the
+     straight line between its neighbours is taken out; a dot the path comes back through (it has two numbers) stays.
+     The picture's level is then how many dots it has: up to 12, 13 to 16, or 17 and more. */
+  const straightOut = pts => {
+    const key = p => p[0] + ',' + p[1], seen = {};
+    pts.forEach(p => { seen[key(p)] = (seen[key(p)] || 0) + 1; });
+    let q = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]), changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 1; i + 1 < q.length; i++) {
+        const [a, b, c] = [q[i - 1], q[i], q[i + 1]]; if (seen[key(b)] > 1) continue;
+        const dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) continue;
+        const t = ((b[0] - a[0]) * dx + (b[1] - a[1]) * dy) / (L * L), off = Math.abs((b[0] - a[0]) * dy - (b[1] - a[1]) * dx) / L;
+        if (t > 0 && t < 1 && off < 1.5) { q.splice(i, 1); changed = true; break; }
+      }
+    }
+    return q;
+  };
+  for (const o of OBJECTS) { o.dots = straightOut(o.fix || o.levels[1]); o.level = o.dots.length <= 12 ? 1 : o.dots.length <= 16 ? 2 : 3; }
   window.PICTURES = { SHAPES, OBJECTS, SCENES };
 })();
