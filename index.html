@@ -328,6 +328,7 @@
   </div>
   <div id="bugs" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
   <div id="draw" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
+  <div id="spell" class="hidden" style="position:absolute;inset:0;z-index:4"></div>
 </div>
 <div class="stars" id="stars"></div>
 <div id="unlockDots" class="hidden"></div>
@@ -434,6 +435,7 @@
 <script src="draw.js"></script>
 <script src="pictures.js"></script>
 <script src="dots.js"></script>
+<script src="spell.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -525,6 +527,13 @@ const DEFAULTS = {
   sceneL1: true, sceneL2: true, sceneL3: true,   //   levels, taking turns: 1 the main shapes with a boundary, 2 every line with a boundary, 3 every line, no boundary
   sceneAnimals: true,    //   the animals at the end
   picOrder: 'random',    //   shapes, objects and scenes: 'random' or 'order'
+  gameSpell: false,      // spell the word: the 26 letter animals' names
+  spellL1: true, spellL2: true, spellL3: true,   //   levels, taking turns: short words (cat, owl, bear), then 5 or 6 letters, then long ones
+  spellCase: 'lower',    //   'lower', 'upper' or 'alternate'
+  spellOrder: 'order',   //   'order' (left to right) or 'any'
+  spellExtra: 'same',    //   letters that aren't in the word: 'same' (as many as the word has), 'half', 'few' (3) or 'none'
+  spellFaint: true,      //   the word shows faintly in the spaces
+  spellWhich: 'random',  //   which word next within the level: 'random' or 'order'
   drawOrder: 'order',    //   'order' or 'random'
   drawStart: true,       //   numbered dots where each stroke starts
   drawDemo: true,        //   draw it for them first, each stroke in its own colour
@@ -1283,7 +1292,7 @@ let gameGen = 0;
 function stopGames() {
   gameGen++;
   clearTimeout(idleTimer); clearTimeout(lockTimer);
-  endBugs(); endDraw(); endSay(); stopSpeech();
+  endBugs(); endDraw(); endSpell(); endSay(); stopSpeech();
   quiz = null; breakLeft = 0; playOnly = false; unlockRun = false; quizGroupOverride = null;
   ['#quiz', '#intro', '#say', '#unlockDots'].forEach(k => { const e = $(k); if (e) e.classList.add('hidden'); });
 }
@@ -1375,7 +1384,7 @@ function gameItemDone() {
 }
 async function finishUnlock() {
   playOnly = false; unlockRun = false; unlocked = true; await put('kv', true, 'unlocked');
-  endSay(); endBugs(); endDraw(); quiz = null;
+  endSay(); endBugs(); endDraw(); endSpell(); quiz = null;
   $('#quiz').classList.add('hidden'); $('#unlockDots').classList.add('hidden');
   if (S.sounds) chime();
   renderHome(); show('home');
@@ -1385,14 +1394,14 @@ async function finishUnlock() {
 function pickGame() {
   const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
-    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes'].filter(Boolean);
+    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSpell && window.SpellIt && 'spell'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
 }
 function startBreak() {
   video.pause();
-  endBugs(); endDraw(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
+  endBugs(); endDraw(); endSpell(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = curCfg().perBreak;
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft);
   breakGame = pickGame();
@@ -1413,6 +1422,7 @@ function nextQuestion() {
   if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
   if (DRAW_SETS[breakGame]) { startDraw(breakGame); return; }
   if (PIC_GAMES[breakGame]) { PIC_GAMES[breakGame](); return; }
+  if (breakGame === 'spell') { startSpell(); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
@@ -1577,7 +1587,7 @@ async function logAnswer() {
 function endBreak() {
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#intro').classList.add('hidden');
-  endBugs(); endDraw();
+  endBugs(); endDraw(); endSpell();
   if (unlockRun && unlockLeft <= 0) { finishUnlock(); return; }
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
@@ -1870,7 +1880,7 @@ async function startBugs(kind = 'numbers') {
   }
   const phases = L.phases ? L.phases(lc) : [await L.items()];       // a game can grow in levels (the alphabet)
   if (gen !== gameGen) return;      // another game started (or a grown-up came in) while this one loaded
-  endDraw();
+  endDraw(); endSpell();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -1899,7 +1909,7 @@ async function startDraw(kind) {
   const glyph = set[i % set.length];
   await put('kv', (i + 1) % set.length, kind + 'Next');
   if (gen !== gameGen) return;
-  endBugs();
+  endBugs(); endSpell();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -1926,7 +1936,7 @@ async function nextPicture(kind, list) {
   return list[i];
 }
 function picGameSetup(kind) {
-  endBugs();
+  endBugs(); endSpell();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -2028,11 +2038,44 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
 }
+/* Spell the word: one animal's name. The ticked levels take turns; within a level, any word or in order. */
+const spellLevels = () => { const l = [S.spellL1 && 1, S.spellL2 && 2, S.spellL3 && 3].filter(Boolean); return l.length ? l : [1]; };
+async function startSpell() {
+  const gen = gameGen, lvls = spellLevels(), turn = (await get('kv', 'spellTurn')) || 0, lv = lvls[turn % lvls.length];
+  await put('kv', turn + 1, 'spellTurn');
+  const list = SpellIt.WORDS.filter(w => w[1] === lv).map(w => w[0]).map(w => w === 'unicorn' && S.abcUrchin ? 'sea urchin' : w);
+  const key = 'spell' + lv;
+  let i = (await get('kv', key + 'Next')) || 0;
+  const last = (await get('kv', key + 'Last')) ?? -1;
+  if (S.spellWhich !== 'order') { i = Math.floor(Math.random() * list.length); if (i === last && list.length > 1) i = (i + 1) % list.length; }
+  i %= list.length;
+  await put('kv', (i + 1) % list.length, key + 'Next'); await put('kv', i, key + 'Last');
+  let lower = S.spellCase !== 'upper';
+  if (S.spellCase === 'alternate') { const n = (await get('kv', 'spellCaseNext')) || 0; lower = n % 2 === 0; await put('kv', n + 1, 'spellCaseNext'); }
+  if (gen !== gameGen) return;
+  endBugs(); endDraw();
+  const word = list[i], first = word === 'sea urchin' ? 'u' : word[0];   // the sea urchin is U's animal
+  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
+  $('#quiz').classList.remove('hidden'); $('#spell').classList.remove('hidden');
+  quiz = { game: 'spell', locked: true, start: Date.now() };
+  const q = quiz;
+  NumberBugs.ensureCss(); NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
+  SpellIt.start({ root: $('#spell'), word, display: word, lower, order: S.spellOrder, extra: S.spellExtra, faint: !!S.spellFaint,
+    picture: NumberBugs.creatureSVG(lower ? first.toLowerCase() : first.toUpperCase()),
+    say: picSay, sfx: bugSfx,
+    onDone: r => {
+      if (quiz !== q) return;
+      logItem('spell', word, r.wrong, [], r.ms);
+      breakLeft--; gameItemDone();
+      if (breakLeft > 0) nextQuestion(); else { endSpell(); endBreak(); }
+    } });
+}
+function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
 function endDraw() { if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly) return;
@@ -2108,6 +2151,21 @@ const SCENE_FIELDS = [
   ['#', 'Scenes', 'The parts are drawn one at a time; each colours in as it is finished. Uses the same "how neat" setting as the letters.'],
   ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Two or three letter animals that suit the place (penguins on the ice, a lion on the savanna), for about five seconds'],
   PIC_ORDER];
+const SPELL_FIELDS = [
+  ['#', 'Spelling', 'One word is one game.'],
+  ['spellCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
+  ['spellOrder', 'Which order', 'select', 'Left to right: only the next space takes a letter, and it glows. A second miss on a space says the letter it needs', [['order', 'Left to right'], ['any', 'Any order']]],
+  ['spellExtra', 'Letters that aren\'t in the word', 'select', 'Extra tiles to choose from', [['same', 'As many as the word has'], ['half', 'Half as many'], ['few', 'Three'], ['none', 'None']]],
+  ['spellFaint', 'Show the word faintly in the spaces', 'check', 'Off: just empty spaces, so they have to know the spelling'],
+  ['spellWhich', 'Which word next', 'select', 'Within the level', [['random', 'Any'], ['order', 'In order']]],
+  ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'Shared with Line up the letters'],
+];
+const SPELL_LEVELS = [
+  ['spellL1', 1, 'Short words', '3 or 4 letters: cat, dog, owl, yak, bear, lion.'],
+  ['spellL2', 2, '5 or 6 letters', 'hippo, mouse, snake, tiger, whale, zebra, quail, rabbit.'],
+  ['spellL3', 3, 'Long words', 'alligator, elephant, flamingo, giraffe, iguana, jellyfish, kangaroo, narwhal, penguin, unicorn, vulture, X-ray fish.'],
+];
+const spellLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one word each.</p>${levelCards(SPELL_LEVELS, 'spelll')}`;
 const GAMES = [
   { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
@@ -2116,9 +2174,10 @@ const GAMES = [
   { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
   { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
-  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '20 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
-  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '20 things: a ball, a tree, a kite, a house, a fish, a car, a snowman... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
-  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '14 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, the pond and more. It says each part (the hills, the sun, a tree) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end the sky fills in and two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
+  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '40 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral, octagon, ring, stairs, figure 8 and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
+  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
+  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. It says each part (the hills, the sun, a tree) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end the sky fills in and two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
+  { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -3018,7 +3077,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3125,7 +3184,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 5:10 pm';
+const APP_VERSION = '4 Dec 2026, 6:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
