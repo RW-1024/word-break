@@ -738,6 +738,7 @@
     if (!ok) {
       if (!filled) { b.wrong++; b.picks.push(k); }
       b.el.classList.remove('nope'); void b.el.offsetWidth; b.el.classList.add('nope');
+      setTimeout(() => b.el.classList.remove('nope'), 500);   // left on, it would stop the hop at the end
       o.sfx && o.sfx('nope');
       o.say && o.say(k === String(b.n) && s.order === 'count' ? `Not yet! Find ${nameOf(nextNeeded(s))} first.` : 'Uh-uh!');
       await sleep(450); if (st !== s) return;
@@ -765,7 +766,16 @@
     const finish = () => { if (finished || st !== s) return; finished = true; s.o.onDone && s.o.onDone(); };
     setTimeout(finish, 1200 + s.bugs.length * 1100 + 4000);          // whatever happens, the game ends
     await sleep(900); if (st !== s) return;
-    if (s.o.ending !== 'praise') {
+    s.bugs.forEach(b => b.el.classList.remove('nope', 'next'));
+    if (s.o.quickEnd) {
+      // a quick wave: each one hops with a boop, all of them in about 3 seconds, no waiting on the voice
+      const gap = Math.min(300, 3000 / s.bugs.length);
+      for (const b of s.bugs) {
+        wake(b, true); b.el.classList.remove('count'); void b.el.offsetWidth; b.el.classList.add('count');
+        s.o.sfx && s.o.sfx('pop');
+        await sleep(gap); if (st !== s) return;
+      }
+    } else if (s.o.ending !== 'praise') {
       // count them out loud, quickly, each one waking and jumping as it's counted
       for (const b of s.bugs) {
         wake(b, true); b.el.classList.remove('count'); void b.el.offsetWidth; b.el.classList.add('count');
@@ -776,7 +786,7 @@
     } else s.bugs.forEach(b => wake(b, true));
     s.bugs.forEach(b => b.el.classList.add('dance'));
     s.o.sfx && s.o.sfx('home');
-    await Promise.all([sayFor(s, s.o.ending === 'praise' ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Yay! All home!', 2500), sleep(1800)]);
+    await Promise.all([sayFor(s, s.o.ending === 'praise' || s.o.quickEnd ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Yay! All home!', 2500), sleep(1800)]);
     finish();
   }
   function stop() {

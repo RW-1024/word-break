@@ -1887,7 +1887,7 @@ async function startBugs(kind = 'numbers') {
   const q = quiz;
   const run = i => NumberBugs.start({
     root: $('#bugs'), items: phases[i], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
-    order: S[p + 'Order'], movement: S[p + 'Move'], hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
+    order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
     onDone: async () => {
@@ -3184,7 +3184,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 6:00 pm';
+const APP_VERSION = '4 Dec 2026, 6:20 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
