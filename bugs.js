@@ -392,9 +392,11 @@
   .nb.edges .home { position: absolute; }
   .nb .home.off { opacity: .35; }
   .nb.visit { background: none; pointer-events: none; z-index: 3; }
-  .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: rgba(255,255,255,calc(.24 * var(--hint, 1))); display: grid; place-items: center; transition: background .3s; }
-  .nb .home svg { width: 100%; height: 100%; }
-  .nb .home.hot { background: rgba(255,255,255,.18); color: rgba(255,255,255,calc(.4 * var(--hint, 1))); }
+  .nb .home { width: var(--w); height: var(--h); border-radius: 22px; background: rgba(255,255,255,.07); color: #fff; display: grid; place-items: center; transition: background .3s; }
+  /* the faint letter: solid white lines faded as one picture, so where two lines cross it isn't any brighter */
+  .nb .home.hot { background: rgba(255,255,255,.18); }
+  .nb .home svg { width: 100%; height: 100%; opacity: calc(.24 * var(--hint, 1)); }
+  .nb .home.hot svg { opacity: calc(.4 * var(--hint, 1)); }
   .nb .home.done { background: rgba(120,220,140,.16); }
   .nb .bug { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); will-change: transform; transition: transform var(--t, 0s) var(--ease, cubic-bezier(.4,.1,.3,1)); touch-action: none; cursor: grab; z-index: 2; }
   .nb .bug .in { width: 100%; height: 100%; transition: transform .2s; }

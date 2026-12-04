@@ -54,6 +54,9 @@
   #audioCard { position: absolute; inset: 0; display: none; place-items: center; text-align: center; color: #8d97a8; font-size: 22px; pointer-events: none; }
   #audioCard b { display: block; font-size: 110px; margin-bottom: 10px; opacity: .5; }
   #player.audio #audioCard { display: grid; }
+  /* the child's way out of a song or show: top middle, clear of the grown-ups' corners */
+  #leave { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: 78px; height: 78px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: rgba(20,28,44,.6); color: #fff; font-size: 38px; line-height: 1; display: grid; place-items: center; z-index: 3; padding: 0; }
+  #leave.hidden { display: none; }
   #endcard { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.75); font-size: 48px; font-weight: 800; }
 
   /* ---------- quiz ---------- */
@@ -302,6 +305,7 @@
 <section id="player" class="screen">
   <video id="video" playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
   <div id="audioCard"><div><img id="audioArt" class="hidden" alt=""><b>🎵</b><span id="audioName" style="display:block"></span></div></div>
+  <button id="leave" class="hidden" aria-label="Pick something else">🏠</button>
   <div id="endcard" class="hidden">The end! 🎉</div>
 </section>
 
@@ -936,6 +940,7 @@ async function loadAll() {
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
   unlocked = !!(await get('kv', 'unlocked'));
   recentPicks = (await get('kv', 'recentPicks')) || [];
+  if ((await get('kv', 'repeatV')) !== 2) { recentPicks = []; await put('kv', [], 'recentPicks'); await put('kv', 2, 'repeatV'); }   // older versions counted a tap, not a finished play
   setTimeout(scanEmbeddedArt, 3000);
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
@@ -1013,13 +1018,13 @@ function renderHome() {
   $('#home h1').classList.toggle('hidden', gated.length > 0);
   const blocked = repeatBlocked(vis);
   $('#episodes').innerHTML = vis.map(v => {
-    const started = v.position > 5 && v.duration && v.position < v.duration - 10, wait = blocked.get(v.id);
+    const started = isPartWay(v), wait = blocked.get(v.id);
     return `
     <button class="ep ${locked && gatedFile(v) ? 'locked' : ''} ${wait ? 'rested' : ''}" data-id="${v.id}">
       <div class="thumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : v.audio ? '🎵' : '📺'}
         ${wait ? `<span class="again">Unlocks in ${wait} more pick${wait === 1 ? '' : 's'}</span>` : ''}
         ${started && !wait ? `<div class="bar" style="width:${Math.round(100 * v.position / v.duration)}%"></div>
-        <span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>` : ''}
+        ${noRestart(v) ? '' : '<span class="restart" data-restart="1" aria-label="Start from the beginning">↺</span>'}` : ''}
       </div>
       <div class="name">${esc(v.name)}${v.audio && !v.thumb ? '<span class="nothumb">(no thumbnail)</span>' : ''}</div>
     </button>`;
@@ -1031,7 +1036,7 @@ onTap($('#episodes'), async target => {
   if (b.classList.contains('locked')) { startUnlock(fileFolder(videos.find(x => x.id === b.dataset.id))); return; }
   if (b.classList.contains('rested')) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // picked too recently
   if (gatedFile(videos.find(x => x.id === b.dataset.id))) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this one
-  if (target.closest('[data-restart]')) {
+  if (target.closest('[data-restart]') && !noRestart(videos.find(x => x.id === b.dataset.id))) {
     const v = videos.find(x => x.id === b.dataset.id);
     if (v) { v.position = 0; await put('videos', v); }
   }
@@ -1079,12 +1084,13 @@ async function playVideo(id, fromStart) {
   $('#audioArt').classList.toggle('hidden', !meta.thumb); if (meta.thumb) $('#audioArt').src = meta.thumb;
   $('#audioCard').classList.toggle('art', !!meta.thumb);
   show('player');
+  $('#leave').classList.toggle('hidden', run.stage > 0 || S.noMedia);
   keepAwake();
   watched = 0; lastT = null;
   applyVolume();
   await new Promise(r => { video.onloadedmetadata = r; setTimeout(r, 3000); });
   if (!meta.audio && video.videoWidth === 0 && video.duration) $('#player').classList.add('audio');
-  if (!fromStart && S.resume && meta.position > 5 && meta.position < (video.duration || meta.duration || 1e9) - 10) video.currentTime = meta.position;
+  if (!fromStart && (S.resume || noRestart(meta)) && meta.position > 5 && meta.position < (video.duration || meta.duration || 1e9) - 10) video.currentTime = meta.position;
   try { await video.play(); } catch (e) { /* tap the screen to start */ }
 }
 // a tap that still works while a thumb rests on the screen: each finger is tracked on its own, and a finger
@@ -1115,14 +1121,22 @@ video.addEventListener('timeupdate', () => {
 });
 let stopped = false;
 // no repeats: one stopped nearly at the end counts as played; one stopped part-way stays free, to carry on from where it was
-function unloadVideo() { if (playing && playing.duration && video.currentTime > playing.duration * 0.9) notePick(playing.id); video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
+function unloadVideo() {
+  if (playing && video.getAttribute('src')) {
+    const t = video.currentTime, d = video.duration || playing.duration;
+    if (d && t > d * 0.9) { notePick(playing.id); playing.position = 0; }   // as good as finished
+    else if (t > 0) playing.position = t;                                    // where to carry on from
+    put('videos', playing);
+  }
+  $('#leave').classList.add('hidden');
+  video.removeAttribute('src'); video.load(); playing = null; $('#player').classList.remove('audio'); }
 function playWindDown() {
   if (!windList.length || windIdx >= windList.length) { windList = shuffle(childVideos()); windIdx = 0; }
   const v = windList[windIdx++];
   if (v) playVideo(v.id, true); else { unloadVideo(); renderHome(); show('home'); }
 }
 video.addEventListener('ended', async () => {
-  const endedId = playing && playing.id;
+  const endedId = playing && playing.id, mine = playing;
   if (endedId) notePick(endedId);   // no repeats: a file counts once it has been played to the end
   if (playing) { playing.position = 0; put('videos', playing); }
   run.count++;
@@ -1138,7 +1152,7 @@ video.addEventListener('ended', async () => {
     $('#endcard').classList.remove('hidden');
     await sleep(3500);
   }
-  if (current !== 'player') return;
+  if (current !== 'player' || playing !== mine) return;   // something else was picked during the end card
   if (allDone) {
     stopped = true; put('kv', true, 'stopped');
     unloadVideo(); renderHome(); show('home'); return;
@@ -1154,6 +1168,19 @@ video.addEventListener('ended', async () => {
     return;
   }
   unloadVideo(); renderHome(); show('home');
+});
+
+/* The child's 🏠 button: back to the picker. The file keeps its place and isn't counted, so it can be carried on.
+   Games-first: straight back within the first 20 seconds counts as changing their mind (pick again); later, it's
+   games again first, as if it had finished. */
+onTap($('#leave'), () => {
+  if (!playing || quiz || current !== 'player' || video.ended || !$('#endcard').classList.contains('hidden')) return;
+  const v = playing, early = video.currentTime < 20, gated = gatedFile(v);
+  video.pause(); unloadVideo();
+  if (gated && early) { unlocked = true; put('kv', true, 'unlocked'); }
+  renderHome(); show('home');
+  if (gated && !early) { startUnlock(fileFolder(v)); return; }
+  speakRaw(pickPhrase(stageFolder()) + '!');
 });
 
 /* ---------------- sound ---------------- */
@@ -1249,6 +1276,17 @@ const sayWordAlone = w => sayLine(pickLine('intro', S.intro, w) || '{targetTileN
 /* ---------------- quiz ---------------- */
 let quiz = null;          // { target, options, wrong, locked, start }
 let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
+/* Only one game at a time. gameGen goes up whenever a game starts or everything stops; a game still loading
+   (its waits for saved progress) checks it and gives up if another has started since. */
+let gameGen = 0;
+// stop any game, wherever it was (a break during a song, the games-first run): used when a grown-up comes in
+function stopGames() {
+  gameGen++;
+  clearTimeout(idleTimer); clearTimeout(lockTimer);
+  endBugs(); endDraw(); endSay(); stopSpeech();
+  quiz = null; breakLeft = 0; playOnly = false; unlockRun = false; quizGroupOverride = null;
+  ['#quiz', '#intro', '#say', '#unlockDots'].forEach(k => { const e = $(k); if (e) e.classList.add('hidden'); });
+}
 
 let breakGame = 'pick', gameTurn = 0;
 // just the games: rounds of S.perBreak questions one after another, until a grown-up opens the corners
@@ -1303,10 +1341,14 @@ function repeatCfg(folderId) {
 // the files greyed out in this list, each with how many more picks until it opens again
 function repeatBlocked(vis) {
   const { gap, slack } = repeatCfg(stageFolder()), k = Math.min(gap, Math.max(0, vis.length - slack)), ids = new Set(vis.map(v => v.id));
-  const recent = recentPicks.filter(id => ids.has(id)).slice(0, k), out = new Map();
+  const partWay = new Set(vis.filter(isPartWay).map(v => v.id));   // part-way: always free, to carry on
+  const recent = recentPicks.filter(id => ids.has(id) && !partWay.has(id)).slice(0, k), out = new Map();
   recent.forEach((id, i) => out.set(id, k - i));
   return out;
 }
+const isPartWay = v => v.position > 5 && v.duration && v.position < v.duration - 10;
+// no repeats on (for that file's folder): it can't be started again from the beginning, only carried on
+const noRestart = v => repeatCfg(fileFolder(v)).gap > 0;
 function notePick(id) {
   recentPicks = [id, ...recentPicks.filter(x => x !== id)].slice(0, 60);
   put('kv', recentPicks, 'recentPicks');
@@ -1350,6 +1392,7 @@ function pickGame() {
 }
 function startBreak() {
   video.pause();
+  endBugs(); endDraw(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = curCfg().perBreak;
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft);
   breakGame = pickGame();
@@ -1365,6 +1408,7 @@ function pickTarget(pool) {
   return list[list.length - 1];
 }
 function nextQuestion() {
+  gameGen++;
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
   if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
   if (DRAW_SETS[breakGame]) { startDraw(breakGame); return; }
@@ -1640,7 +1684,8 @@ async function nextSay(kind = 'sounds') {
   if (!all.length) { endBreak(); return; }
   const target = pickTarget(all);
   lastTargetId = target.id;
-  const refs = kind === 'words' ? [target.label] : await sayRefs(target);
+  const gen = gameGen, refs = kind === 'words' ? [target.label] : await sayRefs(target);
+  if (gen !== gameGen) return;
   if (!refs.length) { breakGame = 'pick'; nextQuestion(); return; }   // nothing to compare with: pick the picture instead
   const q = quiz = { game: 'say', kind, target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
   $('#grid').innerHTML = '';
@@ -1814,7 +1859,7 @@ const bugSfx = k => {
   else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
 };
 async function startBugs(kind = 'numbers') {
-  const L = LINEUPS[kind], p = L.p;
+  const L = LINEUPS[kind], p = L.p, gen = gameGen;
   await loadRounds(kind);
   // the alphabet: each game is all capitals or all lower case (taking turns by default)
   let lc = false;
@@ -1824,6 +1869,8 @@ async function startBugs(kind = 'numbers') {
     if (c === 'alternate') await put('kv', n + 1, 'abcCaseNext');
   }
   const phases = L.phases ? L.phases(lc) : [await L.items()];       // a game can grow in levels (the alphabet)
+  if (gen !== gameGen) return;      // another game started (or a grown-up came in) while this one loaded
+  endDraw();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -1846,11 +1893,13 @@ function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bug
 /* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
 const DRAW_SETS = { drawnum: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawlet: () => GLYPHS.letters };
 async function startDraw(kind) {
-  const set = DRAW_SETS[kind]();
+  const set = DRAW_SETS[kind](), gen = gameGen;
   let i = (await get('kv', kind + 'Next')) || 0;
   if (S.drawOrder === 'random') i = Math.floor(Math.random() * set.length);
   const glyph = set[i % set.length];
   await put('kv', (i + 1) % set.length, kind + 'Next');
+  if (gen !== gameGen) return;
+  endBugs();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -1877,6 +1926,7 @@ async function nextPicture(kind, list) {
   return list[i];
 }
 function picGameSetup(kind) {
+  endBugs();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
   $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
   quiz = { game: kind, locked: true, start: Date.now() };
@@ -1892,7 +1942,8 @@ function picDone(kind, q, name, tries) {
 const shapeLevels = () => { const l = [S.shapeL1 && 1, S.shapeL2 && 2, S.shapeL3 && 3].filter(Boolean); return l.length ? l : [1]; };
 const PIC_GAMES = {
   async shapes() {
-    const sh = await nextPicture('shapes', PICTURES.SHAPES), q = picGameSetup('shapes');
+    const gen = gameGen, sh = await nextPicture('shapes', PICTURES.SHAPES); if (gen !== gameGen) return;
+    const q = picGameSetup('shapes');
     DrawIt.start({ root: $('#draw'), strokes: sh.strokes, glyph: sh.name, title: sh.name, multi: true, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: shapeLevels(), say: picSay, sfx: bugSfx,
       finale: async svg => {      // it fills in with its colour and does its little move
         DotIt.ensureCss(); svg.classList.add('shapefin');
@@ -1904,17 +1955,21 @@ const PIC_GAMES = {
       onDone: r => picDone('shapes', q, sh.name, r.tries) });
   },
   async objects() {
-    const obj = await nextPicture('objects', PICTURES.OBJECTS), q = picGameSetup('objects');
+    const gen = gameGen, obj = await nextPicture('objects', PICTURES.OBJECTS);
     const lvls = [S.objL1 && 1, S.objL2 && 2, S.objL3 && 3].filter(Boolean), turn = (await get('kv', 'objTurn')) || 0;
     const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'objTurn');
+    if (gen !== gameGen) return;
+    const q = picGameSetup('objects');
     DotIt.start({ root: $('#draw'), obj, path: obj.levels[lv - 1], say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
   },
   async scenes() {
     const list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
-    const sc = await nextPicture('scenes', list), q = picGameSetup('scenes');
+    const gen = gameGen, sc = await nextPicture('scenes', list);
     // the ticked levels take turns: 1 just the main shapes, 2 every line, 3 every line without the boundary
     const lvls = [S.sceneL1 && 1, S.sceneL2 && 2, S.sceneL3 && 3].filter(Boolean), turn = (await get('kv', 'sceneTurn')) || 0;
     const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'sceneTurn');
+    if (gen !== gameGen) return;
+    const q = picGameSetup('scenes');
     const lines = p => [...p.strokes.map((d, i) => [d, p.styles[i].col, i ? p.styles[i].say || null : p.name, p.styles[i]]), ...(lv >= 2 ? p.more : [])];
     const all = sc.parts.map(lines);
     DrawIt.start({ root: $('#draw'), strokes: all.flat().map(l => l[0]), cols: all.flat().map(l => l[3].col || l[1]), names: all.flat().map(l => l[2] || null),
@@ -2184,6 +2239,8 @@ $('#pinPad').addEventListener('click', e => {
 
 /* ---------------- parent screen ---------------- */
 function openParent(tab) {
+  stopGames();         // a game left running under a song break would otherwise carry on under the next one
+  if (current === 'player' || playing) video.pause();
   endSession();
   show('parent');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2207,6 +2264,7 @@ $('#resetRepeat').addEventListener('click', e => {
 });
 $('#handOver').addEventListener('click', () => {
   stopRecording();
+  stopGames();
   resetRun();
   if (playing) unloadVideo();
   unlocked = false; put('kv', false, 'unlocked');      // a fresh hand-over: games first again
@@ -3067,7 +3125,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '3 Dec 2026, 8:00 pm';
+const APP_VERSION = '4 Dec 2026, 5:10 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
