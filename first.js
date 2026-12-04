@@ -119,7 +119,7 @@
       Object.assign(el.style, { width: cw + 'px', height: ch + 'px' });
       el.innerHTML = o.creature(cased(L)); const svg = el.querySelector('svg'); if (svg) svg.classList.add('awake');
       fl.appendChild(el);
-      const c = { L, el, x: area.x + (i + 0.5) * (area.w / letters.length) - cw / 2, y: area.y + Math.random() * Math.max(1, area.h - ch),
+      const c = { L, el, x: Math.min(Math.max(area.x, area.x + (i + 0.5) * (area.w / letters.length) - cw / 2), area.x + area.w - cw), y: area.y + Math.random() * Math.max(1, area.h - ch),
         vx: (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 35), vy: (Math.random() < 0.5 ? -1 : 1) * (20 + Math.random() * 25), home: null, held: false };
       el.style.animationDelay = (-Math.random()) + 's';
       return c;
