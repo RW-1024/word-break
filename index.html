@@ -504,6 +504,9 @@ const DEFAULTS = {
   wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
   noMedia: false,        // "Just the games, no media" (chosen in the media library): rounds one after another, no videos
   gamePick: true,        // games: pick the picture
+  gamePick3: false,      // pick the picture, 3 in a row: if it isn't right first time, there's another one
+  pick3Miss: 'again',    //   not right first time: 'again' (it doesn't count), 'add' (it counts, and one more game is added) or 'none'
+  pick3Max: 3,           //   at most this many extra games each time (so a hard run can't go on and on)
   gameSay: false,        //        say the word, speech therapy (needs the sounds model)
   gameWords: false,      //        say the word, dictation (needs the words model)
   gameNumbers: false,    //        number bugs
@@ -1300,6 +1303,8 @@ let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
 /* Only one game at a time. gameGen goes up whenever a game starts or everything stops; a game still loading
    (its waits for saved progress) checks it and gives up if another has started since. */
 let gameGen = 0;
+// extra games from Pick the picture (3 in a row) when it wasn't right first time: this round of games, and (games first) added to the dots
+let extraGames = 0, unlockExtra = 0;
 // stop any game, wherever it was (a break during a song, the games-first run): used when a grown-up comes in
 function stopGames() {
   gameGen++;
@@ -1378,14 +1383,14 @@ function startUnlock(folderId = activeFolder) {
   if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
   goFullscreen(); keepAwake();
   unlockFolder = folderId;
-  playOnly = true; unlockRun = true; unlockLeft = breakCfg(unlockFolder).unlockGames;
+  playOnly = true; unlockRun = true; unlockLeft = breakCfg(unlockFolder).unlockGames; extraGames = 0; unlockExtra = 0;
   unlockDots();
   if (!session) beginSession();
   warmSay();
   startBreak();
 }
 function unlockDots() {
-  const el = $('#unlockDots'), n = breakCfg(unlockFolder).unlockGames, done = n - unlockLeft;
+  const el = $('#unlockDots'), n = breakCfg(unlockFolder).unlockGames + unlockExtra, done = n - unlockLeft;
   el.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('');
   el.classList.toggle('hidden', !unlockRun);
 }
@@ -1404,7 +1409,7 @@ async function finishUnlock() {
 }
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
-  const on = [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
+  const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
     S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first'].filter(Boolean);
   if (!on.length) return 'pick';
@@ -1415,7 +1420,7 @@ function startBreak() {
   video.pause();
   endBugs(); endDraw(); endSpell(); endFirst(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = curCfg().perBreak;
-  if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft);
+  if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;
   breakGame = pickGame();
   nextQuestion();
 }
@@ -1438,11 +1443,11 @@ function nextQuestion() {
   if (breakGame === 'first') { startFirst(); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
-  const n = Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
+  const n = breakGame === 'pick3' ? 3 : Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0, qline: pickLine('template', undefined, target), intro: !!S.introShow };
+  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0, qline: pickLine('template', undefined, target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
@@ -1471,7 +1476,7 @@ async function showIntro(q) {
 }
 function renderGrid() {
   const g = $('#grid'), n = quiz.options.length;
-  const cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const cols = n === 3 ? 3 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);   // 3: one row
   const gap = 14, side = 250, portrait = innerHeight > innerWidth;
   const availW = portrait ? innerWidth - 40 : innerWidth - side - 60;
   const availH = portrait ? innerHeight - 220 : innerHeight - 40;
@@ -1530,6 +1535,12 @@ $('#grid').addEventListener('pointerdown', async e => {
     logAnswer();
     await sayPraise(quiz.target);
     await sleep(500);
+    if (quiz.game === 'pick3' && quiz.wrong > 0 && S.pick3Miss !== 'none' && extraGames < (+S.pick3Max || 0)) {
+      // not right first time: another one. 'again': this one doesn't count; 'add': it counts, and a game is added
+      extraGames++;
+      if (S.pick3Miss === 'add') { breakLeft--; gameItemDone(); breakLeft++; if (unlockRun) { unlockLeft++; unlockExtra++; unlockDots(); } }
+      nextQuestion(); return;
+    }
     breakLeft--; gameItemDone();
     if (breakLeft > 0) nextQuestion(); else endBreak();
   } else {
@@ -1591,7 +1602,7 @@ async function logAnswer() {
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
     wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro,
-    game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : 'pick', heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
+    game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : quiz.game === 'pick3' ? 'pick3' : 'pick', heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -1605,7 +1616,7 @@ function endBreak() {
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
     breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
-    if (breakGame === 'pick') endSay();
+    if (breakGame === 'pick' || breakGame === 'pick3') endSay();
     setTimeout(() => { if (playOnly) nextQuestion(); }, 600);
     return;
   }
@@ -2241,6 +2252,7 @@ const FREE_FIELDS = [
   PIC_ORDER];
 const GAMES = [
   { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
+  { key: 'gamePick3', img: 'pick3', short: 'Three pictures in a row; right first time to move on.', icon: '🖼', name: 'Pick the picture (3 in a row)', note: 'The same as Pick the picture (the same words, pictures and voice, and its settings), but always 3 pictures in one row. If it isn\'t right first time, he gets another one afterwards: either that one doesn\'t count, or it counts and a game is added (an extra dot with games first). At most a few extras each time, a setting.', fields: () => PICK3_FIELDS },
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
   { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals 0 to 10 home, in order.', icon: '🐞', name: 'Line up the number animals', note: 'The numbers 0 to 10 wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game.', fields: () => BUGS_FIELDS, extra: lineHintHTML('numbers') },
   { key: 'gameHundred', img: 'hundred', short: 'Line up numbers to 100: the tens, or eleven in a row.', icon: '💯', name: 'Line up to 100', note: 'The same game with bigger numbers: the tens (0, 10, 20 ... 100), or eleven in a row (like 40 to 50). Two-digit numbers are the two digit animals together; 100 is a centipede. Hints are off to start.', fields: () => BIG_FIELDS, extra: lineHintHTML('hundred') },
@@ -3012,6 +3024,11 @@ const FIELDS = [
   ['#', 'Grown-ups', 'To get back here from the child screens: hold two opposite corners of the screen at the same time for 2 seconds (top-left and bottom-right, or top-right and bottom-left), then enter the PIN. On a computer, hold the mouse button down in any corner for 3 seconds.'],
   ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
 ];
+const PICK3_FIELDS = [
+  ['#', 'Not right first time'],
+  ['pick3Miss', 'If it isn\'t right first time', 'select', 'Either way, one more picture before the video', [['again', 'It doesn\'t count: another one'], ['add', 'It counts, and one more game is added'], ['none', 'Nothing extra']]],
+  ['pick3Max', 'Extra pictures at most, each time', 'select', 'So a hard run can\'t go on and on', [['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]],
+];
 const PICK_FIELDS = [
   ['#', 'Asking again'],
   ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
@@ -3152,7 +3169,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', first: 'match the first letter', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (thing by thing)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', first: 'match the first letter', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (thing by thing)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3259,7 +3276,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 9:00 pm';
+const APP_VERSION = '5 Dec 2026, 1:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
