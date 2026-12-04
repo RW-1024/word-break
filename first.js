@@ -50,6 +50,7 @@
   .fl .slot.hot { border-color: rgba(255,235,59,.85); background: rgba(255,235,59,.14); }
   .fl .slot.full { border-color: transparent; background: none; }
   .fl .rest { display: flex; align-items: flex-end; color: #fff; }
+  .fl .icon { flex: none; display: grid; place-items: center; line-height: 1; }   /* the emoji after the word: a drawing to go with the photo */
   .fl .rest svg { flex: none; }
   .fl .rest .gap { flex: none; }
   .fl .rest .dash { flex: none; text-align: center; font: 800 1em/1 system-ui, sans-serif; color: #fff; align-self: center; }
@@ -84,11 +85,14 @@
     let rowLeft = Infinity;
     const rows = o.picks.map((p, i) => {
       const rest = [...cased(p.word).slice(1)];
-      const avail = W * 0.94 - pw - sw - ph * 0.5;
       const units = rest.reduce((u, c) => u + (c === ' ' ? 0.5 : c === '-' ? 0.5 : 1), 0);
+      // room for the emoji after the word, unless it would squeeze the word (a narrow screen held upright)
+      let iw = ph * 0.75;
+      if ((W * 0.94 - pw - sw - ph * 0.5 - iw - ph * 0.2) / Math.max(1, units) < sh * 0.45 && W < H) iw = 0;
+      const avail = W * 0.94 - pw - sw - ph * 0.5 - (iw ? iw + ph * 0.2 : 0);
       const lw = Math.min(sh * 0.62, avail / Math.max(1, units)), lh = lw * 160 / 124;
       const row = document.createElement('div'); row.className = 'row';
-      const total = pw + ph * 0.3 + sw + ph * 0.12 + units * lw;
+      const total = pw + ph * 0.3 + sw + ph * 0.12 + units * lw + (iw ? ph * 0.2 + iw : 0);
       rowLeft = Math.min(rowLeft, Math.max(W * 0.03, (W - total) / 2));
       Object.assign(row.style, { top: (H * 0.02 + i * rowH + (rowH - ph) / 2) + 'px', height: ph + 'px', gap: '0px' });
       const photo = document.createElement('div'); photo.className = 'photo';
@@ -101,7 +105,9 @@
       const restEl = document.createElement('div'); restEl.className = 'rest';
       restEl.style.height = sh + 'px'; restEl.style.paddingBottom = sh * 0.04 + 'px';
       restEl.innerHTML = rest.map(c => c === ' ' ? `<span class="gap" style="width:${lw * 0.5}px"></span>` : c === '-' ? `<span class="dash" style="width:${lw * 0.5}px;font-size:${lw}px">-</span>` : glyph(c, lw, lh)).join('');
-      row.append(photo, slot, restEl); fl.appendChild(row);
+      const icon = document.createElement('div'); icon.className = 'icon'; if (!iw) icon.style.display = 'none';
+      Object.assign(icon.style, { width: iw + 'px', height: ph + 'px', fontSize: ph * 0.55 + 'px', marginLeft: ph * 0.2 + 'px' }); icon.textContent = p.emoji;
+      row.append(photo, slot, restEl, icon); fl.appendChild(row);
       photo.addEventListener('pointerup', () => { if (st && !st.done) o.say(p.word); });
       return { p, row, photo, slot, restEl, filled: false };
     });
