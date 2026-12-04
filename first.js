@@ -42,7 +42,7 @@
   .fl { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
   .fl .row { position: absolute; display: flex; align-items: center; }
   .fl .photo { position: relative; border-radius: 18px; overflow: hidden; background: #26344f center / cover no-repeat; flex: none; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.35); cursor: pointer; }
-  .fl .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fl .photo img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; display: block; }   /* the photo over the emoji */
   .fl .photo .emo { position: absolute; inset: 0; display: grid; place-items: center; }
   .fl .photo.move { animation: flWiggle .9s ease-in-out 2; }
   @keyframes flWiggle { 25% { transform: rotate(-5deg) scale(1.05); } 50% { transform: translateY(-8%) rotate(0); } 75% { transform: rotate(5deg) scale(1.05); } }
@@ -94,7 +94,8 @@
       const photo = document.createElement('div'); photo.className = 'photo';
       Object.assign(photo.style, { width: pw + 'px', height: ph + 'px', marginRight: ph * 0.3 + 'px' });
       photo.innerHTML = `<div class="emo" style="font-size:${ph * 0.7}px">${p.emoji}</div>` + (p.photo ? `<img alt="" src="${p.photo}" referrerpolicy="no-referrer">` : '');
-      const img = photo.querySelector('img'); if (img) img.onerror = () => img.remove();
+      const img = photo.querySelector('img');
+      if (img) { img.onerror = () => img.remove(); img.onload = () => { const e = photo.querySelector('.emo'); if (e) e.remove(); }; }   // the emoji is only for when the photo can't load
       const slot = document.createElement('div'); slot.className = 'slot';
       Object.assign(slot.style, { width: sw + 'px', height: sh + 'px', marginRight: ph * 0.12 + 'px' });
       const restEl = document.createElement('div'); restEl.className = 'rest';

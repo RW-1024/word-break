@@ -961,6 +961,7 @@ async function loadAll() {
   if (activeFolder !== 'all' && !mediaFolders.some(f => f.id === activeFolder)) activeFolder = 'all';
   stopped = !!(await get('kv', 'stopped'));
   run = { ...NEW_RUN, ...((await get('kv', 'run')) || {}) };
+  watched = +run.watched || 0; sinceGames = +run.since || 0;
   phraseClips = (await get('kv', 'phrases')) || {};
   // load the web photos once so the service worker keeps a copy for offline use
   setTimeout(warmPictures, 3000);
@@ -1065,7 +1066,10 @@ onTap($('#playOnly'), target => { if (target.closest('#playBtn')) startPlayOnly(
 /* ---------------- player ---------------- */
 const video = $('#video');
 let playing = null;        // video meta object
-let watched = 0, lastT = null, posSavedAt = 0;
+/* Listening time adds up across files, so changing song every few seconds doesn't dodge the games:
+   watched = since the last break (games every so often), sinceGames = since the last games (games first). Both are
+   kept in the run, so a reload doesn't clear them; a new hand-over does. */
+let watched = 0, sinceGames = 0, lastT = null, posSavedAt = 0;
 /* the run: one hand-over. stage 0 = "What they can watch"; 1 and 2 = wind-down steps.
    secs = seconds played in this stage; count = files finished in this stage */
 const NEW_RUN = { stage: 0, secs: 0, count: 0 };
@@ -1102,7 +1106,7 @@ async function playVideo(id, fromStart) {
   show('player');
   $('#leave').classList.toggle('hidden', run.stage > 0 || S.noMedia);
   keepAwake();
-  watched = 0; lastT = null;
+  lastT = null;          // not watched: the time carries on from the last file
   applyVolume();
   await new Promise(r => { video.onloadedmetadata = r; setTimeout(r, 3000); });
   if (!meta.audio && video.videoWidth === 0 && video.duration) $('#player').classList.add('audio');
@@ -1128,10 +1132,10 @@ video.addEventListener('seeked', () => { lastT = video.currentTime; });
 video.addEventListener('timeupdate', () => {
   const t = video.currentTime;
   if (video.paused || quiz) { lastT = t; return; }
-  if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) { watched += d; run.secs += d; } }
+  if (lastT != null) { const d = t - lastT; if (d > 0 && d < 2) { watched += d; sinceGames += d; run.secs += d; } }
   lastT = t;
   applyVolume();
-  if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); saveRun(); }
+  if (playing && Date.now() - posSavedAt > 5000) { posSavedAt = Date.now(); playing.position = t; put('videos', playing); run.watched = watched; run.since = sinceGames; saveRun(); }
   const cfg = run.stage === 0 ? breakCfg(playing && playing.folderId) : breakCfg(null);
   if (watched >= cfg.interval && breaksOn() && (run.stage > 0 || cfg.mode === 'interval') && quizWords().length >= 2) { watched = 0; startBreak(); }
 });
@@ -1187,11 +1191,12 @@ video.addEventListener('ended', async () => {
 });
 
 /* The child's 🏠 button: back to the picker. The file keeps its place and isn't counted, so it can be carried on.
-   Games-first: straight back within the first 20 seconds counts as changing their mind (pick again); later, it's
-   games again first, as if it had finished. */
+   Games-first: back within 20 seconds of listening in all since the games counts as changing their mind (pick
+   again); after that, it's games again first, as if it had finished. Added up across songs, so hopping from song
+   to song can't go on without games. */
 onTap($('#leave'), () => {
   if (!playing || quiz || current !== 'player' || video.ended || !$('#endcard').classList.contains('hidden')) return;
-  const v = playing, early = video.currentTime < 20, gated = gatedFile(v);
+  const v = playing, early = sinceGames < 20, gated = gatedFile(v);
   video.pause(); unloadVideo();
   if (gated && early) { unlocked = true; put('kv', true, 'unlocked'); }
   renderHome(); show('home');
@@ -1390,7 +1395,7 @@ function gameItemDone() {
   if (unlockLeft <= 0) breakLeft = 0;
 }
 async function finishUnlock() {
-  playOnly = false; unlockRun = false; unlocked = true; await put('kv', true, 'unlocked');
+  playOnly = false; unlockRun = false; unlocked = true; sinceGames = 0; run.since = 0; saveRun(); await put('kv', true, 'unlocked');
   endSay(); endBugs(); endDraw(); endSpell(); endFirst(); quiz = null;
   $('#quiz').classList.add('hidden'); $('#unlockDots').classList.add('hidden');
   if (S.sounds) chime();
@@ -2377,7 +2382,7 @@ function setTab(t) {
   if (t === 'prog') renderProgress();
 }
 $$('#parent .tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
-function resetRun() { run = { ...NEW_RUN }; windList = []; saveRun(); video.volume = 1; stopped = false; put('kv', false, 'stopped'); }
+function resetRun() { run = { ...NEW_RUN }; watched = 0; sinceGames = 0; windList = []; saveRun(); video.volume = 1; stopped = false; put('kv', false, 'stopped'); }
 // the orange button: every file can be picked again straight away
 $('#resetRepeat').addEventListener('click', e => {
   recentPicks = []; put('kv', [], 'recentPicks');
@@ -3246,7 +3251,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 7:45 pm';
+const APP_VERSION = '4 Dec 2026, 8:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
