@@ -106,7 +106,7 @@
     st = { o, sp, slots, tiles, wrong: 0, slotWrong: 0, start: Date.now(), timers: [], done: false, word };
     const nextSlot = () => slots.find(sl => !sl.tile);
     const mark = () => { const nx = o.order === 'any' ? null : nextSlot(); slots.forEach(sl => sl.el.classList.toggle('next', sl === nx)); };
-    const name = c => c.toUpperCase();   // the voice reads a capital as the letter's name
+    const name = c => window.GLYPHS && GLYPHS.sayName ? GLYPHS.sayName(c) : c.toUpperCase();   // lower case by its name, so it isn't "capital N"
     const sayWord = () => o.say(o.display || o.word);
     let idle = null;
     const poke = () => {

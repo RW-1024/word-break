@@ -373,7 +373,7 @@
   // pairs get about like their body (the ones digit) and play like their head (the tens digit)
   const motionOf = k => typeof k === 'string' ? (LA[k.toUpperCase()] ? LA[k.toUpperCase()].move : ['zip', 600, 'loop']) : k === 100 ? ['wriggle', 90, 'wriggle']
     : k > 10 ? [MOTION[k % 10][0], MOTION[k % 10][1], MOTION[Math.floor(k / 10)][2]] : MOTION[k];
-  const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : String(k).toUpperCase();   // the voice reads a capital as the letter's name
+  const nameOf = k => typeof k === 'number' && k <= 10 ? NAMES[k] : typeof k === 'string' && G().sayName ? G().sayName(k) : String(k).toUpperCase();   // a letter: its name (lower case spelled out, so it isn't "capital N")
   function one(n) {
     const c = C[n];
     return `<g class="back">${c.back}</g><path class="dg" d="${DIGIT[n]}" fill="none" stroke="${c.col}" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><g class="front">${c.front}</g>`;

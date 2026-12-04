@@ -74,4 +74,11 @@ window.GLYPHS = {
     U: [50, 112], V: [50, 108], W: [50, 58], X: [50, 70], Y: [50, 66], Z: [50, 22] },
   letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
   lower: 'abcdefghijklmnopqrstuvwxyz'.split(''),
+  /* what the voice says for a letter. A lower-case letter is said by its name, spelled out, because a lone "a" is
+     read as the word and some voices read a capital as "capital N"; a capital stays as it is. */
+  sayName: ch => {
+    const N = { a: 'ay', b: 'bee', c: 'see', d: 'dee', e: 'ee', f: 'ef', g: 'jee', h: 'aitch', i: 'eye', j: 'jay', k: 'kay', l: 'el', m: 'em',
+      n: 'en', o: 'oh', p: 'pee', q: 'cue', r: 'ar', s: 'ess', t: 'tee', u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zed' };
+    return N[ch] || String(ch);
+  },
 };

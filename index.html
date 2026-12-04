@@ -540,7 +540,7 @@ const DEFAULTS = {
   spellWhich: 'random',  //   which word next within the level: 'random' or 'order'
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
   firstCase: 'lower',    //   'lower', 'upper' or 'alternate'
-  firstExtra: 3,         //   letter animals that don't fit, bouncing about with the right ones (0 to 3)
+  firstL1: true, firstL2: false,   //   levels: 1 the letter faintly in each space and 3 that don't fit; 2 no outlines and 9 that don't fit
   drawOrder: 'order',    //   'order' or 'random'
   drawStart: true,       //   numbered dots where each stroke starts
   drawDemo: true,        //   draw it for them first, each stroke in its own colour
@@ -2066,7 +2066,7 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2110,7 +2110,9 @@ async function startFirst() {
   const all = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), fresh = all.filter(L => !last.includes(L));
   const picks = [...fresh].sort(() => Math.random() - 0.5).slice(0, 3);
   await put('kv', picks, 'firstLast');
-  const extras = all.filter(L => !picks.includes(L)).sort(() => Math.random() - 0.5).slice(0, Math.max(0, Math.min(3, +S.firstExtra || 0)));
+  const lvls = [S.firstL1 && 1, S.firstL2 && 2].filter(Boolean), turn = (await get('kv', 'firstTurn')) || 0, lv = lvls.length ? lvls[turn % lvls.length] : 1;
+  await put('kv', turn + 1, 'firstTurn');
+  const extras = all.filter(L => !picks.includes(L)).sort(() => Math.random() - 0.5).slice(0, lv === 1 ? 3 : 9);
   let lower = S.firstCase !== 'upper';
   if (S.firstCase === 'alternate') { const n = (await get('kv', 'firstCaseNext')) || 0; lower = n % 2 === 0; await put('kv', n + 1, 'firstCaseNext'); }
   if (gen !== gameGen) return;
@@ -2121,7 +2123,7 @@ async function startFirst() {
   const q = quiz;
   NumberBugs.ensureCss(); NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
   const animals = picks.map(L => FirstIt.animal(L, S.abcUrchin));
-  FirstIt.start({ root: $('#first'), picks: animals, extras, lower, creature: L => NumberBugs.creatureSVG(L), say: picSay, sfx: bugSfx,
+  FirstIt.start({ root: $('#first'), picks: animals, extras, lower, outline: lv === 1, creature: L => NumberBugs.creatureSVG(L), say: picSay, sfx: bugSfx,
     onDone: r => {
       if (quiz !== q) return;
       logItem('first', animals.map(a => a.word).join(', '), r.wrong, [], r.ms);
@@ -2224,10 +2226,13 @@ const spellLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Lev
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
-  ['firstExtra', 'Letter animals that don\'t fit', 'select', 'They bounce about with the right ones, then run away at the end', [['3', 'Three'], ['2', 'Two'], ['1', 'One'], ['0', 'None']]],
   ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'Shared with Line up the letters'],
 ];
-const firstCreditsHTML = async () => `<details class="credits" style="margin-top:12px"><summary>Photo credits (Wikimedia Commons)</summary><p class="secnote">${FirstIt.CREDITS().map(esc).join('<br>')}</p></details>`;
+const FIRST_LEVELS = [
+  ['firstL1', 1, 'Outlines', 'Each space shows its letter faintly, and 3 letter animals that don\'t fit bounce about with the 3 that do.'],
+  ['firstL2', 2, 'No outlines, more letters', 'Empty spaces, and 9 that don\'t fit with the 3 that do (12 in all).'],
+];
+const firstCreditsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, three animals each.</p>${levelCards(FIRST_LEVELS, 'firstl')}<details class="credits" style="margin-top:12px"><summary>Photo credits (Wikimedia Commons)</summary><p class="secnote">${FirstIt.CREDITS().map(esc).join('<br>')}</p></details>`;
 const FREE_FIELDS = [
   ['#', 'Free drawing', 'Uses the scene levels and "animals at the end" from Draw a scene. Level 3 has no pale bands, and the lines must be a bit neater.'],
   ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Shared with Draw a scene'],
@@ -2244,7 +2249,7 @@ const GAMES = [
   { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
   { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. It says each part (the hills, the sun, a tree) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end the sky fills in and two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
   { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML },
-  { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
+  { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
   { key: 'gameFreeScenes', img: 'freescenes', short: 'The same scenes, drawn in any order and in pieces.', icon: '🖍', name: 'Draw a scene (free)', note: 'The same 15 scenes as Draw a scene, with every line shown as thin dots in its colour. They can draw any line, in any order, in as many pieces as they like: whatever runs along a line turns its colour, and a stroke that\'s mostly off the lines just fades. When a part\'s lines are mostly drawn, it colours in from their own lines. It suggests a part ("Let\'s draw the sun!") and lights it up a little, but drawing something else is fine. At the end the sky fills in and the animals come out, as in Draw a scene.', fields: () => FREE_FIELDS, extra: sceneLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -3252,7 +3257,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '4 Dec 2026, 8:20 pm';
+const APP_VERSION = '4 Dec 2026, 8:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

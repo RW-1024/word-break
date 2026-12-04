@@ -2,7 +2,8 @@
    The letter animals bounce about underneath: the three that fit, and some that don't. They drag one to a name;
    the right one goes in ("C is for cat!") and the photo does a little move. When all three are in, the others run
    away and the photos all move.
-   FirstIt.start({ root, picks: [{ word, letter, photo, emoji }], extras: [letters], lower, creature(letter) -> svg,
+   FirstIt.start({ root, picks: [{ word, letter, photo, emoji }], extras: [letters], lower, outline (show the letter faintly in
+     each space), creature(letter) -> svg,
      say(text) -> Promise, sfx(kind), onDone({ wrong, ms }) })  FirstIt.stop()
    ANIMALS: for each letter, the word, a photo (Wikimedia Commons, freely licensed; credits in CREDITS) and an
    emoji to show if the photo can't load. */
@@ -46,7 +47,9 @@
   .fl .photo .emo { position: absolute; inset: 0; display: grid; place-items: center; }
   .fl .photo.move { animation: flWiggle .9s ease-in-out 2; }
   @keyframes flWiggle { 25% { transform: rotate(-5deg) scale(1.05); } 50% { transform: translateY(-8%) rotate(0); } 75% { transform: rotate(5deg) scale(1.05); } }
-  .fl .slot { flex: none; border-radius: 16px; border: 3px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.06); }
+  .fl .slot { flex: none; border-radius: 16px; border: 3px dashed rgba(255,255,255,.35); background: rgba(255,255,255,.06); display: grid; place-items: center; color: #fff; }
+  .fl .slot svg { opacity: .28; }   /* level 1: the letter faintly in its space */
+  .fl .slot.full svg { opacity: 0; }
   .fl .slot.hot { border-color: rgba(255,235,59,.85); background: rgba(255,235,59,.14); }
   .fl .slot.full { border-color: transparent; background: none; }
   .fl .rest { display: flex; align-items: flex-end; color: #fff; }
@@ -79,6 +82,7 @@
     o.root.innerHTML = '<div class="nb fl"></div>';
     const fl = o.root.firstChild, W = fl.clientWidth || innerWidth, H = fl.clientHeight || innerHeight;
     const n = o.picks.length, cased = c => o.lower ? c.toLowerCase() : c.toUpperCase();
+    const say1 = L => window.GLYPHS && GLYPHS.sayName ? GLYPHS.sayName(cased(L)) : L.toUpperCase();   // its name, as shown (lower case isn't "capital")
     // the names on top, the letter animals bouncing about underneath
     const rowsH = H * 0.64, rowH = rowsH / n, ph = Math.min(rowH * 0.84, 190), pw = ph * 1.35;
     const sw = ph * 0.84 * 160 / 190, sh = ph * 0.84;             // a space the size of a letter animal
@@ -102,6 +106,7 @@
       if (img) { img.onerror = () => img.remove(); img.onload = () => { const e = photo.querySelector('.emo'); if (e) e.remove(); }; }   // the emoji is only for when the photo can't load
       const slot = document.createElement('div'); slot.className = 'slot';
       Object.assign(slot.style, { width: sw + 'px', height: sh + 'px', marginRight: ph * 0.12 + 'px' });
+      if (o.outline) { const g = cased(p.word[0] === 'X' || p.word[0] === 'x' ? 'X' : p.word[0]); slot.innerHTML = glyph(g, sw * 0.62, sw * 0.62 * 160 / 124); }   // level 1: the letter it needs, faintly
       const restEl = document.createElement('div'); restEl.className = 'rest';
       restEl.style.height = sh + 'px'; restEl.style.paddingBottom = sh * 0.04 + 'px';
       restEl.innerHTML = rest.map(c => c === ' ' ? `<span class="gap" style="width:${lw * 0.5}px"></span>` : c === '-' ? `<span class="dash" style="width:${lw * 0.5}px;font-size:${lw}px">-</span>` : glyph(c, lw, lh)).join('');
@@ -119,7 +124,8 @@
     }));
     // the letter animals: the right ones and the others, bouncing about in the space underneath
     const area = { x: W * 0.03, y: H * 0.66, w: W * 0.94, h: H * 0.32 };
-    const cw = Math.min(sw * 1.4, area.h * 0.95 * 160 / 190), ch = cw * 190 / 160;   // the animal fills more of its box than it looks
+    // the animal fills more of its box than it looks; with lots of them (level 2), smaller so they fit
+    const cw = Math.min(sw * 1.4, area.h * 0.95 * 160 / 190, Math.sqrt(area.w * area.h / ((o.picks.length + o.extras.length) * 2.2 * 190 / 160))), ch = cw * 190 / 160;
     const letters = shuffle([...o.picks.map(p => p.letter), ...o.extras]);
     const crits = letters.map((L, i) => {
       const el = document.createElement('div'); el.className = 'crit bob';
@@ -165,7 +171,7 @@
       o.sfx && o.sfx('home');
       rows.forEach(r => { r.photo.classList.remove('move'); void r.photo.offsetWidth; r.photo.classList.add('move'); });
       crits.filter(c => c.home).forEach(c => { c.el.classList.remove('yay'); void c.el.offsetWidth; c.el.classList.add('yay'); });
-      await Promise.race([o.say(rows.map(r => `${r.p.letter.toUpperCase()} is for ${r.p.word}.`).join(' ')), sleep(4500)]);
+      await Promise.race([o.say(rows.map(r => `${say1(r.p.letter)} is for ${r.p.word}.`).join(' ')), sleep(4500)]);
       await sleep(600);
       if (st !== me) return;
       o.onDone && o.onDone({ wrong: me.wrong, ms: Date.now() - me.start });
@@ -194,7 +200,7 @@
       const { c, moved } = drag; drag = null; c.held = false; c.el.classList.remove('held');
       rows.forEach(r => r.slot.classList.remove('hot'));
       const f = fl.getBoundingClientRect(), r = e.type === 'pointercancel' ? null : slotAt(e.clientX - f.left, e.clientY - f.top);
-      if (!moved) { o.say(c.L.toUpperCase()); return; }     // a tap: it says its letter
+      if (!moved) { o.say(say1(c.L)); return; }     // a tap: it says its letter
       if (!r) { backToArea(c); return; }
       if (r.p.letter === c.L) {
         r.filled = true; c.home = r; r.slot.classList.add('full');
@@ -204,12 +210,12 @@
         o.sfx && o.sfx('pop');
         r.photo.classList.remove('move'); void r.photo.offsetWidth; r.photo.classList.add('move');
         if (rows.every(x => x.filled)) { finish(); return; }
-        o.say(`${c.L.toUpperCase()} is for ${r.p.word}!`);
+        o.say(`${say1(c.L)} is for ${r.p.word}!`);
       } else {
         me.wrong++;
         o.sfx && o.sfx('nope');
         c.el.classList.remove('nope'); void c.el.offsetWidth; c.el.classList.add('nope'); setTimeout(() => c.el.classList.remove('nope'), 500);
-        o.say(`That's ${c.L.toUpperCase()}.`);
+        o.say(`That's ${say1(c.L)}.`);
         backToArea(c);
       }
     };
