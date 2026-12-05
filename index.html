@@ -731,6 +731,13 @@ const BUILTIN_GROUPS = [
     {"l": "Mummy", "e": "👩", "f": "img/fb/mummy.png"},
     {"l": "Brother", "e": "👦", "f": "img/fb/brother.png"},
     {"l": "Sister", "e": "👧", "f": "img/fb/sister.png"}] },
+  // Bluey: no ready-made pictures (the characters can't be used here), so each shows its name until a picture is
+  // added on the Words tab (a photo from the tablet: a screenshot, a book, a toy)
+  { id: 'bluey-main', noPics: true, name: 'Bluey (the family)', question: 'Which one is {targetTileName}?', praise: "Yes! That's {targetTileName}!", nope: "No, that's {lastClickedTileName}.", words: [
+    ['Bluey', ''], ['Bingo', ''], ['Bandit', ''], ['Chilli', '']] },
+  { id: 'bluey-cast', noPics: true, name: 'Bluey (friends and family)', question: 'Which one is {targetTileName}?', praise: "Yes! That's {targetTileName}!", nope: "No, that's {lastClickedTileName}.", words: [
+    ['Muffin', ''], ['Socks', ''], ['Stripe', ''], ['Trixie', ''], ['Nana', ''], ['Grandad Bob', ''], ['Calypso', ''], ['Chloe', ''],
+    ['Lucky', ''], ['Mackenzie', ''], ['Coco', ''], ['Snickers', ''], ['Honey', ''], ['Indy', ''], ['Rusty', ''], ['Judo', ''], ['Jack', '']] }
 ];
 const BUNDLED = new Set(['apple', 'banana', 'bread', 'pizza', 'carrot', 'cheese', 'egg', 'grapes', 'strawberry', 'watermelon', 'broccoli', 'milk',
   'horse', 'cow', 'pig', 'sheep', 'dog', 'cat', 'duck', 'rabbit', 'fish', 'bird']);
@@ -740,7 +747,7 @@ const bundledPic = label => label === 'chicken' ? 'img/chicken.svg' : label === 
 // the ordered picture list for a ready-made word
 function builtinSrcs(groupDef, label) {
   const item = groupDef.words.find(x => (Array.isArray(x) ? x[0] : x.l) === label);
-  if (!item) return null;
+  if (!item || groupDef.noPics) return null;                                            // no ready-made pictures (Bluey)
   if (!Array.isArray(item)) return [...(item.w || []), item.f].filter(Boolean);        // newer groups
   if (!groupDef.photos) return [item[2] || `img/${label}.png`];                        // drawn groups
   const web = (WEB_PICS[groupDef.id] || {})[label] || [];
@@ -764,7 +771,7 @@ async function seedGroupWords(g) {
     await put('words', w);
   }
 }
-const GROUPS_V = 5;   // bump when ready-made groups are added, so older installs get them too
+const GROUPS_V = 6;   // bump when ready-made groups are added, so older installs get them too (6: the Bluey groups)
 const builtinOrder = id => { const i = BUILTIN_GROUPS.findIndex(g => g.id === id); return i < 0 ? 999 : i; };
 // pictures for a word, best first: own photo (Blob), then its list of picture addresses
 const picList = w => [...(w.image ? [blobUrl('w' + w.id, w.image)] : []), ...(w.stored ? [blobUrl('s' + w.id, w.stored)] : []),
@@ -937,6 +944,7 @@ async function loadAll() {
     for (const g of BUILTIN_GROUPS) if (!groups.some(x => x.id === g.id)) { groups.push(groupRecord(g)); await seedGroupWords(g); }
     // v4: better web photos for Animals/Foods (photos), with the old pictures kept as back-ups
     // v5: a few photos swapped for better ones (re-applied to every ready-made photo group)
+    // v6: the two Bluey groups (added by the line above, like any missing ready-made group)
     for (const w of await getAll('words')) {
       const g = BUILTIN_GROUPS.find(b => b.id === w.groupId && b.photos);
       if (g && applyBuiltinPics(g, w)) await put('words', w);
@@ -1485,11 +1493,12 @@ function renderGrid() {
   g.style.gridAutoRows = `${tile}px`;
   g.classList.remove('locked');
   const lab = !!S.showTileLabels;
-  g.innerHTML = quiz.options.map(w => `
-    <button class="tile ${lab ? 'labelled' : ''}" data-id="${w.id}">
-      ${picHTML(w, Math.floor(tile * (lab ? 0.5 : 0.62)))}
-      ${lab ? `<span class="tlabel" style="font-size:${Math.max(16, Math.floor(tile * 0.13))}px">${esc(w.label)}</span>` : ''}
-    </button>`).join('');
+  g.innerHTML = quiz.options.map(w => { const lab1 = lab && (picList(w).length || w.emoji);   // no picture: the word is the picture, once
+    return `
+    <button class="tile ${lab1 ? 'labelled' : ''}" data-id="${w.id}">
+      ${picHTML(w, Math.floor(tile * (lab1 ? 0.5 : 0.62)))}
+      ${lab1 ? `<span class="tlabel" style="font-size:${Math.max(16, Math.floor(tile * 0.13))}px">${esc(w.label)}</span>` : ''}
+    </button>`; }).join('');
   // the question in writing, with the target word coloured and underlined
   const qt = $('#qText');
   qt.classList.toggle('hidden', !S.showQuestionText);
@@ -3276,7 +3285,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '5 Dec 2026, 1:00 pm';
+const APP_VERSION = '6 Dec 2026, 10:45 am';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
