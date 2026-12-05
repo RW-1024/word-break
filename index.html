@@ -2882,6 +2882,8 @@ function pictureMenu(w) {
     <button class="btn" data-a="pick">🖼 Choose a picture</button>
     ${picUrl(w) ? '<button class="btn" data-a="frame">✂ Frame the picture</button>' : ''}
     ${w.image && ((w.srcs || []).length || (w.imported || []).length || w.stored) ? '<button class="btn light" data-a="builtin">↩ Remove my photo (use the ready-made picture)</button>' : ''}
+    <div class="row"><input type="url" id="linkIn" placeholder="or paste a picture's web address" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:16px"><button class="btn" data-a="link">Use</button></div>
+    <p class="secnote" style="margin:-4px 0 4px">In the browser, press and hold a picture, then "Copy image address" (Android) or "Copy" then paste here (iPad: if that pastes the picture rather than an address, use "Save to Photos" and then Choose a picture). It's kept on the tablet after the first time.</p>
     <div class="row"><input type="text" id="emojiIn" placeholder="or type/paste an emoji" style="flex:1;padding:8px;border:1px solid #d6cfc2;border-radius:8px;font-size:22px" value="${picUrl(w) ? '' : esc(w.emoji || '')}"><button class="btn" data-a="emoji">Use</button></div>
     <button class="btn light" data-a="x">Cancel</button></div>`;
   document.body.appendChild(m);
@@ -2892,6 +2894,12 @@ function pictureMenu(w) {
     if (a === 'pick') { pendingWord = w; $('#fileImage').click(); }
     if (a === 'frame') { m.remove(); frameEditor(w); return; }
     if (a === 'builtin') { w.image = null; await saveWord(w); renderWords(); }
+    if (a === 'link') {   // a picture from a web address: loaded from there the first time, then kept on the tablet
+      const v = $('#linkIn', m).value.trim();
+      if (!/^https?:\/\/\S+$/i.test(v)) { alert('That doesn\'t look like a web address. It should start with https://'); return; }
+      w.srcs = [v]; w.src = v; w.image = null; w.stored = null; w.imported = []; w.credit = null; w.fit = 'cover';
+      await saveWord(w); renderWords();
+    }
     if (a === 'emoji') { const v = $('#emojiIn', m).value.trim(); if (v) { w.emoji = v; w.image = null; w.stored = null; w.src = null; w.srcs = []; w.imported = []; w.credit = null; await saveWord(w); renderWords(); } }
     m.remove();
   });
@@ -3285,7 +3293,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '6 Dec 2026, 10:45 am';
+const APP_VERSION = '6 Dec 2026, 11:10 am';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
