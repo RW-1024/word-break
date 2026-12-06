@@ -1,8 +1,8 @@
-/* Play on the slide: free play in a playground. Three kids wait on the path at the bottom; drag one onto the
+/* Play at the playground: free play in a playground. Three kids wait on the path at the bottom; drag one onto the
    equipment and they do what fits where they were put, with a word or two said about it. Arrows at the sides
    change the equipment. Birds fly past now and then; tapping one says "Bird!". No goal and no wrong answers.
    In a break it hands back after playMs, once nobody is mid-climb, mid-slide or in the tunnel.
-   The equipment (EQUIPMENT, in order):
+   The equipment (EQUIPMENT), always in this order, starting on the slide:
    - Slide: the ladder climbs up and slides down; the top slides straight away; partway down slides from there.
      One kid on the ladder at a time, the rest line up beside it.
    - Swings: two swings; a kid on one swings higher and higher.
