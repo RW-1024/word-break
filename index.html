@@ -443,6 +443,7 @@
 <script src="spell.js"></script>
 <script src="first.js"></script>
 <script src="freescene.js"></script>
+<script src="playground.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -555,6 +556,8 @@ const DEFAULTS = {
   spellFaint: true,      //   the word shows faintly in the spaces
   spellWhich: 'random',  //   which word next within the level: 'random' or 'order'
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
+  gameSlide: false,      // play on the slide: free play, drag kids onto the slide or seesaw
+  slideMins: 2,          // minutes of play before it hands back
   firstCase: 'lower',    //   'lower', 'upper' or 'alternate'
   firstL1: true, firstL2: false,   //   levels: 1 the letter faintly in each space and 3 that don't fit; 2 no outlines and 9 that don't fit
   drawOrder: 'order',    //   'order' or 'random'
@@ -1433,7 +1436,7 @@ async function finishUnlock() {
 function pickGame() {
   const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
-    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first'].filter(Boolean);
+    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
@@ -2111,6 +2114,12 @@ const PIC_GAMES = {
       finale: (svg, root) => sceneFinale(sc, svg, root),
       onDone: r => picDone('scenethings', q, sc.name, r.tries) });
   },
+  // play on the slide: free play, no goal; hands back after the minutes set
+  slide() {
+    const q = picGameSetup('slide');
+    Playground.start({ root: $('#draw'), say: picSay, sfx: bugSfx, playMs: Math.max(0.5, +S.slideMins || 2) * 60000,
+      onDone: () => picDone('slide', q, 'playground', 1) });
+  },
 };
 // the finished scene: the sky fills in, then a few animals that suit the place come out to enjoy it
 async function sceneFinale(sc, svg, root) {
@@ -2227,7 +2236,7 @@ async function startFirst() {
 }
 function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first'); if (d) d.classList.add('hidden'); }
 function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
-function endDraw() { if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+function endDraw() { if (window.Playground) Playground.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly) return;
   if (!session) beginSession();
@@ -2317,6 +2326,10 @@ const SPELL_LEVELS = [
   ['spellL3', 3, 'Long words', 'alligator, elephant, flamingo, giraffe, iguana, jellyfish, kangaroo, narwhal, penguin, unicorn, vulture, X-ray fish.'],
 ];
 const spellLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one word each.</p>${levelCards(SPELL_LEVELS, 'spelll')}`;
+const SLIDE_FIELDS = [
+  ['#', 'Play on the slide', 'Free play: no goal and no wrong answers. One go is one game.'],
+  ['slideMins', 'Minutes of play', 'number', 'How long one go lasts before it hands back (it waits for anyone mid-slide). Default 2.'],
+];
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -2347,6 +2360,7 @@ const GAMES = [
   { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML },
   { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
   { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes, one thing at a time, drawn any way.', icon: '🖍', name: 'Draw a scene (thing by thing)', note: 'The same 15 scenes as Draw a scene, but it asks for one thing at a time ("Draw the sun!", "Draw the hills!", "Draw the barn!") and lights up its lines. A thing is all the lines of one colour in one part: the sun and its rays, both hills, the barn walls, then the barn door. Any of its lines can be drawn, in any order and in pieces, and one stroke can go along several (all the fence rails). Only that thing\'s lines count; a stroke off them just fades. When it\'s mostly drawn it colours in from their own lines, and it asks for the next. At the end the sky fills in and the animals come out.', fields: () => FREE_FIELDS, extra: sceneLevelsHTML },
+  { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the slide or the seesaw and watch them play.', icon: '🛝', name: 'Play on the slide', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom. Drag one onto the ladder and they climb up ("Climb!", "Up, up, up!") and slide down ("Wheee!", "Down!"); onto the top and they slide straight down; partway down the slide and they slide from there. Only one kid on the ladder at a time: the others line up beside it. Let go in the sky or on the grass and they hop down ("Jump!"). The arrows at the sides change to the seesaw: one kid on and that side goes down, two on and it goes up and down ("Up!", "Down!"). Birds fly past now and then, and tapping one says "Bird!". It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -3273,7 +3287,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (thing by thing)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play on the slide', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (thing by thing)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3380,7 +3394,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '6 Dec 2026, 12:45 pm';
+const APP_VERSION = '6 Dec 2026, 1:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
