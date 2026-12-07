@@ -493,8 +493,9 @@ const DEFAULTS = {
   perBreak: 1,           // questions per break
   gridSize: 9,           // 4, 6 or 9 pictures
   lockout: 3,            // seconds the grid is locked after a wrong tap (the older greyed-out way)
-  wrongStyle: 'grey',    // a wrong tap in Pick the picture (and 3 in a row): 'grey' (the wrong one crossed out, the rest greyed out) or 'red' (a brief "No", the screen goes red and the pictures hide, then come back in the same places)
+  wrongStyle: 'red',     // a wrong tap in Pick the picture (and 3 in a row): 'grey' (the wrong one crossed out, the rest greyed out) or 'red' (a brief "No", the screen goes red and the pictures hide, then come back in the same places)
   standDown: 2,          //   seconds the pictures stay hidden after a wrong tap ('red')
+  wrongGrace: 2,         // seconds after the pictures show (or come back) when a wrong tap is ignored; the right one always works. 0 = off
   wrongWords: 'phrase',  // what's said after a wrong tap, either style: 'phrase' (the longer line, "No, that's the cat", from Settings or the word group) or 'no' (just "No")
   gamePickTrain: false,  // pick the picture, training: 1 picture, then 2, then 3, going up with first-try wins
   trainGroup: '',        //   word group with the pictures to find ('' = the main word group)
@@ -505,7 +506,7 @@ const DEFAULTS = {
   hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 8,                  // settings version, for one-off changes to saved settings
+  v: 9,                  // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -927,6 +928,10 @@ async function loadAll() {
   if (saved && (saved.v || 1) < 8) {  // v8: drawing goes through all three levels by default
     if (S.drawL1 && !S.drawL2 && !S.drawL3) { S.drawL2 = true; S.drawL3 = true; }
     S.v = 8; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 9) {  // v9: a wrong tap in Pick the picture gives the red screen by default
+    if (S.wrongStyle === 'grey') S.wrongStyle = 'red';
+    S.v = 9; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1476,7 +1481,7 @@ function nextQuestion() {
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0, qline: pickLine('template', undefined, target), intro: !!S.introShow };
+  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: pickLine('template', undefined, target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
@@ -1506,7 +1511,7 @@ async function startTrain() {
   lastTargetId = target.id;
   const rest = step === 1 ? [] : step === 4 ? shuffle(pool.filter(w => w.id !== target.id)).slice(0, 2) : shuffle(others).slice(0, step - 1);
   quizGroupOverride = gid; trainOverride = true;   // its own group's question lines
-  quiz = { game: 'picktrain', step, target, options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), idle: 0,
+  quiz = { game: 'picktrain', step, target, options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0,
     qline: pickLine('template', undefined, target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
@@ -1536,7 +1541,7 @@ async function showIntro(q) {
   await sleep(320);
   el.classList.add('hidden'); el.classList.remove('out');
   if (quiz !== q) return;
-  q.locked = false; q.start = Date.now();
+  q.locked = false; q.start = q.shownAt = Date.now();
   if (current === 'pin') return;   // a grown-up is in the corner; the question is asked when they cancel
   prompt();
 }
@@ -1590,6 +1595,8 @@ $('#grid').addEventListener('pointerdown', async e => {
   const tileEl = e.target.closest('.tile');
   if (!tileEl || !quiz || quiz.locked || tileEl.classList.contains('wrong') || tileEl.classList.contains('nope')) return;
   e.preventDefault();
+  // straight after the pictures show, a wrong tap does nothing at all (not counted, no sound); the right one works
+  if (tileEl.dataset.id !== quiz.target.id && +S.wrongGrace > 0 && Date.now() - (quiz.shownAt || 0) < +S.wrongGrace * 1000) return;
   clearTimeout(idleTimer);
   quiz.idle = 0;
   const id = tileEl.dataset.id;
@@ -1626,7 +1633,7 @@ $('#grid').addEventListener('pointerdown', async e => {
       lockTimer = setTimeout(() => {
         $('#quiz').classList.remove('standdown');
         if (quiz !== q) return;
-        q.locked = false;
+        q.locked = false; q.shownAt = Date.now();
         if (S.hintAfter > 0 && q.wrong >= S.hintAfter) $(`.tile[data-id="${q.target.id}"]`)?.classList.add('hint');
         prompt();
       }, Math.max(0.5, +S.standDown || 2) * 1000);
@@ -1654,7 +1661,7 @@ function lockFor(sec, then) {
   clearTimeout(lockTimer);
   lockTimer = setTimeout(() => {
     if (!quiz) return;
-    quiz.locked = false; g.classList.remove('locked');
+    quiz.locked = false; quiz.shownAt = Date.now(); g.classList.remove('locked');
     then && then();
   }, sec * 1000);
 }
@@ -3138,7 +3145,7 @@ const TRAIN_FIELDS = () => [
   ['#', 'Steps', '1: one picture. 2: two, the other from the other group. 3: three, both others from the other group. 4: three from the same group.'],
   ['trainUp', 'Right first time, in a row, to go up a step', 'number', ''],
   ['trainDown', 'Questions in a row with a miss, to go down a step', 'number', ''],
-  ['#', 'A wrong tap', 'How long and what is said are under Pick the picture.'],
+  ['#', 'A wrong tap', 'How long, what is said, and ignoring wrong taps straight after the pictures show are under Pick the picture.'],
   ['trainWrong', 'After a wrong tap', 'select', '', [['red', 'The screen goes red and the pictures hide'], ['grey', 'The wrong one is crossed out and the rest greyed out']]],
 ];
 const trainStepHTML = async () => { const st = (await get('kv', 'trainStep')) || 1; return `<p class="secnote" style="margin-top:12px">He's on step ${st} of 4. <button class="btn light" type="button" onclick="(async () => { await put('kv', 1, 'trainStep'); await put('kv', 0, 'trainWins'); await put('kv', 0, 'trainMisses'); this.parentNode.firstChild.textContent = 'He\'s on step 1 of 4. '; })()">Back to step 1</button></p>`; };
@@ -3160,9 +3167,10 @@ const PICK_FIELDS = [
   ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
   ['showTileLabels', 'Show the word under each picture', 'check', ''],
   ['showQuestionText', 'Show the question in writing', 'check', 'Above the 🔊 button, with the word to find coloured and underlined'],
-  ['wrongStyle', 'After a wrong tap', 'select', 'The red screen is simpler: tapping fast gets nothing but red, and the right picture always works the moment it shows. The training game has its own setting', [['grey', 'The wrong one is crossed out and the rest greyed out'], ['red', 'The screen goes red and the pictures hide']]],
+  ['wrongStyle', 'After a wrong tap', 'select', 'The red screen: nothing is crossed out, so tapping the same wrong picture again just gives red again. The right picture always works the moment it shows. The training game has its own setting', [['red', 'The screen goes red and the pictures hide'], ['grey', 'The wrong one is crossed out and the rest greyed out']]],
   ['lockout', 'Wait after a wrong tap (seconds)', 'number', 'Crossed out: the wrong picture flashes red, fades, and the rest are locked for this long'],
   ['standDown', 'How long the pictures hide, with the red screen (seconds)', 'number', ''],
+  ['wrongGrace', 'Ignore wrong taps for this long after the pictures show (seconds)', 'number', 'Also after they come back from a wrong tap. The right picture still works straight away. Wrong taps in this time do nothing and are not counted. 0 = off'],
   ['wrongWords', 'What is said after a wrong tap', 'select', 'For every picture game', [['phrase', 'The longer line ("No, that\'s the cat", below, or the word group\'s own)'], ['no', 'Just "No"']]],
   ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
@@ -3377,7 +3385,7 @@ async function checkForUpdate() {
   const msg = $('#updateMsg'); msg.textContent = 'Checking…';
   try {
     const t = await (await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' })).text();
-    const v = (t.match(/const APP_VERSION = '([^']+)'/) || [])[1];
+    const v = (t.match(/const APP_VERSION = '7 Dec 2026, 5:45 pm']+)'/) || [])[1];
     if (!v) { msg.textContent = "Couldn't check (no internet?)."; return; }
     if (v === APP_VERSION) { msg.textContent = 'This is the newest version.'; return; }
     msg.textContent = `Updating to ${v}…`;
@@ -3397,7 +3405,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '6 Dec 2026, 7:45 pm';
+const APP_VERSION = '7 Dec 2026, 5:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
