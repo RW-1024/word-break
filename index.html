@@ -503,10 +503,10 @@ const DEFAULTS = {
   trainUp: 3,            //   first-try wins in a row to go up a step
   trainDown: 2,          //   questions in a row with a miss to go down a step
   trainWrong: 'red',     //   a wrong tap in the training game: 'red' or 'grey' (as above)
-  hintAfter: 4,          // pulse the right picture after this many wrong taps (0 = never)
+  hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 9,                  // settings version, for one-off changes to saved settings
+  v: 10,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -932,6 +932,10 @@ async function loadAll() {
   if (saved && (saved.v || 1) < 9) {  // v9: a wrong tap in Pick the picture gives the red screen by default
     if (S.wrongStyle === 'grey') S.wrongStyle = 'red';
     S.v = 9; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 10) {  // v10: no hint after wrong taps by default
+    if (S.hintAfter === 4) S.hintAfter = 0;
+    S.v = 10; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -3405,7 +3409,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '7 Dec 2026, 5:45 pm';
+const APP_VERSION = '7 Dec 2026, 6:35 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
