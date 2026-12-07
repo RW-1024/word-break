@@ -3385,7 +3385,7 @@ async function checkForUpdate() {
   const msg = $('#updateMsg'); msg.textContent = 'Checking…';
   try {
     const t = await (await fetch('index.html?fresh=' + Date.now(), { cache: 'no-store' })).text();
-    const v = (t.match(/const APP_VERSION = '7 Dec 2026, 5:45 pm']+)'/) || [])[1];
+    const v = (t.match(/const APP_VERSION = '([^']+)'/) || [])[1];
     if (!v) { msg.textContent = "Couldn't check (no internet?)."; return; }
     if (v === APP_VERSION) { msg.textContent = 'This is the newest version.'; return; }
     msg.textContent = `Updating to ${v}…`;
