@@ -579,6 +579,7 @@ const DEFAULTS = {
   bugsFadeRounds: 5,     //   over this many rounds (0 = no hints from the start)
   gameHundred: false,    // line up to 100
   bigMode: 'both',       //   'tens' (0, 10 ... 100), 'runs' (eleven in a row, e.g. 40 to 50) or 'both' (taking turns)
+  bugsRoam: 7, bigRoam: 7, abcRoam: 7,   // line-ups: how many come out to be carried home; the rest stay in place (0 = all)
   bigOrder: 'any', bigMove: 'lots', bigSounds: true, bigHintFade: false, bigFadeRounds: 5,
   gameLetters: false,    // line up the letters
   abcL1: true, abcL2: true, abcL3: true,   //   levels in one game: A to C, then A to F, then the whole alphabet
@@ -2216,7 +2217,7 @@ async function startBugs(kind = 'numbers') {
   quiz = { game: kind, locked: true, start: Date.now() };
   const q = quiz;
   const run = i => NumberBugs.start({
-    root: $('#bugs'), items: phases[i], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
+    root: $('#bugs'), items: phases[i], roam: S[p + 'Roam'], avoid: i ? phases[i - 1] : [], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
     order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
@@ -2391,7 +2392,7 @@ const SCENE_LEVELS = [
   ['sceneL3', 3, 'Every line, no boundary', 'The whole picture again, on the coloured lines only, so it has to be neater.'],
 ];
 const sceneLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one scene each.</p>${levelCards(SCENE_LEVELS, 'scenel')}`;
-const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'Everyone joins in: all 26.']];
+const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'All 26 homes; 7 letters come out to be carried home and the rest stay in place ("How many letters come out" below).']];
 const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d]) => `<label class="lvcard"><img src="img/games/${pic}${n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
 const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">One game goes through every ticked level, easiest first.</p>${levelCards(ABC_LEVELS, 'abcl')}`;
 const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each drawing goes through every ticked level, easiest first, and counts as one game. Tick the higher ones to move on from sliding; untick the easier ones to skip them.</p>
@@ -2514,6 +2515,7 @@ const WORDS_FIELDS = [
 // settings every line-up game has (p = its settings prefix)
 const lineupFields = (p, what, first) => [
   ['#', 'The round'], ...first,
+  [p + 'Roam', `How many ${what}s come out`, 'number', `The rest stay asleep in their homes, spread through the line, so there are only this many to carry home. 0 = all of them${p === 'abc' ? '. For the whole alphabet; A to C and A to F have fewer anyway, and the whole alphabet leaves the ones just done in A to F at home' : ''}`],
   [p + 'Order', 'Which order', 'select', `Counting order: only the next ${what} can go home, and it stays awake and bounces`, [['any', 'Any order'], ['count', 'Counting order']]],
   [p + 'Move', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
   [p + 'End', 'When they\'re all home', 'select', `Counting is good while they're learning the ${what}s; once they know them, a quick "Great job!" saves the wait`, [['count', `Count them all out loud`], ['praise', 'Just say well done (Great job!, You did it! ...)']]],
@@ -3674,7 +3676,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '9 Dec 2026, 6:30 pm';
+const APP_VERSION = '9 Dec 2026, 7:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

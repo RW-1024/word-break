@@ -3,7 +3,8 @@
    (wings, legs, shell, tentacles...). Asleep on its home it goes back to being a plain number.
    0 ladybird, 1 caterpillar, 2 swan, 3 butterfly, 4 bee, 5 frog, 6 snail, 7 crocodile, 8 spider, 9 octopus,
    10 a dragonfly made of the 1 and the 0. Asleep they keep their markings and closed eyes.
-   window.NumberBugs.start({ root, numbers, order: 'any'|'count', movement: 'lots'|'little'|'still', hint (0..1), sounds (animal sounds on),
+   window.NumberBugs.start({ root, numbers, roam (how many come out; the rest stay asleep at home; 0 = all), avoid (items to keep at home if it can),
+     order: 'any'|'count', movement: 'lots'|'little'|'still', hint (0..1), sounds (animal sounds on),
      say(text) -> Promise, sfx(kind: 'squeak'|'home'|'nope'|'pop'), onPlace(n, { wrong, picks, ms }), onDone() })
    window.NumberBugs.stop() */
 (function () {
@@ -605,6 +606,18 @@
       st.bugs.push(b); place(b, 0);
       el.addEventListener('pointerdown', e => grab(b, e));
     }
+    /* only some come out (o.roam): the rest stay asleep in their homes, spread through the line. The ones in
+       o.avoid (done in an earlier level) stay home first */
+    const roam = +o.roam || 0;
+    if (roam > 0 && roam < st.bugs.length) {
+      const shuffle = a => a.map(b => [Math.random(), b]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+      const avoid = new Set((o.avoid || []).map(String)), fresh = shuffle(st.bugs.filter(b => !avoid.has(String(b.n)))), old = shuffle(st.bugs.filter(b => avoid.has(String(b.n))));
+      const out = new Set([...fresh, ...old].slice(0, roam));
+      for (const b of st.bugs) if (!out.has(b)) {
+        b.placed = true; b.el.classList.add('athome');
+        homesEl.querySelector(`[data-n="${b.n}"]`)?.classList.add('done');
+      }
+    }
     run(st);
     return st;
   }
@@ -630,11 +643,11 @@
     const o = s.o;
     await sleep(900); if (st !== s) return;
     // they all wake up: eyes open, wings and legs pop out
-    for (const b of s.bugs) { wake(b, true); o.sfx && o.sfx('pop'); await sleep(140); if (st !== s) return; }
+    for (const b of s.bugs) { if (b.placed) continue; wake(b, true); o.sfx && o.sfx('pop'); await sleep(140); if (st !== s) return; }
     await sleep(700); if (st !== s) return;
     o.say && o.say('Help the number animals get home!');
     // and leap off their homes
-    for (const b of s.bugs) { const p = spot(s); travel(s, b, p, 700); }
+    for (const b of s.bugs) { if (b.placed) continue; const p = spot(s); travel(s, b, p, 700); }
     await sleep(750); if (st !== s) return;
     markNext(s);
     s.lastPlace = Date.now();
