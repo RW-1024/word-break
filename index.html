@@ -541,7 +541,8 @@ const DEFAULTS = {
   standDown: 0.5,        //   seconds the screen stays red after a wrong tap ('red')
   redoAgain: true,       //   then the question starts again: the picture on its own with redoLine said, then the same choices
   redoLine: '{targetTileName}. This is the {targetTileName}.',   // what's said with the picture then; one version per line, a short gap after each sentence
-  wrongGrace: 1,         // seconds after the pictures show (or come back) when a wrong tap is ignored; the right one always works. 0 = off
+  wrongGrace: 2,         //   minimum seconds after the pictures show (or come back) when a wrong tap is ignored; the right one always works
+  graceAsk: true,        //   and keep ignoring them until the question has been said
   wrongWords: 'no',      // what's said after a wrong tap, either style: 'no' (just "No") or 'phrase' (the longer line, "No, that's the cat", from Settings or the word group)
   gamePickTrain: false,  // pick the picture, training: 1 picture, then 2, then 3, going up with first-try wins
   trainGroup: '',        //   word group with the pictures to find ('' = the main word group)
@@ -552,7 +553,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 12,                 // settings version, for one-off changes to saved settings
+  v: 13,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -643,7 +644,9 @@ const DEFAULTS = {
   sounds: true,          // happy chime on right answers
   wrongSound: false,     // soft low tone on wrong answers
   // voice lines: one per line; a different one is picked each time
-  intro: '{targetTileName}',
+  intro: '{targetTileName}. This is the {targetTileName}.',
+  questionStyle: 'simple', // 'simple' (speech therapy: qSimple every time) or 'varied' (one of the template lines, or the word group's own)
+  qSimple: '{targetTileName}. Which one is the {targetTileName}?',
   template: 'Which one is the {targetTileName}?\nWhere\'s the {targetTileName}?\nCan you find the {targetTileName}?\nShow me the {targetTileName}.',
   praise: 'Yes! The {targetTileName}!\nYes! That\'s the {targetTileName}!\nGood job! {targetTileName}!\nYou found the {targetTileName}!',
   nope: "No, that's the {lastClickedTileName}.\nThat's the {lastClickedTileName}. Try again.\nOops, that's the {lastClickedTileName}.",
@@ -942,7 +945,7 @@ function canRecord(tpl, tW, lW) {
 function phrasesInUse() {
   const seen = new Map();
   const add = (t, where) => { for (const p of linePieces(t)) if (p.key && !seen.has(p.key)) seen.set(p.key, { text: p.text, key: p.key, where }); };
-  for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
+  for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['qSimple', 'Question (simple)'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   if (window.Playground) for (const t of Object.values(Playground.LINES)) add(t, 'Play at the playground');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
@@ -999,6 +1002,11 @@ async function loadAll() {
     if (S.wrongWords === 'phrase') S.wrongWords = 'no';
     if ('redoSay' in S) { S.redoAgain = +S.redoSay > 0; delete S.redoSay; }
     S.v = 12; await put('kv', S, 'settings');
+  }
+  if (saved && (saved.v || 1) < 13) {  // v13: "Horse. This is the horse." with the picture; the simple question; grace while the question is asked
+    if (S.intro === '{targetTileName}') S.intro = DEFAULTS.intro;
+    if (S.wrongGrace === 1) S.wrongGrace = 2;
+    S.v = 13; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1492,7 +1500,7 @@ async function sayNope(w) {
 function sayPrompt(w) {
   const line = (quiz && quiz.target === w && quiz.qline) || pickLine('template', undefined, w);
   if (!canRecord(line, w) && w.audio) return playBlob(w.audio);
-  return sayLine(line, w);
+  return saySentences(line, w);
 }
 async function sayPraise(w) {
   const line = pickLine('praise', undefined, w);
@@ -1500,6 +1508,17 @@ async function sayPraise(w) {
   return sayLine(line, w);
 }
 const sayWordAlone = w => sayLine(pickLine('intro', S.intro, w) || '{targetTileName}', w);
+// the question for a new picture question: the simple one every time, or one of the versions
+const questionLine = w => S.questionStyle === 'varied' ? pickLine('template', undefined, w) : (pickLine('qsimple', S.qSimple, w) || DEFAULTS.qSimple);
+// a line said sentence by sentence, with a short gap after each ("Horse. Which one is the horse?")
+async function saySentences(line, w) {
+  const parts = String(line || '').split(/(?<=[.!?])\s+/).filter(Boolean);
+  let g = null;
+  for (let i = 0; i < parts.length; i++) {
+    if (i) { if (g !== speechGen) return; await sleep(250); if (g !== speechGen) return; }
+    await sayLine(parts[i], w); g = speechGen;
+  }
+}
 
 /* ---------------- quiz ---------------- */
 let quiz = null;          // { target, options, wrong, locked, start }
@@ -1656,7 +1675,7 @@ function nextQuestion() {
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: pickLine('template', undefined, target), intro: !!S.introShow };
+  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
@@ -1687,7 +1706,7 @@ async function startTrain() {
   const rest = step === 1 ? [] : step === 4 ? shuffle(pool.filter(w => w.id !== target.id)).slice(0, 2) : shuffle(others).slice(0, step - 1);
   quizGroupOverride = gid; trainOverride = true;   // its own group's question lines
   quiz = { game: 'picktrain', step, target, options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0,
-    qline: pickLine('template', undefined, target), intro: !!S.introShow };
+    qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
@@ -1712,17 +1731,14 @@ async function showIntro(q, again) {
   if (again) {
     $('#quiz').classList.remove('standdown');
     await Promise.race([again.said, sleep(6000)]);
-    const parts = (pickLine('redo', S.redoLine, q.target) || '{targetTileName}').split(/(?<=[.!?])\s+/).filter(Boolean);
-    for (const part of parts) {
-      if (quiz !== q) return;
-      await sleep(250);
-      if (quiz !== q) return;
-      await sayLine(part, q.target);
-    }
+    if (quiz !== q) return;
+    await sleep(250);
+    if (quiz !== q) return;
+    await saySentences(pickLine('redo', S.redoLine, q.target) || '{targetTileName}', q.target);
   } else {
     await sleep(300);
     if (quiz !== q) return;
-    await sayWordAlone(q.target);
+    await saySentences(pickLine('intro', S.intro, q.target) || '{targetTileName}', q.target);
   }
   await sleep(Math.max(0, +S.introHold || 0) * 1000);
   if (quiz !== q) return;
@@ -1766,8 +1782,11 @@ async function prompt(first) {
   if (!quiz) return;
   const q = quiz;
   clearTimeout(idleTimer);
-  if (first && S.sayWordFirst) { await sayWordAlone(q.target); if (quiz !== q) return; await sleep(250); if (quiz !== q) return; }
+  const fresh = Date.now() - (q.shownAt || 0) < 500;   // asked as the pictures show: wrong taps wait until it's said
+  if (fresh) q.asking = true;
+  if (first && S.sayWordFirst && S.questionStyle === 'varied') { await sayWordAlone(q.target); if (quiz !== q) return; await sleep(250); if (quiz !== q) return; }
   await sayPrompt(q.target);
+  if (fresh && quiz === q) q.asking = false;
   if (quiz !== q || q.locked) return;
   armIdle();
 }
@@ -1786,7 +1805,10 @@ $('#grid').addEventListener('pointerdown', async e => {
   if (!tileEl || !quiz || quiz.locked || tileEl.classList.contains('wrong') || tileEl.classList.contains('nope')) return;
   e.preventDefault();
   // straight after the pictures show, a wrong tap does nothing at all (not counted, no sound); the right one works
-  if (tileEl.dataset.id !== quiz.target.id && +S.wrongGrace > 0 && Date.now() - (quiz.shownAt || 0) < +S.wrongGrace * 1000) return;
+  if (tileEl.dataset.id !== quiz.target.id) {
+    const timed = +S.wrongGrace > 0 && Date.now() - (quiz.shownAt || 0) < +S.wrongGrace * 1000;
+    if (timed || (S.graceAsk && quiz.asking)) return;   // at least wrongGrace seconds, and while the question is said
+  }
   clearTimeout(idleTimer);
   quiz.idle = 0;
   const id = tileEl.dataset.id;
@@ -3394,7 +3416,7 @@ const PICK_FIELDS = [
   ['#', 'Showing the word first', 'While they are learning words: before the choices, the picture is shown on its own and the word is said. Then it fades and the choices appear. Turn it off once they know the words.'],
   ['introShow', 'Show the picture first', 'check', 'Big picture and the word, then the choices'],
   ['introHold', 'Seconds the picture stays after the word', 'number', 'e.g. 0.5'],
-  ['intro', 'What is said with the picture', 'lines', 'One version per line. e.g. {targetTileName} or This is a {targetTileName}.'],
+  ['intro', 'What is said with the picture', 'lines', 'One version per line. A short gap after each sentence. e.g. {targetTileName}. This is the {targetTileName}.'],
   ['sayWordFirst', 'With the picture-first off: say the word on its own before the first question', 'check', 'e.g. "Sheep. Which one is the sheep?" Repeats just ask the question'],
   ['#', 'Pictures and answers'],
   ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
@@ -3405,12 +3427,15 @@ const PICK_FIELDS = [
   ['standDown', 'How long the screen stays red (seconds)', 'number', 'e.g. 0.5'],
   ['redoAgain', 'Then start the question again with the picture on its own', 'check', 'Then the same pictures come back in the same places and the question is asked. Off: straight back to the pictures'],
   ['redoLine', 'What is said with the picture then', 'lines', 'One version per line. A short gap after each sentence. e.g. {targetTileName}. This is the {targetTileName}.'],
-  ['wrongGrace', 'Ignore wrong taps for this long after the pictures show (seconds)', 'number', 'Also after they come back from a wrong tap. The right picture still works straight away. Wrong taps in this time do nothing and are not counted. 0 = off'],
+  ['wrongGrace', 'Ignore wrong taps for at least this long after the pictures show (seconds)', 'number', 'The minimum grace period. Also after they come back from a wrong tap. The right picture still works straight away. Wrong taps in this time do nothing and are not counted. 0 = off'],
+  ['graceAsk', 'Keep ignoring them until the question has been said', 'check', 'So the grace period lasts as long as the question, or the minimum above if that is longer'],
   ['wrongWords', 'What is said after a wrong tap', 'radio', 'Pick the picture, 3 in a row and training', [['no', 'Just "No"', 'Said once, then straight on'], ['phrase', 'Say why it was wrong', 'One of the "After a wrong tap" lines below, or the word group\'s own']]],
   ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
   ['#', 'Voice lines', 'One version per line: a different one is picked each time.'],
-  ['template', 'Question', 'lines', ''],
+  ['questionStyle', 'How the question is asked', 'radio', '', [['simple', 'Simple (speech therapy)', 'The word, then the same question every time'], ['varied', 'Different ways of asking', 'One of the Question lines below, or the word group\'s own']]],
+  ['qSimple', 'The simple question', 'lines', 'e.g. {targetTileName}. Which one is the {targetTileName}?'],
+  ['template', 'Question (different ways of asking)', 'lines', ''],
   ['nope', 'After a wrong tap', 'lines', ''],
 ];
 
@@ -3435,10 +3460,10 @@ function fieldHTML([k, label, type, help, opts]) {
   else if (type === 'lines') input = `<textarea data-k="${k}" rows="4">${esc(S[k])}</textarea>`;
   else if (type === 'radio') {
     const nm = 'r_' + k + '_' + Math.random().toString(36).slice(2, 7);
-    return `<div class="wide radiof"><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${opts.map(([v, t, sub]) => `<label class="ropt"><input type="radio" name="${nm}" data-k="${k}" value="${v}" ${String(S[k]) === v ? 'checked' : ''}><span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`).join('')}${k === 'wrongWords' ? `<small class="rlines">${variants(S.nope).map(v => esc(fill(v, 'horse', 'dog'))).join('<br>')}</small>` : ''}</div>`;
+    return `<div class="wide radiof"><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${opts.map(([v, t, sub]) => `<label class="ropt"><input type="radio" name="${nm}" data-k="${k}" value="${v}" ${String(S[k]) === v ? 'checked' : ''}><span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`).join('')}${k === 'wrongWords' || k === 'questionStyle' ? `<small class="rlines">${variants(k === 'wrongWords' ? S.nope : S.template).map(v => esc(fill(v, 'horse', 'dog'))).join('<br>')}</small>` : ''}</div>`;
   }
   else input = `<input type="${type === 'number' ? 'number' : 'text'}" data-k="${k}" value="${esc(S[k])}" ${type === 'number' ? `min="0" step="${k === 'introHold' ? '0.1' : '1'}" inputmode="decimal"` : ''}>`;
-  if (['template', 'praise', 'nope', 'intro', 'redoLine', 'sayQ', 'sayHint', 'sayEnd'].includes(k))
+  if (['template', 'qSimple', 'praise', 'nope', 'intro', 'redoLine', 'sayQ', 'sayHint', 'sayEnd'].includes(k))
     input = `<div style="display:flex;gap:8px;align-items:flex-start">${input.replace(/^<(input|textarea) /, '<$1 style="flex:1" ')}<button type="button" class="btn light" data-prev="${k}" aria-label="Preview with the selected voice">▶</button></div>`;
   const wide = (type === 'text' && k !== 'pin') || type === 'lines' || type === 'voice';
   return `<label${wide ? ' class="wide"' : ''}><span>${label}${help ? `<small>${esc(help)}</small>` : ''}</span>${input}</label>`;
@@ -3644,7 +3669,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '9 Dec 2026, 2:45 pm';
+const APP_VERSION = '9 Dec 2026, 3:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
