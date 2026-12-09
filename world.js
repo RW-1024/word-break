@@ -1,17 +1,19 @@
 /* Little World: a reward game (just for fun, not a learning game). A small top-down world with a little man.
-   - Hold a finger down and he walks towards it; hold or tap on a thing and he walks over and works it:
+   - Hold a finger down and he walks towards it. Tap a thing and he walks over and works it once (picks one thing
+     up); hold on it and he keeps going:
      tree: axe, it falls into a log (log and a sapling seed go into the bag), a stump is left that rots away
      rock: pickaxe, it breaks into three stones, pop pop pop
-     grass tuft: scythe, fibre
+     grass tuft: scythe, fibre (tufts grow, dry out and die away by themselves over about 20 minutes)
      flower: picked
      mountains (the edge of the world): pickaxe, sparks, a stone now and then; they never break
    - The bag along the bottom has one slot per thing; empty slots are greyed. Drag a sapling onto the ground to
-     plant it (it grows into a tree), flowers to throw a splash of flowers, anything else to put it down.
+     plant it (it grows into a tree), flowers to throw a splash of flowers, anything else to put it down: he walks
+     over and does it there. Dragging doesn't move him; tapping somewhere else instead cancels it.
    - The screen only moves when he leaves the middle third of the screen.
    - Wolves come out now and then; he swings his sword at one that's close by himself. Tapping a wolf is a big
      attack that stuns it with stars. A wolf hit enough times goes poof and leaves a pelt.
-   - Stay by the mountains too long and a troll comes down, walks up and roars; he runs away from the mountains
-     by himself until they're out of view.
+   - Stay by the mountains too long (a random 6 to 12 s; each hit on a mountain takes 2 s off) and a troll comes
+     down, walks up and roars; he runs away from the mountains by himself until they're out of view.
    - No health, no way to lose. The world (what's chopped, planted, picked and in the bag) is saved on the tablet.
    Time in the world (growing, rotting, spawning) only passes while it's played, not while it's paused or closed.
    LittleWorld.start({ root, say(text), sounds, narrate, wolves, troll })  .pause()  .resume()  .stop()
@@ -186,7 +188,7 @@
       c.stroke(); }
   }
   function drawGrass(c, x, y, s, o, t) {
-    const age = t - o.born, grow = clamp(age / 3, 0.2, 1), wither = clamp((age - o.life) / 12, 0, 1), k = grow * (1 - wither * 0.6);
+    const age = t - o.born, grow = clamp(age / 20, 0.2, 1), wither = clamp((age - (o.life - 200)) / 180, 0, 1), gone = clamp((age - (o.life - 20)) / 20, 0, 1), k = grow * (1 - gone * 0.8);
     const col = wither > 0 ? `rgb(${Math.round(70 + wither * 120)},${Math.round(150 - wither * 10)},${Math.round(50 - wither * 20)})` : '#3f9a35';
     const bx = x + s * 0.5, by = y + s * 0.82, sway = Math.sin(performance.now() / 500 + o.x) * s * 0.03;
     c.strokeStyle = col; c.lineWidth = Math.max(2, s * 0.05); c.lineCap = 'round';
@@ -342,7 +344,7 @@
       if (f > 0.6 && q < 0.4) cells[i] = { k: 'tree', x, y, hp: 4, v: r() < 0.3 ? 1 : r() < 0.15 ? 2 : 0 };
       else if (q < 0.035) cells[i] = { k: 'tree', x, y, hp: 4, v: r() < 0.3 ? 1 : 0 };
       else if (q < 0.055) cells[i] = { k: 'rock', x, y, hp: 3 };
-      else if (q < 0.1) cells[i] = { k: 'grass', x, y, born: -100, life: rnd(200, 500) };
+      else if (q < 0.1) cells[i] = { k: 'grass', x, y, born: -rnd(0, 1000), life: rnd(1050, 1350) };
       else if (m > 0.6 && q < 0.25) cells[i] = { k: 'flower', x, y, v: Math.floor(r() * 6), born: -9 };
     }
     return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0 }, player: { x: midX + 0.5, y: midY + 0.5 } };
@@ -421,7 +423,7 @@
     const bag = document.createElement('div'); bag.className = 'bag'; box.appendChild(bag);
     st = { o, w, drops, root, box, cv, c: cv.getContext('2d'), bag, slots: {}, icons: {}, paused: false, raf: 0, last: 0,
       p: { x: w.player.x, y: w.player.y, face: 'down', walkT: 0, moving: false, swing: 0, spin: 0, tool: 'hand', flinch: 0, scared: 0, path: null, task: null, workT: 0, atkT: 0, hits: 0 },
-      cam: { x: 0, y: 0 }, shake: 0, parts: [], fx: [], wolves: [], troll: null, wolfNext: w.t + rnd(25, 45), trollReady: w.t + 20, edgeT: 0,
+      cam: { x: 0, y: 0 }, shake: 0, parts: [], fx: [], wolves: [], troll: null, wolfNext: w.t + rnd(25, 45), trollReady: w.t + 20, edgeT: 0, trollDue: rnd(6, 12),
       timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null };
     if (blocked(Math.floor(st.p.x), Math.floor(st.p.y))) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
     st.md = mountDist();
@@ -514,9 +516,18 @@
       const bagR = st.bag.getBoundingClientRect();
       if (ev.type === 'pointercancel' || (ev.clientY > bagR.top - 6 && ev.clientX > bagR.left && ev.clientX < bagR.right)) return;   // let go over the bag: nothing
       const wx = (ev.clientX - br.left + st.cam.x) / st.ts, wy = (ev.clientY - br.top + st.cam.y) / st.ts;
-      dropItem(it, wx, wy);
+      placeAt(it, wx, wy);
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  // where a sapling can go near (tx, ty)
+  const saplingSpot = (tx, ty, notHim = true) => freeNear(tx, ty, 2, (x, y) => !isMount(x, y) && (!st.w.cells[y * W + x] || /grass|flower/.test(st.w.cells[y * W + x].k)) && !(notHim && Math.floor(st.p.x) === x && Math.floor(st.p.y) === y));
+  function placeAt(item, wx, wy) {
+    if (st.p.scared > 0) return;
+    const tx = Math.floor(wx), ty = Math.floor(wy);
+    if (item === 'sapling') { const sp = saplingSpot(tx, ty, false); if (!sp) return; wx = sp[0] + 0.5; wy = sp[1] + 0.5; }
+    else if (isMount(tx, ty)) return;
+    st.p.task = { kind: 'place', item, x: wx, y: wy, tx: Math.floor(wx), ty: Math.floor(wy) }; st.p.path = null; st.p.repath = 0;
   }
   function freeNear(tx, ty, r, ok) {
     let best = null, bd = 1e9;
@@ -526,8 +537,9 @@
   const emptyGround = (x, y) => !isMount(x, y) && !st.w.cells[y * W + x] && !(Math.floor(st.p.x) === x && Math.floor(st.p.y) === y);
   function dropItem(item, wx, wy) {
     const tx = Math.floor(wx), ty = Math.floor(wy), w = st.w;
+    if (w.inv[item] - (st.pending && st.pending[item] || 0) <= 0) return;
     if (item === 'sapling') {
-      const spot = freeNear(tx, ty, 2, (x, y) => !isMount(x, y) && (!w.cells[y * W + x] || /grass|flower/.test(w.cells[y * W + x].k)) && !(Math.floor(st.p.x) === x && Math.floor(st.p.y) === y));
+      const spot = saplingSpot(tx, ty);
       if (!spot) return;
       w.cells[spot[1] * W + spot[0]] = { k: 'sapling', x: spot[0], y: spot[1], born: w.t };
       w.inv.sapling--; showInv(); SFX.plant(); say('plant'); burst(spot[0] + 0.5, spot[1] + 0.7, 10, ['#8a5a2e', '#6b4a25', '#5cb954'], 2);
@@ -609,7 +621,7 @@
         if (Math.floor(p.x) === o.x && Math.floor(p.y) === o.y) continue;   // not while he's standing on it
         w.cells[i] = { k: 'tree', x: o.x, y: o.y, hp: 4, v: Math.random() < 0.3 ? 1 : 0 }; burst(o.x + 0.5, o.y + 0.2, 12, ['#46a044', '#5cb954'], 2);
       } else if (o.k === 'stump' && t - o.born >= STUMP_ROT) w.cells[i] = null;
-      else if (o.k === 'grass' && t - o.born > o.life + 12) w.cells[i] = null;
+      else if (o.k === 'grass' && t - o.born > o.life) w.cells[i] = null;
       else if (o.fall != null) {
         o.fall += dt * 1.6;
         if (o.fall >= 1 && !o.landed) {
@@ -624,7 +636,7 @@
     const count = k => { let n = 0; for (const o of w.cells) if (o && o.k === k) n++; return n; };
     const randomSpot = ok => { for (let k = 0; k < 30; k++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (ok(x, y)) return [x, y]; } return null; };
     const tm = st.timers;
-    if ((tm.grass -= dt) <= 0) { tm.grass = 3; if (count('grass') < 70) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'grass', x: s[0], y: s[1], born: t, life: rnd(200, 480) }; } }
+    if ((tm.grass -= dt) <= 0) { tm.grass = 3; if (count('grass') < 70) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'grass', x: s[0], y: s[1], born: t, life: rnd(1050, 1350) }; } }
     if ((tm.flower -= dt) <= 0) { tm.flower = 9; if (count('flower') < 45) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'flower', x: s[0], y: s[1], v: Math.floor(Math.random() * 6), born: t }; } }
     if ((tm.rock -= dt) <= 0) { tm.rock = 40; if (count('rock') < 28) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'rock', x: s[0], y: s[1], hp: 3 }; } }
     if ((tm.tree -= dt) <= 0) { tm.tree = 30; if (count('tree') + count('sapling') < 80) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'sapling', x: s[0], y: s[1], born: t }; } }
@@ -696,6 +708,23 @@
       if (!walkPath(dt, SPEED) && p.path && !p.path.length) { if (!st.held) p.task = null; p.path = null; }
       p.walkT += dt; follow(); return;
     }
+    if (task.kind === 'place') {   // walk over to where it was dragged, then put it there
+      const onIt = Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty;
+      const close = Math.max(Math.abs(Math.floor(p.x) - task.tx), Math.abs(Math.floor(p.y) - task.ty)) <= 1 && dist(p.x, p.y, task.x, task.y) < 1.6 && !(onIt && task.item === 'sapling');
+      if (close) {
+        p.path = null; faceTo(p, task.x - p.x, task.y - p.y); p.tool = 'hand';
+        if (p.swing <= 0) { p.swing = 1; p.onHit = () => { dropItem(task.item, task.x, task.y); if (p.task === task) p.task = null; }; }
+      } else {
+        if ((!p.path || !p.path.length) && p.repath <= 0) {
+          p.repath = 0.3; const sx = Math.floor(p.x), sy = Math.floor(p.y);
+          const path = task.item === 'sapling' || blocked(task.tx, task.ty) ? pathNextTo(sx, sy, task.tx, task.ty) : findPath(sx, sy, (x, y) => Math.max(Math.abs(x - task.tx), Math.abs(y - task.ty)) <= 1, (x, y) => octile(x, y, task.tx, task.ty));
+          p.path = (path || []).map(([x, y]) => [x + 0.5, y + 0.5]);
+          if (!path) p.task = null;
+        }
+        walkPath(dt, SPEED); p.walkT += dt;
+      }
+      follow(); return;
+    }
     if (task.kind === 'big') {
       const wf = task.wolf;
       if (wf.dying != null || !st.wolves.includes(wf)) { p.task = null; follow(); return; }
@@ -733,7 +762,8 @@
     }
     p.path = null; faceTo(p, ox - p.x, oy - p.y); p.tool = TOOL_FOR[o.k] || 'hand';
     if (p.swing <= 0 && p.spin <= 0 && (p.workT -= dt) <= 0) {
-      p.workT = o.k === 'flower' ? 0.1 : 0.12; p.swing = 1;
+      if (task.hits >= 1 && !st.held) { p.task = null; follow(); return; }   // a tap: one hit; holding keeps going
+      p.workT = o.k === 'flower' ? 0.1 : 0.12; p.swing = 1; task.hits = (task.hits || 0) + 1;
       p.onHit = () => hitThing(o);
     }
     follow();
@@ -744,7 +774,7 @@
     if (o.k === 'mount') {
       SFX.clink(); burst(o.x + 0.5, o.y + 0.7, 8, ['#ffe27a', '#fff6c8', '#ffb347'], 3, 'spark');
       p.hits = (p.hits || 0) + 1; if (p.hits % 3 === 0) { say('clink'); fly('stone', o.x + 0.5, o.y + 0.5); }
-      if (!st.held) p.task = null;   // a tap mines once; holding keeps mining
+      if (!st.troll) st.edgeT += 2;   // mining the mountain brings the troll sooner
       return;
     }
     if (w.cells[o.y * W + o.x] !== o) return;
@@ -824,7 +854,8 @@
     if (!tr) {
       const near = st.md[Math.floor(p.y) * W + Math.floor(p.x)] <= 3;
       st.edgeT = near && p.scared <= 0 ? st.edgeT + dt : Math.max(0, st.edgeT - dt * 2);
-      if (st.edgeT > 8 && w.t >= st.trollReady) {
+      if (st.edgeT <= 0) st.trollDue = rnd(6, 12);   // a new random wait each time he comes back to the mountains
+      if (st.edgeT >= st.trollDue && w.t >= st.trollReady) {
         // come down from the mountain tile in view furthest from him (but not too far)
         let best = null, bd = -1;
         const x0 = Math.floor(st.cam.x / st.ts), y0 = Math.floor(st.cam.y / st.ts), x1 = Math.ceil((st.cam.x + st.vw) / st.ts), y1 = Math.ceil((st.cam.y + st.vh) / st.ts);
@@ -875,6 +906,7 @@
     if (st.troll) list.push([st.troll.y, 5, st.troll]);
     list.push([st.p.y, 6, st.p]);
     for (const f of st.fx) list.push([f.y, 7, f]);
+    if (st.p.task && st.p.task.kind === 'place') list.push([st.p.task.y, 8, st.p.task]);
     list.sort((a, b) => a[0] - b[0]);
     for (const e of list) {
       const kind = e[1];
@@ -887,6 +919,9 @@
       else if (kind === 4) drawWolf(c, e[2].x * s, e[2].y * s, s, e[2], now);
       else if (kind === 5) drawTroll(c, e[2].x * s, e[2].y * s, s, e[2], now);
       else if (kind === 6) drawMan(c, st.p.x * s, st.p.y * s, s, st.p, now);
+      else if (kind === 8) { const q = e[2], pulse = 0.5 + Math.sin(now * 6) * 0.15;
+        c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`; c.lineWidth = Math.max(2, s * 0.05); c.beginPath(); c.ellipse(q.x * s, q.y * s + s * 0.2, s * 0.4, s * 0.15, 0, 0, Math.PI * 2); c.stroke();
+        c.globalAlpha = 0.55; drawItem(c, q.item, q.x * s, q.y * s - s * 0.1, s * 0.6); c.globalAlpha = 1; }
       else if (kind === 7) { const f = e[2];
         if (f.kind === 'log') drawItem(c, 'log', f.x * s, f.y * s - s * 0.1, s * 1.1);
         else if (f.kind === 'piece') { const k = 1 - f.life / f.max, x = f.x0 + (f.x - f.x0) * Math.min(1, k * 3), y = f.y0 + (f.y - f.y0) * Math.min(1, k * 3) - Math.sin(Math.min(1, k * 3) * Math.PI) * 0.4; drawItem(c, 'stone', x * s, y * s, s * 0.45); } }

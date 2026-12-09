@@ -1326,7 +1326,7 @@ const FUN_GAMES = [
   { id: 'world', key: 'funWorld', name: 'Little World', icon: '🌲', ready: () => !!window.LittleWorld,
     thumb: () => thumbCache.world || (thumbCache.world = LittleWorld.thumb(480, 270)),
     short: 'A little world to walk around in: chop trees, mine rocks, cut grass, pick flowers. Wolves and a troll.',
-    note: 'He holds a finger down and the little man walks towards it; on a tree he chops it (axe), on a rock he mines it (pickaxe), on grass he cuts it (scythe), on a flower he picks it. Each goes into the bag along the bottom (logs, stones, fibre, flowers, saplings, wolf pelts) with a pop. Saplings dragged onto the ground grow into trees; flowers dragged out throw a splash of flowers; anything else is put down and can be picked up again. Stumps rot away after about 20 minutes of play and grass comes and goes by itself. The mountains round the edge can be mined but never break. Wolves come out now and then: the man swings his sword at one that comes close, and tapping a wolf does a big attack that stuns it with stars; enough hits and it goes poof and leaves a pelt. Stay by the mountains too long and a troll stomps down and roars, and the man runs away from the mountains by himself. No health and no way to lose. The world is saved on this tablet.',
+    note: 'He holds a finger down and the little man walks towards it. Tapping a tree, rock or the mountains gives one chop or hit; holding on it keeps going (axe, pickaxe). Grass is cut with the scythe, flowers are picked with a tap. Each goes into the bag along the bottom (logs, stones, fibre, flowers, saplings, wolf pelts) with a pop. Drag something out of the bag and he walks over and puts it there: saplings grow into trees, flowers throw a splash of flowers, anything else can be picked up again. Stumps rot away after about 20 minutes of play; grass grows, dries out and dies away over about 20 minutes. The mountains round the edge can be mined but never break, and mining them brings the troll sooner. Wolves come out now and then: the man swings his sword at one that comes close, and tapping a wolf does a big attack that stuns it with stars; enough hits and it goes poof and leaves a pelt. Stay by the mountains too long and a troll stomps down and roars, and the man runs away from the mountains by himself. No health and no way to lose. The world is saved on this tablet.',
     fields: () => WORLD_FIELDS },
 ];
 const WORLD_FIELDS = [
@@ -3644,7 +3644,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '9 Dec 2026, 1:40 pm';
+const APP_VERSION = '9 Dec 2026, 2:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
