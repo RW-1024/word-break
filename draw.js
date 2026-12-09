@@ -72,7 +72,7 @@
        o.title (what it says first), o.finale(svg) (awaited at the very end, before onDone) */
     const strokes = o.strokes || (window.GLYPHS && GLYPHS.write[o.glyph]) || [];
     const levels = (o.levels && o.levels.length ? o.levels : [1]).slice().sort();
-    o.root.innerHTML = `<div class="dw ${o.wide ? 'wide' : ''} ${o.styles ? 'styled' : ''}"><svg viewBox="${o.viewBox || '0 0 100 140'}"><g class="sky"></g><g class="guideart">${o.guideArt || ''}</g><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
+    o.root.innerHTML = `<div class="dw ${o.wide ? 'wide' : ''} ${o.styles ? 'styled' : ''}"><svg viewBox="${o.viewBox || '0 0 100 140'}"><g class="sky">${o.sky || ''}</g><g class="back">${o.back || ''}</g><g class="guideart">${o.guideArt || ''}</g><g class="gl">${strokes.map(d => `<path class="guide" d="${d}"/>`).join('')}</g>
       <g class="arts"></g><g class="fills"></g><g class="tracks"></g><g class="demos"></g><g class="inks"></g><g class="starts"></g></svg>
       <div class="lvl">${levels.map(() => '<i></i>').join('')}</div><button class="again" aria-label="Start again">↺</button></div>`;
     const svg = o.root.querySelector('svg');

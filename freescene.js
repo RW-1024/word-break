@@ -63,7 +63,7 @@
     stop();
     if (!document.getElementById('fdCss')) { const c = document.createElement('style'); c.id = 'fdCss'; c.textContent = CSS; document.head.appendChild(c); }
     const lines = o.strokes, styles = o.styles || [], lv = o.level || 2;
-    o.root.innerHTML = `<div class="dw fd"><svg viewBox="${o.viewBox || '0 0 240 150'}"><g class="sky"></g><g class="guideart">${o.guideArt || ''}</g><g class="arts"></g>
+    o.root.innerHTML = `<div class="dw fd"><svg viewBox="${o.viewBox || '0 0 240 150'}"><g class="sky">${o.sky || ''}</g><g class="back">${o.back || ''}</g><g class="guideart">${o.guideArt || ''}</g><g class="arts"></g>
       <g class="fills"></g><g class="zones"></g><g class="tracks"></g><g class="pieces"></g><g class="lives"></g></svg></div>`;
     const svg = o.root.querySelector('svg');
     const col = j => (styles[j] && styles[j].col) || '#fff', W = j => Math.max(2.5, (styles[j] && styles[j].w) || 3);
