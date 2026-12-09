@@ -595,7 +595,8 @@ const DEFAULTS = {
   gameScenes: false,     // draw a scene, part by part; letter animals come out to play at the end
   sceneL1: true, sceneL2: true, sceneL3: true,   //   levels, taking turns: 1 the main shapes with a boundary, 2 every line with a boundary, 3 every line, no boundary
   sceneAnimals: true,    //   the animals at the end
-  gameSceneThings: false, // draw a scene thing by thing: one thing at a time (the hills, the sun), its lines in any order and in pieces (uses the scene levels)
+  gameSceneThings: false, // draw a scene, your colours: a palette, any part in any order, fills with the colour used (was thing by thing until 9 Dec)
+  freeDone: 90,          //   % of the dotted lines covered before "Great job!" and the play button
   picOrder: 'random',    //   shapes, objects and scenes: 'random' or 'order'
   gameSpell: false,      // spell the word: the 26 letter animals' names
   spellL1: true, spellL2: true, spellL3: true,   //   levels, taking turns: short words (cat, owl, bear), then 5 or 6 letters, then long ones
@@ -2321,19 +2322,18 @@ const PIC_GAMES = {
       finale: (svg, root) => sceneFinale(sc, svg, root),
       onDone: r => picDone('scenes', q, sc.name, r.tries) });
   },
-  // the same scenes, one thing at a time (the hills, the sun and its rays, the barn): its lines in any order and in pieces
+  // the same scenes with a palette: any part, any colour, any order; parts fill with the colour drawn on them.
+  // (Kept the old key: this replaced "thing by thing" on 9 Dec.)
   async scenethings() {
     const gen = gameGen, list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
     const sc = await nextPicture('scenethings', list);
-    const lvls = [S.sceneL1 && 1, S.sceneL2 && 2, S.sceneL3 && 3].filter(Boolean), turn = (await get('kv', 'thingTurn')) || 0;
-    const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'thingTurn');
     if (gen !== gameGen) return;
     const q = picGameSetup('scenethings'), { fg, sky, back } = sceneLayers(sc);
-    // each line: its path, style, part and what it's called (the first line of a part is the part)
-    const lines = (p, k) => [...p.strokes.map((d, i) => [d, p.styles[i], k, i ? p.styles[i].say || null : p.name]), ...(lv >= 2 ? p.more.map(m => [m[0], m[3], k, m[2]]) : [])];
+    // every line of every part (the door and the window too): its path, style, part and what it's called
+    const lines = (p, k) => [...p.strokes.map((d, i) => [d, p.styles[i], k, i ? p.styles[i].say || null : p.name]), ...p.more.map(m => [m[0], m[3] || {}, k, m[2]])];
     const all = fg.flatMap(lines);
     FreeDraw.start({ sky, back, root: $('#draw'), strokes: all.map(l => l[0]), styles: all.map(l => l[1]), partOf: all.map(l => l[2]), names: all.map(l => l[3]),
-      guideArt: fg.map(p => p.art).join(''), viewBox: '0 0 240 150', title: `Let's draw ${sc.name}!`, level: lv, say: picSay, sfx: bugSfx,
+      viewBox: '0 0 240 150', title: `Let's draw ${sc.name}!`, doneAt: Math.min(1, Math.max(0.3, (+S.freeDone || 90) / 100)), say: picSay, sfx: bugSfx,
       finale: (svg, root) => sceneFinale(sc, svg, root),
       onDone: r => picDone('scenethings', q, sc.name, r.tries) });
   },
@@ -2572,7 +2572,8 @@ const FIRST_LEVELS = [
 ];
 const firstCreditsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, three animals each.</p>${levelCards(FIRST_LEVELS, 'firstl')}<details class="credits" style="margin-top:12px"><summary>Photo credits (Wikimedia Commons)</summary><p class="secnote">${FirstIt.CREDITS().map(esc).join('<br>')}</p></details>`;
 const FREE_FIELDS = [
-  ['#', 'Thing by thing', 'Uses the scene levels and "animals at the end" from Draw a scene. Level 3 has no pale bands, and the lines must be a bit neater.'],
+  ['#', 'Your colours', 'No levels: every line of the picture is dotted, and any colour goes. Only strokes that run along a dotted line count, so a scribble across the picture doesn\'t finish it.'],
+  ['freeDone', 'Cover this much of the dotted lines before "Great job!" and the play button (%)', 'number', 'e.g. 90. They can keep drawing after that; the play button ends it'],
   ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Shared with Draw a scene'],
   PIC_ORDER];
 const GAMES = [
@@ -2590,7 +2591,7 @@ const GAMES = [
   { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. The sky and the big background (hills, grass, sand, water, mountains) are already drawn; it says each part to draw (the sun, a tree, a house, a boat) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
   { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML },
   { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
-  { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes, one thing at a time, drawn any way.', icon: '🖍', name: 'Draw a scene (thing by thing)', note: 'The same 15 scenes as Draw a scene, but it asks for one thing at a time ("Draw the sun!", "Draw the house!", "Draw the barn!"), with the sky and background already drawn, and lights up its lines. A thing is all the lines of one colour in one part: the sun and its rays, the barn walls, then the barn door. Any of its lines can be drawn, in any order and in pieces, and one stroke can go along several (all the fence rails). Only that thing\'s lines count; a stroke off them just fades. When it\'s mostly drawn it colours in from their own lines, and it asks for the next. At the end the animals come out.', fields: () => FREE_FIELDS, extra: sceneLevelsHTML },
+  { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS },
   { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -3569,7 +3570,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (thing by thing)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3676,7 +3677,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '9 Dec 2026, 7:00 pm';
+const APP_VERSION = '9 Dec 2026, 8:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

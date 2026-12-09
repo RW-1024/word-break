@@ -134,7 +134,7 @@
     pine: (x, y, s = 1, snow = false) => ({ name: 'A pine tree', col: '#1b5e20', strokes: [`M${x - 16 * s} ${y - 8 * s} L${x} ${y - 52 * s} L${x + 16 * s} ${y - 8 * s} L${x - 16 * s} ${y - 8 * s}`],
       art: `<path d="M${x} ${y} L${x} ${y - 10 * s}" stroke="#5d4037" stroke-width="${6 * s}"/><path d="M${x - 17 * s} ${y - 8 * s} L${x} ${y - 53 * s} L${x + 17 * s} ${y - 8 * s} Z" fill="#2e7d32"/>${snow ? `<path d="M${x - 6 * s} ${y - 37 * s} L${x} ${y - 53 * s} L${x + 6 * s} ${y - 37 * s} Z" fill="#fff"/>` : ''}`, hide: [x, y] }),
     bush: (x, y, s = 1) => ({ name: 'A bush', col: '#33691e', strokes: [`M${x - 18 * s} ${y} C${x - 22 * s} ${y - 14 * s} ${x - 8 * s} ${y - 20 * s} ${x - 2 * s} ${y - 14 * s} C${x + 4 * s} ${y - 22 * s} ${x + 20 * s} ${y - 16 * s} ${x + 18 * s} ${y}`],
-      art: `<path d="M${x - 18 * s} ${y} C${x - 22 * s} ${y - 14 * s} ${x - 8 * s} ${y - 20 * s} ${x - 2 * s} ${y - 14 * s} C${x + 4 * s} ${y - 22 * s} ${x + 20 * s} ${y - 16 * s} ${x + 18 * s} ${y} Z" fill="#558b2f"/>`, hide: [x, y] }),
+      art: `<path d="M${x - 18 * s} ${y} C${x - 22 * s} ${y - 14 * s} ${x - 8 * s} ${y - 20 * s} ${x - 2 * s} ${y - 14 * s} C${x + 4 * s} ${y - 22 * s} ${x + 20 * s} ${y - 16 * s} ${x + 18 * s} ${y} Z" fill="#2e7d32"/>`, hide: [x, y] }),
     ball: (x, y, r = 7) => ({ name: 'A ball', col: '#e53935', strokes: [circlePath(x, y, r)], art: `<circle cx="${x}" cy="${y}" r="${r}" fill="#e53935"/><path d="M${x - r} ${y} Q${x} ${y - 4} ${x + r} ${y}" stroke="#fff" stroke-width="2" fill="none"/>` }),
     kite: (x, y) => ({ name: 'A kite', col: '#fb8c00', strokes: [`M${x} ${y - 14} L${x + 10} ${y} L${x} ${y + 16} L${x - 10} ${y} L${x} ${y - 14}`],
       art: `<path d="M${x} ${y + 16} C${x - 8} ${y + 26} ${x + 8} ${y + 34} ${x - 4} ${y + 46}" stroke="#757575" stroke-width="1.5" fill="none"/><path d="M${x} ${y - 14} L${x + 10} ${y} L${x} ${y + 16} L${x - 10} ${y} Z" fill="#fb8c00"/><path d="M${x} ${y - 14} L${x + 10} ${y} L${x} ${y} Z M${x - 10} ${y} L${x} ${y + 16} L${x} ${y} Z" fill="#e53935"/>` }),
@@ -159,7 +159,7 @@
       art: `<path d="M${x} ${y} C${x - 4} ${y - 30} ${x + 4} ${y - 50} ${x} ${y - 64}" stroke="#5d4037" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} Z" fill="#2e7d32"/><circle cx="${x - 20}" cy="${y - 80}" r="9" fill="#388e3c"/><circle cx="${x + 18}" cy="${y - 88}" r="10" fill="#388e3c"/>`, hide: [x, y] }),
     // a fern: fronds curving out from one spot (their lines get little leaflets when they colour in)
     fern: (x, y, s = 1) => ({ name: 'A fern', col: '#2e7d32', strokes: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`],
-      art: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x - 2 * s} ${y - 24 * s} ${x + 2 * s} ${y - 40 * s} ${x + 6 * s} ${y - 48 * s}`].map(d => `<path d="${d}" stroke="#2e7d32" stroke-width="2" fill="none"/><path d="${d}" stroke="#43a047" stroke-width="10" stroke-dasharray="2.5 2" fill="none"/>`).join(''), hide: [x, y] }),
+      art: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x - 2 * s} ${y - 24 * s} ${x + 2 * s} ${y - 40 * s} ${x + 6 * s} ${y - 48 * s}`].map(d => `<path d="${d}" stroke="#1b5e20" stroke-width="2" fill="none"/><path d="${d}" stroke="#2e7d32" stroke-width="10" stroke-dasharray="2.5 2" fill="none"/>`).join(''), hide: [x, y] }),
     // a banana plant: a stem and two big leaves
     banana: (x, y) => ({ name: 'A banana plant', col: '#1b5e20', strokes: [`M${x} ${y} C${x + 2} ${y - 20} ${x - 2} ${y - 40} ${x} ${y - 54}`, `M${x} ${y - 52} C${x - 14} ${y - 72} ${x - 40} ${y - 70} ${x - 50} ${y - 52} C${x - 34} ${y - 56} ${x - 16} ${y - 50} ${x} ${y - 52}`, `M${x} ${y - 52} C${x + 14} ${y - 72} ${x + 40} ${y - 70} ${x + 50} ${y - 52} C${x + 34} ${y - 56} ${x + 16} ${y - 50} ${x} ${y - 52}`],
       art: `<path d="M${x} ${y} C${x + 2} ${y - 20} ${x - 2} ${y - 40} ${x} ${y - 54}" stroke="#558b2f" stroke-width="6" fill="none"/><path d="M${x} ${y - 52} C${x - 14} ${y - 72} ${x - 40} ${y - 70} ${x - 50} ${y - 52} C${x - 34} ${y - 56} ${x - 16} ${y - 50} ${x} ${y - 52} Z M${x} ${y - 52} C${x + 14} ${y - 72} ${x + 40} ${y - 70} ${x + 50} ${y - 52} C${x + 34} ${y - 56} ${x + 16} ${y - 50} ${x} ${y - 52} Z" fill="#43a047"/><path d="M${x + 3} ${y - 36} C${x + 12} ${y - 34} ${x + 16} ${y - 26} ${x + 14} ${y - 18}" stroke="#fdd835" stroke-width="5" fill="none" stroke-linecap="round"/>`, hide: [x, y] }),
@@ -178,10 +178,10 @@
     /* added 9 Dec, now the big background lines come already drawn */
     bird: (x, y, s = 1) => ({ name: 'A bird', col: '#37474f', strokes: [`M${x - 9 * s} ${y} Q${x - 4.5 * s} ${y - 7 * s} ${x} ${y} Q${x + 4.5 * s} ${y - 7 * s} ${x + 9 * s} ${y}`],
       art: `<path d="M${x - 9 * s} ${y} Q${x - 4.5 * s} ${y - 7 * s} ${x} ${y} Q${x + 4.5 * s} ${y - 7 * s} ${x + 9 * s} ${y}" stroke="#37474f" stroke-width="2.5" fill="none" stroke-linecap="round"/>` }),
-    house: (x, y, col = '#fff3e0', roof = '#e53935') => ({ name: 'A house', col: '#8d6e63', strokes: [`M${x - 18} ${y} L${x - 18} ${y - 24} L${x + 18} ${y - 24} L${x + 18} ${y} L${x - 18} ${y}`, `M${x - 23} ${y - 24} L${x} ${y - 42} L${x + 23} ${y - 24} L${x - 23} ${y - 24}`],
-      art: `<path d="M${x - 18} ${y} L${x - 18} ${y - 24} L${x + 18} ${y - 24} L${x + 18} ${y} Z" fill="${col}"/><path d="M${x - 23} ${y - 24} L${x} ${y - 42} L${x + 23} ${y - 24} Z" fill="${roof}"/><rect x="${x - 4}" y="${y - 13}" width="8" height="13" fill="#8d6e63"/><rect class="win" x="${x + 7}" y="${y - 19}" width="7" height="7" fill="#90caf9"/>` }),
-    boat: (x, y) => ({ name: 'A boat', col: '#5d4037', strokes: [`M${x - 22} ${y - 10} L${x + 22} ${y - 10} L${x + 14} ${y} L${x - 14} ${y} L${x - 22} ${y - 10}`, `M${x} ${y - 12} L${x} ${y - 44} L${x + 20} ${y - 14} L${x} ${y - 12}`],
-      art: `<path d="M${x - 22} ${y - 10} L${x + 22} ${y - 10} L${x + 14} ${y} L${x - 14} ${y} Z" fill="#8d6e63"/><path d="M${x} ${y - 10} L${x} ${y - 46}" stroke="#5d4037" stroke-width="2"/><path d="M${x + 1} ${y - 13} L${x + 1} ${y - 44} L${x + 20} ${y - 14} Z" fill="#fafafa"/>` }),
+    house: (x, y, col = '#fff3e0', roof = '#e53935') => ({ name: 'A house', col: '#8d6e63', strokes: [`M${x - 18} ${y} L${x - 18} ${y - 24} L${x + 18} ${y - 24} L${x + 18} ${y} L${x - 18} ${y}`, `M${x - 23} ${y - 27} L${x} ${y - 45} L${x + 23} ${y - 27} L${x - 23} ${y - 27}`],
+      art: `<path d="M${x - 18} ${y} L${x - 18} ${y - 24} L${x + 18} ${y - 24} L${x + 18} ${y} Z" fill="${col}"/><path d="M${x - 23} ${y - 26} L${x} ${y - 45} L${x + 23} ${y - 26} Z" fill="${roof}"/><rect x="${x - 4}" y="${y - 13}" width="8" height="13" fill="#8d6e63"/><rect class="win" x="${x + 7}" y="${y - 19}" width="7" height="7" fill="#90caf9"/>` }),
+    boat: (x, y) => ({ name: 'A boat', col: '#5d4037', strokes: [`M${x - 22} ${y - 10} L${x + 22} ${y - 10} L${x + 14} ${y} L${x - 14} ${y} L${x - 22} ${y - 10}`, `M${x + 3} ${y - 15} L${x + 3} ${y - 44} L${x + 21} ${y - 15} L${x + 3} ${y - 15}`],
+      art: `<path d="M${x - 22} ${y - 10} L${x + 22} ${y - 10} L${x + 14} ${y} L${x - 14} ${y} Z" fill="#8d6e63"/><path d="M${x - 1} ${y - 10} L${x - 1} ${y - 46}" stroke="#5d4037" stroke-width="2"/><path d="M${x + 3} ${y - 15} L${x + 3} ${y - 44} L${x + 21} ${y - 15} Z" fill="#fafafa"/>` }),
     fish: (x, y, col = '#ff7043', fl = 1) => ({ name: 'A fish', col, strokes: [`M${x - 12 * fl} ${y} C${x - 6 * fl} ${y - 9} ${x + 8 * fl} ${y - 9} ${x + 13 * fl} ${y} C${x + 8 * fl} ${y + 9} ${x - 6 * fl} ${y + 9} ${x - 12 * fl} ${y}`, `M${x - 12 * fl} ${y} L${x - 21 * fl} ${y - 7} L${x - 21 * fl} ${y + 7} L${x - 12 * fl} ${y}`],
       art: `<path d="M${x - 12 * fl} ${y} C${x - 6 * fl} ${y - 9} ${x + 8 * fl} ${y - 9} ${x + 13 * fl} ${y} C${x + 8 * fl} ${y + 9} ${x - 6 * fl} ${y + 9} ${x - 12 * fl} ${y} Z M${x - 12 * fl} ${y} L${x - 21 * fl} ${y - 7} L${x - 21 * fl} ${y + 7} Z" fill="${col}"/><circle cx="${x + 6 * fl}" cy="${y - 2}" r="1.8" fill="#212121"/>` }),
     starfish: (x, y) => ({ name: 'A starfish', col: '#e64a19', strokes: [poly(starPts(x, y, 10, 4.5))], art: `<path d="${poly(starPts(x, y, 10, 4.5))}" fill="#ff8a65"/>` }),
@@ -198,7 +198,7 @@
     barn: (x, y) => ({ name: 'A barn', col: '#b71c1c', strokes: [`M${x - 24} ${y} L${x - 24} ${y - 30} L${x} ${y - 50} L${x + 24} ${y - 30} L${x + 24} ${y}`],
       art: `<path d="M${x - 24} ${y} L${x - 24} ${y - 30} L${x} ${y - 50} L${x + 24} ${y - 30} L${x + 24} ${y} Z" fill="#c62828"/><path d="M${x - 28} ${y - 28} L${x} ${y - 52} L${x + 28} ${y - 28}" stroke="#eceff1" stroke-width="4" fill="none"/><rect x="${x - 10}" y="${y - 22}" width="20" height="22" fill="#eceff1"/><path d="M${x - 10} ${y - 22} L${x + 10} ${y} M${x + 10} ${y - 22} L${x - 10} ${y}" stroke="#c62828" stroke-width="2.5"/>`, hide: [x, y] }),
     reeds: (x, y) => ({ name: 'Reeds', col: '#558b2f', strokes: [`M${x} ${y} L${x - 4} ${y - 40}`, `M${x + 10} ${y} L${x + 14} ${y - 34}`],
-      art: `<path d="M${x} ${y} L${x - 4} ${y - 40} M${x + 10} ${y} L${x + 14} ${y - 34} M${x + 5} ${y} L${x + 5} ${y - 28}" stroke="#689f38" stroke-width="3.5" stroke-linecap="round"/><rect x="${x - 7}" y="${y - 46}" width="6" height="14" rx="3" fill="#6d4c41"/><rect x="${x + 11}" y="${y - 40}" width="6" height="12" rx="3" fill="#6d4c41"/>`, hide: [x, y] }),
+      art: `<path d="M${x} ${y} L${x - 4} ${y - 40} M${x + 10} ${y} L${x + 14} ${y - 34} M${x + 5} ${y} L${x + 5} ${y - 28}" stroke="#33691e" stroke-width="3.5" stroke-linecap="round"/><rect x="${x - 7}" y="${y - 46}" width="6" height="14" rx="3" fill="#6d4c41"/><rect x="${x + 11}" y="${y - 40}" width="6" height="12" rx="3" fill="#6d4c41"/>`, hide: [x, y] }),
     lily: (x, y) => ({ name: 'A lily pad', col: '#2e7d32', strokes: [`M${x + 14} ${y - 2} C${x + 12} ${y + 8} ${x - 14} ${y + 8} ${x - 14} ${y} C${x - 14} ${y - 8} ${x + 10} ${y - 10} ${x + 14} ${y - 2}`],
       art: `<path d="M${x} ${y} L${x + 14} ${y - 2} C${x + 12} ${y + 8} ${x - 14} ${y + 8} ${x - 14} ${y} C${x - 14} ${y - 8} ${x + 10} ${y - 10} ${x + 14} ${y - 4} Z" fill="#43a047"/><circle cx="${x - 4}" cy="${y - 3}" r="4" fill="#f48fb1"/>` }),
     puddle: (x, y) => ({ name: 'A puddle', col: '#0277bd', strokes: [`M${x - 26} ${y} C${x - 26} ${y - 8} ${x + 26} ${y - 8} ${x + 26} ${y} C${x + 26} ${y + 8} ${x - 26} ${y + 8} ${x - 26} ${y}`],
@@ -232,8 +232,8 @@
     jtree: (x, y) => [[`M${x - 3} ${y} C${x - 10} ${y - 4} ${x - 18} ${y} ${x - 22} ${y + 4}`, '#5d4037', 'The roots'], [`M${x + 3} ${y} C${x + 10} ${y - 4} ${x + 18} ${y} ${x + 22} ${y + 4}`, '#5d4037'], [`M${x} ${y - 40} L${x + 20} ${y - 58}`, '#5d4037', 'A branch']],
     fern: (x, y, s = 1) => [[`M${x} ${y} C${x - 2 * s} ${y - 24 * s} ${x + 2 * s} ${y - 40 * s} ${x + 6 * s} ${y - 48 * s}`, '#2e7d32', 'The middle frond'], [`M${x} ${y} C${x - 14 * s} ${y - 8 * s} ${x - 26 * s} ${y - 10 * s} ${x - 34 * s} ${y - 6 * s}`, '#2e7d32', 'The low fronds'], [`M${x} ${y} C${x + 14 * s} ${y - 8 * s} ${x + 26 * s} ${y - 10 * s} ${x + 34 * s} ${y - 6 * s}`, '#2e7d32']],
     banana: (x, y) => [[`M${x} ${y - 52} C${x - 16} ${y - 64} ${x - 34} ${y - 62} ${x - 48} ${y - 53}`, '#a5d6a7', 'The middle of the leaves'], [`M${x} ${y - 52} C${x + 16} ${y - 64} ${x + 34} ${y - 62} ${x + 48} ${y - 53}`, '#a5d6a7'], [`M${x + 3} ${y - 36} C${x + 12} ${y - 34} ${x + 16} ${y - 26} ${x + 14} ${y - 18}`, '#fdd835', 'The bananas']],
-    flower: (x, y) => [[`M${x} ${y - 8} C${x + 8} ${y - 14} ${x + 12} ${y - 10} ${x + 10} ${y - 6}`, '#66bb6a', 'A leaf']],
-    sunflower: (x, y) => [[circlePath(x, y - 50, 4), '#4e342e', 'The middle'], [`M${x} ${y - 18} C${x + 10} ${y - 26} ${x + 16} ${y - 22} ${x + 14} ${y - 16}`, '#66bb6a', 'A leaf']],
+    flower: (x, y) => [[`M${x} ${y - 8} C${x + 8} ${y - 14} ${x + 12} ${y - 10} ${x + 10} ${y - 6}`, '#2e7d32', 'A leaf']],
+    sunflower: (x, y) => [[circlePath(x, y - 50, 4), '#4e342e', 'The middle'], [`M${x} ${y - 18} C${x + 10} ${y - 26} ${x + 16} ${y - 22} ${x + 14} ${y - 16}`, '#2e7d32', 'A leaf']],
     mountains: (snow = true) => snow ? [['M38 57 L44 53 L50 58 L56 53 L62 57', '#90a4ae', 'The snow'], ['M126 46 L133 42 L140 48 L147 42 L154 46', '#90a4ae']] : [],
     fence: y => [[`M0 ${y + 10} L120 ${y + 10}`, '#8d6e63', 'The bottom rail'], [`M120 ${y + 10} L240 ${y + 10}`, '#8d6e63'], ...Array.from({ length: 6 }, (_, i) => [`M${20 + i * 40} ${y - 8} L${20 + i * 40} ${y + 18}`, '#8d6e63', i ? null : 'The posts'])],
     barn: (x, y) => [[`M${x - 10} ${y} L${x - 10} ${y - 22} L${x + 10} ${y - 22} L${x + 10} ${y}`, '#eceff1', 'The door'], [`M${x - 10} ${y - 22} L${x + 10} ${y}`, '#eceff1'], [`M${x + 10} ${y - 22} L${x - 10} ${y}`, '#eceff1']],
@@ -241,7 +241,7 @@
     lily: (x, y) => [[dotC(x - 4, y - 3, 4), '#f48fb1', 'A flower']],
     cactus: (x, y) => [[`M${x + 12} ${y - 26} L${x + 12} ${y - 14} L${x} ${y - 14}`, '#1b5e20', 'Another arm']],
     house: (x, y) => [[`M${x - 4} ${y} L${x - 4} ${y - 13} L${x + 4} ${y - 13} L${x + 4} ${y}`, '#6d4c41', 'The door'], [`M${x + 7} ${y - 19} L${x + 14} ${y - 19} L${x + 14} ${y - 12} L${x + 7} ${y - 12} L${x + 7} ${y - 19}`, '#1e88e5', 'The window']],
-    boat: (x, y) => [[`M${x} ${y - 10} L${x} ${y - 46}`, '#5d4037', 'The mast']],
+    boat: (x, y) => [[`M${x - 1} ${y - 13} L${x - 1} ${y - 46}`, '#5d4037', 'The mast']],
     snowman: (x, y) => [[`M${x - 9} ${y - 13} L${x - 18} ${y - 20}`, '#6d4c41', 'The arms'], [`M${x + 9} ${y - 13} L${x + 18} ${y - 20}`, '#6d4c41']],
   };
   const EXTRA = { water: y => `<path d="${wave(y + 16)}" stroke="#81d4fa" stroke-width="2.5" fill="none"/>` };
@@ -256,7 +256,7 @@
     rainbow: (cx, cy, r) => [L('#e53935', 5.8, { rainbow: [cx, cy, r] })],
     tree: (x, y, s = 1) => [L('#795548', 8 * s), L('#2e7d32', 2.5, { fill: '#43a047' })],
     pine: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
-    bush: () => [L('#33691e', 2.5, { fill: '#558b2f' })],
+    bush: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     ball: () => [L('#c62828', 2.5, { fill: '#e53935' })],
     kite: () => [L('#e65100', 2.5, { fill: '#fb8c00' })],
     water: (y, col = '#29b6f6') => [L('#0277bd', 3, { down: col, span: [-60, 122] }), L('#0277bd', 3, { down: col, span: [118, 300], say: 'And the rest' })],
@@ -268,7 +268,7 @@
     leaf: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     vine: () => [L('#388e3c', 4)],
     jtree: () => [L('#5d4037', 9), L('#1b5e20', 2.5, { fill: '#2e7d32' })],
-    fern: () => [L('#2e7d32', 3, { dash: '#43a047' }), L('#2e7d32', 3, { dash: '#43a047' })],
+    fern: () => [L('#1b5e20', 3, { dash: '#2e7d32' }), L('#1b5e20', 3, { dash: '#2e7d32' })],
     banana: () => [L('#558b2f', 6), L('#1b5e20', 2.5, { fill: '#43a047' }), L('#1b5e20', 2.5, { fill: '#43a047' })],
     flower: (x, y, col = '#ec407a') => [L('#43a047', 3), L(col, 2, { fill: col })],
     sunflower: () => [L('#43a047', 4), L('#f9a825', 3, { fill: '#fdd835', petals: true })],
@@ -276,7 +276,7 @@
     moon: () => [L('#fdd835', 2.5, { fill: '#fff176' })],
     fence: () => [L('#a1887f', 4), L('#a1887f', 4)],
     barn: () => [L('#b71c1c', 2.5, { fill: '#c62828' })],
-    reeds: () => [L('#689f38', 3.5), L('#689f38', 3.5)],
+    reeds: () => [L('#33691e', 3.5), L('#33691e', 3.5)],
     lily: () => [L('#2e7d32', 2.5, { fill: '#43a047' })],
     puddle: () => [L('#0277bd', 2.5, { fill: '#4fc3f7' })],
     dune: () => [L('#e65100', 3, { down: '#e57c3a', span: [-60, 132] }), L('#e65100', 3, { down: '#e57c3a', span: [128, 300], say: 'And the rest' })],
@@ -299,11 +299,11 @@
     sun: () => L('#ffb300', 3.5), rainbow: () => L('#8e24aa', 5.8), tree: (x, y, s = 1) => L('#e53935', 2, { fill: '#e53935' }),
     pine: (x, y, s = 1) => null, bush: () => L('#33691e', 2.5), ball: () => L('#fff', 2.5), water: () => L('#81d4fa', 2.5),
     iceberg: () => L('#81d4fa', 2.5), palm: () => L('#43a047', 7), seaweed: () => L('#66bb6a', 5), rock: () => L('#5d4037', 2.5),
-    acacia: () => L('#6d4c41', 5), leaf: () => L('#81c784', 2), jtree: () => L('#5d4037', 4), fern: () => L('#2e7d32', 3, { dash: '#43a047' }), banana: (x, y) => null, flower: () => L('#66bb6a', 3), sunflower: () => null, mountains: () => L('#fff', 3.5),
+    acacia: () => L('#6d4c41', 5), leaf: () => L('#81c784', 2), jtree: () => L('#5d4037', 4), fern: () => L('#1b5e20', 3, { dash: '#2e7d32' }), banana: (x, y) => null, flower: () => L('#2e7d32', 3), sunflower: () => null, mountains: () => L('#fff', 3.5),
     fence: () => L('#8d6e63', 5), house: () => L('#6d4c41', 2.5), boat: () => L('#5d4037', 2), snowman: () => L('#6d4c41', 2), barn: () => L('#eceff1', 2.5), reeds: () => null, lily: () => L('#f48fb1', 2, { fill: '#f48fb1' }), cactus: () => L('#388e3c', 8),
   };
-  const BANANA_MORE = [L('#a5d6a7', 1.5), L('#a5d6a7', 1.5), L('#fdd835', 5)], SUNFLOWER_MORE = [L('#4e342e', 2, { fill: '#6d4c41' }), L('#66bb6a', 3)];
-  const PINE_MORE = [L('#5d4037', 6), L('#fff', 4)], REEDS_MORE = [L('#689f38', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
+  const BANANA_MORE = [L('#a5d6a7', 1.5), L('#a5d6a7', 1.5), L('#fdd835', 5)], SUNFLOWER_MORE = [L('#4e342e', 2, { fill: '#6d4c41' }), L('#2e7d32', 3)];
+  const PINE_MORE = [L('#5d4037', 6), L('#fff', 4)], REEDS_MORE = [L('#33691e', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
   for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => {
     const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a);
     p.styles = STYLE[k] ? STYLE[k](...a) : p.strokes.map(() => L(p.col));
