@@ -293,6 +293,23 @@
   .stats span { color: var(--muted); font-size: 14px; }
   .menu { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 70; display: grid; place-items: center; }
   .menu .card { display: grid; gap: 10px; min-width: 280px; color: #1f2733; }
+  /* ---------- fun games (rewards that aren't media): Little World ---------- */
+  #game { background: #6fb64f; touch-action: none; }
+  #worldRoot { position: absolute; inset: 0; }
+  #gameBar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; z-index: 5; }
+  #gameBar button { width: 74px; height: 74px; border-radius: 50%; border: 3px solid rgba(255,255,255,.6); background: rgba(20,28,44,.6); color: #fff; font-size: 32px; display: grid; place-items: center; padding: 0; line-height: 1; }
+  #gPaused, #gUnpause { position: absolute; inset: 0; z-index: 6; background: rgba(70,74,82,.72); display: grid; place-items: center; text-align: center; color: #fff; }
+  #gPaused.hidden, #gUnpause.hidden { display: none; }
+  #gPaused .pt, #gUnpause .pt { font-size: 52px; font-weight: 800; margin-bottom: 22px; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  #gPlay { width: 150px; height: 150px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 64px; padding-left: 10px; box-shadow: 0 8px 0 rgba(0,0,0,.25); }
+  #gPlay:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .ubar { width: min(420px, 70vw); height: 26px; border-radius: 13px; background: rgba(255,255,255,.25); overflow: hidden; margin: 0 auto; }
+  .ubar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 13px; }
+  .ep.game .thumb { background-color: #6fb64f; }
+  .subtabs { margin: 18px 0 12px; gap: 8px; }
+  .subtab.on { background: var(--accent); color: #fff; }
+  #funList .gtop { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
+  #funList .gtop img { width: 170px; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: #6fb64f; }
   .busy { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 80; display: grid; place-items: center; color: #fff; font-size: 22px; }
 </style>
 </head>
@@ -317,6 +334,14 @@
   <div id="audioCard"><div><img id="audioArt" class="hidden" alt=""><b>🎵</b><span id="audioName" style="display:block"></span></div></div>
   <button id="leave" class="hidden" aria-label="Pick something else">🏠</button>
   <div id="endcard" class="hidden">The end! 🎉</div>
+</section>
+
+<!-- Fun game (a reward that isn't media): Little World -->
+<section id="game" class="screen">
+  <div id="worldRoot"></div>
+  <div id="gameBar"><button id="gHome" aria-label="Pick something else">🏠</button><button id="gPause" aria-label="Pause">⏸</button></div>
+  <div id="gPaused" class="hidden"><div><div class="pt">Paused</div><button id="gPlay" aria-label="Play">▶</button></div></div>
+  <div id="gUnpause" class="hidden"><div><div class="pt">Unpausing</div><div class="ubar"><i></i></div></div></div>
 </section>
 
 <!-- Quiz overlay -->
@@ -360,9 +385,9 @@
 <section id="parent" class="screen">
   <header>
     <span class="title">Word Break: grown-ups</span>
-    <button class="tab on" data-tab="eps">Media library</button>
+    <button class="tab on" data-tab="eps">Rewards</button>
     <button class="tab" data-tab="words">Words</button>
-    <button class="tab" data-tab="games">Games</button>
+    <button class="tab" data-tab="games">Learning games</button>
     <button class="tab" data-tab="set">Settings</button>
     <button class="tab" data-tab="prog">Progress</button>
     <button class="resetrep" id="resetRepeat" title="Every song and show can be picked again straight away">Reset do not repeat</button>
@@ -371,17 +396,29 @@
 
   <div class="pane" data-pane="eps">
     <div id="mediaMain">
-      <div class="row"><h2 style="margin-right:auto">Media library</h2><button class="btn light" id="mediaCog">⚙ Settings</button></div>
-      <p class="note">Video and music files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, songs), then choose what they can watch. Songs show the picture built into the MP3 when there is one. To add or change a picture, add a JPEG with the same name as the file (song.mp3 and song.jpg), at the same time or later.</p>
+      <div class="row"><h2 style="margin-right:auto">Rewards</h2><button class="btn light" id="mediaCog">⚙ Media settings</button></div>
+      <p class="note">What they get for the learning games: their shows and songs (media), and games just for fun.</p>
       <div class="card" style="margin-bottom:12px">
-        <b>What they can watch</b>
-        <div class="row" id="watchPick" style="margin-top:8px"></div>
+        <b>What they can pick</b>
+        <div class="row" id="rewardPick" style="margin-top:8px"></div>
       </div>
-      <div class="row"><span class="small" id="storageInfo"></span></div>
-      <div id="videoList"></div>
+      <div class="row subtabs"><button class="btn light subtab on" data-sub="media">📺 Media</button><button class="btn light subtab" data-sub="fun">🎮 Fun games</button></div>
+      <div id="subMedia">
+        <p class="note">Video and music files are copied from the tablet into this app's own storage and never uploaded anywhere. Sort them into folders (a season, movies, songs), then choose what they can watch. Songs show the picture built into the MP3 when there is one. To add or change a picture, add a JPEG with the same name as the file (song.mp3 and song.jpg), at the same time or later.</p>
+        <div class="card" style="margin-bottom:12px">
+          <b>Which media</b>
+          <div class="row" id="watchPick" style="margin-top:8px"></div>
+        </div>
+        <div class="row"><span class="small" id="storageInfo"></span></div>
+        <div id="videoList"></div>
+      </div>
+      <div id="subFun" class="hidden">
+        <p class="note">Games that are a reward, not a lesson: they show in the picker next to the shows and songs. The learning games still come every so often while one is played (set for each game below). There's no time limit and no "no repeats" for games.</p>
+        <div id="funList"></div>
+      </div>
     </div>
     <div id="mediaSettings" class="hidden">
-      <div class="row" style="margin-bottom:12px"><button class="btn light" id="mediaBack">← Media library</button><h2 style="margin:0">Media settings</h2></div>
+      <div class="row" style="margin-bottom:12px"><button class="btn light" id="mediaBack">← Rewards</button><h2 style="margin:0">Media settings</h2></div>
       <div class="settings" id="mediaForm"></div>
     </div>
   </div>
@@ -450,6 +487,7 @@
 <script src="first.js"></script>
 <script src="freescene.js"></script>
 <script src="playground.js"></script>
+<script src="world.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -567,6 +605,12 @@ const DEFAULTS = {
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
   gameSlide: false,      // play at the playground: free play, drag kids onto the equipment
   slideMins: 2,          // minutes of play before it hands back
+  rewardMedia: true,     // rewards in the picker: their shows and songs
+  rewardGames: true,     // rewards in the picker: fun games
+  funWorld: true,        //   Little World
+  worldPlaySecs: 60,     //   seconds of play between learning games
+  worldPerBreak: 1,      //   learning games each time
+  worldNarrate: true, worldWolves: true, worldTroll: true,
   firstCase: 'lower',    //   'lower', 'upper' or 'alternate'
   firstL1: true, firstL2: false,   //   levels: 1 the letter faintly in each space and 3 that don't fit; 2 no outlines and 9 that don't fit
   drawOrder: 'order',    //   'order' or 'random'
@@ -901,6 +945,7 @@ function phrasesInUse() {
   for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   if (window.Playground) for (const t of Object.values(Playground.LINES)) add(t, 'Play at the playground');
+  if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
 // what plays now: "What they can watch", or the wind-down step's folder once wind-down has started
@@ -1080,14 +1125,15 @@ function renderHome() {
   $('#homeStopped').classList.toggle('hidden', !stopped);
   $('#home h1').classList.toggle('hidden', stopped);
   if (stopped) { $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return; }
-  const vis = childVideos();
-  $('#homeEmpty').classList.toggle('hidden', vis.length > 0);
-  const gated = vis.filter(gatedFile), locked = gated.length > 0 && !unlocked;
-  $('#unlockBar').classList.toggle('hidden', !gated.length);
+  const vis = pickerVideos(), fun = funTiles();
+  $('#homeEmpty').classList.toggle('hidden', vis.length + fun.length > 0);
+  const gated = vis.filter(gatedFile), funGated = fun.length > 0 && gatedGame(), anyGated = gated.length > 0 || funGated, locked = anyGated && !unlocked;
+  const gFolder = gated.length ? fileFolder(gated[0]) || '' : funFolder() || '';
+  $('#unlockBar').classList.toggle('hidden', !anyGated);
   $('#unlockBtn').classList.toggle('hidden', !locked);
-  $('#unlockBtn').dataset.folder = gated.length ? fileFolder(gated[0]) || '' : '';
-  $('#unlockText').textContent = locked ? `Play ${breakCfg(fileFolder(gated[0])).unlockGames} games, then ${lowerFirst(phrase)}!` : `${phrase}!`;
-  $('#home h1').classList.toggle('hidden', gated.length > 0);
+  $('#unlockBtn').dataset.folder = gFolder;
+  $('#unlockText').textContent = locked ? `Play ${breakCfg(gFolder || null).unlockGames} games, then ${lowerFirst(phrase)}!` : `${phrase}!`;
+  $('#home h1').classList.toggle('hidden', anyGated);
   const blocked = repeatBlocked(vis);
   $('#episodes').innerHTML = vis.map(v => {
     const started = isPartWay(v), wait = blocked.get(v.id);
@@ -1100,10 +1146,20 @@ function renderHome() {
       </div>
       <div class="name">${esc(v.name)}${v.audio && !v.thumb ? '<span class="nothumb">(no thumbnail)</span>' : ''}</div>
     </button>`;
-  }).join('');
+  }).join('') + fun.map(g => `
+    <button class="ep game ${locked && funGated ? 'locked' : ''}" data-fun="${g.id}">
+      <div class="thumb" style="background-image:url(${g.thumb()})"></div>
+      <div class="name">${esc(g.name)}</div>
+    </button>`).join('');
 }
 onTap($('#unlockBtn'), () => startUnlock($('#unlockBtn').dataset.folder || null));
 onTap($('#episodes'), async target => {
+  const fg = target.closest('.ep.game');
+  if (fg) {   // a fun game
+    if (fg.classList.contains('locked')) { startUnlock(funFolder()); return; }
+    if (gatedGame()) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this
+    startFun(fg.dataset.fun); return;
+  }
   const b = target.closest('.ep'); if (!b) return;
   if (b.classList.contains('locked')) { startUnlock(fileFolder(videos.find(x => x.id === b.dataset.id))); return; }
   if (b.classList.contains('rested')) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // picked too recently
@@ -1259,6 +1315,102 @@ onTap($('#leave'), () => {
   speakRaw(pickPhrase(stageFolder()) + '!');
 });
 
+/* ---------------- fun games: rewards that aren't media (Little World) ----------------
+   Picked in the picker like a show (Rewards tab > Fun games). While one is played, the learning games come every
+   S.worldPlaySecs seconds of play, S.worldPerBreak at a time (unless the chosen media is set to no games): the
+   game waits underneath, paused, then comes back with a short "Unpausing" bar so it doesn't jump straight back in.
+   ⏸ pauses it, and the time to the next learning games stops too; 🏠 goes back to the picker (with games first,
+   the same 20-second rule as a song). No time limit and no "no repeats" for games. Play time counts towards the
+   wind-down time limit; the world is saved on the tablet by the game itself. */
+const FUN_GAMES = [
+  { id: 'world', key: 'funWorld', name: 'Little World', icon: '🌲', ready: () => !!window.LittleWorld,
+    thumb: () => thumbCache.world || (thumbCache.world = LittleWorld.thumb(480, 270)),
+    short: 'A little world to walk around in: chop trees, mine rocks, cut grass, pick flowers. Wolves and a troll.',
+    note: 'He holds a finger down and the little man walks towards it; on a tree he chops it (axe), on a rock he mines it (pickaxe), on grass he cuts it (scythe), on a flower he picks it. Each goes into the bag along the bottom (logs, stones, fibre, flowers, saplings, wolf pelts) with a pop. Saplings dragged onto the ground grow into trees; flowers dragged out throw a splash of flowers; anything else is put down and can be picked up again. Stumps rot away after about 20 minutes of play and grass comes and goes by itself. The mountains round the edge can be mined but never break. Wolves come out now and then: the man swings his sword at one that comes close, and tapping a wolf does a big attack that stuns it with stars; enough hits and it goes poof and leaves a pelt. Stay by the mountains too long and a troll stomps down and roars, and the man runs away from the mountains by himself. No health and no way to lose. The world is saved on this tablet.',
+    fields: () => WORLD_FIELDS },
+];
+const WORLD_FIELDS = [
+  ['#', 'Little World', 'Learning games come every so often while it\'s played, unless the chosen media is set to "No games".'],
+  ['worldPlaySecs', 'Seconds of play between learning games', 'number', 'Default 60. At least 10. Pausing (⏸) stops this clock.'],
+  ['worldPerBreak', 'Learning games each time', 'number', 'Default 1 (at most 5)'],
+  ['worldNarrate', 'Say single words as he plays', 'check', '"Tree!", "Chop!", "Wolf!"... Each can be recorded on the Words tab (Recorded phrases)'],
+  ['worldWolves', 'Wolves', 'check', 'Wolves come out now and then and fight'],
+  ['worldTroll', 'The troll', 'check', 'Comes down and roars after a while by the mountains; a bit scary'],
+];
+const thumbCache = {};
+const funFolder = () => activeFolder === 'all' ? null : activeFolder;
+const pickerVideos = () => (S.rewardMedia || run.stage > 0) ? childVideos() : [];
+const funTiles = () => !S.noMedia && S.rewardGames && run.stage === 0 && !stopped ? FUN_GAMES.filter(g => S[g.key] && g.ready()) : [];
+const gatedGame = () => !S.noMedia && run.stage === 0 && breakCfg(funFolder()).mode === 'unlock';
+let funPlaying = null, funSecs = 0, funLast = 0, funTimer = 0, funBreak = false, funResumeN = 0;
+function startFun(id) {
+  if (id !== 'world' || !window.LittleWorld) return;
+  goFullscreen(); keepAwake();
+  if (!session) beginSession();
+  funPlaying = id; funSecs = 0; funBreak = false; funResumeN++;
+  $('#gPaused').classList.add('hidden'); $('#gUnpause').classList.add('hidden');
+  show('game');
+  // each word in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
+  const say = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
+  LittleWorld.start({ root: $('#worldRoot'), say, sounds: S.sounds, narrate: S.worldNarrate, wolves: S.worldWolves, troll: S.worldTroll });
+  funLast = performance.now(); clearInterval(funTimer); funTimer = setInterval(funTick, 250);
+  warmSay();
+}
+function funTick() {
+  const now = performance.now(), d = (now - funLast) / 1000; funLast = now;
+  if (!funPlaying || current !== 'game' || funBreak || quiz || LittleWorld.paused || document.hidden || !(d > 0 && d < 2)) return;
+  funSecs += d; sinceGames += d; run.secs += d;
+  if ((run.saveT = (run.saveT || 0) + d) > 5) { run.saveT = 0; run.since = sinceGames; saveRun(); }
+  if (run.stage === 0 && stageDone()) { funWindDown(); return; }
+  if (breakCfg(funFolder()).mode !== 'none' && funSecs >= Math.max(10, +S.worldPlaySecs || 60) && quizWords().length >= 2) {
+    funSecs = 0; funBreak = true; LittleWorld.pause(); startBreak();
+  }
+}
+// back from the learning games (or ▶ after a pause): a moment greyed out with a filling bar, then it carries on
+function funUnpause() {
+  $('#gPaused').classList.add('hidden');
+  const u = $('#gUnpause'), bar = u.querySelector('i'), my = ++funResumeN;
+  u.classList.remove('hidden');
+  bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth;
+  bar.style.transition = 'width .9s linear'; bar.style.width = '100%';
+  setTimeout(() => {
+    if (my !== funResumeN || !funPlaying || funBreak || current !== 'game') return;
+    u.classList.add('hidden'); LittleWorld.resume(); funLast = performance.now();
+  }, 1000);
+}
+function funPause() {
+  if (!funPlaying || funBreak || current !== 'game') return;
+  funResumeN++; $('#gUnpause').classList.add('hidden');
+  LittleWorld.pause(); $('#gPaused').classList.remove('hidden');
+}
+function funBreakOver() { funBreak = false; sinceGames = 0; funUnpause(); }
+function exitFun() {
+  if (!funPlaying) return;
+  clearInterval(funTimer); funResumeN++; funBreak = false; funPlaying = null;
+  if (window.LittleWorld) LittleWorld.stop();
+  $('#gPaused').classList.add('hidden'); $('#gUnpause').classList.add('hidden');
+  run.since = sinceGames; saveRun();
+}
+// the time limit for "What they can watch" ran out while playing: on to wind-down, or all done
+function funWindDown() {
+  exitFun();
+  const next = nextStage(0);
+  if (next === -1) { stopped = true; put('kv', true, 'stopped'); renderHome(); show('home'); return; }
+  run = { stage: next, secs: 0, count: 0 }; windList = []; saveRun(); playWindDown();
+}
+onTap($('#gPause'), () => funPause());
+onTap($('#gPlay'), () => { if (funPlaying && !funBreak) funUnpause(); });
+onTap($('#gHome'), () => {
+  if (!funPlaying || funBreak || current !== 'game') return;
+  const early = sinceGames < 20, gated = gatedGame();
+  exitFun();
+  if (gated && early) { unlocked = true; put('kv', true, 'unlocked'); }
+  renderHome(); show('home');
+  if (gated && !early) { startUnlock(funFolder()); return; }
+  speakRaw(pickPhrase(stageFolder()) + '!');
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && funPlaying && !funBreak && !LittleWorld.paused) funPause(); });
+
 /* ---------------- sound ---------------- */
 let actx;
 function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
@@ -1392,7 +1544,8 @@ function breakCfg(folderId) {
   return { mode: own ? b.mode : S.breakMode, interval: Math.max(5, +(own && b.interval) || S.interval),
     perBreak: Math.min(5, Math.max(1, +(own && b.perBreak) || S.perBreak)), unlockGames: Math.max(1, +(own && b.unlockGames) || S.unlockGames), own: !!own };
 }
-const curCfg = () => breakCfg(playing && !unlockRun ? playing.folderId : activeFolder);
+const curCfg = () => funPlaying && !unlockRun ? { ...breakCfg(funFolder()), perBreak: Math.min(5, Math.max(1, +S.worldPerBreak || 1)) }
+  : breakCfg(playing && !unlockRun ? playing.folderId : activeFolder);
 /* Games first applies file by file, by each file's own folder: so with "All media" chosen, the songs in a
    games-first folder are locked while the shows in other folders aren't. */
 const fileFolder = v => v && v.folderId && mediaFolders.some(f => f.id === v.folderId) ? v.folderId : null;
@@ -1725,11 +1878,11 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', endSession);
 async function logAnswer() {
-  if (!playing && !playOnly) return;   // grown-up test questions aren't logged
+  if (!playing && !playOnly && !funPlaying) return;   // grown-up test questions aren't logged
   if (!session) beginSession();
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
-    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : null, shownFirst: !!quiz.intro,
+    wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : funPlaying ? 'Little World' : null, shownFirst: !!quiz.intro,
     game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : quiz.game === 'pick3' ? 'pick3' : quiz.game === 'picktrain' ? 'picktrain' : 'pick', step: quiz.step, heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
@@ -1756,6 +1909,7 @@ function endBreak() {
   quiz = null;
   $('#quiz').classList.add('hidden');
   if (current === 'player' && playing) { lastT = video.currentTime; video.play().catch(() => {}); }
+  if (current === 'game' && funPlaying && funBreak) funBreakOver();
 }
 
 /* ---------------- Say the word games (speech therapy: sounds model; dictation: words model) ---------------- */
@@ -2286,11 +2440,11 @@ function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first');
 function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
 function endDraw() { if (window.Playground) Playground.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
-  if (!playing && !playOnly) return;
+  if (!playing && !playOnly && !funPlaying) return;
   if (!session) beginSession();
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: game + n, word: String(n), groupId: game, wrong, picks, ms,
-    episode: playing ? playing.name : null, game });
+    episode: playing ? playing.name : funPlaying ? 'Little World' : null, game });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -2530,16 +2684,18 @@ $('#pinPad').addEventListener('click', e => {
 /* ---------------- parent screen ---------------- */
 function openParent(tab) {
   stopGames();         // a game left running under a song break would otherwise carry on under the next one
+  exitFun();           // a fun game is saved and closed
   if (current === 'player' || playing) video.pause();
   endSession();
   show('parent');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   setTab(tab || 'eps');
 }
+let rewardSub = 'media';
 function setTab(t) {
   $$('#parent .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $$('#parent .pane').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t));
-  if (t === 'eps') { openFolder = null; $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); }
+  if (t === 'eps') { openFolder = null; $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); showSub(rewardSub); }
   if (t === 'words') renderWords();
   if (t === 'set') renderSettings();
   if (t === 'games') renderGames();
@@ -2555,6 +2711,7 @@ $('#resetRepeat').addEventListener('click', e => {
 $('#handOver').addEventListener('click', () => {
   stopRecording();
   stopGames();
+  exitFun();
   resetRun();
   if (playing) unloadVideo();
   unlocked = false; put('kv', false, 'unlocked');      // a fresh hand-over: games first again
@@ -2562,8 +2719,8 @@ $('#handOver').addEventListener('click', () => {
   beginSession();
   warmSay();
   // everything they can pick is games-first: start the games straight away
-  const vis = childVideos();
-  if (!S.noMedia && !stopped && vis.length && vis.every(gatedFile)) startUnlock(fileFolder(vis[0]));
+  const vis = pickerVideos(), fun = funTiles(), all = [...vis.map(gatedFile), ...fun.map(gatedGame)];
+  if (!S.noMedia && !stopped && all.length && all.every(Boolean)) startUnlock(vis.length ? fileFolder(vis[0]) : funFolder());
 });
 
 function busy(msg) {
@@ -2609,12 +2766,13 @@ function videoRow(v) {
 let openFolder = null;   // null = top page, or a folder id
 function renderVideos() {
   storageInfo();
-  const picks = [['all', 'All media'], ['games', 'Just the games, no media'], ...mediaFolders.map(f => [f.id, f.name])];
-  const chosen = S.noMedia ? 'games' : activeFolder;
+  renderRewardPick();
+  const picks = [['all', 'All media'], ...mediaFolders.map(f => [f.id, f.name])];
+  const chosen = activeFolder;
   $('#watchPick').innerHTML = picks.map(([id, n]) => {
-    const count = id === 'games' ? null : id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
-    return `<label class="pick"><input type="radio" name="watch" value="${id}" ${chosen === id ? 'checked' : ''}> ${esc(n)} ${count == null ? '' : `<span class="small">(${count})</span>`}</label>`;
-  }).join('') + (S.noMedia ? '<div class="small" style="flex-basis:100%">The home screen shows one big ▶ button; it plays the games ticked on the Games tab, one round after another, with no videos. Answers still go into Progress. Hold two opposite corners to stop.</div>' : '');
+    const count = id === 'all' ? videos.length : videos.filter(v => v.folderId === id).length;
+    return `<label class="pick"><input type="radio" name="watch" value="${id}" ${chosen === id ? 'checked' : ''}> ${esc(n)} <span class="small">(${count})</span></label>`;
+  }).join('');
   const f = openFolder && mediaFolders.find(x => x.id === openFolder);
   if (!f) openFolder = null;
   const count = id => videos.filter(v => v.folderId === id).length;
@@ -2675,10 +2833,47 @@ $('#mediaCog').addEventListener('click', () => { renderMediaSettings(); $('#medi
 $('#mediaBack').addEventListener('click', () => { $('#mediaSettings').classList.add('hidden'); $('#mediaMain').classList.remove('hidden'); renderVideos(); });
 $('#watchPick').addEventListener('change', async e => {
   if (e.target.name !== 'watch') return;
-  // "Just the games, no media" is a choice here, kept as its own setting so the chosen folder isn't lost
-  S.noMedia = e.target.value === 'games'; await saveSettings();
-  if (!S.noMedia) { activeFolder = e.target.value; await put('kv', activeFolder, 'activeFolder'); }
+  activeFolder = e.target.value; await put('kv', activeFolder, 'activeFolder');
   renderVideos();
+});
+// what the picker offers: media, fun games, or no rewards at all (just the learning games, one big ▶)
+function renderRewardPick() {
+  const box = (id, on, label, sub) => `<label class="pick"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${S.noMedia && id !== 'rwNone' ? 'disabled' : ''}> ${label} ${sub ? `<span class="small">${sub}</span>` : ''}</label>`;
+  $('#rewardPick').innerHTML = box('rwMedia', S.rewardMedia, '📺 Media', `(${videos.length})`)
+    + box('rwGames', S.rewardGames, '🎮 Fun games', `(${FUN_GAMES.filter(g => S[g.key]).length} on)`)
+    + box('rwNone', S.noMedia, 'No rewards: just the learning games', '')
+    + (S.noMedia ? '<div class="small" style="flex-basis:100%">The home screen shows one big ▶ button; it plays the games ticked on the Learning games tab, one round after another, with no rewards. Answers still go into Progress. Hold two opposite corners to stop.</div>'
+      : !S.rewardMedia && !S.rewardGames ? '<div class="small" style="flex-basis:100%;color:#a33">Nothing is ticked, so the picker is empty.</div>' : '');
+}
+$('#rewardPick').addEventListener('change', async e => {
+  const id = e.target.id;
+  if (id === 'rwMedia') S.rewardMedia = e.target.checked; else if (id === 'rwGames') S.rewardGames = e.target.checked; else if (id === 'rwNone') S.noMedia = e.target.checked; else return;
+  await saveSettings(); renderRewardPick();
+});
+function showSub(sub) {
+  rewardSub = sub;
+  $$('.subtab').forEach(b => b.classList.toggle('on', b.dataset.sub === sub));
+  $('#subMedia').classList.toggle('hidden', sub !== 'media'); $('#subFun').classList.toggle('hidden', sub !== 'fun');
+  if (sub === 'fun') renderFun();
+}
+$$('.subtab').forEach(b => b.addEventListener('click', () => showSub(b.dataset.sub)));
+function renderFun() {
+  $('#funList').innerHTML = FUN_GAMES.map(g => `<div class="card gcard"><div class="gtop"><img src="${g.ready() ? g.thumb() : ''}" alt="">
+      <div><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
+      <input type="checkbox" data-fun="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
+      <h3 style="margin:2px 0 0">${g.icon} ${esc(g.name)}</h3></label>
+      <p class="note" style="margin:6px 0 0">${esc(g.short)}</p></div></div>
+      <details class="gset"><summary>More about it, and ⚙ settings</summary><p class="note">${esc(g.note)}</p><div class="settings">${fieldsHTML(g.fields())}</div>
+      <div class="row" style="margin-top:12px"><button class="btn warn" data-funreset="${g.id}">Start a new world</button><span class="small">Clears everything chopped, planted and collected. Can't be undone.</span></div></details></div>`).join('');
+}
+$('#funList').addEventListener('change', async e => {
+  const c = e.target.closest('[data-fun]');
+  if (c) { S[c.dataset.fun] = c.checked; await saveSettings(); renderRewardPick(); return; }
+  onSettingChange(e);
+});
+$('#funList').addEventListener('click', e => {
+  const b = e.target.closest('[data-funreset]'); if (!b) return;
+  if (confirm('Start a new Little World? Everything chopped, planted and collected goes.')) { LittleWorld.reset(); b.textContent = 'New world ready ✓'; }
 });
 $('#fileVideos').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -3169,7 +3364,7 @@ $('#testQuiz').addEventListener('click', () => { quizGroupOverride = editingGrou
 const FIELDS = [
   ['#', 'Sounds'],
   ['sounds', 'Chime and sound effects', 'check', 'The chime on a right answer and the Number bugs squeaks and pops'],
-  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Each game\'s own lines are on the Games tab. Put one version per line: a different one is picked each time.'],
+  ['#', 'Tablet voice', 'Used for any line that has no recording, unless the word group has its own lines. Each game\'s own lines are on the Learning games tab. Put one version per line: a different one is picked each time.'],
   ['praise', 'After a right answer', 'lines', 'Used by Pick the picture and the Say the word games'],
   ['stressWord', 'Say the word to find slower and higher', 'check', 'The tablet voice says it as its own word so it stands out'],
   ['voice', 'Voice', 'voice', ''],
@@ -3449,7 +3644,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '9 Dec 2026, 1:30 pm';
+const APP_VERSION = '9 Dec 2026, 1:40 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
