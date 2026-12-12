@@ -838,6 +838,32 @@
     await Promise.all(runs);
     box.remove();
   }
+  /* one letter animal wakes up where it stands and wanders about (Draw a scene, your colours: drawing its letter
+     brings it out). roam({ root, letter, x, y (where its feet are, px), minX, maxX, size, sounds, alive() }) */
+  function roam(o) {
+    ensureCss();
+    const box = document.createElement('div'); box.className = 'nb visit'; o.root.appendChild(box);
+    const w = o.size, h = Math.round(w * 1.19), k = o.letter, [kind, speed, playKind] = motionOf(k);
+    box.style.setProperty('--w', w + 'px'); box.style.setProperty('--h', h + 'px'); box.style.setProperty('--hint', 0);
+    const el = document.createElement('div'); el.className = 'bug'; el.innerHTML = `<div class="in">${creatureSVG(k)}</div>`; box.appendChild(el);
+    let x = o.x - w / 2; const y = o.y - h;
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    (async () => {
+      await sleep(60); el.querySelector('.crt').classList.add('awake');
+      if (o.sounds) animalSound(SOUND_FOR[kind]);
+      while (o.alive() && box.isConnected) {
+        await sleep(600 + Math.random() * 1400); if (!o.alive() || !box.isConnected) break;
+        if (Math.random() < 0.3) { el.classList.add('pl-' + playKind); await sleep(1300); el.classList.remove('pl-' + playKind); continue; }
+        const nx = Math.max(o.minX, Math.min(o.maxX - w, x + (Math.random() < 0.5 ? -1 : 1) * (w * (1 + Math.random() * 3))));
+        const t = Math.max(500, Math.min(2600, Math.abs(nx - x) / Math.max(40, (speed || 300) * 0.25) * 1000));
+        el.style.setProperty('--t', t + 'ms'); el.classList.add('walk', 'tr-' + kind); el.style.transform = `translate(${nx}px, ${y}px)`;
+        await sleep(t); el.classList.remove('walk', 'tr-' + kind); x = nx;
+      }
+      box.remove();
+    })();
+    return box;
+  }
+  const animalOf = k => { const a = LA[String(k).toUpperCase()]; return a ? { col: a.col, name: a.name } : null; };
   const setAlt = a => { ALT = a || {}; };
-  window.NumberBugs = { start, stop, setHint, creatureSVG, NAMES, visit, setAlt, ensureCss, _snd: animalSound, get state() { return st; } };
+  window.NumberBugs = { start, stop, setHint, creatureSVG, NAMES, visit, roam, animalOf, setAlt, ensureCss, _snd: animalSound, get state() { return st; } };
 })();

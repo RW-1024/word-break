@@ -2334,9 +2334,22 @@ const PIC_GAMES = {
     const lines = (p, k) => p.bands ? p.bands.map(([d, c], i) => [d, { col: c, w: 6.5, tol: 3.2, band: true }, k, i ? null : p.name])
       : [...p.strokes.map((d, i) => [d, p.styles[i], k, i ? p.styles[i].say || null : p.name]), ...p.more.map(m => [m[0], m[3] || {}, k, m[2]])];
     const all = fg.flatMap(lines);
+    // the letters of the animals that live there, on the ground among the rest (in free spots); drawing one brings
+    // its animal out to wander about the picture
+    const letters = S.sceneAnimals && window.GLYPHS ? sc.animals.slice(0, 4) : [], spots = letterSpots(letters.length, all.map(l => l[0]), sc);
+    letters.forEach((k, i) => { const [x, y] = spots[i]; for (const d of GLYPHS.write[k]) all.push([movePath(d, LETTER_K, x - 20 * LETTER_K, y - 20 * LETTER_K), { col: '#4e342e', w: 2.5 }, 100 + i, null]); });
+    let m = null;
     FreeDraw.start({ sky, back, root: $('#draw'), strokes: all.map(l => l[0]), styles: all.map(l => l[1]), partOf: all.map(l => l[2]), names: all.map(l => l[3]),
       viewBox: '0 0 240 150', title: `Let's draw ${sc.name}!`, doneAt: Math.min(1, Math.max(0.3, (+S.freeDone || 90) / 100)), say: picSay, sfx: bugSfx,
-      finale: (svg, root) => sceneFinale(sc, svg, root),
+      onPartDone: (part, svg, fd) => {
+        if (part < 100 || !window.NumberBugs) return;
+        const k = letters[part - 100], [x, y] = spots[part - 100], mm = svg.getScreenCTM(), r = fd.getBoundingClientRect(), a = NumberBugs.animalOf(k);
+        NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
+        const px = v => mm.e - r.left + v * mm.a, py = v => mm.f - r.top + v * mm.d;
+        NumberBugs.roam({ root: fd, letter: k, x: px(x + 30 * LETTER_K), y: py(y + 108 * LETTER_K), minX: px(4), maxX: px(236), size: Math.round(26 * mm.a), sounds: S.sounds, alive: FreeDraw.alive() });
+        picSay(`${GLYPHS.sayName ? GLYPHS.sayName(k) : k}! ${a ? a.name.charAt(0).toUpperCase() + a.name.slice(1) : ''}!`);
+      },
+      finale: async () => { bugSfx('home'); picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`); await sleep(1600); },
       onDone: r => picDone('scenethings', q, sc.name, r.tries) });
   },
   // play at the playground: free play, no goal; hands back after the minutes set
@@ -2348,6 +2361,28 @@ const PIC_GAMES = {
       onDone: () => picDone('slide', q, 'playground', 1) });
   },
 };
+// letters in Draw a scene (your colours): GLYPHS' 100 x 140 box scaled down, moved to (x, y)
+const LETTER_K = 0.22;
+const movePath = (d, k, dx, dy) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, a, b) => `${(+a * k + dx).toFixed(1)} ${(+b * k + dy).toFixed(1)}`);
+// free spots on the ground for n letters, clear of everything else to draw and of each other, spread out
+function letterSpots(n, paths, sc) {
+  if (!n) return [];
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('style', 'position:absolute;left:-9999px;width:240px;height:150px'); document.body.appendChild(svg);
+  const boxes = paths.map(d => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.appendChild(p); const b = p.getBBox(); return [b.x - 3, b.y - 3, b.x + b.width + 3, b.y + b.height + 3]; });
+  svg.remove();
+  const w = 60 * LETTER_K, h = 100 * LETTER_K, out = [], hits = (x, y) => boxes.reduce((a, [x0, y0, x1, y1]) => a + Math.max(0, Math.min(x1, x + w) - Math.max(x0, x)) * Math.max(0, Math.min(y1, y + h) - Math.max(y0, y)), 0);
+  const top = Math.max(50, (sc.ground || 110) - 28);
+  for (let i = 0; i < n; i++) {
+    let best = null, bs = -1e9;
+    for (let y = top; y <= 148 - h; y += 3) for (let x = 6; x <= 234 - w; x += 4) {
+      const near = out.length ? Math.min(...out.map(([ox, oy]) => Math.hypot(ox - x, oy - y))) : 60;
+      const score = -hits(x, y) * 10 + Math.min(near, 60) + Math.random() * 8;
+      if (score > bs) { bs = score; best = [x, y]; }
+    }
+    out.push(best); boxes.push([best[0] - 4, best[1] - 4, best[0] + w + 4, best[1] + h + 4]);
+  }
+  return out;
+}
 // the sky and the big background parts (hills, ground, water, sand, mountains, fence rails) come already drawn;
 // the child draws the rest
 const sceneLayers = sc => ({ fg: sc.parts.filter(p => !p.bg), back: sc.parts.filter(p => p.bg).map(p => p.art).join(''),
@@ -2574,9 +2609,9 @@ const FIRST_LEVELS = [
 ];
 const firstCreditsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, three animals each.</p>${levelCards(FIRST_LEVELS, 'firstl')}<details class="credits" style="margin-top:12px"><summary>Photo credits (Wikimedia Commons)</summary><p class="secnote">${FirstIt.CREDITS().map(esc).join('<br>')}</p></details>`;
 const FREE_FIELDS = [
-  ['#', 'Your colours', 'No levels: every line of the picture is dotted, and any colour goes. Only strokes that run along a dotted line count, so a scribble across the picture doesn\'t finish it.'],
+  ['#', 'Your colours', 'No levels: every line of the picture is dotted, and any colour goes. Only strokes that run along a dotted line count, so a scribble across the picture doesn\'t finish it. With "animals" on, the letters of the animals that live there are dotted on the ground too: drawing one brings its animal out to wander about the picture.'],
   ['freeDone', 'Cover this much of the dotted lines before "Great job!" and the play button (%)', 'number', 'e.g. 90. They can keep drawing after that; the play button ends it'],
-  ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Shared with Draw a scene'],
+  ['sceneAnimals', 'Animals: their letters to draw, and they come out', 'check', 'Shared with Draw a scene (there, they come out at the end)'],
   PIC_ORDER];
 const GAMES = [
   { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
@@ -3679,7 +3714,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '12 Dec 2026, 8:15 pm';
+const APP_VERSION = '12 Dec 2026, 8:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

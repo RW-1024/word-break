@@ -91,6 +91,8 @@
       // say what it is, the first time a line of that part locks in ("A house!")
       const part = o.partOf[j], name = o.names && o.names[o.partOf.indexOf(part)];
       if (!s.said.has(part)) { s.said.add(part); if (name && o.say) o.say(name + '!'); }
+      // a whole part done (each line of a letter): tell the game, once
+      if (o.onPartDone && !s.partDone?.has(part) && o.partOf.every((q, i) => q !== part || s.locked[i])) { (s.partDone = s.partDone || new Set()).add(part); o.onPartDone(part, svg, o.root.querySelector('.fd')); }
     };
     // a stroke counts on a line only where it runs along it: a run of at least 9 points (18 units) in a row, or
     // most of a short line. A scribble straight across a line covers only a few points, so it doesn't count.
@@ -167,5 +169,5 @@
     return s;
   }
   function stop() { if (!st) return; st.done = true; st.o.root.innerHTML = ''; st = null; }
-  window.FreeDraw = { start, stop, get state() { return st; } };
+  window.FreeDraw = { start, stop, alive: () => { const s = st; return () => st === s && !!s && !s.done; }, get state() { return st; } };
 })();
