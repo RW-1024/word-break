@@ -130,7 +130,7 @@
     rainbow: (cx, cy, r) => ({ name: 'A rainbow', col: '#e53935', strokes: [`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`],
       bands: ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => [`M${cx - r + i * 6.5} ${cy} A${r - i * 6.5} ${r - i * 6.5} 0 0 1 ${cx + r - i * 6.5} ${cy}`, c]),
       art: ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => `<path d="M${cx - r + i * 5} ${cy} A${r - i * 5} ${r - i * 5} 0 0 1 ${cx + r - i * 5} ${cy}" stroke="${c}" stroke-width="5.5" fill="none"/>`).join('') }),
-    tree: (x, y, s = 1) => ({ name: 'A tree', col: '#2e7d32', strokes: [`M${x} ${y} L${x} ${y - 26 * s}`, circlePath(x, y - 40 * s, 17 * s)],
+    tree: (x, y, s = 1) => ({ name: 'A tree', col: '#2e7d32', strokes: [`M${x - 4.5 * s} ${y} L${x - 4.5 * s} ${y - 18 * s} L${x + 4.5 * s} ${y - 18 * s} L${x + 4.5 * s} ${y} L${x - 4.5 * s} ${y}`, circlePath(x, y - 40 * s, 17 * s)],
       art: `<path d="M${x} ${y} L${x} ${y - 26 * s}" stroke="#795548" stroke-width="${8 * s}" stroke-linecap="round"/><circle cx="${x}" cy="${y - 40 * s}" r="${18 * s}" fill="#43a047"/><circle cx="${x - 6 * s}" cy="${y - 46 * s}" r="${2.5 * s}" fill="#e53935"/><circle cx="${x + 7 * s}" cy="${y - 36 * s}" r="${2.5 * s}" fill="#e53935"/>`, hide: [x, y] }),
     pine: (x, y, s = 1, snow = false) => ({ name: 'A pine tree', col: '#1b5e20', strokes: snow
         ? [`M${x - 16 * s} ${y - 8 * s} L${x - 8 * s} ${y - 30 * s} L${x + 8 * s} ${y - 30 * s} L${x + 16 * s} ${y - 8 * s} L${x - 16 * s} ${y - 8 * s}`,
@@ -146,7 +146,7 @@
       art: `<path d="M0 ${y} C20 ${y - 8} 40 ${y - 8} 60 ${y} C80 ${y + 8} 100 ${y + 8} 120 ${y} C140 ${y - 8} 160 ${y - 8} 180 ${y} C200 ${y + 8} 220 ${y + 8} 240 ${y} L300 ${y} L300 230 L-60 230 L-60 ${y} Z" fill="${col}"/>` }),
     iceberg: (x, y) => ({ name: 'An iceberg', col: '#4fc3f7', strokes: [`M${x - 40} ${y} L${x - 26} ${y - 30} L${x - 10} ${y - 22} L${x + 4} ${y - 50} L${x + 24} ${y - 26} L${x + 40} ${y}`],
       art: `<path d="M${x - 40} ${y} L${x - 26} ${y - 30} L${x - 10} ${y - 22} L${x + 4} ${y - 50} L${x + 24} ${y - 26} L${x + 40} ${y} Z" fill="#e1f5fe"/><path d="M${x + 4} ${y - 50} L${x + 10} ${y} L${x + 40} ${y} L${x + 24} ${y - 26} Z" fill="#b3e5fc"/>` }),
-    palm: (x, y) => ({ name: 'A palm tree', col: '#2e7d32', strokes: [`M${x} ${y} C${x + 2} ${y - 20} ${x + 10} ${y - 40} ${x + 6} ${y - 56}`, `M${x - 22} ${y - 46} C${x - 10} ${y - 62} ${x + 20} ${y - 64} ${x + 34} ${y - 46}`],
+    palm: (x, y) => ({ name: 'A palm tree', col: '#2e7d32', strokes: [`M${x} ${y} C${x + 2} ${y - 18} ${x + 9} ${y - 36} ${x + 6} ${y - 49}`, `M${x - 22} ${y - 46} C${x - 10} ${y - 62} ${x + 20} ${y - 64} ${x + 34} ${y - 46}`],
       art: `<path d="M${x} ${y} C${x + 2} ${y - 20} ${x + 10} ${y - 40} ${x + 6} ${y - 56}" stroke="#8d6e63" stroke-width="7" fill="none" stroke-linecap="round"/>` + [[-24, -44], [-16, -38], [34, -44], [26, -36], [6, -72]].map(([dx, dy]) => `<path d="M${x + 6} ${y - 56} Q${x + 6 + dx / 2} ${y - 56 + dy / 2 - 8} ${x + dx} ${y + dy}" stroke="#43a047" stroke-width="7" fill="none" stroke-linecap="round"/>`).join('') + `<circle cx="${x + 3}" cy="${y - 52}" r="3.5" fill="#6d4c41"/><circle cx="${x + 10}" cy="${y - 52}" r="3.5" fill="#6d4c41"/>`, hide: [x, y] }),
     seaweed: (x, y, h = 50) => ({ name: 'Seaweed', col: '#2e7d32', strokes: [`M${x} ${y} C${x - 10} ${y - h / 3} ${x + 10} ${y - h * 2 / 3} ${x} ${y - h}`],
       art: `<path d="M${x} ${y} C${x - 10} ${y - h / 3} ${x + 10} ${y - h * 2 / 3} ${x} ${y - h}" stroke="#43a047" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M${x + 8} ${y} C${x + 2} ${y - h / 4} ${x + 14} ${y - h / 2} ${x + 8} ${y - h * 0.7}" stroke="#66bb6a" stroke-width="5" fill="none" stroke-linecap="round"/>` }),
@@ -159,7 +159,7 @@
     vine: (x) => ({ name: 'A vine', col: '#2e7d32', strokes: [`M${x} 0 C${x - 12} 20 ${x + 12} 40 ${x} 60 C${x - 10} 74 ${x + 8} 86 ${x} 96`],
       art: `<path d="M${x} 0 C${x - 12} 20 ${x + 12} 40 ${x} 60 C${x - 10} 74 ${x + 8} 86 ${x} 96" stroke="#388e3c" stroke-width="4" fill="none"/>` }),
     // a rainforest tree: a tall trunk and a wide, bumpy canopy
-    jtree: (x, y) => ({ name: 'A jungle tree', col: '#1b5e20', strokes: [`M${x} ${y} C${x - 4} ${y - 30} ${x + 4} ${y - 50} ${x} ${y - 64}`, `M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} L${x - 46} ${y - 62}`],
+    jtree: (x, y) => ({ name: 'A jungle tree', col: '#1b5e20', strokes: [`M${x} ${y} C${x - 4} ${y - 26} ${x + 4} ${y - 44} ${x} ${y - 55}`, `M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} L${x - 46} ${y - 62}`],
       art: `<path d="M${x} ${y} C${x - 4} ${y - 30} ${x + 4} ${y - 50} ${x} ${y - 64}" stroke="#5d4037" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${x - 46} ${y - 62} C${x - 60} ${y - 84} ${x - 34} ${y - 104} ${x - 12} ${y - 96} C${x - 2} ${y - 114} ${x + 34} ${y - 110} ${x + 38} ${y - 92} C${x + 60} ${y - 88} ${x + 58} ${y - 62} ${x + 40} ${y - 60} Z" fill="#2e7d32"/><circle cx="${x - 20}" cy="${y - 80}" r="9" fill="#388e3c"/><circle cx="${x + 18}" cy="${y - 88}" r="10" fill="#388e3c"/>`, hide: [x, y] }),
     // a fern: fronds curving out from one spot (their lines get little leaflets when they colour in)
     fern: (x, y, s = 1) => ({ name: 'A fern', col: '#2e7d32', strokes: [`M${x} ${y} C${x - 8 * s} ${y - 22 * s} ${x - 24 * s} ${y - 30 * s} ${x - 38 * s} ${y - 26 * s}`, `M${x} ${y} C${x + 8 * s} ${y - 22 * s} ${x + 24 * s} ${y - 30 * s} ${x + 38 * s} ${y - 26 * s}`],
@@ -222,7 +222,7 @@
     sun: (cx, cy, r = 14) => Array.from({ length: 8 }, (_, i) => [ray(cx, cy, r, i), '#ffb300', i ? null : "The sun's rays"]),
     rainbow: (cx, cy, r) => [[`M${cx - r + 27} ${cy} A${r - 27} ${r - 27} 0 0 1 ${cx + r - 27} ${cy}`, '#8e24aa', 'The inside of the rainbow']],
     tree: (x, y, s = 1) => [[dotC(x - 6 * s, y - 46 * s, 2.5 * s), '#e53935', 'The apples'], [dotC(x + 7 * s, y - 36 * s, 2.5 * s), '#e53935']],
-    pine: (x, y, s = 1) => [[`M${x} ${y} L${x} ${y - 10 * s}`, '#795548', 'The trunk']],
+    pine: (x, y, s = 1) => [[`M${x - 3 * s} ${y} L${x - 3 * s} ${y - 5 * s} L${x + 3 * s} ${y - 5 * s} L${x + 3 * s} ${y} L${x - 3 * s} ${y}`, '#5d4037', 'The trunk']],
     ball: (x, y, r = 7) => [[`M${x - r} ${y} Q${x} ${y - 4} ${x + r} ${y}`, '#c62828', 'The stripe']],
     kite: (x, y) => [[`M${x} ${y - 14} L${x} ${y + 16}`, '#e53935', 'Across the kite'], [`M${x - 10} ${y} L${x + 10} ${y}`, '#e53935'], [`M${x} ${y + 16} C${x - 8} ${y + 26} ${x + 8} ${y + 34} ${x - 4} ${y + 46}`, '#757575', 'The tail']],
     water: y => { const w = wave(y + 16), k = w.indexOf(' C140'); return [[w.slice(0, k), '#81d4fa', 'A wave'], [`M120 ${y + 16}` + w.slice(k), '#81d4fa']]; },
@@ -256,7 +256,7 @@
     sun: () => [L('#ffb300', 3, { fill: '#fdd835' })],
     cloud: (x, y, s = 1, col = '#eceff1') => [L('#90a4ae', 2.5, { fill: col })],
     rainbow: (cx, cy, r) => [L('#e53935', 5.8, { rainbow: [cx, cy, r] })],
-    tree: (x, y, s = 1) => [L('#795548', 8 * s), L('#2e7d32', 2.5, { fill: '#43a047' })],
+    tree: (x, y, s = 1) => [L('#4e342e', 2.5, { fill: '#795548', say: 'The trunk' }), L('#2e7d32', 2.5, { fill: '#43a047' })],
     pine: (x, y, s = 1, snow = false) => snow ? [L('#1b5e20', 2.5, { fill: '#2e7d32' }), L('#90a4ae', 2.5, { fill: '#fafafa', say: 'The snow' })] : [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     bush: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     ball: () => [L('#c62828', 2.5, { fill: '#e53935' })],
@@ -305,7 +305,7 @@
     fence: () => L('#8d6e63', 5), house: () => L('#6d4c41', 2.5), boat: () => L('#5d4037', 2), snowman: () => L('#6d4c41', 2), barn: () => L('#eceff1', 2.5), reeds: () => null, lily: () => L('#f48fb1', 2, { fill: '#f48fb1' }), cactus: () => L('#388e3c', 8),
   };
   const BANANA_MORE = [L('#a5d6a7', 1.5), L('#a5d6a7', 1.5), L('#fdd835', 5)], SUNFLOWER_MORE = [L('#4e342e', 2, { fill: '#6d4c41' }), L('#2e7d32', 3)];
-  const PINE_MORE = [L('#5d4037', 6), L('#fff', 4)], REEDS_MORE = [L('#33691e', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
+  const PINE_MORE = [L('#4e342e', 2.5, { fill: '#795548' }), L('#fff', 4)], REEDS_MORE = [L('#33691e', 3.5), L('#6d4c41', 6), L('#6d4c41', 6)], KITE_MORE = [L('#e53935', 2), L('#e53935', 2), L('#757575', 1.5)];
   for (const k of Object.keys(P)) { const base = P[k]; P[k] = (...a) => {
     const p = base(...a); p.more = MORE[k] ? MORE[k](...a) : []; if (EXTRA[k]) p.art += EXTRA[k](...a);
     p.styles = STYLE[k] ? STYLE[k](...a) : p.strokes.map(() => L(p.col));

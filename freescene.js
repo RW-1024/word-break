@@ -2,7 +2,7 @@
    rest as dotted lines (in the colour each thing usually is). They pick a colour from the palette at the bottom and
    draw on the lines, in any order and in pieces. Only a stroke that runs along a line counts (a scribble straight
    across one doesn't). When most of a line is covered (80%), it locks in: a shape fills with the colour they used
-   most on it, a line turns into a thick line of it, and the part's name is said the first time ("A house!"). The dotted lines on
+   most on it, out to their own line (a line is left as they drew it, the dotted line just goes), and the part's name is said the first time ("A house!"). The dotted lines on
    top (a door, a window) stay until they're drawn too. An undo button takes back the last stroke, as many times as
    they like. When 90% of all the dotted lines are covered, it says "Great
    job!" and a play button shows at the top; they can keep drawing as long as they like, and the button ends it.
@@ -37,13 +37,9 @@
   let st = null;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pd = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
-  // a line done, in their colour: a shape fills with it, a line becomes a thick line of it
-  function lockArt(d, y, c) {
-    if (y.petals) return `<path d="${d}" fill="${c}" stroke="${c}" stroke-width="9" stroke-dasharray="3 2.2" stroke-linejoin="round"/><path d="${d}" fill="#6d4c41"/>`;
-    if (y.fill) return `<path d="${d}" fill="${c}" stroke="${c}" stroke-width="${Math.max(2.5, y.w || 2.5)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1.1" stroke-linejoin="round"/>`;
-    if (y.dash) return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2"/><path d="${d}" fill="none" stroke="${c}" stroke-width="10" stroke-dasharray="2.5 2"/>`;
-    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${Math.max(3, y.w || 3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
+  // a shape done: filled in their colour, out to their own line (where they drew it, not the dotted one; where
+  // they missed a bit, the dotted line), with no outline of ours. A line done gets nothing drawn over it: their line is it
+  const fillArt = (pts, y, c) => y.fill || y.petals ? `<path d="${pd(pts)} Z" fill="${c}"/>` : '';
 
   function start(o) {
     stop();
@@ -59,7 +55,7 @@
     // each line as points 2 apart; a line that ends where it starts is a loop (a run of covered points can wrap round)
     const per = [...svg.querySelectorAll('.track')].map(p => { const L = p.getTotalLength(), pts = []; for (let l = 0; l <= L; l += 2) { const q = p.getPointAtLength(l); pts.push([q.x, q.y]); } return pts; });
     const loop = per.map(p => p.length > 2 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 3);
-    const s = { o, svg, per, colour: PALETTE[0], covered: per.map(p => p.map(() => null)), locked: per.map(() => false), fillEl: per.map(() => null), said: new Set(), done: false, great: false, tries: 1, history: [] };
+    const s = { o, svg, per, colour: PALETTE[0], covered: per.map(p => p.map(() => null)), hit: per.map(p => p.map(() => null)), locked: per.map(() => false), fillEl: per.map(() => null), said: new Set(), done: false, great: false, tries: 1, history: [] };
     const undoBtn = fd.querySelector('.pal .undo');
     st = s;
     const total = per.reduce((a, p) => a + p.length, 0);
@@ -69,7 +65,7 @@
       const rec = s.history.pop(); if (!rec) return;
       rec.ink.remove();
       for (const j of rec.locks) { s.locked[j] = false; s.fillEl[j]?.remove(); s.fillEl[j] = null; svg.querySelector(`.trk[data-j="${j}"]`).classList.remove('done'); }
-      for (let i = rec.cov.length - 1; i >= 0; i--) { const [j, k, was] = rec.cov[i]; s.covered[j][k] = was; }
+      for (let i = rec.cov.length - 1; i >= 0; i--) { const [j, k, was, at] = rec.cov[i]; s.covered[j][k] = was; s.hit[j][k] = at; }
       if (s.great && coveredShare() < (o.doneAt || 0.9)) { s.great = false; fd.querySelector('.fdplay').classList.remove('on'); }
       undoBtn.disabled = !s.history.length;
     };
@@ -84,7 +80,7 @@
       s.locked[j] = true;
       const counts = {}; s.covered[j].forEach(c => { if (c) counts[c] = (counts[c] || 0) + 1; });
       const c = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || s.colour;
-      const g = document.createElementNS(NS, 'g'); g.innerHTML = lockArt(lines[j], styles[j] || {}, c);
+      const g = document.createElementNS(NS, 'g'); g.innerHTML = fillArt(per[j].map((q, k) => s.hit[j][k] || q), styles[j] || {}, c);
       svg.querySelector('.fills').appendChild(g); s.fillEl[j] = g;
       svg.querySelector(`.trk[data-j="${j}"]`).classList.add('done');
       o.sfx && o.sfx('home');
@@ -99,14 +95,15 @@
       per.forEach((line, j) => {
         if (s.locked[j]) return;
         const W = Math.max(2.5, (styles[j] && styles[j].w) || 3), tol = (styles[j] && styles[j].tol) || 3.5 + W / 2, n = line.length;
-        const near = line.map(q => pts.some(p => Math.abs(p[0] - q[0]) < tol && Math.abs(p[1] - q[1]) < tol && Math.hypot(p[0] - q[0], p[1] - q[1]) < tol));
+        const nearest = line.map(q => { let best = null, bd = tol; for (const p of pts) { if (Math.abs(p[0] - q[0]) >= bd || Math.abs(p[1] - q[1]) >= bd) continue; const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; best = p; } } return best; });
+        const near = nearest.map(Boolean);
         if (!near.some(Boolean)) return;
         const need = Math.min(9, Math.ceil(n * 0.7));
         // runs of near points (a loop's run can carry on from the end round to the start)
         const runs = []; let a = -1;
         for (let i = 0; i <= n; i++) { if (i < n && near[i]) { if (a < 0) a = i; } else if (a >= 0) { runs.push([a, i - 1]); a = -1; } }
         if (loop[j] && runs.length > 1 && runs[0][0] === 0 && runs[runs.length - 1][1] === n - 1) { const last = runs.pop(); runs[0] = [last[0] - n, runs[0][1]]; }
-        for (const [r0, r1] of runs) if (r1 - r0 + 1 >= need) { for (let i = r0; i <= r1; i++) { const k = (i + n) % n; rec.cov.push([j, k, s.covered[j][k]]); s.covered[j][k] = colour; } any = true; }
+        for (const [r0, r1] of runs) if (r1 - r0 + 1 >= need) { for (let i = r0; i <= r1; i++) { const k = (i + n) % n; rec.cov.push([j, k, s.covered[j][k], s.hit[j][k]]); s.covered[j][k] = colour; s.hit[j][k] = nearest[k]; } any = true; }
         if (s.covered[j].filter(Boolean).length / n >= 0.8) { lockLine(j); rec.locks.push(j); }
       });
       if (!s.great && coveredShare() >= (o.doneAt || 0.9)) {
@@ -127,14 +124,18 @@
     };
     fd.querySelector('.fdplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); finishAll(); });
     // drawing: one finger at a time; a second touch (a palm) is ignored. Their strokes stay, in their colour
-    let cur = null;
+    let cur = null; const down = new Set();
     const local = e => { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [p.x, p.y]; };
+    const moved = c => { const a = c.pts[0]; return c.pts.reduce((m, p) => Math.max(m, Math.hypot(p[0] - a[0], p[1] - a[1])), 0); };
     svg.addEventListener('pointerdown', e => {
-      if (cur || s.done) return;
+      down.add(e.pointerId);
+      if (s.done) return;
+      if (e.pointerType === 'touch' && (e.width > 40 || e.height > 40)) return;    // the side of a hand
+      if (cur) { if (moved(cur) > 2) { cur.crowded = true; return; } cur.ink.remove(); cur = null; }
       const p = local(e), ink = document.createElementNS(NS, 'path'); ink.setAttribute('class', 'ink');
-      ink.setAttribute('stroke', s.colour); ink.setAttribute('stroke-width', 3.2);
+      ink.setAttribute('stroke', s.colour); ink.setAttribute('stroke-width', 3.6);
       svg.querySelector('.inks').appendChild(ink);
-      cur = { id: e.pointerId, pts: [p], ink, colour: s.colour };
+      cur = { id: e.pointerId, pts: [p], ink, colour: s.colour, crowded: down.size > 1 };
       ink.setAttribute('d', pd([p, [p[0] + 0.1, p[1]]]));
       try { svg.setPointerCapture(e.pointerId); } catch (_) {}
     });
@@ -146,9 +147,10 @@
       cur.ink.setAttribute('d', pd(cur.pts));
     });
     const up = e => {
+      down.delete(e.pointerId);
       if (!cur || e.pointerId !== cur.id) return;
-      const { pts, colour, ink } = cur; cur = null;
-      if (e.type === 'pointercancel' || s.done) { ink.remove(); return; }
+      const c = cur, { pts, colour, ink } = c; cur = null;
+      if (e.type === 'pointercancel' || s.done || (c.crowded && moved(c) < 3)) { ink.remove(); return; }
       const rec = { ink, cov: [], locks: [] };
       s.history.push(rec); undoBtn.disabled = false;
       if (judge(pts, colour, rec)) o.sfx && o.sfx('pop');
