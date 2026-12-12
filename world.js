@@ -1,6 +1,6 @@
 /* Little World: a reward game (just for fun, not a learning game). A small top-down world with a little man.
-   - Hold a finger down and he walks towards it. Tap a thing and he walks over and works it once (picks one thing
-     up); hold on it and he keeps going:
+   - Hold a finger down and he walks towards it. Tap a thing once and he walks over and works it until it's done
+     (a tree chopped down, a rock broken up, a stone out of the mountain):
      tree: axe, it falls into a log (log and a sapling seed go into the bag), a stump is left that rots away
      rock: pickaxe, it breaks into three stones, pop pop pop
      grass tuft: scythe, fibre (tufts grow, dry out and die away by themselves over about 20 minutes)
@@ -11,7 +11,11 @@
      over and does it there. Dragging doesn't move him; tapping somewhere else instead cancels it.
    - The screen only moves when he leaves the middle third of the screen.
    - Wolves come out now and then; he swings his sword at one that's close by himself. Tapping a wolf is a big
-     attack that stuns it with stars. A wolf hit enough times goes poof and leaves a pelt.
+     attack that stuns it with stars. A wolf hit enough times goes poof and leaves a pelt. A stunned wolf he walks
+     away from runs off and leaves.
+   - The 🔨 button builds things out of what's in the bag (a fire pit, a bench, a fence, a scarecrow, a flower box,
+     a well, a tent, a little house): tap one to build it next to him, or drag it to a spot; he walks over and
+     hammers it together.
    - Stay by the mountains too long (a random 6 to 12 s; each hit on a mountain takes 2 s off) and a troll comes
      down, walks up and roars; he runs away from the mountains by himself until they're out of view.
    - No health, no way to lose. The world (what's chopped, planted, picked and in the bag) is saved on the tablet.
@@ -23,7 +27,19 @@
     tree: 'Tree!', chop: 'Chop!', timber: 'Timber!', rock: 'Rock!', smash: 'Smash!', grass: 'Grass!', swish: 'Swish!',
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
+    build: 'Build!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
   };
+  // things to build, and what each takes from the bag
+  const BUILDS = [
+    { id: 'firepit', name: 'Fire pit', line: 'fire', cost: { stone: 3, log: 1 } },
+    { id: 'bench', name: 'Bench', line: 'bench', cost: { log: 2 } },
+    { id: 'fence', name: 'Fence', line: 'fence', cost: { log: 1 } },
+    { id: 'scarecrow', name: 'Scarecrow', line: 'scarecrow', cost: { log: 1, fiber: 3 } },
+    { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 } },
+    { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 } },
+    { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 } },
+    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 } },
+  ];
   const ITEMS = [
     ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'],
   ];
@@ -46,7 +62,21 @@
   .lw .slot.bump img { transform: scale(1.3); }
   .lw .fly, .lw .ghost { position: absolute; left: 0; top: 0; width: 46px; height: 46px; pointer-events: none; z-index: 3; }
   .lw .ghost { width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: .9; }
-  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } }
+  .lw .bld { background: rgba(255,214,140,.3); font-size: 34px; cursor: pointer; margin-right: 6px; }
+  .lw .bld.on { background: rgba(255,214,140,.7); }
+  .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; grid-template-columns: repeat(4, 118px); gap: 8px; padding: 10px;
+    background: rgba(60,40,22,.9); border: 3px solid #a87a45; border-radius: 16px; z-index: 4; }
+  .lw .bmenu.on { display: grid; }
+  .lw .bcard { background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.35); border-radius: 12px; padding: 6px 4px; text-align: center; color: #fff;
+    font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; }
+  .lw .bcard img.pic { width: 70px; height: 70px; display: block; margin: 0 auto 2px; pointer-events: none; }
+  .lw .bcard .cost { display: flex; justify-content: center; gap: 4px; margin-top: 3px; pointer-events: none; }
+  .lw .bcard .cost span { display: inline-flex; align-items: center; font-size: 13px; }
+  .lw .bcard .cost img { width: 20px; height: 20px; }
+  .lw .bcard .cost span.short { color: #ffb4a8; }
+  .lw .bcard.no { opacity: .45; }
+  .lw .bcard.no img.pic { filter: grayscale(.8); }
+  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } .lw .bmenu { bottom: 76px; grid-template-columns: repeat(8, 92px); } .lw .bcard img.pic { width: 52px; height: 52px; } }
   `;
 
   /* ---------- small helpers ---------- */
@@ -203,6 +233,68 @@
     for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; circle(c, bx + Math.cos(a) * pr * 1.2, hy + Math.sin(a) * pr * 1.2, pr, col); }
     circle(c, bx, hy, pr * 0.8, o.v % FLOWER_COLS.length === 1 ? '#c26a12' : '#f7d33a');
   }
+  function drawBuild(c, x, y, s, o, now) {
+    const b = BUILDS[o.v] || BUILDS[0], cx = x + s * 0.5, by = y + s * 0.88;
+    const rect = (col, x0, y0, w, h) => { c.fillStyle = col; c.fillRect(x0, y0, w, h); };
+    const tri = (col, pts) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
+    if (b.id === 'firepit') {
+      ellipse(c, cx, by - s * 0.1, s * 0.5, s * 0.22, 'rgba(255,170,60,.18)');
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ellipse(c, cx + Math.cos(a) * s * 0.3, by - s * 0.1 + Math.sin(a) * s * 0.13, s * 0.09, s * 0.06, i % 2 ? '#8d8a86' : '#a7a39d'); }
+      c.save(); c.translate(cx, by - s * 0.12); c.rotate(0.5); rect('#7a4f2a', -s * 0.22, -s * 0.04, s * 0.44, s * 0.08); c.rotate(-1); rect('#6b4424', -s * 0.22, -s * 0.04, s * 0.44, s * 0.08); c.restore();
+      for (const [dx, h, col, ph] of [[-0.08, 0.34, '#f08a24', 0], [0.08, 0.3, '#f08a24', 2], [0, 0.42, '#e8433a', 1], [0, 0.24, '#ffd54a', 3]]) {
+        const fl = 1 + Math.sin(now * 9 + ph) * 0.12, fx = cx + s * dx + Math.sin(now * 5 + ph) * s * 0.02, fy = by - s * 0.14;
+        c.fillStyle = col; c.beginPath(); c.moveTo(fx - s * 0.09, fy); c.quadraticCurveTo(fx - s * 0.1, fy - s * h * fl * 0.6, fx, fy - s * h * fl); c.quadraticCurveTo(fx + s * 0.1, fy - s * h * fl * 0.6, fx + s * 0.09, fy); c.closePath(); c.fill();
+      }
+    } else if (b.id === 'bench') {
+      shadow(c, cx, by, s * 0.45, s * 0.1);
+      rect('#5e3c1f', cx - s * 0.36, by - s * 0.28, s * 0.07, s * 0.28); rect('#5e3c1f', cx + s * 0.29, by - s * 0.28, s * 0.07, s * 0.28);
+      rect('#8a5a2e', cx - s * 0.44, by - s * 0.34, s * 0.88, s * 0.1);
+      rect('#5e3c1f', cx - s * 0.36, by - s * 0.66, s * 0.06, s * 0.34); rect('#5e3c1f', cx + s * 0.3, by - s * 0.66, s * 0.06, s * 0.34);
+      rect('#9a6a3a', cx - s * 0.44, by - s * 0.62, s * 0.88, s * 0.09); rect('#9a6a3a', cx - s * 0.44, by - s * 0.48, s * 0.88, s * 0.07);
+    } else if (b.id === 'fence') {
+      rect('#8a5a2e', x, by - s * 0.5, s, s * 0.08); rect('#8a5a2e', x, by - s * 0.28, s, s * 0.08);
+      for (const fx of [x + s * 0.1, x + s * 0.82]) { rect('#6b4424', fx, by - s * 0.62, s * 0.09, s * 0.62); tri('#6b4424', [fx, by - s * 0.62, fx + s * 0.045, by - s * 0.7, fx + s * 0.09, by - s * 0.62]); }
+    } else if (b.id === 'scarecrow') {
+      shadow(c, cx, by, s * 0.25, s * 0.08);
+      rect('#7a4f2a', cx - s * 0.04, by - s * 1.05, s * 0.08, s * 1.05); rect('#7a4f2a', cx - s * 0.4, by - s * 0.82, s * 0.8, s * 0.07);
+      tri('#c0392b', [cx - s * 0.24, by - s * 0.82, cx + s * 0.24, by - s * 0.82, cx + s * 0.18, by - s * 0.42, cx - s * 0.18, by - s * 0.42]);
+      for (const sx of [-0.44, 0.38]) { c.strokeStyle = '#e8c36a'; c.lineWidth = s * 0.03; c.beginPath(); c.moveTo(cx + s * sx, by - s * 0.8); c.lineTo(cx + s * (sx + 0.06), by - s * 0.7); c.stroke(); }
+      circle(c, cx, by - s * 1.02, s * 0.15, '#e8c36a'); circle(c, cx - s * 0.05, by - s * 1.04, s * 0.02, '#3e2a1a'); circle(c, cx + s * 0.05, by - s * 1.04, s * 0.02, '#3e2a1a');
+      ellipse(c, cx, by - s * 1.12, s * 0.24, s * 0.05, '#6b4424'); rect('#6b4424', cx - s * 0.12, by - s * 1.32, s * 0.24, s * 0.2);
+    } else if (b.id === 'flowerbox') {
+      shadow(c, cx, by, s * 0.45, s * 0.1);
+      for (let i = 0; i < 6; i++) { const fx = cx - s * 0.33 + i * s * 0.13, fy = by - s * 0.42 - (i % 2) * s * 0.08;
+        c.strokeStyle = '#3f8a30'; c.lineWidth = s * 0.03; c.beginPath(); c.moveTo(fx, by - s * 0.28); c.lineTo(fx, fy); c.stroke();
+        for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; circle(c, fx + Math.cos(a) * s * 0.05, fy + Math.sin(a) * s * 0.05, s * 0.045, FLOWER_COLS[i % FLOWER_COLS.length]); }
+        circle(c, fx, fy, s * 0.03, '#f7d33a'); }
+      rect('#8a5a2e', cx - s * 0.44, by - s * 0.3, s * 0.88, s * 0.3); rect('#6b4424', cx - s * 0.44, by - s * 0.3, s * 0.88, s * 0.06);
+    } else if (b.id === 'well') {
+      shadow(c, cx, by, s * 0.45, s * 0.12);
+      rect('#8d8a86', cx - s * 0.36, by - s * 0.42, s * 0.72, s * 0.42); ellipse(c, cx, by, s * 0.36, s * 0.08, '#7d7a76');
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) rect(r % 2 ? '#a7a39d' : '#9a968f', cx - s * 0.34 + k * s * 0.18 + (r % 2) * s * 0.06, by - s * 0.4 + r * s * 0.13, s * 0.15, s * 0.1);
+      ellipse(c, cx, by - s * 0.42, s * 0.36, s * 0.1, '#6f6b66'); ellipse(c, cx, by - s * 0.42, s * 0.28, s * 0.07, '#2f5d8a');
+      rect('#6b4424', cx - s * 0.36, by - s * 1.02, s * 0.06, s * 0.6); rect('#6b4424', cx + s * 0.3, by - s * 1.02, s * 0.06, s * 0.6);
+      tri('#a0522d', [cx - s * 0.5, by - s * 0.98, cx, by - s * 1.3, cx + s * 0.5, by - s * 0.98]);
+      c.strokeStyle = '#4e342e'; c.lineWidth = s * 0.02; c.beginPath(); c.moveTo(cx, by - s * 0.96); c.lineTo(cx, by - s * 0.62); c.stroke(); rect('#8a5a2e', cx - s * 0.06, by - s * 0.66, s * 0.12, s * 0.1);
+    } else if (b.id === 'tent') {
+      shadow(c, cx, by, s * 0.55, s * 0.13);
+      tri('#9aa0a8', [cx - s * 0.55, by, cx, by - s * 0.95, cx + s * 0.55, by]); tri('#80868e', [cx, by - s * 0.95, cx + s * 0.55, by, cx + s * 0.18, by]);
+      tri('#4a4038', [cx - s * 0.16, by, cx, by - s * 0.5, cx + s * 0.16, by]);
+      rect('#6b4424', cx - s * 0.02, by - s * 1.08, s * 0.04, s * 0.16);
+    } else if (b.id === 'house') {
+      shadow(c, cx, by, s * 0.72, s * 0.15);
+      rect('#f3e1bf', cx - s * 0.62, by - s * 0.78, s * 1.24, s * 0.78); rect('#e2cda5', cx - s * 0.62, by - s * 0.12, s * 1.24, s * 0.12);
+      rect('#8a5a2e', cx + s * 0.25, by - s * 1.42, s * 0.16, s * 0.4);
+      tri('#c9a24a', [cx - s * 0.78, by - s * 0.74, cx, by - s * 1.38, cx + s * 0.78, by - s * 0.74]);
+      c.strokeStyle = '#a8842f'; c.lineWidth = s * 0.025; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(cx - s * 0.78 + i * s * 0.18, by - s * 0.74 - i * s * 0.15); c.lineTo(cx + s * 0.78 - i * s * 0.18, by - s * 0.74 - i * s * 0.15); c.stroke(); }
+      rect('#7a4f2a', cx - s * 0.14, by - s * 0.46, s * 0.28, s * 0.46); circle(c, cx + s * 0.08, by - s * 0.22, s * 0.025, '#f7d33a');
+      const glow = 0.75 + Math.sin(now * 2) * 0.08;
+      rect(`rgba(255,214,110,${glow})`, cx - s * 0.5, by - s * 0.56, s * 0.24, s * 0.2); rect(`rgba(255,214,110,${glow})`, cx + s * 0.26, by - s * 0.56, s * 0.24, s * 0.2);
+      c.strokeStyle = '#7a4f2a'; c.lineWidth = s * 0.03; for (const wx of [cx - s * 0.38, cx + s * 0.38]) { c.beginPath(); c.moveTo(wx, by - s * 0.56); c.lineTo(wx, by - s * 0.36); c.stroke(); }
+      for (let i = 0; i < 3; i++) { const k = (now * 0.35 + i / 3) % 1; c.globalAlpha = (1 - k) * 0.5; circle(c, cx + s * 0.33 + Math.sin(k * 6 + i) * s * 0.06, by - s * 1.48 - k * s * 0.6, s * (0.06 + k * 0.08), '#e6e6e6'); }
+      c.globalAlpha = 1;
+    }
+  }
   // a thing from the bag, drawn at (cx, cy) about size s across
   function drawItem(c, item, cx, cy, s) {
     if (item === 'log') {
@@ -234,6 +326,7 @@
     pick(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.03, -s * 0.5, s * 0.06, s * 0.5); c.strokeStyle = '#9aa1ab'; c.lineWidth = s * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(-s * 0.22, -s * 0.38); c.quadraticCurveTo(0, -s * 0.6, s * 0.22, -s * 0.38); c.stroke(); },
     scythe(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.03, -s * 0.55, s * 0.06, s * 0.55); c.fillStyle = '#d3d8de'; c.beginPath(); c.moveTo(0, -s * 0.55); c.quadraticCurveTo(s * 0.32, -s * 0.6, s * 0.38, -s * 0.3); c.quadraticCurveTo(s * 0.26, -s * 0.48, 0, -s * 0.47); c.closePath(); c.fill(); },
     sword(c, s) { c.fillStyle = '#e4e8ee'; c.beginPath(); c.moveTo(-s * 0.04, -s * 0.12); c.lineTo(0, -s * 0.62); c.lineTo(s * 0.04, -s * 0.12); c.closePath(); c.fill(); c.fillStyle = '#c99a2e'; c.fillRect(-s * 0.12, -s * 0.13, s * 0.24, s * 0.05); c.fillStyle = '#6b4a25'; c.fillRect(-s * 0.03, -s * 0.08, s * 0.06, s * 0.12); },
+    hammer(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.03, -s * 0.48, s * 0.06, s * 0.48); c.fillStyle = '#7d848e'; c.fillRect(-s * 0.13, -s * 0.56, s * 0.26, s * 0.12); },
     hand() {},
   };
   function drawMan(c, px, py, s, p, now) {
@@ -285,6 +378,7 @@
     const flip = w.face < 0 ? -1 : 1, step = w.moving ? Math.sin(now * 16 + w.id) : 0;
     c.save(); c.translate(px, py);
     if (w.dying != null) { c.globalAlpha = 1 - w.dying; c.rotate(w.dying * 5); c.scale(1 - w.dying * 0.7, 1 - w.dying * 0.7); }
+    else if (w.fade != null) c.globalAlpha = clamp(w.fade, 0, 1);
     shadow(c, 0, 0, s * 0.42, s * 0.12);
     c.scale(flip, 1);
     const lunge = w.lunge > 0 ? Math.sin((1 - w.lunge) * Math.PI) * s * 0.25 : 0; c.translate(lunge, 0);
@@ -368,7 +462,7 @@
 
   const inWorld = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const isMount = (x, y) => !inWorld(x, y) || st.w.mount[y * W + x] === 1;
-  const BLOCKS = { tree: 1, rock: 1, stump: 1 };
+  const BLOCKS = { tree: 1, rock: 1, stump: 1, build: 1 };
   function blocked(x, y) { if (isMount(x, y)) return true; const o = st.w.cells[y * W + x]; return !!(o && BLOCKS[o.k]); }
 
   // distance (in tiles) from every tile to the nearest mountain, for the troll and for running away
@@ -427,6 +521,11 @@
       timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null };
     if (blocked(Math.floor(st.p.x), Math.floor(st.p.y))) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
     st.md = mountDist();
+    const bb = document.createElement('div'); bb.className = 'slot bld'; bb.textContent = '\u{1F528}'; bb.title = 'Build'; bag.appendChild(bb); st.bldBtn = bb;
+    const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
+    menu.innerHTML = BUILDS.map((b, i) => `<div class="bcard" data-b="${i}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${b.name}</div><div class="cost">${
+      Object.entries(b.cost).map(([it, n]) => `<span data-it="${it}" data-n="${n}"><img src="${icon(it)}" alt="">${n}</span>`).join('')}</div></div>`).join('');
+    menu.addEventListener('pointerdown', onMenuDown);
     for (const [item, name] of ITEMS) {
       const sl = document.createElement('div'); sl.className = 'slot'; sl.dataset.item = item; sl.title = name;
       const img = document.createElement('img'); img.alt = name; img.src = icon(item); sl.appendChild(img);
@@ -466,11 +565,17 @@
     const t = document.createElement('canvas'); t.width = t.height = 96; const c = t.getContext('2d'); drawItem(c, item, 48, 48, 80);
     const u = t.toDataURL(); if (st) st.icons[item] = u; return u;
   }
+  const have = item => st.w.inv[item] - (st.pending && st.pending[item] || 0);
+  const canBuild = i => Object.entries(BUILDS[i].cost).every(([it, n]) => have(it) >= n);
   function showInv(bumpItem) {
     for (const [item] of ITEMS) {
-      const n = st.w.inv[item] - (st.pending && st.pending[item] || 0), sl = st.slots[item];
+      const n = have(item), sl = st.slots[item];
       sl.classList.toggle('zero', n <= 0); sl.querySelector('b').textContent = n > 0 ? n : '';
     }
+    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => {
+      cd.classList.toggle('no', !canBuild(+cd.dataset.b));
+      cd.querySelectorAll('.cost span').forEach(sp => sp.classList.toggle('short', have(sp.dataset.it) < +sp.dataset.n));
+    });
     if (bumpItem) { const sl = st.slots[bumpItem]; sl.classList.add('bump'); setTimeout(() => sl.classList.remove('bump'), 160); }
   }
   function clampCam() {
@@ -498,8 +603,50 @@
       { transform: `translate(${mx}px,${my}px) scale(1.1)`, offset: 0.6 }, { transform: `translate(${x1}px,${y1}px) scale(.8)` }], { duration: 750, delay, easing: 'ease-in-out', fill: 'both' }); } catch (e) {}
     if (a) a.onfinish = done; else setTimeout(done, 750 + delay);
   }
+  function buildIcon(i) {
+    const t = document.createElement('canvas'); t.width = t.height = 112; const c = t.getContext('2d'), s = BUILDS[i].id === 'house' ? 52 : 64;
+    drawBuild(c, 56 - s / 2, 104 - s * 0.95, s, { v: i }, 0); return t.toDataURL();
+  }
+  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) showInv(); };
+  // a building from the menu: a tap builds it next to him; a drag puts it where it's let go
+  function onMenuDown(e) {
+    if (!st || st.paused) return;
+    const cd = e.target.closest('.bcard'); if (!cd) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = +cd.dataset.b; if (!canBuild(i)) { SFX.pick(); return; }
+    const br = st.box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    const ghost = document.createElement('img'); ghost.className = 'ghost'; ghost.src = buildIcon(i); ghost.style.display = 'none'; st.box.appendChild(ghost);
+    st.drag = { item: 'build', ghost, id: e.pointerId };
+    const mv = ev => { if (ev.pointerId !== e.pointerId) return; if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) { ghost.style.display = ''; menuOpen(false); }
+      ghost.style.transform = `translate(${ev.clientX - br.left}px,${ev.clientY - br.top}px)`; };
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      ghost.remove(); if (!st) return; st.drag = null;
+      if (ev.type === 'pointercancel') return;
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 12) { menuOpen(false); buildAt(i, null); return; }   // a tap: next to him
+      const bagR = st.bag.getBoundingClientRect();
+      if (ev.clientY > bagR.top - 6 && ev.clientX > bagR.left && ev.clientX < bagR.right) return;
+      buildAt(i, [(ev.clientX - br.left + st.cam.x) / st.ts, (ev.clientY - br.top + st.cam.y) / st.ts]);
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  // where a building goes: the spot it was dropped (or the nearest free one), or a free spot in front of him
+  function buildAt(i, at) {
+    const p = st.p; if (p.scared > 0) return;
+    let spot;
+    if (at) spot = freeNear(Math.floor(at[0]), Math.floor(at[1]), 2, emptyGround);
+    else {
+      const f = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.face] || [0, 1], px = Math.floor(p.x), py = Math.floor(p.y);
+      spot = emptyGround(px + f[0], py + f[1]) ? [px + f[0], py + f[1]] : freeNear(px, py, 3, (x, y) => emptyGround(x, y) && Math.max(Math.abs(x - px), Math.abs(y - py)) >= 1);
+    }
+    if (!spot) return;
+    p.task = { kind: 'build', b: i, tx: spot[0], ty: spot[1], x: spot[0] + 0.5, y: spot[1] + 0.5, hits: 0 }; p.path = null; p.repath = 0;
+    say('build');
+  }
   function onBagDown(e) {
     if (!st || st.paused) return;
+    if (e.target.closest('.bld')) { e.preventDefault(); menuOpen(!st.menu.classList.contains('on')); SFX.pick(); return; }
     const sl = e.target.closest('.slot'); if (!sl) return;
     const item = sl.dataset.item, n = st.w.inv[item] - (st.pending && st.pending[item] || 0); if (n <= 0) return;
     e.preventDefault();
@@ -561,7 +708,7 @@
   function toWorld(e) { const r = st.cv.getBoundingClientRect(); return [(e.clientX - r.left + st.cam.x) / st.ts, (e.clientY - r.top + st.cam.y) / st.ts, e.clientX - r.left, e.clientY - r.top]; }
   // what's under the finger: a wolf, a thing on the ground, a mountain, or nothing
   function pick(wx, wy) {
-    for (const w of st.wolves) if (w.dying == null && dist(wx, wy, w.x + 0.1, w.y - 0.35) < 0.75) return { wolf: w };
+    for (const w of st.wolves) if (w.dying == null && w.fade == null && dist(wx, wy, w.x + 0.1, w.y - 0.35) < 0.75) return { wolf: w };
     for (const d of st.drops) if (dist(wx, wy, d.x, d.y - 0.15) < 0.55) return { drop: d };
     let best = null;
     for (let ty = Math.floor(wy) - 1; ty <= Math.floor(wy) + 2; ty++) for (let tx = Math.floor(wx) - 1; tx <= Math.floor(wx) + 1; tx++) {
@@ -596,6 +743,7 @@
     if (!st || st.paused) return;
     audio();
     try { st.cv.setPointerCapture(e.pointerId); } catch (err) {}
+    if (st.menu.classList.contains('on')) { menuOpen(false); return; }
     const [wx, wy, sx, sy] = toWorld(e); st.held = { id: e.pointerId, sx, sy }; aim(wx, wy, true);
   }
   function onMove(e) {
@@ -683,7 +831,7 @@
       follow(); return;
     }
     // a wolf close by: swing the sword at it (unless already doing the big attack)
-    const near = st.wolves.filter(x => x.dying == null).sort((a, b) => dist(a.x, a.y, p.x, p.y) - dist(b.x, b.y, p.x, p.y))[0];
+    const near = st.wolves.filter(x => x.dying == null && x.fade == null).sort((a, b) => dist(a.x, a.y, p.x, p.y) - dist(b.x, b.y, p.x, p.y))[0];
     const task = p.task;
     if (near && dist(near.x, near.y, p.x, p.y) < 1.5 && !(task && task.kind === 'big') && p.swing <= 0 && p.spin <= 0 && p.atkT <= 0) {
       p.tool = 'sword'; faceTo(p, near.x - p.x, near.y - p.y); p.swing = 1; p.atkT = 0.55;
@@ -725,12 +873,44 @@
       }
       follow(); return;
     }
+    if (task.kind === 'build') {
+      const b = BUILDS[task.b];
+      if (!emptyGround(task.tx, task.ty) && !(Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty)) { p.task = null; follow(); return; }   // something's there now
+      const onIt = Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty;
+      const close = !onIt && Math.max(Math.abs(Math.floor(p.x) - task.tx), Math.abs(Math.floor(p.y) - task.ty)) <= 1 && dist(p.x, p.y, task.x, task.y) < 1.6;
+      if (close) {
+        p.path = null; faceTo(p, task.x - p.x, task.y - p.y); p.tool = 'hammer';
+        if (p.swing <= 0 && (p.workT -= dt) <= 0) {
+          p.workT = 0.15; p.swing = 1;
+          p.onHit = () => {
+            if (p.task !== task) return;
+            if (!canBuild(task.b)) { p.task = null; return; }
+            task.hits++; SFX.chop(); burst(task.x, task.y + 0.2, 6, ['#c9a06a', '#8a5a2e', '#b3b0ab'], 2);
+            if (task.hits >= 3) {
+              for (const [it, n] of Object.entries(b.cost)) w.inv[it] -= n;
+              w.cells[task.ty * W + task.tx] = { k: 'build', x: task.tx, y: task.ty, v: task.b, born: w.t };
+              showInv(); SFX.pop(1); SFX.pop(3); st.shake = 0.1; say(b.line);
+              burst(task.x, task.y, 18, ['#fff6c8', '#ffe27a', '#c9a06a'], 3, 'spark'); p.task = null; save();
+            }
+          };
+        }
+      } else {
+        if ((!p.path || !p.path.length) && p.repath <= 0) {
+          p.repath = 0.3; const sx = Math.floor(p.x), sy = Math.floor(p.y);
+          const path = findPath(sx, sy, (x, y) => !(x === task.tx && y === task.ty) && Math.max(Math.abs(x - task.tx), Math.abs(y - task.ty)) <= 1, (x, y) => octile(x, y, task.tx, task.ty));
+          p.path = (path || []).map(([x, y]) => [x + 0.5, y + 0.5]);
+          if (!path) p.task = null;
+        }
+        walkPath(dt, SPEED); p.walkT += dt;
+      }
+      follow(); return;
+    }
     if (task.kind === 'big') {
       const wf = task.wolf;
-      if (wf.dying != null || !st.wolves.includes(wf)) { p.task = null; follow(); return; }
+      if (wf.dying != null || wf.fade != null || !st.wolves.includes(wf)) { p.task = null; follow(); return; }
       if (dist(wf.x, wf.y, p.x, p.y) <= 1.35) {
         p.path = null; faceTo(p, wf.x - p.x, wf.y - p.y);
-        if (p.spin <= 0 && p.swing <= 0) { p.tool = 'sword'; p.spin = 1; p.onHit = () => { for (const x of st.wolves) if (x.dying == null && dist(x.x, x.y, p.x, p.y) < 1.9) hitWolf(x, 2, 1.1, 3); SFX.bonk(); say('bonk'); st.shake = 0.15; p.task = null; }; }
+        if (p.spin <= 0 && p.swing <= 0) { p.tool = 'sword'; p.spin = 1; p.onHit = () => { for (const x of st.wolves) if (x.dying == null && x.fade == null && dist(x.x, x.y, p.x, p.y) < 1.9) hitWolf(x, 2, 1.1, 3); SFX.bonk(); say('bonk'); st.shake = 0.15; p.task = null; }; }
       } else {
         if ((!p.path || !p.path.length) && p.repath <= 0) { p.repath = 0.3; p.path = (pathNextTo(Math.floor(p.x), Math.floor(p.y), Math.floor(wf.x), Math.floor(wf.y)) || []).map(([x, y]) => [x + 0.5, y + 0.5]); }
         walkPath(dt, SPEED * 1.1); p.walkT += dt;
@@ -762,7 +942,6 @@
     }
     p.path = null; faceTo(p, ox - p.x, oy - p.y); p.tool = TOOL_FOR[o.k] || 'hand';
     if (p.swing <= 0 && p.spin <= 0 && (p.workT -= dt) <= 0) {
-      if (task.hits >= 1 && !st.held) { p.task = null; follow(); return; }   // a tap: one hit; holding keeps going
       p.workT = o.k === 'flower' ? 0.1 : 0.12; p.swing = 1; task.hits = (task.hits || 0) + 1;
       p.onHit = () => hitThing(o);
     }
@@ -773,7 +952,8 @@
     const w = st.w, p = st.p;
     if (o.k === 'mount') {
       SFX.clink(); burst(o.x + 0.5, o.y + 0.7, 8, ['#ffe27a', '#fff6c8', '#ffb347'], 3, 'spark');
-      p.hits = (p.hits || 0) + 1; if (p.hits % 3 === 0) { say('clink'); fly('stone', o.x + 0.5, o.y + 0.5); }
+      p.hits = (p.hits || 0) + 1;
+      if (p.hits % 3 === 0) { say('clink'); fly('stone', o.x + 0.5, o.y + 0.5); if (!st.held && p.task && p.task.obj && p.task.obj.k === 'mount') p.task = null; }   // a tap: until a stone comes out
       if (!st.troll) st.edgeT += 2;   // mining the mountain brings the troll sooner
       return;
     }
@@ -805,7 +985,7 @@
     const w = st.w, p = st.p;
     if (w.t >= st.wolfNext) {
       st.wolfNext = w.t + rnd(40, 75);
-      if (st.wolves.filter(x => x.dying == null).length < 2) {
+      if (st.wolves.filter(x => x.dying == null && x.fade == null).length < 2) {
         for (let k = 0; k < 40; k++) {
           const a = Math.random() * Math.PI * 2, r = rnd(10, 15), x = Math.floor(p.x + Math.cos(a) * r), y = Math.floor(p.y + Math.sin(a) * r);
           if (!inWorld(x, y) || blocked(x, y) || !findPath(x, y, (gx, gy) => Math.abs(gx - Math.floor(p.x)) <= 1 && Math.abs(gy - Math.floor(p.y)) <= 1, (gx, gy) => octile(gx, gy, p.x, p.y), undefined, 3000)) continue;
@@ -822,6 +1002,18 @@
       if (f.kb[0] || f.kb[1]) { const nx = f.x + f.kb[0] * dt * 6, ny = f.y + f.kb[1] * dt * 6; if (!blocked(Math.floor(nx), Math.floor(ny))) { f.x = nx; f.y = ny; } f.kb[0] *= 0.82; f.kb[1] *= 0.82; if (Math.hypot(...f.kb) < 0.02) f.kb = [0, 0]; }
       if (f.stun > 0) { f.stun -= dt; continue; }
       const d = dist(f.x, f.y, p.x, p.y);
+      // a stunned wolf he's walked away from: it runs off the other way, fades out and is gone (no pelt)
+      if (f.wary && f.fade == null && d > 2.6) { f.fade = 1; f.path = null; SFX.yelp(); }
+      if (f.fade != null) {
+        if (!f.path) { const want = Math.max(13, d + 8), cx = Math.floor(p.x), cy = Math.floor(p.y);
+          f.path = (findPath(Math.floor(f.x), Math.floor(f.y), (x, y) => dist(x, y, cx, cy) >= want, (x, y) => Math.max(0, want - dist(x, y, cx, cy)), undefined, 2500) || []).map(([x, y]) => [x + 0.5, y + 0.5]); }
+        if (f.path.length) { const [tx, ty] = f.path[0], dd = dist(f.x, f.y, tx, ty), step = WOLF_SPEED * 1.5 * dt; f.face = tx < f.x ? -1 : 1;
+          if (dd <= step) { f.x = tx; f.y = ty; f.path.shift(); } else { f.x += (tx - f.x) / dd * step; f.y += (ty - f.y) / dd * step; } f.moving = true; }
+        f.runT = (f.runT || 0) + dt;
+        if (f.runT > 2.5 || !f.path.length) f.fade -= dt * 1.2;
+        if (f.fade <= 0) st.wolves.splice(i, 1);
+        continue;
+      }
       f.face = p.x < f.x ? -1 : 1;
       if (d > 1.0) {
         f.repath -= dt;
@@ -838,7 +1030,7 @@
   function hitWolf(f, dmg, kb, stun) {
     const p = st.p, a = Math.atan2(f.y - p.y, f.x - p.x);
     f.hp -= dmg; f.flash = 1; f.kb = [Math.cos(a) * kb, Math.sin(a) * kb]; f.path = null; f.lungeT = 1.2;
-    if (stun) f.stun = stun;
+    if (stun) { f.stun = stun; f.wary = true; }   // stunned: if he walks away from it now, it runs off
     SFX.whack(); SFX.yelp(); burst(f.x, f.y - 0.4, 6, ['#ffffff', '#cfd2d6'], 2);
     if (f.hp <= 0) f.dying = 0;
   }
@@ -906,13 +1098,14 @@
     if (st.troll) list.push([st.troll.y, 5, st.troll]);
     list.push([st.p.y, 6, st.p]);
     for (const f of st.fx) list.push([f.y, 7, f]);
-    if (st.p.task && st.p.task.kind === 'place') list.push([st.p.task.y, 8, st.p.task]);
+    if (st.p.task && (st.p.task.kind === 'place' || st.p.task.kind === 'build')) list.push([st.p.task.y, 8, st.p.task]);
     list.sort((a, b) => a[0] - b[0]);
     for (const e of list) {
       const kind = e[1];
       if (kind === 0) { const o = e[2], px = o.x * s, py = o.y * s;
         if (o.k === 'tree') drawTree(c, px, py, s, o, now); else if (o.k === 'stump') drawStump(c, px, py, s, o, t); else if (o.k === 'sapling') drawSapling(c, px, py, s, o, t);
-        else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t); }
+        else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t);
+        else if (o.k === 'build') drawBuild(c, px, py, s, o, now); }
       else if (kind === 1) drawBoulders(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 2) drawPeak(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 3) { const d = e[2], b = Math.sin(now * 3 + d.x) * s * 0.05; shadow(c, d.x * s, d.y * s, s * 0.2, s * 0.06); drawItem(c, d.item, d.x * s, d.y * s - s * 0.25 + b, s * 0.5); }
@@ -921,7 +1114,9 @@
       else if (kind === 6) drawMan(c, st.p.x * s, st.p.y * s, s, st.p, now);
       else if (kind === 8) { const q = e[2], pulse = 0.5 + Math.sin(now * 6) * 0.15;
         c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`; c.lineWidth = Math.max(2, s * 0.05); c.beginPath(); c.ellipse(q.x * s, q.y * s + s * 0.2, s * 0.4, s * 0.15, 0, 0, Math.PI * 2); c.stroke();
-        c.globalAlpha = 0.55; drawItem(c, q.item, q.x * s, q.y * s - s * 0.1, s * 0.6); c.globalAlpha = 1; }
+        c.globalAlpha = q.kind === 'build' ? 0.3 + (q.hits || 0) * 0.2 : 0.55;
+        if (q.kind === 'build') drawBuild(c, q.tx * s, q.ty * s, s, { v: q.b }, now); else drawItem(c, q.item, q.x * s, q.y * s - s * 0.1, s * 0.6);
+        c.globalAlpha = 1; }
       else if (kind === 7) { const f = e[2];
         if (f.kind === 'log') drawItem(c, 'log', f.x * s, f.y * s - s * 0.1, s * 1.1);
         else if (f.kind === 'piece') { const k = 1 - f.life / f.max, x = f.x0 + (f.x - f.x0) * Math.min(1, k * 3), y = f.y0 + (f.y - f.y0) * Math.min(1, k * 3) - Math.sin(Math.min(1, k * 3) * Math.PI) * 0.4; drawItem(c, 'stone', x * s, y * s, s * 0.45); } }
