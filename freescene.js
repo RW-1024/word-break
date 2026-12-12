@@ -2,7 +2,8 @@
    rest as dotted lines (in the colour each thing usually is). They pick a colour from the palette at the bottom and
    draw on the lines, in any order and in pieces. Only a stroke that runs along a line counts (a scribble straight
    across one doesn't). When most of a line is covered (80%), it locks in: a shape fills with the colour they used
-   most on it, out to their own line (a line is left as they drew it, the dotted line just goes), and the part's name is said the first time ("A house!"). The dotted lines on
+   most on it, out to their own line (a line is left as they drew it, the dotted line just goes; a rainbow band,
+   a thick line meant to be coloured, is drawn thick in their colour on top), and the part's name is said the first time ("A house!"). The dotted lines on
    top (a door, a window) stay until they're drawn too. An undo button takes back the last stroke, as many times as
    they like. When 90% of all the dotted lines are covered, it says "Great
    job!" and a play button shows at the top; they can keep drawing as long as they like, and the button ends it.
@@ -21,7 +22,7 @@
   .fd .track, .fd .halo { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; stroke-dasharray: 1.6 3.2; }
   .fd .halo { stroke-width: 2.6; opacity: .55; }
   .fd .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .fd .fills > * { animation: fdIn .6s ease-out; }
+  .fd .fills > *, .fd .tops > * { animation: fdIn .6s ease-out; }
   @keyframes fdIn { from { opacity: 0; } to { opacity: 1; } }
   .fd .sky rect { transition: opacity 1s; }
   .fd .scenefin .tracks { opacity: 0; transition: opacity .8s; }
@@ -40,13 +41,15 @@
   // a shape done: filled in their colour, out to their own line (where they drew it, not the dotted one; where
   // they missed a bit, the dotted line), with no outline of ours. A line done gets nothing drawn over it: their line is it
   const fillArt = (pts, y, c) => y.fill || y.petals ? `<path d="${pd(pts)} Z" fill="${c}"/>` : '';
+  // the in-between kind: a thick line meant to be coloured in (a rainbow band), drawn thick in their colour on top
+  const bandArt = (d, y, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${y.w || 6}" stroke-linecap="butt"/>`;
 
   function start(o) {
     stop();
     if (!document.getElementById('fdCss')) { const c = document.createElement('style'); c.id = 'fdCss'; c.textContent = CSS; document.head.appendChild(c); }
     const lines = o.strokes, styles = o.styles || [];
     o.root.innerHTML = `<div class="dw fd"><svg viewBox="${o.viewBox || '0 0 240 150'}"><g class="sky">${o.sky || ''}</g><g class="back">${o.back || ''}</g>
-      <g class="fills"></g><g class="tracks"></g><g class="inks"></g></svg>
+      <g class="fills"></g><g class="tracks"></g><g class="inks"></g><g class="tops"></g></svg>
       <div class="pal"><button type="button" class="undo" aria-label="Undo" disabled>↶</button>${PALETTE.map((c, i) => `<button type="button" data-c="${c}" class="${i ? '' : 'on'}" style="background:${c}" aria-label="colour"></button>`).join('')}</div>
       <button type="button" class="fdplay" aria-label="Done">▶</button></div>`;
     const fd = o.root.querySelector('.fd'), svg = fd.querySelector('svg');
@@ -80,8 +83,9 @@
       s.locked[j] = true;
       const counts = {}; s.covered[j].forEach(c => { if (c) counts[c] = (counts[c] || 0) + 1; });
       const c = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || s.colour;
-      const g = document.createElementNS(NS, 'g'); g.innerHTML = fillArt(per[j].map((q, k) => s.hit[j][k] || q), styles[j] || {}, c);
-      svg.querySelector('.fills').appendChild(g); s.fillEl[j] = g;
+      const y = styles[j] || {}, g = document.createElementNS(NS, 'g');
+      g.innerHTML = y.band ? bandArt(lines[j], y, c) : fillArt(per[j].map((q, k) => s.hit[j][k] || q), y, c);
+      svg.querySelector(y.band ? '.tops' : '.fills').appendChild(g); s.fillEl[j] = g;
       svg.querySelector(`.trk[data-j="${j}"]`).classList.add('done');
       o.sfx && o.sfx('home');
       // say what it is, the first time a line of that part locks in ("A house!")
