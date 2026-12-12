@@ -128,11 +128,15 @@
     cloud: (x, y, s = 1, col = '#eceff1') => ({ name: 'A cloud', col: '#90a4ae', strokes: [`M${x} ${y} C${x - 14 * s} ${y} ${x - 14 * s} ${y - 18 * s} ${x} ${y - 18 * s} C${x + 2 * s} ${y - 32 * s} ${x + 26 * s} ${y - 34 * s} ${x + 30 * s} ${y - 20 * s} C${x + 46 * s} ${y - 24 * s} ${x + 52 * s} ${y} ${x + 38 * s} ${y} L${x} ${y}`],
       art: `<path d="M${x} ${y} C${x - 14 * s} ${y} ${x - 14 * s} ${y - 18 * s} ${x} ${y - 18 * s} C${x + 2 * s} ${y - 32 * s} ${x + 26 * s} ${y - 34 * s} ${x + 30 * s} ${y - 20 * s} C${x + 46 * s} ${y - 24 * s} ${x + 52 * s} ${y} ${x + 38 * s} ${y} Z" fill="${col}"/>` }),
     rainbow: (cx, cy, r) => ({ name: 'A rainbow', col: '#e53935', strokes: [`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`],
+      bands: ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => [`M${cx - r + i * 6.5} ${cy} A${r - i * 6.5} ${r - i * 6.5} 0 0 1 ${cx + r - i * 6.5} ${cy}`, c]),
       art: ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => `<path d="M${cx - r + i * 5} ${cy} A${r - i * 5} ${r - i * 5} 0 0 1 ${cx + r - i * 5} ${cy}" stroke="${c}" stroke-width="5.5" fill="none"/>`).join('') }),
     tree: (x, y, s = 1) => ({ name: 'A tree', col: '#2e7d32', strokes: [`M${x} ${y} L${x} ${y - 26 * s}`, circlePath(x, y - 40 * s, 17 * s)],
       art: `<path d="M${x} ${y} L${x} ${y - 26 * s}" stroke="#795548" stroke-width="${8 * s}" stroke-linecap="round"/><circle cx="${x}" cy="${y - 40 * s}" r="${18 * s}" fill="#43a047"/><circle cx="${x - 6 * s}" cy="${y - 46 * s}" r="${2.5 * s}" fill="#e53935"/><circle cx="${x + 7 * s}" cy="${y - 36 * s}" r="${2.5 * s}" fill="#e53935"/>`, hide: [x, y] }),
-    pine: (x, y, s = 1, snow = false) => ({ name: 'A pine tree', col: '#1b5e20', strokes: [`M${x - 16 * s} ${y - 8 * s} L${x} ${y - 52 * s} L${x + 16 * s} ${y - 8 * s} L${x - 16 * s} ${y - 8 * s}`],
-      art: `<path d="M${x} ${y} L${x} ${y - 10 * s}" stroke="#5d4037" stroke-width="${6 * s}"/><path d="M${x - 17 * s} ${y - 8 * s} L${x} ${y - 53 * s} L${x + 17 * s} ${y - 8 * s} Z" fill="#2e7d32"/>${snow ? `<path d="M${x - 6 * s} ${y - 37 * s} L${x} ${y - 53 * s} L${x + 6 * s} ${y - 37 * s} Z" fill="#fff"/>` : ''}`, hide: [x, y] }),
+    pine: (x, y, s = 1, snow = false) => ({ name: 'A pine tree', col: '#1b5e20', strokes: snow
+        ? [`M${x - 16 * s} ${y - 8 * s} L${x - 8 * s} ${y - 30 * s} L${x + 8 * s} ${y - 30 * s} L${x + 16 * s} ${y - 8 * s} L${x - 16 * s} ${y - 8 * s}`,
+           `M${x - 6.9 * s} ${y - 33 * s} L${x} ${y - 52 * s} L${x + 6.9 * s} ${y - 33 * s} L${x - 6.9 * s} ${y - 33 * s}`]
+        : [`M${x - 16 * s} ${y - 8 * s} L${x} ${y - 52 * s} L${x + 16 * s} ${y - 8 * s} L${x - 16 * s} ${y - 8 * s}`],
+      art: `<path d="M${x} ${y} L${x} ${y - 10 * s}" stroke="#5d4037" stroke-width="${6 * s}"/><path d="M${x - 17 * s} ${y - 8 * s} L${x} ${y - 53 * s} L${x + 17 * s} ${y - 8 * s} Z" fill="#2e7d32"/>${snow ? `<path d="M${x - 8 * s} ${y - 31 * s} L${x} ${y - 53 * s} L${x + 8 * s} ${y - 31 * s} Z" fill="#fafafa" stroke="#b0bec5" stroke-width="1"/>` : ''}`, hide: [x, y] }),
     bush: (x, y, s = 1) => ({ name: 'A bush', col: '#33691e', strokes: [`M${x - 18 * s} ${y} C${x - 22 * s} ${y - 14 * s} ${x - 8 * s} ${y - 20 * s} ${x - 2 * s} ${y - 14 * s} C${x + 4 * s} ${y - 22 * s} ${x + 20 * s} ${y - 16 * s} ${x + 18 * s} ${y} L${x - 18 * s} ${y}`],
       art: `<path d="M${x - 18 * s} ${y} C${x - 22 * s} ${y - 14 * s} ${x - 8 * s} ${y - 20 * s} ${x - 2 * s} ${y - 14 * s} C${x + 4 * s} ${y - 22 * s} ${x + 20 * s} ${y - 16 * s} ${x + 18 * s} ${y} Z" fill="#2e7d32"/>`, hide: [x, y] }),
     ball: (x, y, r = 7) => ({ name: 'A ball', col: '#e53935', strokes: [circlePath(x, y, r)], art: `<circle cx="${x}" cy="${y}" r="${r}" fill="#e53935"/><path d="M${x - r} ${y} Q${x} ${y - 4} ${x + r} ${y}" stroke="#fff" stroke-width="2" fill="none"/>` }),
@@ -191,8 +195,8 @@
       art: `<path d="M${x - 9} ${y - 15} L${x + 9} ${y - 15} L${x + 6} ${y} L${x - 6} ${y} Z" fill="#fdd835"/><path d="M${x - 9} ${y - 15} C${x - 8} ${y - 26} ${x + 8} ${y - 26} ${x + 9} ${y - 15}" stroke="#757575" stroke-width="1.5" fill="none"/>` }),
     mushroom: (x, y, col = '#e53935') => ({ name: 'A mushroom', col: '#b71c1c', strokes: [`M${x} ${y} L${x} ${y - 9}`, `M${x - 11} ${y - 8} C${x - 11} ${y - 21} ${x + 11} ${y - 21} ${x + 11} ${y - 8} L${x - 11} ${y - 8}`],
       art: `<path d="M${x} ${y} L${x} ${y - 9}" stroke="#efebe9" stroke-width="6"/><path d="M${x - 11} ${y - 8} C${x - 11} ${y - 21} ${x + 11} ${y - 21} ${x + 11} ${y - 8} Z" fill="${col}"/><circle cx="${x - 4}" cy="${y - 13}" r="1.8" fill="#fff"/><circle cx="${x + 4}" cy="${y - 15}" r="1.5" fill="#fff"/>` }),
-    snowman: (x, y) => ({ name: 'A snowman', col: '#78909c', strokes: [circlePath(x, y - 11, 11), circlePath(x, y - 29, 7)],
-      art: `<circle cx="${x}" cy="${y - 11}" r="11" fill="#fafafa"/><circle cx="${x}" cy="${y - 29}" r="7" fill="#fafafa"/><circle cx="${x - 2.5}" cy="${y - 31}" r="1.2" fill="#212121"/><circle cx="${x + 2.5}" cy="${y - 31}" r="1.2" fill="#212121"/><path d="M${x} ${y - 28} L${x + 7} ${y - 27} L${x} ${y - 26} Z" fill="#fb8c00"/><path d="M${x - 9} ${y - 13} L${x - 18} ${y - 20} M${x + 9} ${y - 13} L${x + 18} ${y - 20}" stroke="#6d4c41" stroke-width="2"/>` }),
+    snowman: (x, y) => ({ name: 'A snowman', col: '#455a64', strokes: [circlePath(x, y - 11, 11), circlePath(x, y - 29, 7)],
+      art: `<circle cx="${x}" cy="${y - 11}" r="11" fill="#fafafa" stroke="#90a4ae" stroke-width="1"/><circle cx="${x}" cy="${y - 29}" r="7" fill="#fafafa" stroke="#90a4ae" stroke-width="1"/><circle cx="${x - 2.5}" cy="${y - 31}" r="1.2" fill="#212121"/><circle cx="${x + 2.5}" cy="${y - 31}" r="1.2" fill="#212121"/><path d="M${x} ${y - 28} L${x + 7} ${y - 27} L${x} ${y - 26} Z" fill="#fb8c00"/><path d="M${x - 9} ${y - 13} L${x - 18} ${y - 20} M${x + 9} ${y - 13} L${x + 18} ${y - 20}" stroke="#6d4c41" stroke-width="2"/>` }),
     bubbles: (x, y) => ({ name: 'Bubbles', col: '#b3e5fc', strokes: [circlePath(x, y, 4), circlePath(x + 6, y - 12, 3), circlePath(x - 1, y - 22, 2.5)],
       art: [[x, y, 4], [x + 6, y - 12, 3], [x - 1, y - 22, 2.5]].map(([a, b, r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="rgba(225,245,254,.35)" stroke="#e1f5fe" stroke-width="1.5"/>`).join('') }),
     barn: (x, y) => ({ name: 'A barn', col: '#b71c1c', strokes: [`M${x - 24} ${y} L${x - 24} ${y - 30} L${x} ${y - 50} L${x + 24} ${y - 30} L${x + 24} ${y}`],
@@ -218,7 +222,7 @@
     sun: (cx, cy, r = 14) => Array.from({ length: 8 }, (_, i) => [ray(cx, cy, r, i), '#ffb300', i ? null : "The sun's rays"]),
     rainbow: (cx, cy, r) => [[`M${cx - r + 27} ${cy} A${r - 27} ${r - 27} 0 0 1 ${cx + r - 27} ${cy}`, '#8e24aa', 'The inside of the rainbow']],
     tree: (x, y, s = 1) => [[dotC(x - 6 * s, y - 46 * s, 2.5 * s), '#e53935', 'The apples'], [dotC(x + 7 * s, y - 36 * s, 2.5 * s), '#e53935']],
-    pine: (x, y, s = 1, snow = false) => [[`M${x} ${y} L${x} ${y - 10 * s}`, '#795548', 'The trunk'], ...(snow ? [[`M${x - 6 * s} ${y - 37 * s} L${x + 6 * s} ${y - 37 * s}`, '#90a4ae', 'The snow']] : [])],
+    pine: (x, y, s = 1) => [[`M${x} ${y} L${x} ${y - 10 * s}`, '#795548', 'The trunk']],
     ball: (x, y, r = 7) => [[`M${x - r} ${y} Q${x} ${y - 4} ${x + r} ${y}`, '#c62828', 'The stripe']],
     kite: (x, y) => [[`M${x} ${y - 14} L${x} ${y + 16}`, '#e53935', 'Across the kite'], [`M${x - 10} ${y} L${x + 10} ${y}`, '#e53935'], [`M${x} ${y + 16} C${x - 8} ${y + 26} ${x + 8} ${y + 34} ${x - 4} ${y + 46}`, '#757575', 'The tail']],
     water: y => { const w = wave(y + 16), k = w.indexOf(' C140'); return [[w.slice(0, k), '#81d4fa', 'A wave'], [`M120 ${y + 16}` + w.slice(k), '#81d4fa']]; },
@@ -253,7 +257,7 @@
     cloud: (x, y, s = 1, col = '#eceff1') => [L('#90a4ae', 2.5, { fill: col })],
     rainbow: (cx, cy, r) => [L('#e53935', 5.8, { rainbow: [cx, cy, r] })],
     tree: (x, y, s = 1) => [L('#795548', 8 * s), L('#2e7d32', 2.5, { fill: '#43a047' })],
-    pine: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
+    pine: (x, y, s = 1, snow = false) => snow ? [L('#1b5e20', 2.5, { fill: '#2e7d32' }), L('#90a4ae', 2.5, { fill: '#fafafa', say: 'The snow' })] : [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     bush: () => [L('#1b5e20', 2.5, { fill: '#2e7d32' })],
     ball: () => [L('#c62828', 2.5, { fill: '#e53935' })],
     kite: () => [L('#e65100', 2.5, { fill: '#fb8c00' })],
@@ -289,7 +293,7 @@
     umbrella: () => [L('#6d4c41', 3), L('#c62828', 2.5, { fill: '#e53935' })],
     bucket: () => [L('#f9a825', 2.5, { fill: '#fdd835' })],
     mushroom: (x, y, col = '#e53935') => [L('#d7ccc8', 6), L('#b71c1c', 2.5, { fill: col })],
-    snowman: () => [L('#78909c', 2.5, { fill: '#fafafa' }), L('#78909c', 2.5, { fill: '#fafafa' })],
+    snowman: () => [L('#455a64', 2.5, { fill: '#fafafa' }), L('#455a64', 2.5, { fill: '#fafafa' })],
     bubbles: () => [L('#e1f5fe', 1.5), L('#e1f5fe', 1.5), L('#e1f5fe', 1.5)],
   };
   // extra lines' looks, by part (the rest are a plain line in their colour)
@@ -313,7 +317,7 @@
   /* bg parts (hills, ground, water, sand, mountains, fence rails) come already drawn, with the sky; the rest is drawn */
   const SCENES = [
     { id: 'meadow', name: 'a sunny meadow', sky: '#81d4fa', ground: 118, animals: ['R', 'B', 'D', 'C'], parts: [P.hills(100), P.sun(206, 28), P.cloud(64, 42, 0.9), P.bird(140, 28), P.tree(36, 124), P.house(112, 116), P.bush(176, 124), P.ball(150, 132), P.flower(214, 136, '#e53935')] },
-    { id: 'rainbow', name: 'a rainbow after the rain', sky: '#b3e5fc', ground: 118, animals: ['R', 'Q', 'C'], parts: [P.hills(104), P.rainbow(120, 96, 70), P.sun(30, 30), P.cloud(166, 44, 1.1), P.bird(84, 20), P.flower(40, 136, '#ab47bc'), P.flower(200, 136, '#e53935'), P.mushroom(124, 136)] },
+    { id: 'rainbow', name: 'a rainbow after the rain', sky: '#b3e5fc', ground: 118, animals: ['R', 'Q', 'C'], parts: [P.hills(104), P.rainbow(120, 96, 70), P.sun(30, 30), P.cloud(200, 34, 0.8), P.bird(84, 20), P.flower(40, 136, '#ab47bc'), P.flower(200, 136, '#e53935'), P.mushroom(124, 136)] },
     { id: 'rainy', name: 'a rainy day', sky: '#90a4ae', ground: 120, rain: true, animals: ['H', 'D', 'Q'], parts: [P.hills(104), P.cloud(40, 50, 1.2, '#cfd8dc'), P.cloud(150, 48, 1.3, '#cfd8dc'), P.house(56, 122, '#ffe0b2', '#6d4c41'), P.tree(206, 124, 0.9), P.puddle(126, 132), P.mushroom(164, 136, '#8d6e63')] },
     { id: 'icysea', name: 'an icy sea', sky: '#b3e5fc', ground: 114, swim: 132, animals: ['P', 'N', 'W'], parts: [P.water(110, '#4fc3f7'), P.sun(212, 28, 12), P.cloud(30, 40, 0.9), P.iceberg(72, 110), P.iceberg(186, 112), P.bird(124, 30), P.fish(126, 134, '#4dd0e1')] },
     { id: 'beach', name: 'the beach', sky: '#80deea', ground: 124, swim: 100, animals: ['W', 'J', 'X', 'S'], parts: [P.water(94, '#29b6f6', 'The sea'), P.ground(116, '#ffe082', 'The sand', '#f9a825'), P.sun(36, 30), P.cloud(122, 38, 0.8), P.boat(110, 98), P.palm(206, 132), P.umbrella(54, 140), P.bucket(132, 142), P.starfish(164, 134)] },
@@ -326,7 +330,7 @@
     { id: 'farm', name: 'the farm', sky: '#81d4fa', ground: 124, animals: ['D', 'C', 'Q', 'M'], parts: [P.hills(100), P.fence(116), P.sun(36, 28), P.cloud(110, 40, 0.9), P.barn(180, 112), P.posts(116, [12, 56, 132]), P.sunflower(96, 136), P.tree(226, 112, 0.6), P.flower(34, 138, '#e53935')] },
     { id: 'garden', name: 'a flower garden', sky: '#b3e5fc', ground: 122, animals: ['R', 'M', 'B', 'Q'], parts: [P.ground(112, '#66bb6a', 'The grass', '#2e7d32'), P.sun(206, 30), P.cloud(96, 38, 0.9), P.bird(150, 26), P.sunflower(36, 128), P.flower(82, 130, '#e53935'), P.flower(118, 130, '#ffb300'), P.bush(170, 128), P.flower(220, 132, '#ab47bc'), P.mushroom(140, 140)] },
     { id: 'pond', name: 'the pond', sky: '#b2ebf2', ground: 114, swim: 128, animals: ['A', 'F', 'H'], parts: [P.ground(104, '#66bb6a', 'The grass', '#2e7d32'), P.water(120, '#4fc3f7', 'The pond'), P.sun(206, 28, 12), P.cloud(60, 40, 0.9), P.tree(120, 108, 0.7), P.reeds(30, 120), P.lily(150, 132), P.lily(84, 140), P.reeds(210, 120), P.fish(190, 142, '#ff7043')] },
-    { id: 'rainbowland', name: 'rainbow land', sky: '#f3e5f5', ground: 120, animals: ['U', 'F', 'R'], unicorn: true, parts: [P.hills(104, '#f8bbd0', '#ec407a'), P.rainbow(120, 100, 76), P.cloud(30, 46, 1), P.cloud(176, 40, 1.1), P.star(120, 46), P.star(70, 20, 4), P.flower(30, 136, '#ab47bc'), P.mushroom(120, 138, '#ec407a'), P.flower(210, 136, '#ffb300')] },
+    { id: 'rainbowland', name: 'rainbow land', sky: '#f3e5f5', ground: 120, animals: ['U', 'F', 'R'], unicorn: true, parts: [P.hills(104, '#f8bbd0', '#ec407a'), P.rainbow(120, 100, 76), P.cloud(32, 36, 0.8), P.cloud(204, 28, 0.8), P.star(214, 84), P.star(20, 82, 4), P.flower(30, 136, '#ab47bc'), P.mushroom(120, 138, '#ec407a'), P.flower(210, 136, '#ffb300')] },
   ];
 
   /* more dot-to-dot pictures, of real things. l2 is the level 2 path (about 10 to 22 dots); level 1 is that path cut
