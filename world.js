@@ -13,9 +13,14 @@
    - Wolves come out now and then; he swings his sword at one that's close by himself. Tapping a wolf is a big
      attack that stuns it with stars. A wolf hit enough times goes poof and leaves a pelt. A stunned wolf he walks
      away from runs off and leaves.
-   - The 🔨 button builds things out of what's in the bag (a fire pit, a bench, a fence, a scarecrow, a flower box,
-     a well, a tent, a little house): tap one to build it next to him, or drag it to a spot; he walks over and
-     hammers it together.
+   - The build button (a little house and a hammer) builds things out of what's in the bag (a fire pit, a bench, a
+     fence, a scarecrow, a flower box, a well, a tent, a little house): tap one to build it next to him, or drag it to
+     a spot; he walks over and hammers it together.
+   - The smash button (a sledgehammer) lets him take one down: tap it (the buildings wobble), then tap a building; he
+     walks over and smashes it, and it bursts into the things it was built from, which fly back into the bag. So he
+     can always get out if he builds himself in.
+   - Walking is on a finer grid than the tiles (3 x 3 steps a tile): a tree or stump only blocks its trunk, so he
+     (and the wolves) can slip between trees and walk behind them. Rocks, buildings and mountains block their tile.
    - Stay by the mountains too long (a random 6 to 12 s; each hit on a mountain takes 2 s off) and a troll comes
      down, walks up and roars; he runs away from the mountains by himself until they're out of view.
    - No health, no way to lose. The world (what's chopped, planted, picked and in the bag) is saved on the tablet.
@@ -27,7 +32,7 @@
     tree: 'Tree!', chop: 'Chop!', timber: 'Timber!', rock: 'Rock!', smash: 'Smash!', grass: 'Grass!', swish: 'Swish!',
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
-    build: 'Build!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
+    build: 'Build!', boom: 'Boom!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
   };
   // things to build, and what each takes from the bag
   const BUILDS = [
@@ -62,8 +67,12 @@
   .lw .slot.bump img { transform: scale(1.3); }
   .lw .fly, .lw .ghost { position: absolute; left: 0; top: 0; width: 46px; height: 46px; pointer-events: none; z-index: 3; }
   .lw .ghost { width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: .9; }
-  .lw .bld { background: rgba(255,214,140,.3); font-size: 34px; cursor: pointer; margin-right: 6px; }
+  .lw .bld, .lw .smash { background: rgba(255,214,140,.3); cursor: pointer; }
+  .lw .smash { margin-right: 6px; }
   .lw .bld.on { background: rgba(255,214,140,.7); }
+  .lw .smash.on { background: rgba(255,110,80,.75); border-color: #ffd0c0; }
+  .lw .smash.on img { animation: lwSmash .5s ease-in-out infinite alternate; }
+  @keyframes lwSmash { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
   .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; grid-template-columns: repeat(4, 118px); gap: 8px; padding: 10px;
     background: rgba(60,40,22,.9); border: 3px solid #a87a45; border-radius: 16px; z-index: 4; }
   .lw .bmenu.on { display: grid; }
@@ -327,6 +336,8 @@
     scythe(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.03, -s * 0.55, s * 0.06, s * 0.55); c.fillStyle = '#d3d8de'; c.beginPath(); c.moveTo(0, -s * 0.55); c.quadraticCurveTo(s * 0.32, -s * 0.6, s * 0.38, -s * 0.3); c.quadraticCurveTo(s * 0.26, -s * 0.48, 0, -s * 0.47); c.closePath(); c.fill(); },
     sword(c, s) { c.fillStyle = '#e4e8ee'; c.beginPath(); c.moveTo(-s * 0.04, -s * 0.12); c.lineTo(0, -s * 0.62); c.lineTo(s * 0.04, -s * 0.12); c.closePath(); c.fill(); c.fillStyle = '#c99a2e'; c.fillRect(-s * 0.12, -s * 0.13, s * 0.24, s * 0.05); c.fillStyle = '#6b4a25'; c.fillRect(-s * 0.03, -s * 0.08, s * 0.06, s * 0.12); },
     hammer(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.03, -s * 0.48, s * 0.06, s * 0.48); c.fillStyle = '#7d848e'; c.fillRect(-s * 0.13, -s * 0.56, s * 0.26, s * 0.12); },
+    sledge(c, s) { c.fillStyle = '#8a5a2e'; c.fillRect(-s * 0.035, -s * 0.66, s * 0.07, s * 0.72); c.fillStyle = '#5f6670'; c.fillRect(-s * 0.22, -s * 0.84, s * 0.44, s * 0.22);
+      c.fillStyle = '#8a929c'; c.fillRect(-s * 0.22, -s * 0.84, s * 0.44, s * 0.06); c.fillStyle = '#4a5058'; c.fillRect(-s * 0.22, -s * 0.84, s * 0.05, s * 0.22); c.fillRect(s * 0.17, -s * 0.84, s * 0.05, s * 0.22); },
     hand() {},
   };
   function drawMan(c, px, py, s, p, now) {
@@ -463,7 +474,19 @@
   const inWorld = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const isMount = (x, y) => !inWorld(x, y) || st.w.mount[y * W + x] === 1;
   const BLOCKS = { tree: 1, rock: 1, stump: 1, build: 1 };
-  function blocked(x, y) { if (isMount(x, y)) return true; const o = st.w.cells[y * W + x]; return !!(o && BLOCKS[o.k]); }
+  function blocked(x, y) { if (isMount(x, y)) return true; const o = st.w.cells[y * W + x]; return !!(o && BLOCKS[o.k]); }   // the whole tile has something solid
+  /* the walking grid: 3 x 3 steps a tile. A tree or stump only blocks the step its trunk stands on (the middle of
+     the bottom row), so there's room to walk between trees and behind them; everything else solid blocks its tile */
+  const F = 3, FW = W * F, FH = H * F;
+  function fblocked(fx, fy) {
+    if (fx < 0 || fy < 0 || fx >= FW || fy >= FH) return true;
+    const i = ((fy / F) | 0) * W + ((fx / F) | 0);
+    if (st.w.mount[i]) return true;
+    const o = st.w.cells[i]; if (!o) return false;
+    if (o.k === 'tree' || o.k === 'stump') return fx % F === 1 && fy % F === 2;
+    return !!BLOCKS[o.k];
+  }
+  const blockedAt = (x, y) => fblocked(Math.floor(x * F), Math.floor(y * F));
 
   // distance (in tiles) from every tile to the nearest mountain, for the troll and for running away
   function mountDist() {
@@ -474,34 +497,62 @@
     return d;
   }
 
-  // A* on the tile grid (8 ways, no cutting corners). goal(x, y) says when it's arrived; h(x, y) guesses the distance left
-  function findPath(sx, sy, goal, h, canStep = (x, y) => !blocked(x, y), maxIter = 5000) {
-    const start = sy * W + sx, g = new Map([[start, 0]]), from = new Map(), open = [[h(sx, sy), start]], closed = new Set();
+  /* A* on the walking grid (8 ways, no cutting corners). Places are in tiles (x, y, not whole numbers): goal(x, y)
+     says when it's arrived and h(x, y) guesses the distance left, both asked about the middle of a step. Returns the
+     places to walk through, smoothed into straight runs where nothing's in the way (null if it can't get there). */
+  function findPath(sx, sy, goal, h, maxIter = 9000) {
+    const fx0 = clamp(Math.floor(sx * F), 0, FW - 1), fy0 = clamp(Math.floor(sy * F), 0, FH - 1), start = fy0 * FW + fx0;
+    const at = n => [((n % FW) + 0.5) / F, (((n / FW) | 0) + 0.5) / F];
+    const g = new Map([[start, 0]]), from = new Map(), open = [[h(...at(start)), start]], closed = new Set();
     const push = n => { open.push(n); let i = open.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
     const pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
       if (l < open.length && open[l][0] < open[m][0]) m = l; if (r < open.length && open[r][0] < open[m][0]) m = r; if (m === i) break; [open[m], open[i]] = [open[i], open[m]]; i = m; } } return top; };
     let it = 0;
     while (open.length && it++ < maxIter) {
       const [, cur] = pop(); if (closed.has(cur)) continue; closed.add(cur);
-      const cx = cur % W, cy = (cur / W) | 0;
-      if (goal(cx, cy)) { const path = []; let n = cur; while (n !== start) { path.push([n % W, (n / W) | 0]); n = from.get(n); } return path.reverse(); }
+      const cx = cur % FW, cy = (cur / FW) | 0, [wx, wy] = at(cur);
+      if (goal(wx, wy)) {
+        if (cur === start) return [[wx, wy]];   // there already: just step to the middle of where he is
+        const cells = []; let n = cur; while (n !== start) { cells.push(at(n)); n = from.get(n); }
+        return smooth(sx, sy, cells.reverse());
+      }
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
         if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy;
-        if (!inWorld(nx, ny) || !canStep(nx, ny)) continue;
-        if (dx && dy && (!canStep(cx + dx, cy) || !canStep(cx, cy + dy))) continue;
-        const ni = ny * W + nx, ng = g.get(cur) + (dx && dy ? 1.414 : 1);
-        if (ng < (g.get(ni) ?? 1e9)) { g.set(ni, ng); from.set(ni, cur); push([ng + h(nx, ny), ni]); }
+        if (fblocked(nx, ny)) continue;
+        if (dx && dy && (fblocked(cx + dx, cy) || fblocked(cx, cy + dy))) continue;
+        const ni = ny * FW + nx, ng = g.get(cur) + (dx && dy ? 1.414 : 1) / F;
+        if (ng < (g.get(ni) ?? 1e9)) { g.set(ni, ng); from.set(ni, cur); push([ng + h(...at(ni)), ni]); }
       }
     }
     return null;
   }
+  // nothing solid on the straight line from a to b
+  function clearLine(ax, ay, bx, by) {
+    const n = Math.ceil(dist(ax, ay, bx, by) * F * 2);
+    for (let i = 1; i < n; i++) { const t = i / n; if (blockedAt(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
+    return true;
+  }
+  // skip the zigzag: walk straight to the furthest place along the path that can be seen
+  function smooth(sx, sy, pts) {
+    const out = []; let ax = sx, ay = sy, i = 0;
+    while (i < pts.length) {
+      let j = Math.min(pts.length - 1, i + 40);
+      while (j > i && !clearLine(ax, ay, pts[j][0], pts[j][1])) j--;
+      out.push(pts[j]); [ax, ay] = pts[j]; i = j + 1;
+    }
+    return out;
+  }
   const octile = (ax, ay, bx, by) => { const dx = Math.abs(ax - bx), dy = Math.abs(ay - by); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-  // a path to stand next to tile (tx, ty)
-  const pathNextTo = (sx, sy, tx, ty, canStep) => findPath(sx, sy, (x, y) => Math.max(Math.abs(x - tx), Math.abs(y - ty)) <= 1 && !(x === tx && y === ty), (x, y) => Math.max(0, octile(x, y, tx, ty) - 1), canStep);
+  // a path from (sx, sy) to the step that (x, y) is in
+  const pathTo = (sx, sy, x, y) => { const tfx = Math.floor(x * F), tfy = Math.floor(y * F); return findPath(sx, sy, (a, b) => Math.floor(a * F) === tfx && Math.floor(b * F) === tfy, (a, b) => octile(a, b, x, y)); };
+  // a path to stand next to tile (tx, ty), close enough to work on it, but not on the tile itself
+  const pathNextTo = (sx, sy, tx, ty) => findPath(sx, sy, (a, b) => dist(a, b, tx + 0.5, ty + 0.5) <= 1.3 && !(Math.floor(a) === tx && Math.floor(b) === ty), (a, b) => Math.max(0, octile(a, b, tx + 0.5, ty + 0.5) - 1.3));
+  // a path to within reach of a place
+  const pathNear = (sx, sy, x, y, reach, maxIter) => findPath(sx, sy, (a, b) => dist(a, b, x, y) <= reach, (a, b) => Math.max(0, octile(a, b, x, y) - reach), maxIter);
 
-  function say(key) {
+  function say(key, now_ = false) {   // now_: say it even if something was said a moment ago
     if (!st || !st.o.narrate || !st.o.say) return;
-    const now = performance.now(); if (now - st.lastSay < 1800) return;
+    const now = performance.now(); if (!now_ && now - st.lastSay < 1800) return;
     st.lastSay = now; try { st.o.say(LINES[key]); } catch (e) {}
   }
 
@@ -518,10 +569,11 @@
     st = { o, w, drops, root, box, cv, c: cv.getContext('2d'), bag, slots: {}, icons: {}, paused: false, raf: 0, last: 0,
       p: { x: w.player.x, y: w.player.y, face: 'down', walkT: 0, moving: false, swing: 0, spin: 0, tool: 'hand', flinch: 0, scared: 0, path: null, task: null, workT: 0, atkT: 0, hits: 0 },
       cam: { x: 0, y: 0 }, shake: 0, parts: [], fx: [], wolves: [], troll: null, wolfNext: w.t + rnd(25, 45), trollReady: w.t + 20, edgeT: 0, trollDue: rnd(6, 12),
-      timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null };
-    if (blocked(Math.floor(st.p.x), Math.floor(st.p.y))) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
+      timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null, smashing: false };
+    if (blockedAt(st.p.x, st.p.y)) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
     st.md = mountDist();
-    const bb = document.createElement('div'); bb.className = 'slot bld'; bb.textContent = '\u{1F528}'; bb.title = 'Build'; bag.appendChild(bb); st.bldBtn = bb;
+    const bb = document.createElement('div'); bb.className = 'slot bld'; bb.title = 'Build'; bb.innerHTML = `<img alt="Build" src="${toolIcon('build')}">`; bag.appendChild(bb); st.bldBtn = bb;
+    const sb = document.createElement('div'); sb.className = 'slot smash'; sb.title = 'Smash a building'; sb.innerHTML = `<img alt="Smash" src="${toolIcon('smash')}">`; bag.appendChild(sb); st.smashBtn = sb;
     const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
     menu.innerHTML = BUILDS.map((b, i) => `<div class="bcard" data-b="${i}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${b.name}</div><div class="cost">${
       Object.entries(b.cost).map(([it, n]) => `<span data-it="${it}" data-n="${n}"><img src="${icon(it)}" alt="">${n}</span>`).join('')}</div></div>`).join('');
@@ -603,11 +655,25 @@
       { transform: `translate(${mx}px,${my}px) scale(1.1)`, offset: 0.6 }, { transform: `translate(${x1}px,${y1}px) scale(.8)` }], { duration: 750, delay, easing: 'ease-in-out', fill: 'both' }); } catch (e) {}
     if (a) a.onfinish = done; else setTimeout(done, 750 + delay);
   }
+  // the build button (a little house with a hammer) and the smash button (a sledgehammer, with a crack of stars)
+  function toolIcon(kind) {
+    const t = document.createElement('canvas'); t.width = t.height = 96; const c = t.getContext('2d');
+    if (kind === 'build') {
+      drawBuild(c, 12, 42, 52, { v: BUILDS.findIndex(b => b.id === 'house') }, 0.6);
+      c.save(); c.translate(80, 94); c.rotate(0.45); TOOLS.hammer(c, 72); c.restore();
+    } else {
+      for (const [x, y, r] of [[12, 22, 8], [30, 10, 6], [10, 42, 5]]) star(c, x, y, r, '#ffd23a');
+      c.save(); c.translate(66, 88); c.rotate(-0.75); TOOLS.sledge(c, 84); c.restore();
+    }
+    return t.toDataURL();
+  }
   function buildIcon(i) {
     const t = document.createElement('canvas'); t.width = t.height = 112; const c = t.getContext('2d'), s = BUILDS[i].id === 'house' ? 52 : 64;
     drawBuild(c, 56 - s / 2, 104 - s * 0.95, s, { v: i }, 0); return t.toDataURL();
   }
-  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) showInv(); };
+  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); } };
+  // smash mode: the buildings wobble, and tapping one takes it down; tapping anything else goes back to normal
+  const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) st.menu.classList.remove('on'), st.bldBtn.classList.remove('on'); };
   // a building from the menu: a tap builds it next to him; a drag puts it where it's let go
   function onMenuDown(e) {
     if (!st || st.paused) return;
@@ -647,6 +713,7 @@
   function onBagDown(e) {
     if (!st || st.paused) return;
     if (e.target.closest('.bld')) { e.preventDefault(); menuOpen(!st.menu.classList.contains('on')); SFX.pick(); return; }
+    if (e.target.closest('.smash')) { e.preventDefault(); smashMode(!st.smashing); SFX.pick(); return; }
     const sl = e.target.closest('.slot'); if (!sl) return;
     const item = sl.dataset.item, n = st.w.inv[item] - (st.pending && st.pending[item] || 0); if (n <= 0) return;
     e.preventDefault();
@@ -708,6 +775,14 @@
   function toWorld(e) { const r = st.cv.getBoundingClientRect(); return [(e.clientX - r.left + st.cam.x) / st.ts, (e.clientY - r.top + st.cam.y) / st.ts, e.clientX - r.left, e.clientY - r.top]; }
   // what's under the finger: a wolf, a thing on the ground, a mountain, or nothing
   function pick(wx, wy) {
+    if (st.smashing) {   // smash mode: a building under the finger (its picture, which stands up above its tile)
+      let best = null;
+      for (let ty = Math.floor(wy) - 1; ty <= Math.floor(wy) + 2; ty++) for (let tx = Math.floor(wx) - 1; tx <= Math.floor(wx) + 1; tx++) {
+        if (!inWorld(tx, ty)) continue; const o = st.w.cells[ty * W + tx]; if (!o || o.k !== 'build') continue;
+        if (wx >= tx - 0.2 && wx <= tx + 1.2 && wy >= ty - 0.6 && wy <= ty + 1 && (!best || o.y > best.y)) best = o;
+      }
+      if (best) return { build: best };
+    }
     for (const w of st.wolves) if (w.dying == null && w.fade == null && dist(wx, wy, w.x + 0.1, w.y - 0.35) < 0.75) return { wolf: w };
     for (const d of st.drops) if (dist(wx, wy, d.x, d.y - 0.15) < 0.55) return { drop: d };
     let best = null;
@@ -725,7 +800,12 @@
   }
   function aim(wx, wy, fresh) {
     const p = st.p; if (p.scared > 0) return;
+    if (!fresh && p.task && p.task.kind === 'smash') return;   // a finger left on the building it's smashing
     const h = pick(wx, wy);
+    if (st.smashing && fresh) {
+      if (h && h.build) { p.task = { kind: 'smash', obj: h.build, hits: 0 }; p.path = null; p.repath = 0; say('smash'); return; }
+      smashMode(false);   // tapped something else: back to normal
+    }
     if (h && h.wolf) { if (fresh) { p.task = { kind: 'big', wolf: h.wolf }; p.path = null; say('wolf'); } return; }
     if (h && (h.obj || h.drop || h.mount)) {
       const tgt = h.obj || h.drop || { k: 'mount', x: h.mount[0], y: h.mount[1] };
@@ -821,9 +901,9 @@
     if (p.scared > 0) {
       p.scared -= dt; p.tool = 'hand';
       if (!p.path || !p.path.length) {   // the nearest place well away from the mountains, round trees and rocks
-        const cx = Math.floor(p.x), cy = Math.floor(p.y), want = Math.max(9, st.md[cy * W + cx] + 4);
-        const path = findPath(cx, cy, (x, y) => st.md[y * W + x] >= want, (x, y) => Math.max(0, want - st.md[y * W + x]), undefined, 4000);
-        p.path = path && path.length ? path.map(([x, y]) => [x + 0.5, y + 0.5]) : null;
+        const md = (x, y) => st.md[Math.floor(y) * W + Math.floor(x)], want = Math.max(9, md(p.x, p.y) + 4);
+        const path = findPath(p.x, p.y, (x, y) => md(x, y) >= want, (x, y) => Math.max(0, want - md(x, y)), 12000);
+        p.path = path && path.length ? path : null;
       }
       walkPath(dt, SPEED * 1.45); p.walkT += dt * 1.4;
       if ((st.viewT = (st.viewT || 0) - dt) <= 0) { st.viewT = 0.2; if (!mountainsInView() || p.scared < 2) { p.scared = 0; p.path = null; } }
@@ -845,13 +925,9 @@
     if (task.kind === 'go') {
       if (!p.path && p.repath <= 0) {
         p.repath = 0.25;
-        const gx = clamp(task.gx, 0, W - 1), gy = clamp(task.gy, 0, H - 1), sx = Math.floor(p.x), sy = Math.floor(p.y);
-        let path;
-        if (blocked(gx, gy)) path = pathNextTo(sx, sy, gx, gy) || [];
-        else { path = findPath(sx, sy, (x, y) => x === gx && y === gy, (x, y) => octile(x, y, gx, gy)) || []; }
-        p.path = path.map(([x, y]) => [x + 0.5, y + 0.5]);
-        if (!blocked(gx, gy) && p.path.length) p.path[p.path.length - 1] = [clamp(task.x, gx + 0.15, gx + 0.85), clamp(task.y, gy + 0.15, gy + 0.85)];
-        if (!blocked(gx, gy) && !p.path.length && sx === gx && sy === gy) p.path = [[clamp(task.x, gx + 0.15, gx + 0.85), clamp(task.y, gy + 0.15, gy + 0.85)]];
+        const tx = clamp(task.x, 0.1, W - 0.1), ty = clamp(task.y, 0.1, H - 0.1);
+        if (blockedAt(tx, ty)) p.path = pathNear(p.x, p.y, tx, ty, 1.0) || [];   // something solid there: as close as he can get
+        else { p.path = pathTo(p.x, p.y, tx, ty) || []; if (p.path.length) p.path[p.path.length - 1] = [tx, ty]; }
       }
       if (!walkPath(dt, SPEED) && p.path && !p.path.length) { if (!st.held) p.task = null; p.path = null; }
       p.walkT += dt; follow(); return;
@@ -864,9 +940,9 @@
         if (p.swing <= 0) { p.swing = 1; p.onHit = () => { dropItem(task.item, task.x, task.y); if (p.task === task) p.task = null; }; }
       } else {
         if ((!p.path || !p.path.length) && p.repath <= 0) {
-          p.repath = 0.3; const sx = Math.floor(p.x), sy = Math.floor(p.y);
-          const path = task.item === 'sapling' || blocked(task.tx, task.ty) ? pathNextTo(sx, sy, task.tx, task.ty) : findPath(sx, sy, (x, y) => Math.max(Math.abs(x - task.tx), Math.abs(y - task.ty)) <= 1, (x, y) => octile(x, y, task.tx, task.ty));
-          p.path = (path || []).map(([x, y]) => [x + 0.5, y + 0.5]);
+          p.repath = 0.3;
+          const path = task.item === 'sapling' || blocked(task.tx, task.ty) ? pathNextTo(p.x, p.y, task.tx, task.ty) : pathNear(p.x, p.y, task.x, task.y, 0.9);
+          p.path = path || [];
           if (!path) p.task = null;
         }
         walkPath(dt, SPEED); p.walkT += dt;
@@ -896,10 +972,27 @@
         }
       } else {
         if ((!p.path || !p.path.length) && p.repath <= 0) {
-          p.repath = 0.3; const sx = Math.floor(p.x), sy = Math.floor(p.y);
-          const path = findPath(sx, sy, (x, y) => !(x === task.tx && y === task.ty) && Math.max(Math.abs(x - task.tx), Math.abs(y - task.ty)) <= 1, (x, y) => octile(x, y, task.tx, task.ty));
-          p.path = (path || []).map(([x, y]) => [x + 0.5, y + 0.5]);
+          p.repath = 0.3;
+          const path = pathNextTo(p.x, p.y, task.tx, task.ty);
+          p.path = path || [];
           if (!path) p.task = null;
+        }
+        walkPath(dt, SPEED); p.walkT += dt;
+      }
+      follow(); return;
+    }
+    if (task.kind === 'smash') {   // walk up to a building and smash it with the sledgehammer
+      const o = task.obj;
+      if (w.cells[o.y * W + o.x] !== o) { p.task = null; follow(); return; }
+      const onIt = Math.floor(p.x) === o.x && Math.floor(p.y) === o.y;
+      const close = !onIt && Math.max(Math.abs(Math.floor(p.x) - o.x), Math.abs(Math.floor(p.y) - o.y)) <= 1 && dist(p.x, p.y, o.x + 0.5, o.y + 0.5) < 1.6;
+      if (close) {
+        p.path = null; faceTo(p, o.x + 0.5 - p.x, o.y + 0.5 - p.y); p.tool = 'sledge';
+        if (p.swing <= 0 && (p.workT -= dt) <= 0) { p.workT = 0.3; p.swing = 1; p.onHit = () => { if (p.task === task) smashHit(o, task); }; }
+      } else {
+        if ((!p.path || !p.path.length) && p.repath <= 0) {
+          p.repath = 0.3; const path = pathNextTo(p.x, p.y, o.x, o.y);
+          p.path = path || []; if (!path) p.task = null;
         }
         walkPath(dt, SPEED); p.walkT += dt;
       }
@@ -912,7 +1005,7 @@
         p.path = null; faceTo(p, wf.x - p.x, wf.y - p.y);
         if (p.spin <= 0 && p.swing <= 0) { p.tool = 'sword'; p.spin = 1; p.onHit = () => { for (const x of st.wolves) if (x.dying == null && x.fade == null && dist(x.x, x.y, p.x, p.y) < 1.9) hitWolf(x, 2, 1.1, 3); SFX.bonk(); say('bonk'); st.shake = 0.15; p.task = null; }; }
       } else {
-        if ((!p.path || !p.path.length) && p.repath <= 0) { p.repath = 0.3; p.path = (pathNextTo(Math.floor(p.x), Math.floor(p.y), Math.floor(wf.x), Math.floor(wf.y)) || []).map(([x, y]) => [x + 0.5, y + 0.5]); }
+        if ((!p.path || !p.path.length) && p.repath <= 0) { p.repath = 0.3; p.path = pathNear(p.x, p.y, wf.x, wf.y, 1.1, 5000) || []; }
         walkPath(dt, SPEED * 1.1); p.walkT += dt;
       }
       follow(); return;
@@ -924,18 +1017,18 @@
     const ox = task.drop ? o.x : o.x + 0.5, oy = task.drop ? o.y : o.y + 0.5;
     if (task.drop) {   // something put down: walk onto it and pick it up
       if (dist(ox, oy, p.x, p.y) < 0.45) { st.drops.splice(st.drops.indexOf(o), 1); fly(o.item, o.x, o.y - 0.2); SFX.pick(); p.task = null; follow(); return; }
-      if ((!p.path || !p.path.length) && p.repath <= 0) { p.repath = 0.3; const gx = Math.floor(o.x), gy = Math.floor(o.y);
-        p.path = (findPath(Math.floor(p.x), Math.floor(p.y), (x, y) => x === gx && y === gy, (x, y) => octile(x, y, gx, gy)) || []).map(([x, y]) => [x + 0.5, y + 0.5]); p.path.push([o.x, o.y]); }
+      if ((!p.path || !p.path.length) && p.repath <= 0) { p.repath = 0.3;
+        p.path = pathTo(p.x, p.y, o.x, o.y) || []; if (!blockedAt(o.x, o.y)) p.path.push([o.x, o.y]); }
       walkPath(dt, SPEED); p.walkT += dt; follow(); return;
     }
     const solid = o.k === 'tree' || o.k === 'rock' || o.k === 'mount';
     const close = solid ? Math.max(Math.abs(Math.floor(p.x) - o.x), Math.abs(Math.floor(p.y) - o.y)) <= 1 && dist(ox, oy, p.x, p.y) < 1.6 : dist(ox, oy, p.x, p.y) < 0.95;
     if (!close) {
       if ((!p.path || !p.path.length) && p.repath <= 0) {
-        p.repath = 0.3; const sx = Math.floor(p.x), sy = Math.floor(p.y);
-        const path = blocked(o.x, o.y) ? pathNextTo(sx, sy, o.x, o.y) : findPath(sx, sy, (x, y) => x === o.x && y === o.y, (x, y) => octile(x, y, o.x, o.y));
-        p.path = (path || []).map(([x, y]) => [x + 0.5, y + 0.5]);
-        if (!blocked(o.x, o.y) && p.path.length) p.path[p.path.length - 1] = [o.x + 0.5, o.y + 0.75];
+        p.repath = 0.3;
+        const path = solid ? pathNextTo(p.x, p.y, o.x, o.y) : pathTo(p.x, p.y, o.x + 0.5, o.y + 0.75);
+        p.path = path || [];
+        if (!solid && p.path.length) p.path[p.path.length - 1] = [o.x + 0.5, o.y + 0.75];
         if (!path) { p.task = null; }
       }
       walkPath(dt, SPEED); p.walkT += dt; follow(); return;
@@ -980,6 +1073,24 @@
     }
   }
 
+  // a hit with the sledgehammer; the third one bursts the building into what it was made of, which flies back into the bag
+  function smashHit(o, task) {
+    const w = st.w, b = BUILDS[o.v] || BUILDS[0], cx = o.x + 0.5, cy = o.y + 0.6;
+    task.hits++; o.shake = 0.8; SFX.whack(); SFX.stomp(); st.shake = 0.15;
+    burst(cx, cy, 8, ['#c9a06a', '#8a5a2e', '#b3b0ab'], 2.5);
+    if (task.hits < 3) return;
+    w.cells[o.y * W + o.x] = null; st.p.task = null; smashMode(false);
+    SFX.crack(); SFX.poof(); say('boom', true); st.shake = 0.5;
+    burst(cx, cy - 0.3, 26, ['#c9a06a', '#8a5a2e', '#b3b0ab', '#e6e6e6'], 4.5); burst(cx, cy - 0.3, 14, ['#ffe27a', '#fff6c8', '#ffb347'], 4, 'spark');
+    // every piece it was built from pops out in a ring, then they go into the bag one after the other
+    const pieces = []; for (const [it, n] of Object.entries(b.cost)) for (let k = 0; k < n; k++) pieces.push(it);
+    pieces.forEach((it, k) => {
+      const a = (k / pieces.length) * Math.PI * 2 + Math.random() * 0.4, r = rnd(0.7, 1.3), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.6, life = 0.6 + k * 0.14;
+      st.fx.push({ kind: 'piece', item: it, x, y, x0: cx, y0: cy - 0.2, life, max: life, done: () => { SFX.pop(k % 6); fly(it, x, y - 0.2); } });
+    });
+    save();
+  }
+
   /* ---------- wolves ---------- */
   function updateWolves(dt) {
     const w = st.w, p = st.p;
@@ -988,7 +1099,7 @@
       if (st.wolves.filter(x => x.dying == null && x.fade == null).length < 2) {
         for (let k = 0; k < 40; k++) {
           const a = Math.random() * Math.PI * 2, r = rnd(10, 15), x = Math.floor(p.x + Math.cos(a) * r), y = Math.floor(p.y + Math.sin(a) * r);
-          if (!inWorld(x, y) || blocked(x, y) || !findPath(x, y, (gx, gy) => Math.abs(gx - Math.floor(p.x)) <= 1 && Math.abs(gy - Math.floor(p.y)) <= 1, (gx, gy) => octile(gx, gy, p.x, p.y), undefined, 3000)) continue;
+          if (!inWorld(x, y) || blockedAt(x + 0.5, y + 0.5) || !pathNear(x + 0.5, y + 0.5, p.x, p.y, 1.2, 5000)) continue;
           st.wolves.push({ id: st.nextId++, x: x + 0.5, y: y + 0.5, hp: 5, face: 1, path: null, repath: 0, lunge: 0, lungeT: 1, stun: 0, flash: 0, moving: false, kb: [0, 0], dying: null });
           SFX.growl(); break;
         }
@@ -999,14 +1110,14 @@
       f.flash = Math.max(0, f.flash - dt * 4); f.lunge = Math.max(0, f.lunge - dt * 3); f.moving = false;
       if (f.dying != null) { f.dying += dt * 1.6; if (f.dying >= 1) { st.wolves.splice(i, 1); burst(f.x, f.y - 0.3, 18, ['#e8e8ea', '#cfd2d6', '#ffffff'], 2.5); SFX.poof(); say('poof'); fly('pelt', f.x, f.y - 0.3); } continue; }
       // knocked back
-      if (f.kb[0] || f.kb[1]) { const nx = f.x + f.kb[0] * dt * 6, ny = f.y + f.kb[1] * dt * 6; if (!blocked(Math.floor(nx), Math.floor(ny))) { f.x = nx; f.y = ny; } f.kb[0] *= 0.82; f.kb[1] *= 0.82; if (Math.hypot(...f.kb) < 0.02) f.kb = [0, 0]; }
+      if (f.kb[0] || f.kb[1]) { const nx = f.x + f.kb[0] * dt * 6, ny = f.y + f.kb[1] * dt * 6; if (!blockedAt(nx, ny)) { f.x = nx; f.y = ny; } f.kb[0] *= 0.82; f.kb[1] *= 0.82; if (Math.hypot(...f.kb) < 0.02) f.kb = [0, 0]; }
       if (f.stun > 0) { f.stun -= dt; continue; }
       const d = dist(f.x, f.y, p.x, p.y);
       // a stunned wolf he's walked away from: it runs off the other way, fades out and is gone (no pelt)
       if (f.wary && f.fade == null && d > 2.6) { f.fade = 1; f.path = null; SFX.yelp(); }
       if (f.fade != null) {
         if (!f.path) { const want = Math.max(13, d + 8), cx = Math.floor(p.x), cy = Math.floor(p.y);
-          f.path = (findPath(Math.floor(f.x), Math.floor(f.y), (x, y) => dist(x, y, cx, cy) >= want, (x, y) => Math.max(0, want - dist(x, y, cx, cy)), undefined, 2500) || []).map(([x, y]) => [x + 0.5, y + 0.5]); }
+          f.path = findPath(f.x, f.y, (x, y) => dist(x, y, cx, cy) >= want, (x, y) => Math.max(0, want - dist(x, y, cx, cy)), 4000) || []; }
         if (f.path.length) { const [tx, ty] = f.path[0], dd = dist(f.x, f.y, tx, ty), step = WOLF_SPEED * 1.5 * dt; f.face = tx < f.x ? -1 : 1;
           if (dd <= step) { f.x = tx; f.y = ty; f.path.shift(); } else { f.x += (tx - f.x) / dd * step; f.y += (ty - f.y) / dd * step; } f.moving = true; }
         f.runT = (f.runT || 0) + dt;
@@ -1017,13 +1128,13 @@
       f.face = p.x < f.x ? -1 : 1;
       if (d > 1.0) {
         f.repath -= dt;
-        if ((!f.path || !f.path.length || f.repath <= 0)) { f.repath = 0.6; f.path = (findPath(Math.floor(f.x), Math.floor(f.y), (gx, gy) => Math.abs(gx - Math.floor(p.x)) <= 1 && Math.abs(gy - Math.floor(p.y)) <= 1, (gx, gy) => octile(gx, gy, p.x, p.y), undefined, 2500) || []).map(([x, y]) => [x + 0.5, y + 0.5]); if (!f.path.length) f.path.push([p.x, p.y]); }
+        if ((!f.path || !f.path.length || f.repath <= 0)) { f.repath = 0.6; f.path = pathNear(f.x, f.y, p.x, p.y, 0.9, 5000) || []; if (!f.path.length) f.path.push([p.x, p.y]); }
         const [tx, ty] = f.path[0], dd = dist(f.x, f.y, tx, ty), step = WOLF_SPEED * dt;
         if (dd <= step) { f.x = tx; f.y = ty; f.path.shift(); } else { f.x += (tx - f.x) / dd * step; f.y += (ty - f.y) / dd * step; }
         f.moving = true;
       } else if ((f.lungeT -= dt) <= 0) {   // a snap at him: he flinches and gets nudged
         f.lungeT = 1.4; f.lunge = 1; SFX.growl();
-        setTimeout(() => { if (!st || p.scared > 0) return; p.flinch = 0.3; const a = Math.atan2(p.y - f.y, p.x - f.x), nx = p.x + Math.cos(a) * 0.3, ny = p.y + Math.sin(a) * 0.3; if (!blocked(Math.floor(nx), Math.floor(ny))) { p.x = nx; p.y = ny; } }, 150);
+        setTimeout(() => { if (!st || p.scared > 0) return; p.flinch = 0.3; const a = Math.atan2(p.y - f.y, p.x - f.x), nx = p.x + Math.cos(a) * 0.3, ny = p.y + Math.sin(a) * 0.3; if (!blockedAt(nx, ny)) { p.x = nx; p.y = ny; } }, 150);
       }
     }
   }
@@ -1103,9 +1214,15 @@
     for (const e of list) {
       const kind = e[1];
       if (kind === 0) { const o = e[2], px = o.x * s, py = o.y * s;
-        if (o.k === 'tree') drawTree(c, px, py, s, o, now); else if (o.k === 'stump') drawStump(c, px, py, s, o, t); else if (o.k === 'sapling') drawSapling(c, px, py, s, o, t);
+        if (o.k === 'tree') {   // he's behind it: the tree goes see-through so he can still be seen
+          const behind = o.fall == null && st.p.y < o.y + 0.9 && st.p.y > o.y - 1.9 && Math.abs(st.p.x - o.x - 0.5) < 0.95;
+          if (behind) c.globalAlpha = 0.45; drawTree(c, px, py, s, o, now); c.globalAlpha = 1; } else if (o.k === 'stump') drawStump(c, px, py, s, o, t); else if (o.k === 'sapling') drawSapling(c, px, py, s, o, t);
         else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t);
-        else if (o.k === 'build') drawBuild(c, px, py, s, o, now); }
+        else if (o.k === 'build') {
+          const wob = st.smashing ? Math.sin(now * 9 + o.x * 1.7) * 0.05 : 0, hit = o.shake > 0 ? Math.sin(now * 70) * o.shake * s * 0.08 : 0;
+          if (wob || hit) { c.save(); c.translate(px + s * 0.5 + hit, py + s * 0.9); c.rotate(wob); c.translate(-px - s * 0.5, -py - s * 0.9); drawBuild(c, px, py, s, o, now); c.restore(); }
+          else drawBuild(c, px, py, s, o, now);
+        } }
       else if (kind === 1) drawBoulders(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 2) drawPeak(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 3) { const d = e[2], b = Math.sin(now * 3 + d.x) * s * 0.05; shadow(c, d.x * s, d.y * s, s * 0.2, s * 0.06); drawItem(c, d.item, d.x * s, d.y * s - s * 0.25 + b, s * 0.5); }
@@ -1119,7 +1236,7 @@
         c.globalAlpha = 1; }
       else if (kind === 7) { const f = e[2];
         if (f.kind === 'log') drawItem(c, 'log', f.x * s, f.y * s - s * 0.1, s * 1.1);
-        else if (f.kind === 'piece') { const k = 1 - f.life / f.max, x = f.x0 + (f.x - f.x0) * Math.min(1, k * 3), y = f.y0 + (f.y - f.y0) * Math.min(1, k * 3) - Math.sin(Math.min(1, k * 3) * Math.PI) * 0.4; drawItem(c, 'stone', x * s, y * s, s * 0.45); } }
+        else if (f.kind === 'piece') { const k = Math.min(1, (f.max - f.life) / 0.3), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 0.5; drawItem(c, f.item || 'stone', x * s, y * s, s * 0.45); } }
     }
     // bits flying about
     for (const q of st.parts) {
@@ -1153,5 +1270,5 @@
     return cv.toDataURL('image/png');
   }
 
-  window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st };
+  window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y) };
 })();

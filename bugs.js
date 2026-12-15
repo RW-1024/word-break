@@ -5,7 +5,8 @@
    10 a dragonfly made of the 1 and the 0. Asleep they keep their markings and closed eyes.
    window.NumberBugs.start({ root, numbers, roam (how many come out; the rest stay asleep at home; 0 = all), avoid (items to keep at home if it can),
      order: 'any'|'count', movement: 'lots'|'little'|'still', hint (0..1), sounds (animal sounds on),
-     say(text) -> Promise, sfx(kind: 'squeak'|'home'|'nope'|'pop'), onPlace(n, { wrong, picks, ms }), onDone() })
+     say(text) -> Promise, sfx(kind: 'squeak'|'home'|'nope'|'pop'), onPlace(n, { wrong, picks, ms }), onDone(),
+     runners (letters: each one put home sends its real animal, a little picture, running off the far side of the screen) })
    window.NumberBugs.stop() */
 (function () {
   const NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -399,6 +400,10 @@
   .nb .home svg { width: 100%; height: 100%; opacity: calc(.24 * var(--hint, 1)); }
   .nb .home.hot svg { opacity: calc(.4 * var(--hint, 1)); }
   .nb .home.done { background: rgba(120,220,140,.16); }
+  .nb .runner { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; line-height: 1; will-change: transform; font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif; }
+  .nb .runner span { display: block; animation: nbHop .26s ease-in-out infinite alternate; }
+  .nb .runner.flip span { scale: -1 1; }
+  @keyframes nbHop { from { translate: 0 0; rotate: -6deg; } to { translate: 0 -22%; rotate: 6deg; } }
   .nb .bug { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); will-change: transform; transition: transform var(--t, 0s) var(--ease, cubic-bezier(.4,.1,.3,1)); touch-action: none; cursor: grab; z-index: 2; }
   .nb .bug .in { width: 100%; height: 100%; transition: transform .2s; }
   .nb .bug.held { z-index: 5; } .nb .bug.held .in { transform: scale(1.18) rotate(-4deg); }
@@ -764,6 +769,7 @@
     b.el.classList.add('athome'); home.classList.add('done');
     o.sfx && o.sfx('home');
     setTimeout(() => wake(b, false), 500);                        // back to being a plain number
+    if (o.runners && typeof b.n === 'string') setTimeout(() => { if (st === s) runner(s, b); }, 300);
     o.onPlace && o.onPlace(b.n, { wrong: b.wrong, picks: b.picks, ms: Date.now() - s.start });
     o.say && o.say(`${nameOf(b.n)}!`);
     markNext(s);
@@ -862,6 +868,31 @@
       box.remove();
     })();
     return box;
+  }
+  /* the real animal for each letter, as a little picture (the tablet's own emoji); they face left, so they're
+     flipped to run right */
+  const EMOJI = { A: '🐊', B: '🐻', C: '🐱', D: '🐶', E: '🐘', F: '🦩', G: '🦒', H: '🦛', I: '🦎', J: '🪼', K: '🦘', L: '🦁', M: '🐭',
+    N: '🐋', O: '🦉', P: '🐧', Q: '🐦', R: '🐰', S: '🐍', T: '🐯', U: '🦄', V: '🦅', W: '🐋', X: '🐟', Y: '🐂', Z: '🦓' };
+  // a letter put home: its animal pops out beside the home (on the side facing the middle) and runs off whichever side is further
+  function runner(s, b) {
+    const L = String(b.n).toUpperCase(), e = L === 'U' && ALT.U === 'urchin' ? '🦔' : EMOJI[L]; if (!e) return;
+    const size = Math.round(Math.max(44, Math.min(110, s.w * 0.62))), hx = b.home.x, hy = b.home.y;
+    // which edge the home is on: top row, bottom row, or a side column
+    let x = hx + (s.w - size) / 2, y;
+    if (hy < s.H * 0.25) y = hy + s.h + 4;                       // top row: below it
+    else if (hy + s.h > s.H * 0.75) y = hy - size - 4;           // bottom row: above it
+    else { y = hy + (s.h - size) / 2; x = hx + s.w / 2 < s.W / 2 ? hx + s.w + 4 : hx - size - 4; }   // a side: towards the middle
+    const right = x + size / 2 < s.W / 2, x2 = right ? s.W + size : -size * 2, dur = Math.max(1400, Math.abs(x2 - x) / s.W * 2600);
+    const el = document.createElement('div'); el.className = 'runner' + (right ? ' flip' : ''); el.style.fontSize = size + 'px';
+    el.innerHTML = `<span>${e}</span>`; s.nb.appendChild(el);
+    let a = null;
+    try {
+      a = el.animate([{ transform: `translate(${x}px, ${y}px) scale(.2)`, opacity: 0 }, { transform: `translate(${x}px, ${y}px) scale(1.15)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${x}px, ${y}px) scale(1)`, offset: 0.2 }, { transform: `translate(${x2}px, ${y}px) scale(1)` }],
+        { duration: dur + 400, easing: 'ease-in', fill: 'both' });
+    } catch (err) {}
+    const gone = () => el.remove();
+    if (a) a.onfinish = gone; else setTimeout(gone, dur + 400);
   }
   const animalOf = k => { const a = LA[String(k).toUpperCase()]; return a ? { col: a.col, name: a.name } : null; };
   const setAlt = a => { ALT = a || {}; };

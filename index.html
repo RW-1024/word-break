@@ -584,6 +584,7 @@ const DEFAULTS = {
   gameLetters: false,    // line up the letters
   abcL1: true, abcL2: true, abcL3: true,   //   levels in one game: A to C, then A to F, then the whole alphabet
   abcUrchin: false,      //   U is a sea urchin instead of a unicorn
+  abcRunners: true,      //   each letter put home sends its real animal (a little picture) running off the screen
   abcCase: 'alternate',  //   'alternate' (capitals one game, lower case the next), 'random', 'upper' or 'lower'
   abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
   gameDrawNum: false,    // draw the number
@@ -2219,7 +2220,7 @@ async function startBugs(kind = 'numbers') {
   const q = quiz;
   const run = i => NumberBugs.start({
     root: $('#bugs'), items: phases[i], roam: S[p + 'Roam'], avoid: i ? phases[i - 1] : [], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
-    order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
+    order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', runners: kind === 'letters' && S.abcRunners, hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
     onDone: async () => {
@@ -2563,7 +2564,7 @@ const lineupFields = (p, what, first) => [
 ];
 const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
 const BIG_FIELDS = lineupFields('big', 'number', [['bigMode', 'Which numbers', 'select', 'Eleven in a row starts at a random ten: 0 to 10, 40 to 50, 90 to 100...', [['both', 'Tens and runs, taking turns'], ['tens', 'Tens: 0, 10, 20 ... 100'], ['runs', 'Eleven in a row, e.g. 40 to 50']]]]);
-const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal']]);
+const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal'], ['abcRunners', 'The real animal runs off', 'check', 'Each letter put in its home sends its animal (a little picture: an alligator for A) running off the far side of the screen']]);
 const DRAW_FIELDS = [
   ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
   ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
@@ -3714,7 +3715,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '12 Dec 2026, 8:45 pm';
+const APP_VERSION = '15 Dec 2026, 5:50 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
