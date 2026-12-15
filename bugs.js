@@ -609,7 +609,7 @@
       const p = homeAt(k);
       const b = { n: k, el, x: p.x, y: p.y, home: p, placed: false, wrong: 0, picks: [], held: false };
       st.bugs.push(b); place(b, 0);
-      el.addEventListener('pointerdown', e => grab(b, e));
+      el.addEventListener('pointerdown', e => grab(whichBug(st, e, b) || b, e));
     }
     /* only some come out (o.roam): the rest stay asleep in their homes, spread through the line. The ones in
        o.avoid (done in an earlier level) stay home first */
@@ -713,6 +713,24 @@
     setTimeout(() => { b.el.classList.remove(cls); b.busy = false; }, t);
     return t;
   }
+  /* which animal a touch is meant for: their boxes overlap when they wander over each other, and the top box's
+     empty corners would catch the touch, so a letter underneath couldn't be picked up (the V, 15 Dec). The one
+     drawn right under the finger (or within a finger's width of it) wins; otherwise the nearest middle. */
+  function whichBug(s, e, b0) {   // b0: the one the touch landed on (its drawing can reach outside its box)
+    if (!s) return null;
+    const x0 = e.clientX, y0 = e.clientY;
+    // the ones whose box the finger is in (a little bigger, for a finger's width)
+    const cands = s.bugs.filter(b => { if (b.placed || b.held) return false; const q = b.el.getBoundingClientRect(); return b === b0 || (x0 > q.left - 8 && x0 < q.right + 8 && y0 > q.top - 8 && y0 < q.bottom + 8); });
+    if (cands.length <= 1) return cands[0] || null;
+    const mine = el => { const bg = el.closest && el.closest('.bug'); return bg && cands.find(b => b.el === bg); };
+    for (const r of [0, 8, 16]) for (let k = 0; k < (r ? 8 : 1); k++) {
+      const a = k / 8 * Math.PI * 2;
+      for (const el of document.elementsFromPoint(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r)) { if (el.tagName === 'svg' || el.tagName === 'g' || !(el instanceof SVGElement)) continue; const b = mine(el); if (b) return b; }
+    }
+    let best = null, bd = 1e9;
+    for (const b of cands) { const q = b.el.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - x0, q.top + q.height / 2 - y0); if (d < bd) { bd = d; best = b; } }
+    return best;
+  }
   function grab(b, e) {
     const s = st; if (!s || b.placed || s.done) return;
     e.preventDefault();
@@ -750,7 +768,11 @@
   }
   async function drop(s, b, home) {
     const o = s.o;
-    if (!home) { markNext(s); return; }                         // let go somewhere else: it just stays there
+    if (!home) {                                                // let go somewhere else: it stays there, but all of it on the screen
+      const x = Math.max(0, Math.min(s.W - s.w, b.x)), y = Math.max(0, Math.min(s.H - s.h, b.y));
+      if (x !== b.x || y !== b.y) { b.x = x; b.y = y; place(b, 250); }
+      markNext(s); return;
+    }
     const k = home.dataset.n, filled = s.bugs.some(x => x.placed && String(x.n) === k);
     const ok = k === String(b.n) && !filled && (s.order !== 'count' || b.n === nextNeeded(s));
     if (!ok) {

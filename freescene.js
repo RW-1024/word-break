@@ -129,19 +129,28 @@
       o.onDone && o.onDone({ tries: s.tries });
     };
     fd.querySelector('.fdplay').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); finishAll(); });
-    // drawing: one finger at a time; a second touch (a palm) is ignored. Their strokes stay, in their colour
+    /* drawing: one finger at a time; their strokes stay, in their colour. A big touch (the side of a hand) still
+       draws if it's the only one, but a finger coming down while it's there takes over from it (it was the hand
+       resting). A second touch while a finger is drawing is ignored. (Until 15 Dec big touches were always
+       ignored, and some tablets report a normal fingertip as big, so nothing drew at all.) */
     let cur = null; const down = new Set();
+    const gone = e => down.delete(e.pointerId);   // let go anywhere, even off the picture
+    addEventListener('pointerup', gone, true); addEventListener('pointercancel', gone, true);
+    s.unlisten = () => { removeEventListener('pointerup', gone, true); removeEventListener('pointercancel', gone, true); };
     const local = e => { const m = svg.getScreenCTM().inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [p.x, p.y]; };
     const moved = c => { const a = c.pts[0]; return c.pts.reduce((m, p) => Math.max(m, Math.hypot(p[0] - a[0], p[1] - a[1])), 0); };
     svg.addEventListener('pointerdown', e => {
       down.add(e.pointerId);
       if (s.done) return;
-      if (e.pointerType === 'touch' && (e.width > 40 || e.height > 40)) return;    // the side of a hand
-      if (cur) { if (moved(cur) > 2) { cur.crowded = true; return; } cur.ink.remove(); cur = null; }
+      const big = e.pointerType === 'touch' && Math.max(e.width || 0, e.height || 0) > 40;
+      if (cur) {
+        if ((cur.big && !big) || moved(cur) <= 2) { cur.ink.remove(); cur = null; }   // the hand, or a touch that hasn't moved: the new finger draws
+        else { cur.crowded = true; return; }
+      }
       const p = local(e), ink = document.createElementNS(NS, 'path'); ink.setAttribute('class', 'ink');
       ink.setAttribute('stroke', s.colour); ink.setAttribute('stroke-width', 3.6);
       svg.querySelector('.inks').appendChild(ink);
-      cur = { id: e.pointerId, pts: [p], ink, colour: s.colour, crowded: down.size > 1 };
+      cur = { id: e.pointerId, pts: [p], ink, colour: s.colour, crowded: down.size > 1, big };
       ink.setAttribute('d', pd([p, [p[0] + 0.1, p[1]]]));
       try { svg.setPointerCapture(e.pointerId); } catch (_) {}
     });
@@ -168,6 +177,6 @@
     })();
     return s;
   }
-  function stop() { if (!st) return; st.done = true; st.o.root.innerHTML = ''; st = null; }
+  function stop() { if (!st) return; st.done = true; st.unlisten && st.unlisten(); st.o.root.innerHTML = ''; st = null; }
   window.FreeDraw = { start, stop, alive: () => { const s = st; return () => st === s && !!s && !s.done; }, get state() { return st; } };
 })();
