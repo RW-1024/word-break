@@ -2347,6 +2347,7 @@ const PIC_GAMES = {
         const k = letters[part - 100], [x, y] = spots[part - 100], mm = svg.getScreenCTM(), r = fd.getBoundingClientRect(), a = NumberBugs.animalOf(k);
         NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
         const px = v => mm.e - r.left + v * mm.a, py = v => mm.f - r.top + v * mm.d;
+        setTimeout(() => FreeDraw.clearPart(part), 500);   // the letter fades off the picture as its animal comes out
         NumberBugs.roam({ root: fd, letter: k, x: px(x + 30 * LETTER_K), y: py(y + 108 * LETTER_K), minX: px(4), maxX: px(236), size: Math.round(26 * mm.a), sounds: S.sounds, alive: FreeDraw.alive() });
         picSay(`${GLYPHS.sayName ? GLYPHS.sayName(k) : k}! ${a ? a.name.charAt(0).toUpperCase() + a.name.slice(1) : ''}!`);
       },
@@ -3715,7 +3716,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '15 Dec 2026, 6:15 pm';
+const APP_VERSION = '15 Dec 2026, 6:25 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

@@ -166,11 +166,29 @@
       if (!cur || e.pointerId !== cur.id) return;
       const c = cur, { pts, colour, ink } = c; cur = null;
       if (e.type === 'pointercancel' || s.done || (c.crowded && moved(c) < 3)) { ink.remove(); return; }
-      const rec = { ink, cov: [], locks: [] };
+      const rec = { ink, cov: [], locks: [], pts };
       s.history.push(rec); undoBtn.disabled = false;
       if (judge(pts, colour, rec)) o.sfx && o.sfx('pop');
     };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    /* take a finished part off the picture (a letter whose animal has come out): its colouring, and their strokes
+       that went on it (on its lines and nowhere else, or scribbled on it without counting anywhere) fade away.
+       It still counts as drawn; undo skips it. */
+    s.clearPart = part => {
+      const js = new Set(o.partOf.map((q, j) => q === part ? j : -1).filter(j => j >= 0)); if (!js.size) return;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const j of js) for (const [x, y] of per[j]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      x0 -= 5; y0 -= 5; x1 += 5; y1 += 5;
+      const fade = el => { if (!el) return; el.style.transition = 'opacity .7s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 750); };
+      for (const j of js) { fade(s.fillEl[j]); s.fillEl[j] = null; }
+      s.history = s.history.filter(rec => {
+        const lines = new Set(rec.cov.map(c => c[0]));
+        const onIt = lines.size ? [...lines].every(j => js.has(j)) : rec.pts.filter(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1).length >= rec.pts.length * 0.7;
+        if (onIt) fade(rec.ink);
+        return !onIt;
+      });
+      undoBtn.disabled = !s.history.length;
+    };
     (async () => {
       if (o.say && o.title) await Promise.race([o.say(o.title), sleep(2500)]);
       if (st === s && o.say) o.say('Pick a colour, and draw on the dotted lines.');
@@ -178,5 +196,5 @@
     return s;
   }
   function stop() { if (!st) return; st.done = true; st.unlisten && st.unlisten(); st.o.root.innerHTML = ''; st = null; }
-  window.FreeDraw = { start, stop, alive: () => { const s = st; return () => st === s && !!s && !s.done; }, get state() { return st; } };
+  window.FreeDraw = { start, stop, clearPart: part => st && st.clearPart && st.clearPart(part), alive: () => { const s = st; return () => st === s && !!s && !s.done; }, get state() { return st; } };
 })();
