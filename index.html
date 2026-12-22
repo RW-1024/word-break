@@ -487,6 +487,8 @@
 <script src="first.js"></script>
 <script src="freescene.js"></script>
 <script src="playground.js"></script>
+<script src="memory.js"></script>
+<script src="puzzle.js"></script>
 <script src="world.js"></script>
 <script>
 'use strict';
@@ -609,6 +611,13 @@ const DEFAULTS = {
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
   gameSlide: false,      // play at the playground: free play, drag kids onto the equipment
   slideMins: 2,          // minutes of play before it hands back
+  gameMemory: false,     // memory game: pick a deck, then find the matching pairs
+  memPairs: 6,           //   pairs to find (3 to 10)
+  gamePuzzle: false,     // jigsaw puzzle of an animal
+  puzL1: false, puzL2: true, puzL3: false,   //   levels, taking turns: 1 about 3 years (12 pieces), 2 about 4 (24), 3 about 5 (40)
+  puzPics: 'both',       //   'photos', 'cartoons' or 'both' (taking turns)
+  puzFaint: true,        //   the picture shows faintly on the board
+  puzHint: true,         //   after 20 s with nobody touching it, a piece wiggles and its place glows
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World
@@ -951,6 +960,8 @@ function phrasesInUse() {
   for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['qSimple', 'Question (simple)'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   if (window.Playground) for (const t of Object.values(Playground.LINES)) add(t, 'Play at the playground');
+  if (window.MemoryGame) for (const t of Object.values(MemoryGame.LINES)) add(t, 'Memory game');
+  if (window.Puzzle) for (const t of Object.values(Puzzle.LINES)) add(t, 'Jigsaw puzzle');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
@@ -1639,7 +1650,8 @@ async function finishUnlock() {
 function pickGame() {
   const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
-    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide'].filter(Boolean);
+    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
+    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
@@ -2362,7 +2374,81 @@ const PIC_GAMES = {
     Playground.start({ root: $('#draw'), say, sfx: bugSfx, playMs: Math.max(0.5, +S.slideMins || 2) * 60000,
       onDone: () => picDone('slide', q, 'playground', 1) });
   },
+  // memory game: they pick a deck, then find the pairs
+  async memory() {
+    const q = picGameSetup('memory'), decks = await memoryDecks();
+    if (quiz !== q) return;
+    MemoryGame.start({ root: $('#draw'), pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks, say: clipSay, sfx: bugSfx, burst: el => burst(el),
+      onDone: r => picDone('memory', q, r.deck.toLowerCase(), r.tries) });
+  },
+  // jigsaw: the ticked levels take turns, one picture each
+  async puzzle() {
+    const q = picGameSetup('puzzle'), lvls = [S.puzL1 && 1, S.puzL2 && 2, S.puzL3 && 3].filter(Boolean), turn = (await get('kv', 'puzTurn')) || 0;
+    const level = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'puzTurn');
+    const pic = await puzzlePicture();
+    if (quiz !== q) return;
+    Puzzle.start({ root: $('#draw'), picture: pic.canvas, level, faint: S.puzFaint, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w), sfx: bugSfx, burst: el => burst(el),
+      onDone: r => picDone('puzzle', q, pic.w.label, r.tries) });
+  },
 };
+// a line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
+const clipSay = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
+/* the first of a word's pictures that loads, as an <img>, or null. The app's own pictures always load; ones from
+   the web get a few seconds in all, so no signal doesn't hold the game up. */
+async function firstPic(w) {
+  const t0 = Date.now();
+  for (const src of picList(w)) {
+    const web = /^https?:/.test(src), left = web ? 4000 - (Date.now() - t0) : 4000;
+    if (left <= 0) continue;
+    const img = await new Promise(res => {
+      const i = new Image(); i.referrerPolicy = 'no-referrer';
+      const t = setTimeout(() => res(null), left);
+      i.onload = () => { clearTimeout(t); res(i.naturalWidth || !web ? i : null); }; i.onerror = () => { clearTimeout(t); res(null); };
+      i.src = src;
+    });
+    if (img) return img;
+  }
+  return null;
+}
+const wordsOrAll = id => { const on = groupWords(id); return on.length >= 3 ? on : words.filter(w => w.groupId === id); };
+/* the decks to pick from. A word is only in if one of its pictures loads (so no two cards look alike). Shapes are
+   drawn by the app, and fill in for a deck without enough pictures (the dinosaurs are photos from the web, so
+   they need to have been seen online once). */
+async function memoryDecks() {
+  const decks = (await Promise.all([['animals', 'Animals'], ['vehicles', 'Vehicles'], ['foods', 'Food'], ['dinosaurs', 'Dinosaurs']].map(async ([id, name]) => {
+    const cards = (await Promise.all(wordsOrAll(id).map(async w => {
+      const img = await firstPic(w); if (!img) return null;
+      const src = img.getAttribute('src'), own = src.startsWith('blob:');
+      const one = { ...w, image: null, stored: null, imported: [], srcs: [src], fit: own ? 'cover' : w.fit };   // just the picture that loaded
+      return { name: w.label, mount: el => { el.innerHTML = picHTML(one, 60); }, say: () => sayLine('{targetTileName}', w) };
+    }))).filter(Boolean);
+    return cards.length >= 3 ? { id, name, cards } : null;
+  }))).filter(Boolean);
+  if (decks.length < 4) {
+    const show = ['star', 'circle', 'heart', 'square', 'triangle', 'moon', 'diamond', 'arrow', 'cloud', 'rectangle', 'plus', 'raindrop'];
+    decks.push({ id: 'shapes', name: 'Shapes', cards: show.map(id => PICTURES.SHAPES.find(s => s.id === id)).filter(Boolean).map(s => ({ name: s.name, say: () => picSay(s.name),
+      mount: el => { const col = s.id === 'cloud' ? '#90a4ae' : s.id === 'moon' ? '#fbc02d' : s.col; el.innerHTML = `<svg viewBox="0 22 100 100"><path d="${s.strokes.join(' ')}" fill="${s.open ? 'none' : col}" stroke="${col}" stroke-width="${s.open ? 14 : 4}" stroke-linecap="round" stroke-linejoin="round"/></svg>`; } })) });
+  }
+  return decks;
+}
+// the puzzle's picture: an animal photo, or a cartoon animal in one of the drawn scenes (always there, no signal needed)
+const PUZZLE_PLACES = { horse: 'farm', cow: 'meadow', pig: 'farm', sheep: 'mountains', dog: 'garden', cat: 'garden', duck: 'pond', chicken: 'farm', rabbit: 'meadow', fish: 'undersea', frog: 'pond', bird: 'rainbow' };
+async function puzzlePicture() {
+  const turn = (await get('kv', 'puzPicTurn')) || 0; await put('kv', turn + 1, 'puzPicTurn');
+  if (S.puzPics === 'photos' || (S.puzPics === 'both' && turn % 2 === 0)) {
+    const list = wordsOrAll('animals-photos');
+    if (list.length) {
+      const w = await nextPicture('puzzlephoto', list), img = await firstPic(w), src = img && img.getAttribute('src');
+      if (img && !/^img\//.test(src)) return { w, canvas: Puzzle.photo(img, frameFor(w, src)) };
+    }
+  }
+  const list = wordsOrAll('animals').filter(w => PUZZLE_PLACES[w.label]);
+  const w = list.length ? await nextPicture('puzzlecartoon', list) : { label: 'cow', srcs: ['img/cow.png'] };
+  const img = await firstPic(w), src = img ? img.getAttribute('src') : '';
+  if (img && !/^img\//.test(src)) return { w, canvas: Puzzle.photo(img, frameFor(w, src)) };   // a photo of their own on that word
+  const place = PUZZLE_PLACES[w.label];
+  return { w, canvas: await Puzzle.cartoon(img || new Image(), PICTURES.SCENES.find(s => s.id === place) || PICTURES.SCENES[0], w.label === 'fish') };
+}
 // letters in Draw a scene (your colours): GLYPHS' 100 x 140 box scaled down, moved to (x, y)
 const LETTER_K = 0.22;
 const movePath = (d, k, dx, dy) => d.replace(/(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)/g, (_, a, b) => `${(+a * k + dx).toFixed(1)} ${(+b * k + dy).toFixed(1)}`);
@@ -2438,7 +2524,7 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2505,7 +2591,7 @@ async function startFirst() {
 }
 function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first'); if (d) d.classList.add('hidden'); }
 function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
-function endDraw() { if (window.Playground) Playground.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly && !funPlaying) return;
   if (!session) beginSession();
@@ -2600,6 +2686,22 @@ const SLIDE_FIELDS = [
   ['#', 'Play at the playground', 'Free play: no goal and no wrong answers. One go is one game.'],
   ['slideMins', 'Minutes of play', 'number', 'How long one go lasts before it hands back (it waits for anyone mid-slide). Default 2.'],
 ];
+const MEMORY_FIELDS = [
+  ['#', 'Memory game', 'They pick a deck, then find the pairs. One deck is one game.'],
+  ['memPairs', 'Pairs to find', 'select', '6 pairs (12 cards) suits most 4-year-olds. A deck with fewer pictures than this uses all it has', [['3', '3 (6 cards)'], ['4', '4 (8 cards)'], ['5', '5 (10 cards)'], ['6', '6 (12 cards)'], ['8', '8 (16 cards)'], ['10', '10 (20 cards)']]],
+];
+const PUZZLE_FIELDS = [
+  ['#', 'Jigsaw puzzle', 'One puzzle is one game.'],
+  ['puzPics', 'Pictures', 'select', 'The photos are the ones in Animals (photos) on the Words tab, so your own photos there are used too. With no signal and no saved copy, it uses a cartoon', [['both', 'Photos and cartoons, taking turns'], ['photos', 'Animal photos'], ['cartoons', 'Cartoon animals']]],
+  ['puzFaint', 'Show the picture faintly on the board', 'check', 'Fainter on the harder levels. Off: an empty board'],
+  ['puzHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles and its place glows'],
+];
+const PUZZLE_LEVELS = [
+  ['puzL1', 1, 'About 3 years: 12 pieces', 'Big pieces, a clear faint picture with the outlines of the pieces, and close is close enough.'],
+  ['puzL2', 2, 'About 4 years: 24 pieces', 'A fainter picture and no outlines.'],
+  ['puzL3', 3, 'About 5 years: 40 pieces', 'Small pieces and a very faint picture; they have to be closer to the right place.'],
+];
+const puzzleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one puzzle each.</p>${levelCards(PUZZLE_LEVELS, 'puzl')}`;
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -2632,6 +2734,8 @@ const GAMES = [
   { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
   { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS },
   { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
+  { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS },
+  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -3609,7 +3713,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3716,7 +3820,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '15 Dec 2026, 6:25 pm';
+const APP_VERSION = '22 Dec 2026, 6:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
@@ -3870,7 +3974,7 @@ $('#fileClips').addEventListener('change', async e => {
 });
 
 /* ---------------- start ---------------- */
-addEventListener('resize', () => { if (quiz) renderGrid(); });
+addEventListener('resize', () => { if (quiz && quiz.options) renderGrid(); });
 (async () => {
   db = await openDB();
   await loadAll();

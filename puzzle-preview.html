@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Puzzle pictures</title>
+<!-- Every picture the jigsaw puzzle can use: the photos cut to 4:3, then the cartoons in their scenes. Reads the lists out of index.html. -->
+<style>body{font:14px system-ui;margin:10px}#g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}canvas{width:100%;border-radius:6px;display:block}</style>
+<div id="g"></div>
+<script src="pictures.js"></script><script src="puzzle.js"></script>
+<script>
+(async () => {
+  const t = await (await fetch('index.html')).text(), grab = n => JSON.parse(t.match(new RegExp('^const ' + n + ' = (\\{.*\\});$', 'm'))[1]);
+  const web = grab('WEB_PICS')['animals-photos'], pics = {}, frames = grab('FRAMES');
+  const group = t.slice(t.indexOf("id: 'animals-photos'"), t.indexOf("id: 'animals', name"));
+  for (const m of group.matchAll(/^    \['(\w+)', '[^']*', '([^']+)'/gm)) pics[m[1]] = [...(web[m[1]] || []), `https://thumb.wikimedia.org/wikipedia/commons/thumb/${m[2]}/500px-${m[2].split('/').pop()}`];
+  const places = Function('return ' + t.match(/const PUZZLE_PLACES = (\{.*?\});/)[1])();
+  const load = src => new Promise(r => { const i = new Image(); i.referrerPolicy = 'no-referrer'; i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const box = l => { const d = document.createElement('div'); d.textContent = l; document.getElementById('g').append(d); return d; };
+  for (const [l, srcs] of Object.entries(pics)) { const d = box(l + ' (photo)'); (async () => { for (const [k, s] of srcs.entries()) { const i = await load(s); if (i) { d.prepend(Puzzle.photo(i, frames[s])); d.append(' #' + (k + 1)); return; } } d.append(' none loaded'); })(); }
+  for (const [l, p] of Object.entries(places)) { const d = box(l), i = await load(l === 'chicken' || l === 'frog' ? `img/${l}.svg` : `img/${l}.png`); d.prepend(await Puzzle.cartoon(i, PICTURES.SCENES.find(s => s.id === p), l === 'fish')); }
+})();
+</script>
