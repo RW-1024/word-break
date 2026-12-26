@@ -631,7 +631,7 @@ const DEFAULTS = {
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
   pianoLetters: true,    //   level 1 says each letter as its key lights up
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
-  spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 3, 5 or 7 pictures on a card
+  spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card
   spotSecs: 3,           //   seconds before the next card
   spotWins: 5,           //   matches to win
   spotEase: true,        //   more time after 3 missed matches in a row
@@ -2477,12 +2477,12 @@ async function memoryDecks() {
   if (decks.length < 4) decks.push({ id: 'shapes', name: 'Shapes', cards: shapeCards() });
   return decks;
 }
-// spot the match: animals, food, vehicles, clothes, things at home, dinosaurs and shapes, all mixed; about 30 of them, different each time
+// spot the match: animals, food, vehicles, clothes, things at home, dinosaurs and shapes, all mixed; about 40 of them, different each time
 async function spotItems(need) {
   const groups = ['animals', 'foods', 'vehicles', 'clothing', 'household', 'dinosaurs'].map(id => shuffle(wordsOrAll(id)));
   const shapes = shapeCards().filter(c => c.name !== 'Diamond');   // a tilted square looks just like a diamond
   const pool = [], seen = new Set();
-  for (let i = 0; i < 6; i++) for (const g of groups) if (g[i] && !seen.has(g[i].label)) { seen.add(g[i].label); pool.push(g[i]); }
+  for (let i = 0; i < 8; i++) for (const g of groups) if (g[i] && !seen.has(g[i].label)) { seen.add(g[i].label); pool.push(g[i]); }
   const got = [...(await Promise.all(pool.map(picCard))).filter(Boolean), ...shuffle(shapes).slice(0, 4)];
   return got.length >= need ? got : [...got, ...shapes.filter(c => !got.some(g => g.name === c.name))];
 }
@@ -2793,9 +2793,9 @@ const SPOT_FIELDS = [
   ['spotHint', 'Help when they\'re stuck', 'check', 'After STOP, if nobody taps for 9 seconds, the match wiggles'],
 ];
 const SPOT_LEVELS = [
-  ['spotL1', 1, '3 pictures on a card', 'Big, and the right way up.'],
-  ['spotL2', 2, '5 pictures', 'Smaller, a bit tilted, different sizes.'],
-  ['spotL3', 3, '7 pictures', 'Smaller again and more tilted.'],
+  ['spotL1', 1, '5 pictures on a card', 'All different sizes and turned any way up.'],
+  ['spotL2', 2, '8 pictures', 'A couple of big ones, with smaller ones fitted in round them.'],
+  ['spotL3', 3, '11 pictures', 'The same, fuller, with more small ones.'],
 ];
 const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(SPOT_LEVELS, 'spotl')}`;
 const FIRST_FIELDS = [
@@ -2834,7 +2834,7 @@ const GAMES = [
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They drag each one back into the hollow; near enough and it drops in, and its colour is said. On the wrong place it slides back. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three or five notes, or copy the monkey.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard have a monkey who plays a tune (three or five notes) for them to copy. A wrong key still sounds, then the monkey plays it again; after two misses the letters show and the next key lights up. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
-  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. Sometimes they have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
+  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -3919,7 +3919,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '26 Dec 2026, 5:45 pm';
+const APP_VERSION = '26 Dec 2026, 6:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

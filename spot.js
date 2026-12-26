@@ -4,7 +4,9 @@
    then tap the picture on both cards. Right: "Match!" and it goes in the row at the top. When the row is full, done.
    STOP with no match: "No match!" and on it goes. The wrong two pictures: "Not a match."; after two of those the
    match shows itself and isn't scored. Tapping a matching picture while the timer runs stops it too.
-   Three levels (LEVELS): 3, 5 or 7 pictures on a card; on 2 and 3 they're tilted and different sizes.
+   Three levels (LEVELS): 5, 8 or 11 pictures on a card. Every picture on a card is a different size, a couple of big
+   ones near the middle and smaller ones fitted in round them, all turned any way up. The shared picture is always a
+   clearly different size, turned differently and in a different spot on the two cards.
    ease: after 3 missed matches in a row the timer gets a second longer each time (5 at most); each win takes one off.
    If nobody touches it for a while it stops and waits, with a play button.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
@@ -12,9 +14,8 @@
      items: [{ name, mount(el), say() }], at least SpotMatch.need(level) of them       SpotMatch.stop() */
 (() => {
   const LINES = { start: 'Spot the match!', find: 'Find the match!', match: 'Match!', none: 'No match!', nope: 'Not a match.', done: 'You did it!' };
-  // where the pictures sit on a card: [x, y] from the middle, and how wide, all in fractions of the card
-  const ring = (n, r, turn = 0) => Array.from({ length: n }, (_, i) => { const a = (turn + i * 360 / n - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
-  const LEVELS = { 1: { spots: ring(3, .245), size: .38, tilt: 0, vary: 0 }, 2: { spots: [[0, 0], ...ring(4, .315, 45)], size: .285, tilt: 25, vary: .14 }, 3: { spots: [[0, 0], ...ring(6, .325)], size: .265, tilt: 60, vary: .18 } };
+  const LEVELS = { 1: { n: 5, ratio: 2.3 }, 2: { n: 8, ratio: 2.6 }, 3: { n: 11, ratio: 2.7 } };   // ratio: the biggest picture to the smallest
+  const DIFF = 1.45;       // the shared picture is at least this much bigger on one card than on the other
   const TOP = 44, IDLE = 9000, ASLEEP = 8;   // ASLEEP: cards going by untouched before it waits
   const CSS = `
   .sp { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, #5b4aa8, #2a2160); touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
@@ -40,7 +41,7 @@
   .sp .bit.bad { box-shadow: 0 0 0 7px #e53935; }
   .sp .pic1 { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; pointer-events: none; }
   .sp .pic1 img { width: 100%; height: 100%; object-fit: cover; }
-  .sp .pic1 img.pic { object-fit: contain; padding: 6%; box-sizing: border-box; }
+  .sp .pic1 img.pic { object-fit: contain; padding: 3%; box-sizing: border-box; }
   .sp .pic1 svg { width: 78%; height: 78%; }
   .sp .pic1 .emoji { line-height: 1; }
   .sp .stop { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; z-index: 5000; transition: transform .12s, opacity .25s; }
@@ -60,7 +61,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
-  const need = level => (LEVELS[level] || LEVELS[1]).spots.length * 2 + 2;
+  const need = level => (LEVELS[level] || LEVELS[1]).n * 2 + 2;
   let st = null;
 
   async function start(o) {
@@ -97,24 +98,62 @@
   }
   function put(s, c) { if (c.gone) return; const [x, y] = s.at[c.where]; c.el.style.transform = `translate(${x}px, ${y}px)`; }
 
+  /* ---------- fitting the pictures onto a card ---------- */
+  // n circles, each a different size, biggest first, packed into a card: [{ x, y, k }] from the middle, k how wide, in
+  // fractions of the card. They start scattered, the big ones nearest the middle, and push each other apart; the best
+  // of a few goes (the one where they come out biggest) is used.
+  function pack({ n, ratio }) {
+    const R = 0.47, rel = Array.from({ length: n }, (_, i) => Math.pow(ratio, -i / (n - 1)) * (0.96 + Math.random() * 0.08)), sum = rel.reduce((a, r) => a + r * r, 0);
+    let best = null;
+    for (let go = 0; go < 8; go++) {
+      const turn = Math.random() * 6.28, p = rel.map((r, i) => { const a = turn + i * 2.4 + Math.random() * 0.8, d = R * (i < 2 ? 0.35 : 0.72); return { x: d * Math.cos(a), y: d * Math.sin(a) }; });
+      for (let fill = 0.8; fill > 0.4; fill -= 0.03) {
+        const f = R * Math.sqrt(fill / sum); if (best && f <= best.f) break;
+        let off = 1;
+        for (let step = 0; step < 160 && off > 0.004; step++) {
+          off = 0;
+          for (let a = 0; a < n; a++) {
+            for (let b = a + 1; b < n; b++) {
+              const dx = p[b].x - p[a].x, dy = p[b].y - p[a].y, d = Math.hypot(dx, dy) || 1e-6, over = (rel[a] + rel[b]) * f - d;
+              if (over > 0) { off = Math.max(off, over); const w = rel[b] / (rel[a] + rel[b]), ux = dx / d * over, uy = dy / d * over; p[a].x -= ux * w; p[a].y -= uy * w; p[b].x += ux * (1 - w); p[b].y += uy * (1 - w); }
+            }
+            const d = Math.hypot(p[a].x, p[a].y), out = d + rel[a] * f - R;
+            if (out > 0) { off = Math.max(off, out); p[a].x *= (d - out) / d; p[a].y *= (d - out) / d; }
+          }
+        }
+        if (off <= 0.004) { best = { f, at: p.map((q, i) => ({ x: q.x, y: q.y, k: 2 * rel[i] * f })) }; break; }
+      }
+    }
+    return best.at;
+  }
+
   /* ---------- the cards ---------- */
   // a card for next to the one on the pile: with one picture in common, or none
   function make(s, beside) {
-    const n = s.lv.spots.length, on = beside ? beside.items : []; let same = null;
+    const n = s.lv.n, on = beside ? beside.items : []; let same = null;
     if (beside) {
       const match = s.none >= 2 || (s.none >= 0 && Math.random() < 0.5);   // never more than two in a row without one
       if (match) { const ok = on.filter(i => i !== s.lastItem); same = ok[Math.floor(Math.random() * ok.length)]; s.lastItem = same; s.none = 0; } else s.none++;
     }
-    const others = shuffle(s.o.items.filter(i => !on.includes(i))).slice(0, n - (same ? 1 : 0)), items = shuffle(same ? [same, ...others] : others);
+    const others = shuffle(s.o.items.filter(i => !on.includes(i))).slice(0, n - (same ? 1 : 0));
+    // the shared picture goes in a spot of a clearly different size, and the whole card is turned so it isn't in the same place
+    const spots = pack(s.lv), twin = same && beside.tiles.find(t => t.it === same), items = shuffle(others); let turn = Math.random() * 6.28;
+    if (twin) {
+      const far = spots.map((p, i) => ({ i, by: Math.max(p.k / twin.k, twin.k / p.k) })), ok = far.filter(x => x.by >= DIFF), i = (ok.length ? ok[Math.floor(Math.random() * ok.length)] : far.sort((a, b) => b.by - a.by)[0]).i;
+      items.splice(i, 0, same);
+      const gap = a => Math.hypot(spots[i].x * Math.cos(a) - spots[i].y * Math.sin(a) - twin.x, spots[i].x * Math.sin(a) + spots[i].y * Math.cos(a) - twin.y);
+      for (let g = 0; g < 12 && gap(turn) < 0.25; g++) { const a = Math.random() * 6.28; if (gap(a) > gap(turn)) turn = a; }
+    }
     const el = document.createElement('div'); el.className = 'disc shut'; el.innerHTML = '<div class="flip"><div class="face"></div><div class="back"></div></div>';
     el.style.width = el.style.height = s.D + 'px'; el.style.zIndex = ++s.z;
-    const c = { el, items, where: 'deck', same }, face = el.querySelector('.face'), turn = s.lv.tilt ? Math.random() * 360 : [0, 60, 180][Math.floor(Math.random() * 3)];
+    const c = { el, items, where: 'deck', same }, face = el.querySelector('.face');
     c.tiles = items.map((it, i) => {
-      const [px, py] = s.lv.spots[i], a = turn * Math.PI / 180, x = px * Math.cos(a) - py * Math.sin(a), y = px * Math.sin(a) + py * Math.cos(a), k = s.lv.size * (1 - Math.random() * s.lv.vary);
+      const p = spots[i], k = p.k, x = p.x * Math.cos(turn) - p.y * Math.sin(turn), y = p.x * Math.sin(turn) + p.y * Math.cos(turn);
+      const rot = it === same && twin ? twin.rot + 50 + Math.random() * 260 : Math.random() * 360;   // any way up; the shared one never the same way as its twin
       const t = document.createElement('div'); t.className = 'bit';
-      Object.assign(t.style, { left: (50 + (x - k / 2) * 100).toFixed(2) + '%', top: (50 + (y - k / 2) * 100).toFixed(2) + '%', width: (k * 100).toFixed(2) + '%', height: (k * 100).toFixed(2) + '%', transform: `rotate(${((Math.random() * 2 - 1) * s.lv.tilt).toFixed(0)}deg)` });
+      Object.assign(t.style, { left: (50 + (x - k / 2) * 100).toFixed(2) + '%', top: (50 + (y - k / 2) * 100).toFixed(2) + '%', width: (k * 100).toFixed(2) + '%', height: (k * 100).toFixed(2) + '%', transform: `rotate(${rot.toFixed(0)}deg)` });
       t.innerHTML = '<div class="pic1"></div>'; face.appendChild(t);
-      return { el: t, it, card: c };
+      return { el: t, it, card: c, x, y, k, rot };
     });
     put(s, c); s.cards.push(c); s.wrap.appendChild(el);
     c.tiles.forEach(t => t.it.mount(t.el.firstChild));
@@ -164,7 +203,7 @@
     }
     // the picture under the finger, or the nearest one if it only just missed
     let t = null, near = 0.8;
-    for (const x of [s.pile, s.deck].flatMap(c => c ? c.tiles : [])) { const r = x.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / r.width; if (d < near) { near = d; t = x; } }
+    for (const x of [s.pile, s.deck].flatMap(c => c ? c.tiles : [])) { const r = x.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (x.k * s.D); if (d < near) { near = d; t = x; } }
     if (!t) return;
     if (s.state === 'run') { if (t.it !== s.deck.same) return; halt(s, true); }
     if (s.state === 'pick') choose(s, t);
