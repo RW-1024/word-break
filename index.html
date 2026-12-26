@@ -491,6 +491,7 @@
 <script src="puzzle.js"></script>
 <script src="wood.js"></script>
 <script src="piano.js"></script>
+<script src="spot.js"></script>
 <script src="world.js"></script>
 <script>
 'use strict';
@@ -629,6 +630,12 @@ const DEFAULTS = {
   pianoTunes: 3,         //   tunes in one game
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
   pianoLetters: true,    //   level 1 says each letter as its key lights up
+  gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
+  spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 3, 5 or 7 pictures on a card
+  spotSecs: 3,           //   seconds before the next card
+  spotWins: 5,           //   matches to win
+  spotEase: true,        //   more time after 3 missed matches in a row
+  spotHint: true,        //   after STOP, the match wiggles if nobody taps for 9 s
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World
@@ -975,6 +982,7 @@ function phrasesInUse() {
   if (window.Puzzle) for (const t of Object.values(Puzzle.LINES)) add(t, 'Jigsaw puzzle');
   if (window.WoodPuzzle) for (const t of Object.values(WoodPuzzle.LINES)) add(t, 'Wooden shape puzzle');
   if (window.Piano) for (const t of Object.values(Piano.LINES)) add(t, 'Piano');
+  if (window.SpotMatch) for (const t of Object.values(SpotMatch.LINES)) add(t, 'Spot the match');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
@@ -1664,7 +1672,7 @@ function pickGame() {
   const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
     S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
-    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano'].filter(Boolean);
+    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot'].filter(Boolean);
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
@@ -2423,6 +2431,13 @@ const PIC_GAMES = {
     Piano.start({ root: $('#draw'), level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, say, sfx: bugSfx, burst: el => burst(el),
       onDone: r => picDone('piano', q, ['3 notes', '3 notes (monkey)', '5 notes (monkey)'][level - 1], r.tries) });
   },
+  // spot the match: the ticked levels take turns, one game each
+  async spot() {
+    const q = picGameSetup('spot'), level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
+    if (quiz !== q) return;
+    SpotMatch.start({ root: $('#draw'), items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay, sfx: bugSfx, burst: el => burst(el),
+      onDone: r => picDone('spot', q, 'level ' + level, r.tries) });
+  },
 };
 // a line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
 const clipSay = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
@@ -2444,26 +2459,38 @@ async function firstPic(w) {
   return null;
 }
 const wordsOrAll = id => { const on = groupWords(id); return on.length >= 3 ? on : words.filter(w => w.groupId === id); };
+// a word as a picture card { name, mount(el), say() }, using the first of its pictures that loads; null if none does
+async function picCard(w) {
+  const img = await firstPic(w); if (!img) return null;
+  const src = img.getAttribute('src'), own = src.startsWith('blob:');
+  const one = { ...w, image: null, stored: null, imported: [], srcs: [src], fit: own ? 'cover' : w.fit };   // just the picture that loaded
+  return { name: w.label, mount: el => { el.innerHTML = picHTML(one, 60); }, say: () => sayLine('{targetTileName}', w) };
+}
 /* the decks to pick from. A word is only in if one of its pictures loads (so no two cards look alike). Shapes are
    drawn by the app, and fill in for a deck without enough pictures (the dinosaurs are photos from the web, so
    they need to have been seen online once). */
 async function memoryDecks() {
   const decks = (await Promise.all([['animals', 'Animals'], ['vehicles', 'Vehicles'], ['foods', 'Food'], ['dinosaurs', 'Dinosaurs']].map(async ([id, name]) => {
-    const cards = (await Promise.all(wordsOrAll(id).map(async w => {
-      const img = await firstPic(w); if (!img) return null;
-      const src = img.getAttribute('src'), own = src.startsWith('blob:');
-      const one = { ...w, image: null, stored: null, imported: [], srcs: [src], fit: own ? 'cover' : w.fit };   // just the picture that loaded
-      return { name: w.label, mount: el => { el.innerHTML = picHTML(one, 60); }, say: () => sayLine('{targetTileName}', w) };
-    }))).filter(Boolean);
+    const cards = (await Promise.all(wordsOrAll(id).map(picCard))).filter(Boolean);
     return cards.length >= 3 ? { id, name, cards } : null;
   }))).filter(Boolean);
-  if (decks.length < 4) {
-    const show = ['star', 'circle', 'heart', 'square', 'triangle', 'moon', 'diamond', 'arrow', 'cloud', 'rectangle', 'plus', 'raindrop'];
-    decks.push({ id: 'shapes', name: 'Shapes', cards: show.map(id => PICTURES.SHAPES.find(s => s.id === id)).filter(Boolean).map(s => ({ name: s.name, say: () => picSay(s.name),
-      mount: el => { const col = s.id === 'cloud' ? '#90a4ae' : s.id === 'moon' ? '#fbc02d' : s.col; el.innerHTML = `<svg viewBox="0 22 100 100"><path d="${s.strokes.join(' ')}" fill="${s.open ? 'none' : col}" stroke="${col}" stroke-width="${s.open ? 14 : 4}" stroke-linecap="round" stroke-linejoin="round"/></svg>`; } })) });
-  }
+  if (decks.length < 4) decks.push({ id: 'shapes', name: 'Shapes', cards: shapeCards() });
   return decks;
 }
+// spot the match: animals, food, vehicles, clothes, things at home, dinosaurs and shapes, all mixed; about 30 of them, different each time
+async function spotItems(need) {
+  const groups = ['animals', 'foods', 'vehicles', 'clothing', 'household', 'dinosaurs'].map(id => shuffle(wordsOrAll(id)));
+  const shapes = shapeCards().filter(c => c.name !== 'Diamond');   // a tilted square looks just like a diamond
+  const pool = [], seen = new Set();
+  for (let i = 0; i < 6; i++) for (const g of groups) if (g[i] && !seen.has(g[i].label)) { seen.add(g[i].label); pool.push(g[i]); }
+  const got = [...(await Promise.all(pool.map(picCard))).filter(Boolean), ...shuffle(shapes).slice(0, 4)];
+  return got.length >= need ? got : [...got, ...shapes.filter(c => !got.some(g => g.name === c.name))];
+}
+const shapeCards = () => {
+  const show = ['star', 'circle', 'heart', 'square', 'triangle', 'moon', 'diamond', 'arrow', 'cloud', 'rectangle', 'plus', 'raindrop'];
+  return show.map(id => PICTURES.SHAPES.find(s => s.id === id)).filter(Boolean).map(s => ({ name: s.name, say: () => picSay(s.name),
+    mount: el => { const col = s.id === 'cloud' ? '#90a4ae' : s.id === 'moon' ? '#fbc02d' : s.col; el.innerHTML = `<svg viewBox="0 22 100 100"><path d="${s.strokes.join(' ')}" fill="${s.open ? 'none' : col}" stroke="${col}" stroke-width="${s.open ? 14 : 4}" stroke-linecap="round" stroke-linejoin="round"/></svg>`; } }));
+};
 // the puzzle's picture: an animal photo, or a cartoon animal in one of the drawn scenes (always there, no signal needed)
 const PUZZLE_PLACES = { horse: 'farm', cow: 'meadow', pig: 'farm', sheep: 'mountains', dog: 'garden', cat: 'garden', duck: 'pond', chicken: 'farm', rabbit: 'meadow', fish: 'undersea', frog: 'pond', bird: 'rainbow' };
 async function puzzlePicture() {
@@ -2557,7 +2584,7 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']]]) {
+  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2624,7 +2651,7 @@ async function startFirst() {
 }
 function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first'); if (d) d.classList.add('hidden'); }
 function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
-function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.WoodPuzzle) WoodPuzzle.stop(); if (window.Piano) Piano.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.WoodPuzzle) WoodPuzzle.stop(); if (window.Piano) Piano.stop(); if (window.SpotMatch) SpotMatch.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly && !funPlaying) return;
   if (!session) beginSession();
@@ -2758,6 +2785,19 @@ const PIANO_LEVELS = [
   ['pianoL3', 3, 'Hard: five notes with the monkey', 'The same with five notes.'],
 ];
 const pianoLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
+const SPOT_FIELDS = [
+  ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
+  ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
+  ['spotWins', 'Matches to win', 'number', 'Default 5'],
+  ['spotEase', 'More time when it\'s too fast', 'check', 'After 3 missed matches in a row the timer gets a second longer each time (5 at most). Each win takes a second off again'],
+  ['spotHint', 'Help when they\'re stuck', 'check', 'After STOP, if nobody taps for 9 seconds, the match wiggles'],
+];
+const SPOT_LEVELS = [
+  ['spotL1', 1, '3 pictures on a card', 'Big, and the right way up.'],
+  ['spotL2', 2, '5 pictures', 'Smaller, a bit tilted, different sizes.'],
+  ['spotL3', 3, '7 pictures', 'Smaller again and more tilted.'],
+];
+const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(SPOT_LEVELS, 'spotl')}`;
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -2794,6 +2834,7 @@ const GAMES = [
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They drag each one back into the hollow; near enough and it drops in, and its colour is said. On the wrong place it slides back. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three or five notes, or copy the monkey.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard have a monkey who plays a tune (three or five notes) for them to copy. A wrong key still sounds, then the monkey plays it again; after two misses the letters show and the next key lights up. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
+  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. Sometimes they have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
 function modelLine(kind) {
@@ -3771,7 +3812,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3878,7 +3919,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '25 Dec 2026, 6:30 pm';
+const APP_VERSION = '26 Dec 2026, 5:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
