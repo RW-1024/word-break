@@ -478,23 +478,23 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=87"></script>
+<script src="glyphs.js?v=88"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=87"></script>
-<script src="bugs.js?v=87"></script>
-<script src="draw.js?v=87"></script>
-<script src="pictures.js?v=87"></script>
-<script src="dots.js?v=87"></script>
-<script src="spell.js?v=87"></script>
-<script src="first.js?v=87"></script>
-<script src="freescene.js?v=87"></script>
-<script src="playground.js?v=87"></script>
-<script src="memory.js?v=87"></script>
-<script src="puzzle.js?v=87"></script>
-<script src="wood.js?v=87"></script>
-<script src="piano.js?v=87"></script>
-<script src="spot.js?v=87"></script>
-<script src="world.js?v=87"></script>
+<script src="audio.js?v=88"></script>
+<script src="bugs.js?v=88"></script>
+<script src="draw.js?v=88"></script>
+<script src="pictures.js?v=88"></script>
+<script src="dots.js?v=88"></script>
+<script src="spell.js?v=88"></script>
+<script src="first.js?v=88"></script>
+<script src="freescene.js?v=88"></script>
+<script src="playground.js?v=88"></script>
+<script src="memory.js?v=88"></script>
+<script src="puzzle.js?v=88"></script>
+<script src="wood.js?v=88"></script>
+<script src="piano.js?v=88"></script>
+<script src="spot.js?v=88"></script>
+<script src="world.js?v=88"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -1985,7 +1985,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=87');
+  LE = await import('./listen-engine.js?v=88');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2772,7 +2772,7 @@ const WOOD_FIELDS = [
 const WOOD_LEVELS = [
   ['woodL1', 1, 'Coloured places', '4 to 6 big pieces. One way to fill it is shown in faint colours: a T, a tree, an ice cream, a house, a boat, a heart.'],
   ['woodL2', 2, 'Outlines only', '6 to 9 pieces. One way to fill it is shown as outlines: a heart, an egg, a circle, a fish, a rocket, a butterfly, a square.'],
-  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks. The big square is hard, so it starts with one piece\'s place shaded. If 80% of the pieces have been in for a minute and it isn\'t solved, a button offers to start again with one more.'],
+  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks. The big square is hard, so it starts with one piece\'s place shaded. When there are 3 pieces left to go in, a button offers to start again with one more.'],
 ];
 const woodLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one shape each.</p>${levelCards(WOOD_LEVELS, 'woodl')}`;
 const PIANO_FIELDS = [
@@ -3923,7 +3923,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '28 Dec 2026, 6:15 pm';
+const APP_VERSION = '28 Dec 2026, 6:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

@@ -12,8 +12,8 @@
    On level 3 a tap turns a piece: a quarter turn, or a sixth on a triangle grid. One that's in the hollow turns where it
    is if there's room. They start the right way up, so it can be done without turning any. Pieces can't be flipped.
    Hints (boards marked hints: the big square, which can only be filled one way without turning): it starts with one piece's place
-   shaded in its colour. Once FULL of the pieces have been in for STUCK (added up, a piece being moved still counts)
-   and it isn't solved, a button offers to start again with one more place shaded. The oddest shapes come first.
+   shaded in its colour. As soon as no more than LEFT pieces are still out, a button offers to start again with one
+   more place shaded. The oddest shapes come first.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    BOARDS is made by tools/wood-boards.py; add new shapes there.
    WoodPuzzle.start({ root, board, level, colours, hint, turn, say(text), sfx(kind), burst(el), onDone({ tries }) })
@@ -40,7 +40,7 @@
   const LEVELS = { 1: { lines: true, tint: true }, 2: { lines: true }, 3: { grid: true } };
   const PAINT = { red: ['#d8323a', '#97191f'], orange: ['#f4702c', '#b04711'], yellow: ['#f7d52c', '#b8960c'], green: ['#4fa65b', '#2c6c37'], blue: ['#1b78c8', '#0c4a81'], purple: ['#74358f', '#471a5b'], pink: ['#ee5078', '#a82a4c'], white: ['#f4f5f8', '#a9afbb'] };
   const TOP = 44, PAD = 16, IDLE = 20000, DEEP = 5;   // DEEP: how thick the pieces look, px
-  const FULL = 0.8, STUCK = 60000;
+  const LEFT = 3;
   const SLACK = 9, STEP = 14, SNAP = 55, NUDGE = 110;   // in the board's units (its longer side is 1000): the overlap that's let pass; how finely it's checked; how near corners snap; how far a piece that overlaps can be moved over to fit
   const CSS = `
   .wd { position: absolute; inset: 0; overflow: hidden; background: #e7cda4; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -91,7 +91,7 @@
     if (!document.getElementById('wdCss')) { const c = document.createElement('style'); c.id = 'wdCss'; c.textContent = CSS; document.head.appendChild(c); }
     const b = o.board, wrap = document.createElement('div'); wrap.className = 'wd'; o.root.appendChild(wrap);
     wrap.innerHTML = grain() + '<div class="all"><svg class="hollow"></svg><svg class="spot"><path/></svg></div><button class="more" hidden><span style="font-size:30px">💡</span>Start again with a new hint</button>';
-    const s = st = { o, b, lv: LEVELS[o.level] || LEVELS[1], wrap, all: wrap.querySelector('.all'), id: ++uid, ready: false, drags: new Map(), tries: 1, z: 10, last: Date.now(), more: wrap.querySelector('.more'), hints: b.hints && !(LEVELS[o.level] || {}).lines ? 1 : 0, stuck: 0, seen: Date.now(), turn: o.level === 3 && o.turn !== false ? (b.grid && b.grid[0] === 'tri' ? 60 : 90) : 0 };
+    const s = st = { o, b, lv: LEVELS[o.level] || LEVELS[1], wrap, all: wrap.querySelector('.all'), id: ++uid, ready: false, drags: new Map(), tries: 1, z: 10, last: Date.now(), more: wrap.querySelector('.more'), hints: b.hints && !(LEVELS[o.level] || {}).lines ? 1 : 0, turn: o.level === 3 && o.turn !== false ? (b.grid && b.grid[0] === 'tri' ? 60 : 90) : 0 };
     s.pieces = b.pieces.map(([col, same, pts]) => {
       const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('class', 'piece home'); s.all.appendChild(el);
       return shape({ col, same, cut: pts, el, at: null }, pts);   // cut: how it was cut; at: how far it is from there, when it's in the hollow
@@ -117,7 +117,7 @@
     if (s.turn) setTimeout(() => st === s && s.ready && o.say(LINES.turn), 900);
     s.pieces.forEach(p => p.el.classList.remove('out'));
     s.ready = true; s.last = Date.now();
-    s.seen = Date.now(); s.idle = setInterval(() => { idle(s); offer(s); }, 1000);
+    s.idle = setInterval(() => idle(s), 1000);
   }
 
   // everything worked out from a piece's outline
@@ -304,6 +304,7 @@
     if (at) {
       p.at = at; p.free = false; p.el.classList.add('in', 'click', 'home'); p.el.style.zIndex = 1; place(s, p); s.o.sfx('squeak');
       if (s.pieces.every(q => q.at)) { finish(s); return; }
+      if (offer(s)) { p.said = true; return; }
       if (s.o.colours !== false && !p.said) { p.said = true; s.o.say(LINES[p.col]); }
       return;
     }
@@ -324,17 +325,14 @@
     sp.querySelector('path').setAttribute('d', p.d); sp.style.zIndex = 5; sp.style.transform = `translate(${inX(s, p, to)}px, ${inY(s, p, to)}px)`;
     sp.classList.remove('on'); void sp.getBoundingClientRect(); sp.classList.add('on');
   }
-  // most of the pieces have been in for a while and it still isn't solved: offer to start again with one more hint
+  // nearly all the pieces are in: offer to start again with one more hint
   function offer(s) {
-    const t = Date.now(), gone = Math.min(1500, t - s.seen); s.seen = t;
-    if (st !== s || !s.hints || s.hints >= s.pieces.length || !s.ready || !s.more.hidden || document.hidden || !s.wrap.offsetParent) return;
-    if (s.pieces.filter(p => p.at || (p.held && p.was)).length < s.pieces.length * FULL) return;
-    s.stuck += gone; if (s.stuck < STUCK) return;
-    s.more.hidden = false; layout(s); s.o.say(LINES.hint);
+    if (!s.hints || s.hints >= s.pieces.length || !s.more.hidden || s.pieces.filter(p => !p.at).length > LEFT) return false;
+    s.more.hidden = false; layout(s); s.o.say(LINES.hint); return true;
   }
   function again(s) {
     if (st !== s || !s.ready || s.more.hidden) return;
-    s.more.hidden = true; s.hints++; s.stuck = 0; s.last = Date.now(); s.drags.clear();
+    s.more.hidden = true; s.hints++; s.last = Date.now(); s.drags.clear();
     s.wrap.querySelector('.spot').classList.remove('on');
     for (const p of s.pieces) { p.at = p.held = null; p.free = false; if (p.angle) turned(s, p, 0); p.el.classList.remove('home', 'in', 'click', 'held', 'wig'); p.el.classList.add('out'); p.el.style.zIndex = 10 + ++s.z; }
     layout(s); s.o.sfx('pop'); s.o.say(LINES.go);
