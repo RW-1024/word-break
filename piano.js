@@ -1,5 +1,5 @@
 /* Piano: big piano keys with their letters on, and short tunes to play.
-   Three levels (LEVELS): 1 easy, three notes one after another, each letter said as its key lights up; 2 medium, three
+   Three levels (LEVELS): 1 easy, three notes one after another, its key lit up (and its letter said, if that's on); 2 medium, three
    harmonies one after another, two keys lit up at a time; 3 hard, five harmonies.
    The two keys of a harmony can go down together or one after the other: the first stays marked until the second is
    played, and if they were far apart both sound again together, so the harmony is always heard. They're always a
@@ -8,7 +8,7 @@
    The keys are real notes (made here, no sound files), and the tunes only use the white ones: bits of nursery
    rhymes, and made-up ones that move in small steps.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, say(text), sfx(kind), burst(el),
+   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, quiet() to stop the voice, say(text), sfx(kind), burst(el),
      onDone({ tries }) })       Piano.stop() */
 (() => {
   const LINES = { start: 'Piano!', yes: 'Yes!', good: 'Good!', wow: 'Wow!', done: 'You did it!', C: 'C!', D: 'D!', E: 'E!', F: 'F!', G: 'G!', A: 'A!', B: 'B!' };
@@ -55,9 +55,9 @@
   /* ---------- the sound: a struck string, a few overtones that die away faster the higher they are ---------- */
   function play(midi, vol = 1) {
     try {
-      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createDynamicsCompressor(); out.connect(ac.destination); }
-      if (ac.state === 'suspended') ac.resume();
-      const t = ac.currentTime + 0.005, f = 440 * Math.pow(2, (midi - 69) / 12), g = ac.createGain(); g.gain.value = 0.42 * vol; g.connect(out);
+      const live = liveAudio();   // audio.js: a new one if the tablet has dropped the old
+      if (live !== ac) { ac = live; out = ac.createDynamicsCompressor(); out.connect(ac.destination); }
+      const t = ac.currentTime + 0.005, f = 440 * Math.pow(2, (midi - 69) / 12), g = ac.createGain(); g.gain.value = 0.6 * vol; g.connect(out);
       [[1, 1, 2.2], [2, .5, 1.5], [3, .26, 1.0], [4, .15, .7], [5, .08, .5], [6, .05, .35]].forEach(([n, a, len]) => {
         const o = ac.createOscillator(), e = ac.createGain();
         o.frequency.value = f * n * Math.sqrt(1 + 0.0004 * n * n);   // real strings are a touch sharp higher up
@@ -65,7 +65,7 @@
         o.connect(e); e.connect(g); o.start(t); o.stop(t + len + 0.05);
         if (n === 1) o.onended = () => g.disconnect();
       });
-    } catch (err) {}
+    } catch (err) { console.warn('piano sound', err); }
   }
 
   // a tune: half the time a bit of a nursery rhyme, otherwise small steps that start on C, E or G and don't stay put
@@ -147,7 +147,7 @@
     s.keys.querySelectorAll('.lit, .got').forEach(k => k.classList.remove('lit', 'got'));
     if (s.turn) for (const i of s.steps[s.at]) { const k = key(s, i); if (k) k.classList.add(s.got.includes(i % 7) ? 'got' : 'lit'); }
   }
-  const letter = s => { if (!s.lv.two && s.o.letters !== false) s.o.say(LINES[WHITE[s.steps[s.at][0] % 7]]); };
+  const letter = s => { if (!s.lv.two && s.o.letters) s.o.say(LINES[WHITE[s.steps[s.at][0] % 7]]); };
   function next(s, first) {
     drawStrip(s, s.at, s.at); light(s);
     clearTimeout(s.sayT); s.sayT = setTimeout(() => { if (st === s && s.turn) letter(s); }, first ? 250 : 500);
@@ -157,7 +157,7 @@
     e.preventDefault(); s.last = Date.now();
     const k = e.target.closest('.key'); if (!k || !s.turn || Date.now() < (s.hush || 0)) return;
     const black = k.dataset.b !== undefined, i = black ? +k.dataset.b : +k.dataset.i, want = s.steps[s.at];
-    clearTimeout(s.sayT);
+    clearTimeout(s.sayT); if (s.o.quiet) s.o.quiet();   // the note, not the voice
     play(midi(i) + (black ? 1 : 0)); k.classList.add('down'); s.held.set(e.pointerId, k);
     if (!black && s.got.includes(i % 7)) return;   // the one they've already played
     if (black || !want.some(w => w % 7 === i % 7)) { s.tries++; k.classList.remove('no'); void k.offsetWidth; k.classList.add('no'); s.hush = Date.now() + 500; return; }   // what's lit stays lit

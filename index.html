@@ -479,6 +479,7 @@
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
 <script src="glyphs.js"></script>
+<script src="audio.js"></script>
 <script src="bugs.js"></script>
 <script src="draw.js"></script>
 <script src="pictures.js"></script>
@@ -558,7 +559,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 13,                 // settings version, for one-off changes to saved settings
+  v: 14,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -629,7 +630,7 @@ const DEFAULTS = {
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
   pianoTunes: 3,         //   tunes in one game
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
-  pianoLetters: true,    //   level 1 says each letter as its key lights up
+  pianoLetters: false,   //   level 1 says each letter as its key lights up
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
   spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card
   spotSecs: 3,           //   seconds before the next card
@@ -1043,6 +1044,9 @@ async function loadAll() {
     if (S.wrongGrace === 1) S.wrongGrace = 2;
     S.v = 13; await put('kv', S, 'settings');
   }
+  if (S.v < 14) {   // the piano's voice said every letter over the notes: off unless asked for
+    S.pianoLetters = false; S.v = 14; await put('kv', S, 'settings');
+  }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];
@@ -1455,10 +1459,9 @@ onTap($('#gHome'), () => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && funPlaying && !funBreak && !LittleWorld.paused) funPause(); });
 
 /* ---------------- sound ---------------- */
-let actx;
 function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const actx = liveAudio();
     let t = actx.currentTime;
     for (const f of freqs) {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -2428,7 +2431,7 @@ const PIC_GAMES = {
     const q = picGameSetup('piano'), level = await turnLevel('piano', [S.pianoL1, S.pianoL2, S.pianoL3]);
     if (quiz !== q) return;
     const say = t => /^[A-G]!$/.test(t) && !phraseClips[matchKey(t)] && GLYPHS.sayName ? picSay(GLYPHS.sayName(t[0].toLowerCase())) : clipSay(t);
-    Piano.start({ root: $('#draw'), level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, say, sfx: bugSfx, burst: el => burst(el),
+    Piano.start({ root: $('#draw'), level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, quiet: stopSpeech, say, sfx: bugSfx, burst: el => burst(el),
       onDone: r => picDone('piano', q, ['3 notes', '3 harmonies', '5 harmonies'][level - 1], r.tries) });
   },
   // spot the match: the ticked levels take turns, one game each
@@ -2777,7 +2780,7 @@ const PIANO_FIELDS = [
   ['#', 'Piano', 'The keys sound even if the app\'s other sounds are off.'],
   ['pianoTunes', 'Tunes in one game', 'number', 'Default 3'],
   ['pianoKeys', 'Keys on the screen', 'select', '', [['0', 'As many as fit'], ['1', 'One octave (C to C), bigger keys'], ['2', 'Two octaves']]],
-  ['pianoLetters', 'Easy level: say each letter as its key lights up', 'check', ''],
+  ['pianoLetters', 'Easy level: say each letter as its key lights up', 'check', 'Off to start with, so the notes can be heard'],
 ];
 const PIANO_LEVELS = [
   ['pianoL1', 1, 'Easy: three notes', 'One after another. The next key lights up and its letter is said.'],
@@ -3919,7 +3922,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '28 Dec 2026, 2:00 pm';
+const APP_VERSION = '28 Dec 2026, 2:15 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
