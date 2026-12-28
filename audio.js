@@ -1,12 +1,53 @@
-/* Made sounds (the piano's notes, the app's beeps), played the same way as the songs and recordings: each is worked out
-   here as a little sound file and played by an <audio> element. Until 28 Dec 2026 they were made live with Web Audio,
-   which can go silent on a tablet with no error while songs and videos still play.
-   playMade(key, secs, wave(t) -> -1..1, volume): the file is made once for each key and kept. Resolves to 'played' or
-     what went wrong.          readyMade(key, secs, wave): make it now so it starts at once later.
-   Phones only allow so many players at a time, so the ones used longest ago are let go. */
+/* Sounds made here, not files. Two ways to play them:
+   playNow(key, secs, wave(t) -> -1..1, volume): starts the moment it's called, and any number overlap, the same one
+     included (Web Audio, from a buffer made once for each key). For the piano. Returns false if the tablet isn't
+     letting this kind of sound run just then, so the caller can use playMade. The output is kept alive: a paused one is
+     started again, and a dead one (closed, stuck, or its clock stopped) is swapped for a new one.
+   playMade(same): as a little sound file in an <audio> element, the way the songs play. Starts a touch later. For the
+     app's beeps, and the backup for the piano. Resolves to 'played' or what went wrong.
+   readyNow, readyMade(key, secs, wave): make it now so it starts at once later. */
 (() => {
-  const RATE = 24000, KEEP = 24, made = new Map();   // key -> { a: Audio, url }
+  const RATE = 24000, KEEP = 30, made = new Map();   // key -> { a: Audio, url }
   let waiting = [];
+
+  /* ---------- at once, overlapping ---------- */
+  const buffers = new Map(), MOST = 28;   // MOST: sounds at once; past that the oldest is let go
+  let ac = null, out = null, seen = 0, clock = -1, stuckAt = 0, voices = [];
+  const wake = () => { if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); };
+  function live() {
+    const now = performance.now();
+    if (ac) {
+      const on = ac.state === 'running', frozen = on && seen && now - seen > 400 && ac.currentTime === clock;
+      if (on) stuckAt = 0; else if (!stuckAt) stuckAt = now;
+      if (ac.state === 'closed' || frozen || (stuckAt && now - stuckAt > 700)) { const old = ac; ac = null; stuckAt = 0; seen = 0; try { if (old.state !== 'closed') old.close().catch(() => {}); } catch (e) {} }
+    }
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      out = ac.createDynamicsCompressor(); out.threshold.value = -12; out.ratio.value = 12; out.attack.value = 0.002; const all = ac.createGain(); all.gain.value = 0.7; out.connect(all); all.connect(ac.destination);   // so a handful of keys doesn't crackle
+      voices = [];
+    }
+    if (!seen || now - seen > 400) { seen = now; clock = ac.currentTime; }
+    wake(); return ac;
+  }
+  function buffer(key, secs, wave) {
+    let b = buffers.get(key);
+    if (!b) { const n = Math.ceil(secs * RATE); b = new AudioBuffer({ length: n, sampleRate: RATE, numberOfChannels: 1 }); const d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = wave(i / RATE); buffers.set(key, b); }
+    return b;
+  }
+  window.readyNow = (key, secs, wave) => { try { live(); buffer(key, secs, wave); } catch (e) {} };
+  window.playNow = (key, secs, wave, volume = 1) => {
+    try {
+      const c = live(); if (c.state !== 'running') return false;
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer(key, secs, wave); g.gain.value = volume; s.connect(g).connect(out); s.start();
+      voices.push(s); s.onended = () => { voices = voices.filter(v => v !== s); g.disconnect(); };
+      if (voices.length > MOST) voices.shift().stop();
+      return true;
+    } catch (e) { return false; }
+  };
+  for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, wake, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+
+  /* ---------- as a sound file ---------- */
   function file(secs, wave) {
     const n = Math.ceil(secs * RATE), b = new ArrayBuffer(44 + n * 2), v = new DataView(b), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
     str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);

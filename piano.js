@@ -1,14 +1,14 @@
 /* Piano: big piano keys with their letters on, and short tunes to play.
    Three levels (LEVELS): 1 easy, three notes one after another, its key lit up (and its letter said, if that's on); 2 medium, three
    harmonies one after another, two keys lit up at a time; 3 hard, five harmonies.
-   The two keys of a harmony can go down together or one after the other: the first stays marked until the second is
-   played, and if they were far apart both sound again together, so the harmony is always heard. They're always a
+   Every key press sounds the moment it lands, whatever else is going on, and rings on over the others. The two keys of
+   a harmony can go down together or one after the other: the first stays marked until the second is played. They're always a
    third apart (C and E, D and F ...), close enough for one hand.
    A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave.
    The keys are real notes (made here, no sound files), and the tunes only use the white ones: bits of nursery
    rhymes, and made-up ones that move in small steps.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, quiet() to stop the voice, say(text), sfx(kind), burst(el),
+   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, safe (use the backup sound), quiet() to stop the voice, say(text), sfx(kind), burst(el),
      onDone({ tries }) })       Piano.stop() */
 (() => {
   const LINES = { start: 'Piano!', yes: 'Yes!', good: 'Good!', wow: 'Wow!', done: 'You did it!', C: 'C!', D: 'D!', E: 'E!', F: 'F!', G: 'G!', A: 'A!', B: 'B!' };
@@ -62,8 +62,11 @@
       return v * 0.4 * Math.min(1, t / 0.005);
     };
   }
-  const play = (midi, vol = 1) => playMade('piano' + midi, LEN, string(midi), vol);   // audio.js
-  const ready = midi => readyMade('piano' + midi, LEN, string(midi));
+  // each press sounds at once and rings on over the others; safe: the slower backup way, for a tablet that keeps the quick one silent
+  let safe = false;
+  const sound = m => ['piano' + m, LEN, string(m)];
+  const play = (m, vol = 1, backup = safe) => !backup && playNow(...sound(m), vol) ? 'played' : playMade(...sound(m), vol);   // audio.js
+  const ready = m => (safe ? readyMade : readyNow)(...sound(m));
 
   // a tune: half the time a bit of a nursery rhyme, otherwise small steps that start on C, E or G and don't stay put
   function tune(n, last) {
@@ -84,7 +87,7 @@
   }
 
   async function start(o) {
-    stop();
+    stop(); safe = !!o.safe;
     if (!document.getElementById('pnCss')) { const c = document.createElement('style'); c.id = 'pnCss'; c.textContent = CSS; document.head.appendChild(c); }
     const lv = LEVELS[o.level] || LEVELS[1], wrap = document.createElement('div'); wrap.className = 'pn'; o.root.appendChild(wrap);
     wrap.innerHTML = `<div class="strip"></div><div class="case"><div class="keys"></div></div>`;
@@ -96,7 +99,7 @@
     s.held = new Map();
     layout(s); drawStrip(s);
     await spoken(o.say(LINES.start), 900, 2000); if (st !== s) return;
-    for (let i = 0; i < (s.oct > 1 ? 14 : 8); i++) setTimeout(() => st === s && ready(midi(i)), i * 40);   // the notes made ahead, so they sound at once
+    [...s.keys.querySelectorAll('.key')].forEach((k, n) => setTimeout(() => st === s && ready(noteOf(k)), n * 25));   // the notes made ahead, so they sound at once
     s.idle = setInterval(() => idle(s), 500);
     const n = Math.max(1, +o.tunes || 3);
     for (let i = 0; i < n; i++) {
@@ -126,6 +129,7 @@
     if (s.turn) { light(s); drawStrip(s, s.at, s.at); };
   }
   const key = (s, i) => s.keys.querySelector(`[data-i="${i}"]`);
+  const noteOf = k => k.dataset.b !== undefined ? midi(+k.dataset.b) + 1 : midi(+k.dataset.i);
   const midi = i => 60 + 12 * Math.floor(i / 7) + SEMI[i % 7];
   function floatNote(s, el) {
     const r = el.getBoundingClientRect(), w = s.wrap.getBoundingClientRect(), d = document.createElement('div'); d.className = 'note'; d.textContent = pick(['♪', '♫', '♩']);
@@ -152,22 +156,19 @@
   }
   function press(s, e) {
     if (st !== s) return;
-    e.preventDefault(); s.last = Date.now();
-    const k = e.target.closest('.key'); if (!k || !s.turn || Date.now() < (s.hush || 0)) return;
-    const black = k.dataset.b !== undefined, i = black ? +k.dataset.b : +k.dataset.i, want = s.steps[s.at];
+    const k = e.target.closest('.key'); if (!k) return;
+    play(noteOf(k));   // first of all, and always
+    e.preventDefault(); s.last = Date.now(); k.classList.add('down'); s.held.set(e.pointerId, k); floatNote(s, k);
     clearTimeout(s.sayT); if (s.o.quiet) s.o.quiet();   // the note, not the voice
-    play(midi(i) + (black ? 1 : 0)); k.classList.add('down'); s.held.set(e.pointerId, k);
+    if (!s.turn) return;
+    const black = k.dataset.b !== undefined, i = black ? +k.dataset.b : +k.dataset.i, want = s.steps[s.at];
     if (!black && s.got.includes(i % 7)) return;   // the one they've already played
-    if (black || !want.some(w => w % 7 === i % 7)) { s.tries++; k.classList.remove('no'); void k.offsetWidth; k.classList.add('no'); s.hush = Date.now() + 500; return; }   // what's lit stays lit
-    floatNote(s, k); s.got.push(i % 7);
-    if (s.got.length < want.length) { s.gotAt = Date.now(); light(s); return; }
-    const apart = want.length > 1 && Date.now() - s.gotAt > 250;
-    if (apart) { s.hush = Date.now() + 550; setTimeout(() => { if (st === s) want.forEach(w => { play(midi(w), 0.8); down(s, w, 350); }); }, 250); }   // both together, to hear the harmony
+    if (black || !want.some(w => w % 7 === i % 7)) { s.tries++; k.classList.remove('no'); void k.offsetWidth; k.classList.add('no'); return; }   // what's lit stays lit
+    s.got.push(i % 7);
+    if (s.got.length < want.length) { light(s); return; }
     s.got = []; s.at++;
-    if (s.at === s.steps.length) { s.turn = false; light(s); drawStrip(s, s.at); setTimeout(s.next, apart ? 700 : 0); return; }
-    if (!apart) { next(s); return; }
-    s.turn = false; light(s); drawStrip(s, s.at);
-    setTimeout(() => { if (st === s) { s.turn = true; next(s); } }, 550);
+    if (s.at === s.steps.length) { s.turn = false; light(s); drawStrip(s, s.at); s.next(); return; }
+    next(s);
   }
   async function cheer(s, end) {
     await sleep(650); if (st !== s) return;
