@@ -478,22 +478,23 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js"></script>
-<script src="audio.js"></script>
-<script src="bugs.js"></script>
-<script src="draw.js"></script>
-<script src="pictures.js"></script>
-<script src="dots.js"></script>
-<script src="spell.js"></script>
-<script src="first.js"></script>
-<script src="freescene.js"></script>
-<script src="playground.js"></script>
-<script src="memory.js"></script>
-<script src="puzzle.js"></script>
-<script src="wood.js"></script>
-<script src="piano.js"></script>
-<script src="spot.js"></script>
-<script src="world.js"></script>
+<script src="glyphs.js?v=84"></script>
+<!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
+<script src="audio.js?v=84"></script>
+<script src="bugs.js?v=84"></script>
+<script src="draw.js?v=84"></script>
+<script src="pictures.js?v=84"></script>
+<script src="dots.js?v=84"></script>
+<script src="spell.js?v=84"></script>
+<script src="first.js?v=84"></script>
+<script src="freescene.js?v=84"></script>
+<script src="playground.js?v=84"></script>
+<script src="memory.js?v=84"></script>
+<script src="puzzle.js?v=84"></script>
+<script src="wood.js?v=84"></script>
+<script src="piano.js?v=84"></script>
+<script src="spot.js?v=84"></script>
+<script src="world.js?v=84"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -1982,7 +1983,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js');
+  LE = await import('./listen-engine.js?v=84');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2782,8 +2783,7 @@ const PIANO_LEVELS = [
   ['pianoL2', 2, 'Medium: three harmonies', 'Two keys light up at a time, three times.'],
   ['pianoL3', 3, 'Hard: five harmonies', 'The same, five times.'],
 ];
-const pianoLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}
-  <h3 class="sec" style="margin-top:12px">No sound?</h3><p class="secnote">Press this to hear a note. If you can't, the line beside it says what the tablet reported.</p><p><button class="btn" id="pianoTest" onclick="Piano.play(60).then(r => { $('#pianoTestSays').textContent = r + ' (app version ' + APP_VERSION + ')'; })">Play a C</button> <span id="pianoTestSays"></span></p>`;
+const pianoLevelsHTML = async () => `<p style="margin-top:12px"><button class="btn" onclick="Piano.play(60).then(r => { $('#pianoTestSays').textContent = r === 'played' ? 'Played. Version ' + APP_VERSION : r + ' Version ' + APP_VERSION; })">🔊 Test the sound</button> <span class="small" id="pianoTestSays"></span></p><h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
 const SPOT_FIELDS = [
   ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
   ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
@@ -3918,7 +3918,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '28 Dec 2026, 2:30 pm';
+const APP_VERSION = '28 Dec 2026, 2:45 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
