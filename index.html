@@ -478,23 +478,23 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=86"></script>
+<script src="glyphs.js?v=87"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=86"></script>
-<script src="bugs.js?v=86"></script>
-<script src="draw.js?v=86"></script>
-<script src="pictures.js?v=86"></script>
-<script src="dots.js?v=86"></script>
-<script src="spell.js?v=86"></script>
-<script src="first.js?v=86"></script>
-<script src="freescene.js?v=86"></script>
-<script src="playground.js?v=86"></script>
-<script src="memory.js?v=86"></script>
-<script src="puzzle.js?v=86"></script>
-<script src="wood.js?v=86"></script>
-<script src="piano.js?v=86"></script>
-<script src="spot.js?v=86"></script>
-<script src="world.js?v=86"></script>
+<script src="audio.js?v=87"></script>
+<script src="bugs.js?v=87"></script>
+<script src="draw.js?v=87"></script>
+<script src="pictures.js?v=87"></script>
+<script src="dots.js?v=87"></script>
+<script src="spell.js?v=87"></script>
+<script src="first.js?v=87"></script>
+<script src="freescene.js?v=87"></script>
+<script src="playground.js?v=87"></script>
+<script src="memory.js?v=87"></script>
+<script src="puzzle.js?v=87"></script>
+<script src="wood.js?v=87"></script>
+<script src="piano.js?v=87"></script>
+<script src="spot.js?v=87"></script>
+<script src="world.js?v=87"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -626,6 +626,7 @@ const DEFAULTS = {
   gameWood: false,       // wooden shape puzzle: painted pieces that fit into a hollow
   woodL1: true, woodL2: false, woodL3: false,   //   levels, taking turns: 1 outlines in colour (4 to 6 pieces), 2 outlines (6 to 9), 3 an empty hollow (7 to 13)
   woodColours: true,     //   says each piece's colour as it goes in
+  woodTurn: true,        //   on the hard level a tap turns a piece
   woodHint: true,        //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gamePiano: false,      // piano: play short tunes on big keys
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
@@ -1984,7 +1985,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=86');
+  LE = await import('./listen-engine.js?v=87');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2420,7 +2421,7 @@ const PIC_GAMES = {
   async wood() {
     const q = picGameSetup('wood'), level = await turnLevel('wood', [S.woodL1, S.woodL2, S.woodL3]), board = await nextPicture('wood' + level, WoodPuzzle.boards(level));
     if (quiz !== q) return;
-    WoodPuzzle.start({ root: $('#draw'), board, level, colours: S.woodColours, hint: S.woodHint, say: clipSay, sfx: bugSfx, burst: el => burst(el),
+    WoodPuzzle.start({ root: $('#draw'), board, level, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay, sfx: bugSfx, burst: el => burst(el),
       onDone: r => picDone('wood', q, board.name.toLowerCase(), r.tries) });
   },
   // piano: the ticked levels take turns, a few tunes each
@@ -2765,12 +2766,13 @@ const puzzleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Le
 const WOOD_FIELDS = [
   ['#', 'Wooden shape puzzle', 'One shape is one game.'],
   ['woodColours', 'Say each piece\'s colour as it goes in', 'check', '"Red!", "Blue!"'],
+  ['woodTurn', 'Hard level: tap a piece to turn it', 'check', 'A quarter turn, or a sixth on a triangle grid. Pieces start the right way up, so it can be done without turning any'],
   ['woodHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles. If the pieces in so far allow it, a place for it glows too'],
 ];
 const WOOD_LEVELS = [
   ['woodL1', 1, 'Coloured places', '4 to 6 big pieces. One way to fill it is shown in faint colours: a T, a tree, an ice cream, a house, a boat, a heart.'],
   ['woodL2', 2, 'Outlines only', '6 to 9 pieces. One way to fill it is shown as outlines: a heart, an egg, a circle, a fish, a rocket, a butterfly, a square.'],
-  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks.'],
+  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks. The big square is hard, so it starts with one piece\'s place shaded. If 80% of the pieces have been in for a minute and it isn\'t solved, a button offers to start again with one more.'],
 ];
 const woodLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one shape each.</p>${levelCards(WOOD_LEVELS, 'woodl')}`;
 const PIANO_FIELDS = [
@@ -2834,7 +2836,7 @@ const GAMES = [
   { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
   { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS },
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
-  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
+  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
@@ -3921,7 +3923,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '28 Dec 2026, 3:15 pm';
+const APP_VERSION = '28 Dec 2026, 6:15 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

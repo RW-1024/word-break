@@ -1,6 +1,6 @@
 /* Wooden shape puzzle, like the wooden four-in-one boards: a shape cut into painted pieces (a T, an egg, a house, a
    heart, a square of blocks). The finished shape shows for a moment, then the pieces lift out and wait at the side,
-   the right way up (they aren't turned). They drag them back in to fill the hollow, any way that fits: a piece can go
+   the right way up. They drag them back in to fill the hollow, any way that fits: a piece can go
    anywhere it doesn't overlap another piece or the edge, right place or not, and can be picked up again and moved.
    Only an overlap sends it back to the side. When every piece is in, the hollow is full and it's done; it doesn't have
    to be the way it started. Its colour is said the first time a piece goes in.
@@ -9,9 +9,14 @@
    Three levels (LEVELS): 1 the first way it was cut is shown as outlines in faint colours, 4 to 6 pieces; 2 as plain
    outlines, 6 to 9 pieces; 3 just the grid, or an empty hollow, 7 to 13 pieces. The outlines are only a help.
    After a while with nobody touching it, one piece wiggles, and its place glows if what's in so far allows it.
+   On level 3 a tap turns a piece: a quarter turn, or a sixth on a triangle grid. One that's in the hollow turns where it
+   is if there's room. They start the right way up, so it can be done without turning any. Pieces can't be flipped.
+   Hints (boards marked hints: the big square, which can only be filled one way without turning): it starts with one piece's place
+   shaded in its colour. Once FULL of the pieces have been in for STUCK (added up, a piece being moved still counts)
+   and it isn't solved, a button offers to start again with one more place shaded. The oddest shapes come first.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    BOARDS is made by tools/wood-boards.py; add new shapes there.
-   WoodPuzzle.start({ root, board, level, colours, hint, say(text), sfx(kind), burst(el), onDone({ tries }) })
+   WoodPuzzle.start({ root, board, level, colours, hint, turn, say(text), sfx(kind), burst(el), onDone({ tries }) })
      board: one of WoodPuzzle.boards(level)       WoodPuzzle.stop() */
 (() => {
   const BOARDS = [
@@ -28,13 +33,14 @@
     {"name":"Butterfly","levels":[2,3],"w":1000,"h":759,"outline":[546,128,543,119,541,113,537,107,533,102,528,98,523,95,517,92,511,90,505,89,498,88,489,90,483,92,477,95,472,98,467,102,461,110,458,116,456,122,454,131,454,272,410,139,405,125,398,112,391,99,383,87,374,75,364,64,353,54,342,45,330,36,317,28,304,21,291,15,277,10,263,6,248,3,234,1,219,0,204,0,189,1,175,3,160,6,146,10,132,15,119,21,106,28,93,36,81,45,70,54,59,64,49,75,40,87,32,99,25,112,18,125,13,139,8,153,5,167,2,182,1,197,0,211,1,226,2,241,5,255,8,270,13,284,18,297,25,311,32,324,40,336,49,347,59,358,70,369,81,378,93,387,106,395,119,402,132,408,149,413,454,413,454,417,252,433,230,437,208,444,188,454,178,461,160,475,144,491,137,500,125,519,120,530,112,551,109,562,106,585,106,607,109,630,112,641,120,663,125,673,137,692,152,710,160,718,169,725,188,738,208,748,230,755,252,759,275,759,298,757,320,751,341,743,361,732,379,718,394,701,408,683,414,673,423,652,454,556,454,702,454,708,456,715,458,721,461,726,465,731,469,736,474,740,480,743,486,746,495,748,502,748,511,747,520,743,528,738,535,731,541,723,544,715,546,708,546,702,546,556,577,652,586,673,592,683,606,701,613,710,630,725,649,738,670,748,691,755,702,757,725,759,736,759,759,757,781,751,802,743,822,732,831,725,848,710,863,692,869,683,875,673,884,652,891,630,894,607,894,596,894,585,891,562,888,551,880,530,869,509,856,491,848,482,831,467,822,461,802,449,781,441,759,435,748,433,546,417,546,413,851,413,868,408,881,402,894,395,907,387,919,378,930,369,941,358,951,347,960,336,968,324,975,311,982,297,987,284,992,270,995,255,998,241,999,226,1000,211,999,197,998,182,995,167,992,153,987,139,982,125,975,112,968,99,960,87,951,75,941,64,930,54,919,45,907,36,894,28,881,21,868,15,854,10,840,6,825,3,811,1,796,0,781,0,766,1,752,3,737,6,723,10,709,15,696,21,683,28,670,36,658,45,647,54,636,64,626,75,617,87,609,99,602,112,595,125,590,139,546,272,546,134],"pieces":[["pink",0,[454,272,410,139,405,125,398,112,391,99,383,87,374,75,364,64,353,54,342,45,330,36,317,28,304,21,291,15,277,10,263,6,248,3,234,1,219,0,204,0,189,1,175,3,160,6,146,10,132,15,119,21,106,28,93,36,81,45,70,54,59,64,49,75,40,87,28,107,454,398]],["orange",1,[972,107,960,87,951,75,941,64,930,54,919,45,907,36,894,28,881,21,868,15,854,10,840,6,825,3,811,1,796,0,781,0,766,1,752,3,737,6,723,10,709,15,696,21,683,28,670,36,658,45,647,54,636,64,626,75,617,87,609,99,602,112,595,125,590,139,546,272,546,398]],["purple",2,[28,107,18,125,13,139,8,153,5,167,2,182,1,197,0,211,1,226,2,241,5,255,8,270,13,284,18,297,25,311,32,324,40,336,49,347,59,358,70,369,81,378,93,387,106,395,119,402,132,408,149,413,454,413,454,398]],["red",3,[546,413,851,413,868,408,881,402,894,395,907,387,919,378,930,369,941,358,951,347,960,336,968,324,975,311,982,297,987,284,992,270,995,255,998,241,999,226,1000,211,999,197,998,182,995,167,992,153,987,139,982,125,972,107,546,398]],["yellow",4,[546,128,543,119,541,113,535,105,531,100,523,95,514,91,505,89,498,88,489,90,480,93,472,98,467,102,463,107,458,116,455,125,454,131,454,705,455,711,458,721,461,726,467,734,472,738,480,743,486,746,495,748,505,748,514,746,523,742,531,736,535,731,541,723,544,715,546,705,546,134]],["green",5,[454,417,252,433,230,437,208,444,188,454,169,467,152,482,137,500,125,519,120,530,112,551,109,562,106,585,106,596,106,607,109,630,116,652,125,673,131,683,137,692,152,710,169,725,178,732,198,743,219,751,230,755,241,757,264,759,275,759,298,757,309,755,330,748,341,743,361,732,370,725,387,710,394,701,408,683,419,663,423,652,454,556]],["blue",6,[546,556,577,652,586,673,599,692,606,701,621,718,639,732,659,743,670,748,691,755,702,757,725,759,736,759,759,757,770,755,792,748,802,743,822,732,831,725,848,710,863,692,875,673,880,663,888,641,891,630,894,607,894,596,894,585,891,562,888,551,880,530,869,509,863,500,848,482,831,467,822,461,812,454,792,444,770,437,748,433,546,417]]]},
     {"name":"Square","levels":[2,3],"w":1000,"h":1000,"outline":[1000,0,1000,1000,0,1000,0,0],"pieces":[["blue",0,[1000,0,0,0,500,500]],["orange",1,[1000,500,1000,0,750,250]],["red",2,[0,0,0,1000,500,500]],["yellow",3,[750,250,500,500,750,750,1000,500]],["pink",4,[500,500,250,750,750,750]],["green",5,[500,1000,1000,1000,1000,500,1000,500]],["purple",6,[0,1000,500,1000,750,750,250,750]]],"grid":["sqx",250.0,250.0,0.0,0.0]},
     {"name":"Star","levels":[3],"w":866,"h":1000,"outline":[722,500,866,750,577,750,433,1000,289,750,0,750,144,500,0,250,289,250,433,0,577,250,866,250],"pieces":[["red",0,[433,0,289,250,577,250]],["orange",1,[0,250,144,500,289,250]],["yellow",1,[866,250,577,250,722,500]],["green",3,[577,250,289,250,433,500,722,500]],["blue",4,[144,500,289,750,433,500,289,250]],["purple",5,[577,750,722,500,433,500,289,750]],["pink",0,[0,750,289,750,144,500]],["white",0,[866,750,722,500,577,750]],["red",1,[433,1000,577,750,289,750]]],"grid":["tri",288.68,250.0,433.01,500.0]},
-    {"name":"Big square","levels":[3],"w":1000,"h":1000,"outline":[1000,0,1000,1000,0,1000,0,0],"pieces":[["yellow",0,[625,0,125,0,125,125,500,125,500,250,625,250]],["orange",1,[1000,375,1000,0,625,0,625,125,875,125,875,375]],["blue",2,[125,0,0,0,0,500,125,500,125,375,250,375,250,250,125,250]],["orange",3,[125,125,125,250,250,250,250,500,375,500,375,250,500,250,500,125]],["white",4,[625,125,625,375,750,375,750,500,875,500,875,125]],["green",5,[625,250,375,250,375,375,500,375,500,500,625,500,625,625,750,625,750,375,625,375]],["yellow",6,[0,500,0,875,125,875,125,625,250,625,250,375,125,375,125,500]],["red",7,[375,375,375,500,250,500,250,625,375,625,375,750,500,750,500,625,625,625,625,500,500,500,500,375]],["orange",8,[750,500,750,625,500,625,500,750,625,750,625,875,750,875,750,750,875,750,875,500]],["blue",9,[875,1000,1000,1000,1000,375,875,375]],["purple",10,[0,875,0,1000,250,1000,250,750,375,750,375,625,125,625,125,875]],["pink",11,[250,1000,500,1000,500,750,250,750]],["green",12,[500,1000,875,1000,875,750,750,750,750,875,625,875,625,750,500,750]]],"grid":["sq",125.0,125.0,0.0,0.0]}
+    {"name":"Big square","levels":[3],"w":1000,"h":1000,"outline":[1000,0,1000,1000,0,1000,0,0],"pieces":[["yellow",0,[625,0,125,0,125,125,500,125,500,250,625,250]],["orange",1,[1000,375,1000,0,625,0,625,125,875,125,875,375]],["blue",2,[125,0,0,0,0,500,125,500,125,375,250,375,250,250,125,250]],["orange",3,[125,125,125,250,250,250,250,500,375,500,375,250,500,250,500,125]],["white",4,[625,125,625,375,750,375,750,500,875,500,875,125]],["green",5,[625,250,375,250,375,375,500,375,500,500,625,500,625,625,750,625,750,375,625,375]],["yellow",6,[0,500,0,875,125,875,125,625,250,625,250,375,125,375,125,500]],["red",7,[375,375,375,500,250,500,250,625,375,625,375,750,500,750,500,625,625,625,625,500,500,500,500,375]],["orange",8,[750,500,750,625,500,625,500,750,625,750,625,875,750,875,750,750,875,750,875,500]],["blue",9,[875,1000,1000,1000,1000,375,875,375]],["purple",10,[0,875,0,1000,250,1000,250,750,375,750,375,625,125,625,125,875]],["pink",11,[250,1000,500,1000,500,750,250,750]],["green",12,[500,1000,875,1000,875,750,750,750,750,875,625,875,625,750,500,750]]],"grid":["sq",125.0,125.0,0.0,0.0],"hints":true}
   ];   // end of BOARDS
-  const LINES = { start: 'Puzzle!', go: 'Put it together!', done: 'You did it!' };
+  const LINES = { start: 'Puzzle!', go: 'Put it together!', hint: 'Need a hint?', turn: 'Tap to turn!', done: 'You did it!' };
   for (const b of BOARDS) { LINES[b.name] = b.name + '!'; for (const p of b.pieces) LINES[p[0]] = p[0][0].toUpperCase() + p[0].slice(1) + '!'; }
   const LEVELS = { 1: { lines: true, tint: true }, 2: { lines: true }, 3: { grid: true } };
   const PAINT = { red: ['#d8323a', '#97191f'], orange: ['#f4702c', '#b04711'], yellow: ['#f7d52c', '#b8960c'], green: ['#4fa65b', '#2c6c37'], blue: ['#1b78c8', '#0c4a81'], purple: ['#74358f', '#471a5b'], pink: ['#ee5078', '#a82a4c'], white: ['#f4f5f8', '#a9afbb'] };
   const TOP = 44, PAD = 16, IDLE = 20000, DEEP = 5;   // DEEP: how thick the pieces look, px
+  const FULL = 0.8, STUCK = 60000;
   const SLACK = 9, STEP = 14, SNAP = 55, NUDGE = 110;   // in the board's units (its longer side is 1000): the overlap that's let pass; how finely it's checked; how near corners snap; how far a piece that overlaps can be moved over to fit
   const CSS = `
   .wd { position: absolute; inset: 0; overflow: hidden; background: #e7cda4; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -49,6 +55,10 @@
   .wd .piece.home .deep, .wd .piece.home .shade { opacity: 0; }
   .wd .piece.wig > g { animation: wdWig .5s ease-in-out 4; }
   @keyframes wdWig { 25% { transform: rotate(-7deg) scale(1.08); } 75% { transform: rotate(7deg) scale(1.08); } }
+  .wd .piece.spin > g { animation: wdSpin .22s ease-out; }
+  @keyframes wdSpin { from { transform: rotate(var(--from)); } }
+  .wd .piece.stiff > g { animation: wdStiff .3s; }
+  @keyframes wdStiff { 30% { transform: rotate(8deg); } 70% { transform: rotate(-5deg); } }
   .wd .piece.click > g { animation: wdClick .35s; }
   @keyframes wdClick { 40% { transform: scale(1.05); } }
   .wd .spot { opacity: 0; }
@@ -56,6 +66,9 @@
   .wd .spot path { fill: rgba(255,235,59,.6); stroke: #ffb300; stroke-width: 5; }
   @keyframes wdSpot { 50% { opacity: 1; } }
   .wd .all { position: absolute; inset: 0; pointer-events: none; }
+  .wd .more { position: absolute; z-index: 5; height: 64px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 0; border-radius: 32px; background: #1b78c8; color: #fff; font: 700 22px system-ui, sans-serif; box-shadow: 0 5px 0 #0c4a81; cursor: pointer; animation: wdMore 1.6s ease-in-out infinite; }
+  .wd .more[hidden] { display: none; }
+  @keyframes wdMore { 50% { transform: scale(1.04); } }
   .wd.done .all { animation: wdDone .7s ease-in-out 3; }
   @keyframes wdDone { 0%, 100% { transform: none; } 40% { transform: scale(1.05) rotate(-2deg); } 70% { transform: scale(1.02) rotate(2deg); } }
   `;
@@ -77,14 +90,15 @@
     stop();
     if (!document.getElementById('wdCss')) { const c = document.createElement('style'); c.id = 'wdCss'; c.textContent = CSS; document.head.appendChild(c); }
     const b = o.board, wrap = document.createElement('div'); wrap.className = 'wd'; o.root.appendChild(wrap);
-    wrap.innerHTML = grain() + '<div class="all"><svg class="hollow"></svg><svg class="spot"><path/></svg></div>';
-    const s = st = { o, b, lv: LEVELS[o.level] || LEVELS[1], wrap, all: wrap.querySelector('.all'), id: ++uid, ready: false, drags: new Map(), tries: 1, z: 10, last: Date.now() };
+    wrap.innerHTML = grain() + '<div class="all"><svg class="hollow"></svg><svg class="spot"><path/></svg></div><button class="more" hidden><span style="font-size:30px">💡</span>Start again with a new hint</button>';
+    const s = st = { o, b, lv: LEVELS[o.level] || LEVELS[1], wrap, all: wrap.querySelector('.all'), id: ++uid, ready: false, drags: new Map(), tries: 1, z: 10, last: Date.now(), more: wrap.querySelector('.more'), hints: b.hints && !(LEVELS[o.level] || {}).lines ? 1 : 0, stuck: 0, seen: Date.now(), turn: o.level === 3 && o.turn !== false ? (b.grid && b.grid[0] === 'tri' ? 60 : 90) : 0 };
     s.pieces = b.pieces.map(([col, same, pts]) => {
-      const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
       const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('class', 'piece home'); s.all.appendChild(el);
-      return { col, same, pts, w, h, cx: x0 + w / 2, cy: y0 + h / 2, el, at: null, x0, y0, corners: corners(pts), dots: dots(pts, x0, y0, w, h) };   // at: how far it is from where it was cut, when it's in the hollow
+      return shape({ col, same, cut: pts, el, at: null }, pts);   // cut: how it was cut; at: how far it is from there, when it's in the hollow
     });
     s.edge = corners(b.outline);
+    s.odd = s.pieces.slice().sort((p, q) => q.corners.length - p.corners.length);   // the order the hints come in
+    s.more.addEventListener('click', () => again(s));
     s.order = shuffle(s.pieces);
     s.onSize = () => { clearTimeout(s.sizeT); s.sizeT = setTimeout(() => { if (st === s) { for (const p of s.drags.values()) { p.held = null; p.el.classList.remove('held'); } s.drags.clear(); layout(s); } }, 120); };
     addEventListener('resize', s.onSize);
@@ -100,10 +114,44 @@
     for (const p of shuffle(s.pieces)) { p.el.classList.remove('home'); place(s, p); o.sfx('pop'); await sleep(700 / s.pieces.length); if (st !== s) return; }
     o.say(LINES.go);
     await sleep(700); if (st !== s) return;
+    if (s.turn) setTimeout(() => st === s && s.ready && o.say(LINES.turn), 900);
     s.pieces.forEach(p => p.el.classList.remove('out'));
     s.ready = true; s.last = Date.now();
-    s.idle = setInterval(() => idle(s), 1000);
+    s.seen = Date.now(); s.idle = setInterval(() => { idle(s); offer(s); }, 1000);
   }
+
+  // everything worked out from a piece's outline
+  function shape(p, pts) {
+    const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+    return Object.assign(p, { pts, x0, y0, w, h, cx: x0 + w / 2, cy: y0 + h / 2, corners: corners(pts), dots: dots(pts, x0, y0, w, h) });
+  }
+  // turned a deg from how it was cut, about a point of the grid, so it still sits on the grid
+  function turned(s, p, a) {
+    const g = s.b.grid, ox = g ? g[3] : 0, oy = g ? g[4] : 0, c = Math.cos(a * Math.PI / 180), n = Math.sin(a * Math.PI / 180);
+    p.angle = a; if (!a) return shape(p, p.cut);
+    const out = []; for (let i = 0; i < p.cut.length; i += 2) { const x = p.cut[i] - ox, y = p.cut[i + 1] - oy; out.push(ox + x * c - y * n, oy + x * n + y * c); }
+    return shape(p, out);
+  }
+  // a tap: turn it. In the hollow it turns where it is, if there's room there; otherwise it just gives a little
+  function spin(s, p) {
+    const was = p.angle || 0, at = p.at, mx = at && p.cx + at.x, my = at && p.cy + at.y;
+    turned(s, p, (was + s.turn) % 360);
+    if (at) {
+      p.at = null; const to = land(s, p, mx - p.cx, my - p.cy);
+      if (!to) { turned(s, p, was); p.at = at; p.el.classList.remove('stiff'); void p.el.getBoundingClientRect(); p.el.classList.add('stiff'); s.o.sfx('nope'); return; }
+      p.at = to;
+    }
+    draw(s, p); p.el.style.setProperty('--from', -s.turn + 'deg'); p.el.classList.remove('spin', 'click', 'wig', 'stiff'); void p.el.getBoundingClientRect(); p.el.classList.add('spin');
+    place(s, p); s.o.sfx('pop');
+  }
+
+  function draw(s, p) {
+    const k = s.k;
+    const d = p.d = path(p.pts, k, p.cx, p.cy), [top, side] = PAINT[p.col], id = `wdP${s.id}_${s.pieces.indexOf(p)}`;
+    p.el.innerHTML = `<g><path class="shade" d="${d}" fill="#000" opacity=".22" transform="translate(3 ${DEEP + 5})"/><path class="deep" d="${d}" fill="${side}" stroke="${side}" stroke-width="1.5" stroke-linejoin="round" transform="translate(0 ${DEEP})"/>
+      <clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${top}"/>
+      <g clip-path="url(#${id})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="${side}" stroke-width="3.5"/><path d="${d}" stroke="#fff" stroke-opacity=".45" stroke-width="4" transform="translate(1.5 2.5)"/></g></g>`;
+    }
 
   /* ---------- sizes: everything is worked out again if the screen changes ---------- */
   function layout(s) {
@@ -118,22 +166,20 @@
     const hollow = s.wrap.querySelector('.hollow'); hollow.style.transform = `translate(${bx}px, ${by}px)`;
     hollow.innerHTML = `<clipPath id="${c}"><path d="${out}"/></clipPath>
       <path d="${out}" fill="#fff6e4" stroke="#fff6e4" stroke-width="5" stroke-linejoin="round" transform="translate(0 2)" opacity=".8"/><path d="${out}" fill="#b98d57" stroke="#6d4a24" stroke-width="4" stroke-linejoin="round"/>
-      <g clip-path="url(#${c})">${s.pieces.map(p => s.lv.tint ? `<path d="${path(p.pts, k)}" fill="#fff" opacity=".65"/><path d="${path(p.pts, k)}" fill="${PAINT[p.col][0]}" opacity=".5"/>` : '').join('')}
-      ${s.pieces.map(p => s.lv.lines ? `<path d="${path(p.pts, k)}" fill="none" stroke="#5b3a18" stroke-opacity=".75" stroke-width="2.5" stroke-linejoin="round"/>` : '').join('')}
+      <g clip-path="url(#${c})">${s.pieces.map(p => s.lv.tint ? `<path d="${path(p.cut, k)}" fill="#fff" opacity=".65"/><path d="${path(p.cut, k)}" fill="${PAINT[p.col][0]}" opacity=".5"/>` : '').join('')}
+      ${s.pieces.map(p => s.lv.lines ? `<path d="${path(p.cut, k)}" fill="none" stroke="#5b3a18" stroke-opacity=".75" stroke-width="2.5" stroke-linejoin="round"/>` : '').join('')}
+      ${s.odd.slice(0, s.hints).map(p => `<path d="${path(p.cut, k)}" fill="#fff" opacity=".45"/><path d="${path(p.cut, k)}" fill="${PAINT[p.col][0]}" opacity=".5"/>`).join('')}
       ${s.lv.grid && b.grid ? `<path d="${gridLines(b, k)}" fill="none" stroke="#5b3a18" stroke-opacity=".5" stroke-width="2"/>` : ''}
       <path d="${out}" fill="none" stroke="#3b230c" stroke-opacity=".35" stroke-width="12" transform="translate(0 2)"/></g>`;
-    for (const p of s.pieces) {
-      const d = p.d = path(p.pts, k, p.cx, p.cy), [top, side] = PAINT[p.col], id = `wdP${s.id}_${s.pieces.indexOf(p)}`;
-      p.el.innerHTML = `<g><path class="shade" d="${d}" fill="#000" opacity=".22" transform="translate(3 ${DEEP + 5})"/><path class="deep" d="${d}" fill="${side}" stroke="${side}" stroke-width="1.5" stroke-linejoin="round" transform="translate(0 ${DEEP})"/>
-        <clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${top}"/>
-        <g clip-path="url(#${id})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="${side}" stroke-width="3.5"/><path d="${d}" stroke="#fff" stroke-opacity=".45" stroke-width="4" transform="translate(1.5 2.5)"/></g></g>`;
-    }
+    for (const p of s.pieces) draw(s, p);
     // the side (or underneath, on a tall screen): the pieces laid out in rows, as big as will fit
     const a = wide ? { x: W * 0.56 + 6, y: TOP + 6, w: W * 0.44 - 6 - PAD, h: H - TOP - 6 - PAD } : { x: PAD, y: by + bh + 30, w: W - 2 * PAD, h: H - by - bh - 30 - PAD };
+    if (!s.more.hidden) { const w = Math.min(a.w, 380); a.h -= 84; Object.assign(s.more.style, { width: w + 'px', left: a.x + (a.w - w) / 2 + 'px', top: a.y + a.h + 14 + 'px' }); }   // room for the button under the pieces
+    const wide1 = p => s.turn ? Math.max(p.w, p.h) : p.w, tall1 = p => s.turn ? Math.max(p.w, p.h) : p.h;   // room for it whichever way it's turned
     const rows = m => {
       const gap = 16, list = [[]]; let x = 0;
-      for (const p of s.order) { const w = p.w * k * m; if (w > a.w) return null; if (x && x + gap + w > a.w) { list.push([]); x = 0; } x += (x ? gap : 0) + w; list[list.length - 1].push(p); }
-      const hs = list.map(r => Math.max(...r.map(p => p.h * k * m)) + DEEP), tall = hs.reduce((t, h) => t + h, 0) + gap * (hs.length - 1);
+      for (const p of s.order) { const w = wide1(p) * k * m; if (w > a.w) return null; if (x && x + gap + w > a.w) { list.push([]); x = 0; } x += (x ? gap : 0) + w; list[list.length - 1].push(p); }
+      const hs = list.map(r => Math.max(...r.map(p => tall1(p) * k * m)) + DEEP), tall = hs.reduce((t, h) => t + h, 0) + gap * (hs.length - 1);
       return tall <= a.h ? { list, hs, tall } : null;
     };
     let m = 1, r; while (!(r = rows(m)) && m > 0.15) m -= 0.02;
@@ -141,8 +187,8 @@
     if (r) {
       const gy = (a.h - r.tall) / (r.list.length + 1); let y = a.y + gy;
       r.list.forEach((row, i) => {
-        const free = a.w - row.reduce((t, p) => t + p.w * k * m, 0), gx = free / (row.length + 1); let x = a.x + gx;
-        for (const p of row) { const w = p.w * k * m; if (!p.free) { p.x = x + w / 2; p.y = y + r.hs[i] / 2; } x += w + gx; }
+        const free = a.w - row.reduce((t, p) => t + wide1(p) * k * m, 0), gx = free / (row.length + 1); let x = a.x + gx;
+        for (const p of row) { const w = wide1(p) * k * m; if (!p.free) { p.x = x + w / 2; p.y = y + r.hs[i] / 2; } x += w + gx; }
         y += r.hs[i] + gy + 16;
       });
     }
@@ -193,7 +239,7 @@
       return list.filter(c => far(c) < a * 0.85).sort((m, n) => far(m) - far(n)).find(c => fits(s, p, c.x, c.y)) || null;
     }
     const to = [...s.edge, ...s.pieces.filter(q => q.at && q !== p).flatMap(q => q.corners.map(c => [c[0] + q.at.x, c[1] + q.at.y]))];
-    const list = [{ x: 0, y: 0 }]; for (const c of p.corners) for (const o of to) list.push({ x: o[0] - c[0], y: o[1] - c[1] });
+    const list = p.angle ? [] : [{ x: 0, y: 0 }]; for (const c of p.corners) for (const o of to) list.push({ x: o[0] - c[0], y: o[1] - c[1] });
     // nearest first, but the more corners that meet the better
     const near = list.filter(c => far(c) < NUDGE); for (const c of near) c.score = far(c) - 15 * p.corners.filter(m => to.some(o => Math.hypot(m[0] + c.x - o[0], m[1] + c.y - o[1]) < 5)).length;
     near.sort((m, n) => m.score - n.score);
@@ -223,7 +269,7 @@
     return inside && !edge ? 0 : best;
   }
   function down(s, e) {
-    if (st !== s) return;
+    if (st !== s || e.target.closest('.more')) return;
     s.last = Date.now();
     if (!s.ready) return;
     e.preventDefault();
@@ -236,7 +282,7 @@
     if (!best) return;
     try { s.wrap.setPointerCapture(e.pointerId); } catch (err) {}
     // it stays held by the same spot, a little above the finger so it can be seen
-    const c = spot(best); best.gx = (c.x - q.x) / c.m; best.gy = (c.y - q.y) / c.m - 14; best.at = null;
+    const c = spot(best); best.gx = (c.x - q.x) / c.m; best.gy = (c.y - q.y) / c.m - 14; best.was = best.at; best.at = null; best.tap = s.turn ? { x: q.x, y: q.y, t: Date.now() } : null;
     best.held = { x: q.x + best.gx, y: q.y + best.gy }; s.drags.set(e.pointerId, best);
     best.el.classList.remove('wig', 'in', 'click', 'home'); best.el.classList.add('held'); best.el.style.zIndex = 1000 + ++s.z;
     s.o.sfx('pop'); place(s, best);
@@ -244,13 +290,15 @@
   function move(s, e) {
     const p = s.drags.get(e.pointerId); if (!p) return;
     s.last = Date.now();
-    const q = where(s, e); p.held = { x: q.x + p.gx, y: q.y + p.gy }; place(s, p);
+    const q = where(s, e); if (p.tap && Math.hypot(q.x - p.tap.x, q.y - p.tap.y) > 14) p.tap = null;
+    p.held = { x: q.x + p.gx, y: q.y + p.gy }; place(s, p);
   }
   function up(s, e) {
     const p = s.drags.get(e.pointerId); if (!p) return;
     s.drags.delete(e.pointerId); s.last = Date.now();
     const { x, y } = p.held; p.held = null; p.el.classList.remove('held');
     if (st !== s) return;
+    if (p.tap && Date.now() - p.tap.t < 450 && e.type !== 'pointercancel') { p.at = p.was; if (p.at) { p.el.classList.add('home'); p.el.style.zIndex = 1; } else p.el.style.zIndex = 10 + ++s.z; place(s, p); spin(s, p); return; }
     const u = (x - s.bx) / s.k, v = (y - s.by) / s.k, over = u > -30 && u < s.b.w + 30 && v > -30 && v < s.b.h + 30, lost = e.type === 'pointercancel';
     const at = over && !lost && land(s, p, u - p.cx, v - p.cy);
     if (at) {
@@ -270,12 +318,30 @@
     s.last = Date.now() - IDLE / 2;   // again in half the time
     const p = shuffle(s.pieces.filter(x => !x.at))[0]; if (!p) return;
     p.el.classList.remove('wig'); void p.el.getBoundingClientRect(); p.el.classList.add('wig'); p.el.style.zIndex = 10 + ++s.z;
-    if (!s.pieces.every(q => !q.at || Math.hypot(q.at.x, q.at.y) < 5)) return;
+    if (p.angle || s.pieces.some(q => q.at && q.angle && !s.hints)) return;
+    if (s.hints ? s.odd.indexOf(p) >= s.hints || !fits(s, p, 0, 0) : !s.pieces.every(q => !q.at || Math.hypot(q.at.x, q.at.y) < 5)) return;   // with hints, only a place that's already shaded
     const sp = s.wrap.querySelector('.spot'), to = { x: 0, y: 0 };
     sp.querySelector('path').setAttribute('d', p.d); sp.style.zIndex = 5; sp.style.transform = `translate(${inX(s, p, to)}px, ${inY(s, p, to)}px)`;
     sp.classList.remove('on'); void sp.getBoundingClientRect(); sp.classList.add('on');
   }
+  // most of the pieces have been in for a while and it still isn't solved: offer to start again with one more hint
+  function offer(s) {
+    const t = Date.now(), gone = Math.min(1500, t - s.seen); s.seen = t;
+    if (st !== s || !s.hints || s.hints >= s.pieces.length || !s.ready || !s.more.hidden || document.hidden || !s.wrap.offsetParent) return;
+    if (s.pieces.filter(p => p.at || (p.held && p.was)).length < s.pieces.length * FULL) return;
+    s.stuck += gone; if (s.stuck < STUCK) return;
+    s.more.hidden = false; layout(s); s.o.say(LINES.hint);
+  }
+  function again(s) {
+    if (st !== s || !s.ready || s.more.hidden) return;
+    s.more.hidden = true; s.hints++; s.stuck = 0; s.last = Date.now(); s.drags.clear();
+    s.wrap.querySelector('.spot').classList.remove('on');
+    for (const p of s.pieces) { p.at = p.held = null; p.free = false; if (p.angle) turned(s, p, 0); p.el.classList.remove('home', 'in', 'click', 'held', 'wig'); p.el.classList.add('out'); p.el.style.zIndex = 10 + ++s.z; }
+    layout(s); s.o.sfx('pop'); s.o.say(LINES.go);
+    setTimeout(() => s.pieces.forEach(p => p.el.classList.remove('out')), 800);
+  }
   async function finish(s) {
+    s.more.hidden = true;
     s.ready = false; clearInterval(s.idle);
     await sleep(350); if (st !== s) return;
     s.all.style.transformOrigin = `${s.bx + s.b.w * s.k / 2}px ${s.by + s.b.h * s.k / 2}px`;

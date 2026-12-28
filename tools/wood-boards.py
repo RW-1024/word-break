@@ -65,6 +65,8 @@ B = [
 # boards whose pieces all sit on a grid: squares ('sq'), squares with both diagonals drawn ('sqx') or triangles ('tri'),
 # how far apart along a row, how far between rows, and one point on it. The rest snap by their corners.
 GRID = {'Big square': ('sq', 1, 1, 0, 0), 'Square': ('sqx', 1, 1, 0, 0), 'Star': ('tri', 2 / q3, 1, 0, 0), 'Circle': ('tri', 1 / q3, .5, 0, 0)}
+# boards that are hard enough to need hints: the places of some pieces are shaded, one more each time they start again
+HINTS = {'Big square'}
 
 out = []
 for name, levels, shape, cuts, cols in B:
@@ -93,6 +95,7 @@ for name, levels, shape, cuts, cols in B:
     pts = lambda p: [round(v) for x, y in list(p.exterior.coords)[:-1] for v in ((x - ox) * k, (y - oy) * k)]
     out.append({'name': name, 'levels': levels, 'w': round((shape.bounds[2]-ox)*k), 'h': round((shape.bounds[3]-oy)*k), 'outline': pts(shape.simplify(size * 4e-4)), 'pieces': [[c, g, pts(p)] for c, g, p in zip(got, grp, parts)]})
     if name in GRID: g = GRID[name]; out[-1]['grid'] = [g[0], round(g[1] * k, 2), round(g[2] * k, 2), round((g[3] - ox) * k, 2), round((g[4] - oy) * k, 2)]
+    if name in HINTS: out[-1]['hints'] = True
     print(name, levels, len(parts), got, grp if len(set(grp)) < len(grp) else '')
 line = '  const BOARDS = [\n' + ',\n'.join('    ' + json.dumps(b, separators=(',', ':')) for b in out) + '\n  ];   // end of BOARDS\n'
 s = open('wood.js').read()
