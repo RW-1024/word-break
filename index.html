@@ -626,7 +626,7 @@ const DEFAULTS = {
   woodColours: true,     //   says each piece's colour as it goes in
   woodHint: true,        //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gamePiano: false,      // piano: play short tunes on big keys
-  pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three notes copied from the monkey; 3 five notes copied from the monkey
+  pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
   pianoTunes: 3,         //   tunes in one game
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
   pianoLetters: true,    //   level 1 says each letter as its key lights up
@@ -2429,7 +2429,7 @@ const PIC_GAMES = {
     if (quiz !== q) return;
     const say = t => /^[A-G]!$/.test(t) && !phraseClips[matchKey(t)] && GLYPHS.sayName ? picSay(GLYPHS.sayName(t[0].toLowerCase())) : clipSay(t);
     Piano.start({ root: $('#draw'), level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, say, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('piano', q, ['3 notes', '3 notes (monkey)', '5 notes (monkey)'][level - 1], r.tries) });
+      onDone: r => picDone('piano', q, ['3 notes', '3 harmonies', '5 harmonies'][level - 1], r.tries) });
   },
   // spot the match: the ticked levels take turns, one game each
   async spot() {
@@ -2781,8 +2781,8 @@ const PIANO_FIELDS = [
 ];
 const PIANO_LEVELS = [
   ['pianoL1', 1, 'Easy: three notes', 'One after another. The next key lights up and its letter is said.'],
-  ['pianoL2', 2, 'Medium: three notes with the monkey', 'The monkey plays three notes, then it\'s their turn, from memory.'],
-  ['pianoL3', 3, 'Hard: five notes with the monkey', 'The same with five notes.'],
+  ['pianoL2', 2, 'Medium: three harmonies', 'Two keys light up at a time, three times.'],
+  ['pianoL3', 3, 'Hard: five harmonies', 'The same, five times.'],
 ];
 const pianoLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
 const SPOT_FIELDS = [
@@ -2833,7 +2833,7 @@ const GAMES = [
   { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS },
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They drag each one back into the hollow; near enough and it drops in, and its colour is said. On the wrong place it slides back. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
-  { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three or five notes, or copy the monkey.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard have a monkey who plays a tune (three or five notes) for them to copy. A wrong key still sounds, then the monkey plays it again; after two misses the letters show and the next key lights up. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
+  { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other; if they were apart, both sound again together. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -3919,7 +3919,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '26 Dec 2026, 6:30 pm';
+const APP_VERSION = '28 Dec 2026, 2:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
