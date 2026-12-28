@@ -50,23 +50,20 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
-  let st = null, ac = null, out = null;
+  let st = null;
 
   /* ---------- the sound: a struck string, a few overtones that die away faster the higher they are ---------- */
-  function play(midi, vol = 1) {
-    try {
-      const live = liveAudio();   // audio.js: a new one if the tablet has dropped the old
-      if (live !== ac) { ac = live; out = ac.createDynamicsCompressor(); out.connect(ac.destination); }
-      const t = ac.currentTime + 0.005, f = 440 * Math.pow(2, (midi - 69) / 12), g = ac.createGain(); g.gain.value = 0.6 * vol; g.connect(out);
-      [[1, 1, 2.2], [2, .5, 1.5], [3, .26, 1.0], [4, .15, .7], [5, .08, .5], [6, .05, .35]].forEach(([n, a, len]) => {
-        const o = ac.createOscillator(), e = ac.createGain();
-        o.frequency.value = f * n * Math.sqrt(1 + 0.0004 * n * n);   // real strings are a touch sharp higher up
-        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a, t + 0.006); e.gain.exponentialRampToValueAtTime(a * 0.35, t + len * 0.22); e.gain.exponentialRampToValueAtTime(0.0005, t + len);
-        o.connect(e); e.connect(g); o.start(t); o.stop(t + len + 0.05);
-        if (n === 1) o.onended = () => g.disconnect();
-      });
-    } catch (err) { console.warn('piano sound', err); }
+  const LEN = 2.3, PARTS = [[1, 1, 2.2], [2, .5, 1.5], [3, .26, 1.0], [4, .15, .7], [5, .08, .5], [6, .05, .35]];
+  function string(midi) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12), parts = PARTS.map(([n, a, len]) => [2 * Math.PI * f * n * Math.sqrt(1 + 0.0004 * n * n), a, len]);   // real strings are a touch sharp higher up
+    return t => {
+      let v = 0;
+      for (const [w, a, len] of parts) if (t < len) { const early = len * 0.22; v += Math.sin(w * t) * a * (t < early ? Math.pow(0.35, t / early) : 0.35 * Math.pow(0.0015, (t - early) / (len - early))); }
+      return v * 0.4 * Math.min(1, t / 0.005);
+    };
   }
+  const play = (midi, vol = 1) => playMade('piano' + midi, LEN, string(midi), vol);   // audio.js
+  const ready = midi => readyMade('piano' + midi, LEN, string(midi));
 
   // a tune: half the time a bit of a nursery rhyme, otherwise small steps that start on C, E or G and don't stay put
   function tune(n, last) {
@@ -99,6 +96,7 @@
     s.held = new Map();
     layout(s); drawStrip(s);
     await spoken(o.say(LINES.start), 900, 2000); if (st !== s) return;
+    for (let i = 0; i < (s.oct > 1 ? 14 : 8); i++) setTimeout(() => st === s && ready(midi(i)), i * 40);   // the notes made ahead, so they sound at once
     s.idle = setInterval(() => idle(s), 500);
     const n = Math.max(1, +o.tunes || 3);
     for (let i = 0; i < n; i++) {
