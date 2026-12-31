@@ -480,24 +480,24 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=90"></script>
+<script src="glyphs.js?v=91"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=90"></script>
-<script src="bugs.js?v=90"></script>
-<script src="draw.js?v=90"></script>
-<script src="pictures.js?v=90"></script>
-<script src="dots.js?v=90"></script>
-<script src="spell.js?v=90"></script>
-<script src="first.js?v=90"></script>
-<script src="freescene.js?v=90"></script>
-<script src="playground.js?v=90"></script>
-<script src="memory.js?v=90"></script>
-<script src="puzzle.js?v=90"></script>
-<script src="wood.js?v=90"></script>
-<script src="piano.js?v=90"></script>
-<script src="spot.js?v=90"></script>
-<script src="pipes.js?v=90"></script>
-<script src="world.js?v=90"></script>
+<script src="audio.js?v=91"></script>
+<script src="bugs.js?v=91"></script>
+<script src="draw.js?v=91"></script>
+<script src="pictures.js?v=91"></script>
+<script src="dots.js?v=91"></script>
+<script src="spell.js?v=91"></script>
+<script src="first.js?v=91"></script>
+<script src="freescene.js?v=91"></script>
+<script src="playground.js?v=91"></script>
+<script src="memory.js?v=91"></script>
+<script src="puzzle.js?v=91"></script>
+<script src="wood.js?v=91"></script>
+<script src="piano.js?v=91"></script>
+<script src="spot.js?v=91"></script>
+<script src="pipes.js?v=91"></script>
+<script src="world.js?v=91"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -642,6 +642,7 @@ const DEFAULTS = {
   pipesSize: 'm',        //   the board: 's' 4 x 3, 'm' 5 x 4, 'l' 6 x 5, 'x' 8 x 6
   pipesSpeed: '2',       //   the water, '1' slowest to '5' fastest
   pipesShow: true,       //   pipes joined to the start turn green, and GO only works once it's all joined up
+  pipesStars: '2', pipesValve: '2', pipesOver: '3', pipesTwo: '3',   //   extras, from which level up ('0' off): three stars, one-way valves, crossings, two ways out
   pipesHint: true,       //   after 20 s with nobody touching it, a piece wiggles
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
   spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card
@@ -2044,7 +2045,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=90');
+  LE = await import('./listen-engine.js?v=91');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2488,8 +2489,8 @@ const PIC_GAMES = {
   async pipes() {
     const q = picGameSetup('pipes'), level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
     if (quiz !== q) return;
-    Pipes.start({ root: $('#draw'), level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, say: clipSay, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('pipes', q, `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}`, r.tries) });
+    Pipes.start({ root: $('#draw'), level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, ...Object.fromEntries(['Stars', 'Valve', 'Over', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]])), say: clipSay, sfx: bugSfx, burst: el => burst(el),
+      onDone: r => picDone('pipes', q, `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}${r.stars === null ? '' : `, ${r.stars} star${r.stars === 1 ? '' : 's'}`}`, r.tries) });
   },
   // piano: the ticked levels take turns, a few tunes each
   async piano() {
@@ -2862,12 +2863,18 @@ const PIANO_LEVELS = [
 ];
 const pianoTest = async backup => { const r = await Piano.play(60, 1, backup); $('#pianoTestSays').textContent = (r === 'played' ? 'Played.' : r) + ' Version ' + APP_VERSION; };
 const pianoLevelsHTML = async () => `<p style="margin-top:12px"><button class="btn" onclick="pianoTest(false)">🔊 Test instant sound</button> <button class="btn light" onclick="pianoTest(true)">🔊 Test backup sound</button> <span class="small" id="pianoTestSays"></span></p><h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
+const PIPES_FROM = [['0', 'Off'], ['3', 'Level 3 only'], ['2', 'Levels 2 and 3']];
 const PIPES_FIELDS = [
   ['#', 'Connect the pipes', 'One board is one game. The level, the size and the speed are separate, so any of them can be made harder on its own.'],
   ['pipesSize', 'Size of the board', 'select', 'More places, more pipes to work out', [['s', 'Small: 4 x 3'], ['m', 'Medium: 5 x 4'], ['l', 'Large: 6 x 5'], ['x', 'Extra large: 8 x 6']]],
   ['pipesSpeed', 'Speed of the water', 'select', 'How long they have before it gets to the board is worked out from how many pipes there are to turn and bring over', [['1', '1: very slow'], ['2', '2: slow'], ['3', '3: medium'], ['4', '4: fast'], ['5', '5: very fast']]],
   ['pipesShow', 'Show what\'s joined up', 'check', 'Pipes joined to the start turn green, and the GO button only works once there are no leaks. Off: they have to work it out, and GO always works'],
   ['pipesHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a pipe wiggles or an open end glows'],
+  ['#', 'Extra pieces and challenges', 'Each can be off, on level 3 only, or on levels 2 and 3.'],
+  ['pipesStars', 'Three stars to collect', 'select', 'Three places worth a star if the water goes through them. They don\'t need them to finish, and all three can always be got', PIPES_FROM],
+  ['pipesValve', 'One-way valves', 'select', 'Two flaps in a straight pipe. Water goes through the way they point and is stopped the other way, so it can close an end too', PIPES_FROM],
+  ['pipesOver', 'Crossovers', 'select', 'Two pipes that cross without mixing', PIPES_FROM],
+  ['pipesTwo', 'Two ways out', 'select', 'The water has to reach both', PIPES_FROM],
 ];
 const PIPES_LEVELS = [
   ['pipesL1', 1, 'Turn the pipes', 'Every pipe is already in the right place on a silver disc. Tap to turn them until the water can get through.'],
@@ -2923,7 +2930,7 @@ const GAMES = [
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
-  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. When it\'s joined up, GO sends the water straight through. If it leaks, the pipes stay as they are and the water starts again, slower.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
+  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. When it\'s joined up, GO sends the water straight through. If it leaks, the pipes stay as they are and the water starts again, slower.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -4021,7 +4028,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '1 Jan 2027, 12:30 pm';
+const APP_VERSION = '1 Jan 2027, 2:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
