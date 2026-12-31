@@ -406,7 +406,9 @@
   @keyframes nbHop { from { translate: 0 0; rotate: -6deg; } to { translate: 0 -22%; rotate: 6deg; } }
   .nb .bug { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); will-change: transform; transition: transform var(--t, 0s) var(--ease, cubic-bezier(.4,.1,.3,1)); touch-action: none; cursor: grab; z-index: 2; }
   .nb .bug .in { width: 100%; height: 100%; transition: transform .2s; }
-  .nb .bug.held { z-index: 5; } .nb .bug.held .in { transform: scale(1.18) rotate(-4deg); }
+  /* while one is being carried the others hold still: their moving parts are redrawn every frame, and on a small tablet that held the finger up */
+  .nb.carrying .bug:not(.held) * { animation-play-state: paused; }
+  .nb .bug.held { z-index: 5; transition: none; } .nb .bug.held .in { transform: scale(1.18) rotate(-4deg); }
   .nb .bug.athome { z-index: 1; }
   .nb .crt { width: 100%; height: 100%; overflow: visible; }
   .nb .crt :is(.pop, .eye, .pupil, .wing, .leg, .tent, .foot, .mover) { transform-box: fill-box; transform-origin: center; }
@@ -676,7 +678,7 @@
     if (!on) b.el.classList.remove('next');
   }
   function life(s) {
-    if (s.done) return;
+    if (s.done || s.bugs.some(x => x.held)) return;   // nothing new starts while one is being carried
     if (s.bugs.length && s.bugs.every(x => x.placed)) { finale(s); return; }   // safety net: all home
     const now = Date.now(), still = s.move === 'still', little = s.move === 'little';
     const next = s.order === 'count' ? nextNeeded(s) : null;
@@ -743,27 +745,39 @@
     // where the bug is right now (it may be part way along a walk)
     const cur = b.el.getBoundingClientRect(); b.x = cur.left - r.left; b.y = cur.top - r.top; place(b, 0);
     const dx = e.clientX - r.left - b.x, dy = e.clientY - r.top - b.y;
-    s.o.sfx && s.o.sfx('squeak'); s.o.say && s.o.say(nameOf(b.n));
-    let hot = null;
-    const move = ev => {
-      b.x = ev.clientX - r.left - dx; b.y = ev.clientY - r.top - dy; place(b, 0);
-      const h = homeUnder(s, b); if (h !== hot) { hot && hot.classList.remove('hot'); hot = h; hot && hot.classList.add('hot'); }
+    // where the homes are, measured once: they don't move
+    const homes = [...s.nb.querySelectorAll('.home')].map(h => { const q = h.getBoundingClientRect(); return { h, x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2 }; });
+    // it's picked up on the screen first; the sound, its name and the others stopping come straight after
+    requestAnimationFrame(() => setTimeout(() => {
+      if (st !== s) return;
+      if (b.held) s.nb.classList.add('carrying');
+      s.o.sfx && s.o.sfx('squeak'); if (b.held) s.o.say && s.o.say(nameOf(b.n));
+    }, 0));
+    let hot = null, due = 0;
+    // once a frame, however often the finger is reported, and nothing is measured on the way
+    const draw = () => {
+      due = 0; b.el.style.transform = `translate(${b.x}px, ${b.y}px)`;
+      const h = homeUnder(s, b, homes); if (h !== hot) { hot && hot.classList.remove('hot'); hot = h; hot && hot.classList.add('hot'); }
     };
-    const up = () => {
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      b.x = ev.clientX - r.left - dx; b.y = ev.clientY - r.top - dy; if (!due) due = requestAnimationFrame(draw);
+    };
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (due) { cancelAnimationFrame(due); draw(); }
+      if (!s.bugs.some(x => x.held && x !== b)) s.nb.classList.remove('carrying');
       b.el.removeEventListener('pointermove', move); b.el.removeEventListener('pointerup', up); b.el.removeEventListener('pointercancel', up);
       hot && hot.classList.remove('hot');
       b.held = false; b.el.classList.remove('held');
-      drop(s, b, homeUnder(s, b));
+      drop(s, b, homeUnder(s, b, homes));
     };
     b.el.addEventListener('pointermove', move); b.el.addEventListener('pointerup', up); b.el.addEventListener('pointercancel', up);
   }
-  function homeUnder(s, b) {
-    const cx = b.x + s.w / 2, cy = b.y + s.h / 2, r = s.nb.getBoundingClientRect();
+  function homeUnder(s, b, homes) {
+    const cx = b.x + s.w / 2, cy = b.y + s.h / 2;
     let best = null, bd = s.w * 0.75;
-    s.nb.querySelectorAll('.home').forEach(h => {
-      const q = h.getBoundingClientRect(), d = Math.hypot(q.left - r.left + q.width / 2 - cx, q.top - r.top + q.height / 2 - cy);
-      if (d < bd) { bd = d; best = h; }
-    });
+    for (const { h, x, y } of homes) { const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = h; } }
     return best;
   }
   async function drop(s, b, home) {

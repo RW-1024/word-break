@@ -478,23 +478,23 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=88"></script>
+<script src="glyphs.js?v=89"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=88"></script>
-<script src="bugs.js?v=88"></script>
-<script src="draw.js?v=88"></script>
-<script src="pictures.js?v=88"></script>
-<script src="dots.js?v=88"></script>
-<script src="spell.js?v=88"></script>
-<script src="first.js?v=88"></script>
-<script src="freescene.js?v=88"></script>
-<script src="playground.js?v=88"></script>
-<script src="memory.js?v=88"></script>
-<script src="puzzle.js?v=88"></script>
-<script src="wood.js?v=88"></script>
-<script src="piano.js?v=88"></script>
-<script src="spot.js?v=88"></script>
-<script src="world.js?v=88"></script>
+<script src="audio.js?v=89"></script>
+<script src="bugs.js?v=89"></script>
+<script src="draw.js?v=89"></script>
+<script src="pictures.js?v=89"></script>
+<script src="dots.js?v=89"></script>
+<script src="spell.js?v=89"></script>
+<script src="first.js?v=89"></script>
+<script src="freescene.js?v=89"></script>
+<script src="playground.js?v=89"></script>
+<script src="memory.js?v=89"></script>
+<script src="puzzle.js?v=89"></script>
+<script src="wood.js?v=89"></script>
+<script src="piano.js?v=89"></script>
+<script src="spot.js?v=89"></script>
+<script src="world.js?v=89"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -560,7 +560,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 14,                 // settings version, for one-off changes to saved settings
+  v: 15,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -578,16 +578,14 @@ const DEFAULTS = {
   pick3Max: 3,           //   at most this many extra games each time (so a hard run can't go on and on)
   gameSay: false,        //        say the word, speech therapy (needs the sounds model)
   gameWords: false,      //        say the word, dictation (needs the words model)
-  gameNumbers: false,    //        number bugs
+  gameNumbers: false,    //        line up the numbers (number bugs)
+  numL1: true, numL2: false, numL3: false,   //   levels, taking turns: 1 the numbers in bugsRange, 2 the tens to 100, 3 eleven in a row (like 40 to 50)
   bugsRange: '0-10',     // number bugs: which numbers ('0-5', '1-5', '0-9', '1-10', '0-10')
   bugsSounds: true,      //   animal sounds as they move and play (buzz, splash, boing...)
-  bugsEnd: 'count', bigEnd: 'count', abcEnd: 'count',   //   when they're all home: 'count' them out loud, or just 'praise' (Great job!)
+  bugsEnd: 'count', abcEnd: 'count',   //   when they're all home: 'count' them out loud, or just 'praise' (Great job!)
   bugsHintFade: true,    //   fade the faint numbers in the homes away as they play
   bugsFadeRounds: 5,     //   over this many rounds (0 = no hints from the start)
-  gameHundred: false,    // line up to 100
-  bigMode: 'both',       //   'tens' (0, 10 ... 100), 'runs' (eleven in a row, e.g. 40 to 50) or 'both' (taking turns)
-  bugsRoam: 7, bigRoam: 7, abcRoam: 7,   // line-ups: how many come out to be carried home; the rest stay in place (0 = all)
-  bigOrder: 'any', bigMove: 'lots', bigSounds: true, bigHintFade: false, bigFadeRounds: 5,
+  bugsRoam: 7, abcRoam: 7,   // line-ups: how many come out to be carried home; the rest stay in place (0 = all)
   gameLetters: false,    // line up the letters
   abcL1: true, abcL2: true, abcL3: true,   //   levels in one game: A to C, then A to F, then the whole alphabet
   abcUrchin: false,      //   U is a sea urchin instead of a unicorn
@@ -621,7 +619,8 @@ const DEFAULTS = {
   gamePuzzle: false,     // jigsaw puzzle of an animal
   puzL1: false, puzL2: true, puzL3: false,   //   levels, taking turns: 1 about 3 years (12 pieces), 2 about 4 (24), 3 about 5 (40)
   puzPics: 'both',       //   'photos', 'cartoons' or 'both' (taking turns)
-  puzFaint: true,        //   the picture shows faintly on the board
+  puzFaint: true,        //   the picture shows faintly on the board; off: nothing on it, and it's a place to work things out
+  puzTurned: false,      //   the pieces land any way round, and a tap turns one
   puzHint: true,         //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gameWood: false,       // wooden shape puzzle: painted pieces that fit into a hollow
   woodL1: true, woodL2: false, woodL3: false,   //   levels, taking turns: 1 outlines in colour (4 to 6 pieces), 2 outlines (6 to 9), 3 an empty hollow (7 to 13)
@@ -1049,6 +1048,16 @@ async function loadAll() {
   }
   if (S.v < 14) {   // the piano's voice said every letter over the notes: off unless asked for
     S.pianoLetters = false; S.v = 14; await put('kv', S, 'settings');
+  }
+  if (S.v < 15) {   // Line up to 100 is now the harder levels of Line up the numbers, with that game's settings
+    if (S.gameHundred) {
+      const mode = S.bigMode || 'both';
+      S.numL1 = !!S.gameNumbers; S.numL2 = mode !== 'runs'; S.numL3 = mode !== 'tens';
+      if (!S.gameNumbers) for (const k of ['Order', 'Move', 'Sounds', 'End', 'Roam', 'HintFade', 'FadeRounds']) if (S['big' + k] !== undefined) S['bugs' + k] = S['big' + k];   // only this one was in use: keep how it was set
+      S.gameNumbers = true;
+    }
+    for (const k of ['gameHundred', 'bigMode', 'bigOrder', 'bigMove', 'bigSounds', 'bigEnd', 'bigRoam', 'bigHintFade', 'bigFadeRounds']) delete S[k];
+    S.v = 15; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1489,7 +1498,10 @@ function playBlobRaw(blob) {
     a.play().catch(done);
   });
 }
-function voices() { return ('speechSynthesis' in window) ? speechSynthesis.getVoices() : []; }
+// the list is kept: asking the tablet for it again each time something is said is slow when it has hundreds of voices
+let voiceList = [];
+function voices() { if (!voiceList.length && 'speechSynthesis' in window) voiceList = speechSynthesis.getVoices(); return voiceList; }
+if ('speechSynthesis' in window && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { voiceList = []; });
 function speakRaw(text, stress) {
   return new Promise(res => {
     if (!('speechSynthesis' in window) || !String(text).trim()) return res();
@@ -1670,7 +1682,7 @@ async function finishUnlock() {
 }
 // which game this break plays: the ones switched on, taking turns or at random
 function pickGame() {
-  const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers', S.gameHundred && window.NumberBugs && 'hundred',
+  const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
     S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
     S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot'].filter(Boolean);
@@ -1985,7 +1997,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=88');
+  LE = await import('./listen-engine.js?v=89');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2205,10 +2217,9 @@ engine().then(e => { const st = document.createElement('style'); st.textContent 
 const BUG_RANGES = { '0-5': [0, 1, 2, 3, 4, 5], '1-5': [1, 2, 3, 4, 5], '0-9': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], '1-10': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '0-10': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
 const LINEUPS = {
   numbers: { p: 'bugs', items: async () => BUG_RANGES[S.bugsRange] || BUG_RANGES['0-10'] },
-  hundred: { p: 'big', items: async () => {
-    let tens = S.bigMode === 'tens';
-    if (S.bigMode === 'both') { const t = (await get('kv', 'bigTurn')) || 0; tens = t % 2 === 0; await put('kv', t + 1, 'bigTurn'); }
-    if (tens) return [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  // the harder number levels. Kept as a kind of their own, so progress and fading hints are counted apart from 0 to 10
+  hundred: { p: 'bugs', items: async level => {
+    if (level === 2) return [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
     const from = 10 * Math.floor(Math.random() * 10);           // eleven in a row: 0-10, 10-20 ... 90-100
     return Array.from({ length: 11 }, (_, i) => from + i);
   } },
@@ -2236,7 +2247,9 @@ const bugSfx = k => {
   else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
 };
 async function startBugs(kind = 'numbers') {
-  const L = LINEUPS[kind], p = L.p, gen = gameGen;
+  const gen = gameGen, level = kind === 'numbers' ? await turnLevel('num', [S.numL1, S.numL2, S.numL3]) : 0;   // the number levels take turns
+  if (level > 1) kind = 'hundred';
+  const L = LINEUPS[kind], p = L.p;
   await loadRounds(kind);
   // the alphabet: each game is all capitals or all lower case (taking turns by default)
   let lc = false;
@@ -2245,7 +2258,7 @@ async function startBugs(kind = 'numbers') {
     lc = c === 'lower' || (c === 'random' && Math.random() < 0.5) || (c === 'alternate' && n % 2 === 1);
     if (c === 'alternate') await put('kv', n + 1, 'abcCaseNext');
   }
-  const phases = L.phases ? L.phases(lc) : [await L.items()];       // a game can grow in levels (the alphabet)
+  const phases = L.phases ? L.phases(lc) : [await L.items(level)];       // a game can grow in levels (the alphabet)
   if (gen !== gameGen) return;      // another game started (or a grown-up came in) while this one loaded
   endDraw(); endSpell(); endFirst();
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
@@ -2414,7 +2427,7 @@ const PIC_GAMES = {
     const level = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'puzTurn');
     const pic = await puzzlePicture();
     if (quiz !== q) return;
-    Puzzle.start({ root: $('#draw'), picture: pic.canvas, level, faint: S.puzFaint, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w), sfx: bugSfx, burst: el => burst(el),
+    Puzzle.start({ root: $('#draw'), picture: pic.canvas, level, faint: S.puzFaint, turned: S.puzTurned, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w), sfx: bugSfx, burst: el => burst(el),
       onDone: r => picDone('puzzle', q, pic.w.label, r.tries) });
   },
   // wooden shape puzzle: the ticked levels take turns, one board each
@@ -2579,13 +2592,13 @@ const SCENE_LEVELS = [
 ];
 const sceneLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one scene each.</p>${levelCards(SCENE_LEVELS, 'scenel')}`;
 const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'All 26 homes; 7 letters come out to be carried home and the rest stay in place ("How many letters come out" below).']];
-const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d]) => `<label class="lvcard"><img src="img/games/${pic}${n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
+const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d, img]) => `<label class="lvcard"><img src="img/games/${img || pic + n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
 const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">One game goes through every ticked level, easiest first.</p>${levelCards(ABC_LEVELS, 'abcl')}`;
 const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each drawing goes through every ticked level, easiest first, and counts as one game. Tick the higher ones to move on from sliding; untick the easier ones to skip them.</p>
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']]]) {
+  for (const [p, keys] of [['numl', ['numL1', 'numL2', 'numL3']], ['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2710,8 +2723,13 @@ const lineupFields = (p, what, first) => [
   [p + 'HintFade', 'Fade the hints away', 'check', `Off: the faint ${what}s always show`],
   [p + 'FadeRounds', 'Fade them out over (rounds)', 'number', '0 = no hints from the start'],
 ];
-const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
-const BIG_FIELDS = lineupFields('big', 'number', [['bigMode', 'Which numbers', 'select', 'Eleven in a row starts at a random ten: 0 to 10, 40 to 50, 90 to 100...', [['both', 'Tens and runs, taking turns'], ['tens', 'Tens: 0, 10, 20 ... 100'], ['runs', 'Eleven in a row, e.g. 40 to 50']]]]);
+const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Level 1 numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
+const NUM_LEVELS = [
+  ['numL1', 1, '0 to 10', 'The first numbers. Which ones is set below.', 'numbers'],
+  ['numL2', 2, 'Tens to 100', '0, 10, 20 and so on. Two-digit numbers are two animals together, and 100 is a centipede.', 'hundred'],
+  ['numL3', 3, 'Eleven in a row', 'From any ten: 30 to 40, 40 to 50, up to 90 to 100.', 'hundred'],
+];
+const numLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one round each. The settings here are for all of them.</p>${levelCards(NUM_LEVELS, 'numl')}<p class="secnote">Level 1 hints</p>${await lineHintHTML('numbers')()}<p class="secnote">Levels 2 and 3 hints</p>${await lineHintHTML('hundred')()}`;
 const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal'], ['abcRunners', 'The real animal runs off', 'check', 'Each letter put in its home sends its animal (a little picture: an alligator for A) running off the far side of the screen']]);
 const DRAW_FIELDS = [
   ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
@@ -2754,7 +2772,8 @@ const MEMORY_FIELDS = [
 const PUZZLE_FIELDS = [
   ['#', 'Jigsaw puzzle', 'One puzzle is one game.'],
   ['puzPics', 'Pictures', 'select', 'The photos are the ones in Animals (photos) on the Words tab, so your own photos there are used too. With no signal and no saved copy, it uses a cartoon', [['both', 'Photos and cartoons, taking turns'], ['photos', 'Animal photos'], ['cartoons', 'Cartoon animals']]],
-  ['puzFaint', 'Show the picture faintly on the board', 'check', 'Fainter on the harder levels. Off: an empty board'],
+  ['puzFaint', 'Show the picture faintly on the board', 'check', 'Fainter on the harder levels. Off: an empty board they can work on. Loose pieces stay where they\'re put, pieces that belong together join up, and a button puts the loose ones back at the side'],
+  ['puzTurned', 'Turn the pieces', 'check', 'They spin as they come off and land any way round. A tap turns a piece a quarter turn. They can work on the board here too, as above'],
   ['puzHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles and its place glows'],
 ];
 const PUZZLE_LEVELS = [
@@ -2822,8 +2841,7 @@ const GAMES = [
   { key: 'gamePickTrain', img: 'picktrain', short: 'One picture, then two, then three: up a step as he gets them right first time.', icon: '🎯', name: 'Pick the picture (training)', note: 'For getting started. Step 1 is one picture to tap. Step 2 adds one from a different word group, so it looks nothing like it (Bingo and a banana), step 3 adds two, and step 4 is three from the same group. Three right first time in a row goes up a step; two questions in a row with a miss goes back down. A wrong tap turns the screen red with the pictures hidden for 2 seconds (or the usual crossed-out way, a setting); what\'s said ("No, that\'s the cat" or just "No") is set under Pick the picture. Choose the groups below.', fields: () => TRAIN_FIELDS(), extra: () => trainStepHTML() },
   { key: 'gamePick3', img: 'pick3', short: 'Three pictures in a row; right first time to move on.', icon: '🖼', name: 'Pick the picture (3 in a row)', note: 'The same as Pick the picture (the same words, pictures and voice, and its settings), but always 3 pictures in one row. If it isn\'t right first time, he gets another one afterwards: either that one doesn\'t count, or it counts and a game is added (an extra dot with games first). At most a few extras each time, a setting.', fields: () => PICK3_FIELDS },
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
-  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals 0 to 10 home, in order.', icon: '🐞', name: 'Line up the number animals', note: 'The numbers 0 to 10 wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game.', fields: () => BUGS_FIELDS, extra: lineHintHTML('numbers') },
-  { key: 'gameHundred', img: 'hundred', short: 'Line up numbers to 100: the tens, or eleven in a row.', icon: '💯', name: 'Line up to 100', note: 'The same game with bigger numbers: the tens (0, 10, 20 ... 100), or eleven in a row (like 40 to 50). Two-digit numbers are the two digit animals together; 100 is a centipede. Hints are off to start.', fields: () => BIG_FIELDS, extra: lineHintHTML('hundred') },
+  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals home, in order: 0 to 10, the tens, or up to 100.', icon: '🐞', name: 'Line up the numbers', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game. Three levels: 0 to 10, the tens to 100, and eleven in a row up to 100.', fields: () => BUGS_FIELDS, extra: numLevelsHTML },
   { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
   { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
@@ -2835,7 +2853,7 @@ const GAMES = [
   { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS },
   { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
   { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS },
-  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
+  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
@@ -3923,7 +3941,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '28 Dec 2026, 6:30 pm';
+const APP_VERSION = '1 Jan 2027, 11:00 am';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
