@@ -72,6 +72,7 @@
   .wd.done .all { animation: wdDone .7s ease-in-out 3; }
   @keyframes wdDone { 0%, 100% { transform: none; } 40% { transform: scale(1.05) rotate(-2deg); } 70% { transform: scale(1.02) rotate(2deg); } }
   `;
+  const GOOD = 0.78;   // how big the pieces beside the board should be, compared with on it
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -157,9 +158,17 @@
   function layout(s) {
     const W = s.wrap.clientWidth, H = s.wrap.clientHeight; if (!W || !H) return;
     const b = s.b, wide = W >= H;
-    const k = s.k = wide ? Math.min((W * 0.56 - 60) / b.w, (H - TOP - 50) / b.h) : Math.min((W - 80) / b.w, ((H - TOP) * 0.52 - 40) / b.h);
+    /* The board and the pieces beside it. Every piece is shown smaller by the same amount (s.mini), so a big one looks big
+       before it's picked up, and as little as possible: they're fitted together by their real shapes (pack), and the board
+       itself gives up a little of its size when that lets the pieces be at least GOOD of their full size. */
+    const most = wide ? Math.min((W * 0.56 - 60) / b.w, (H - TOP - 50) / b.h) : Math.min((W - 80) / b.w, ((H - TOP) * 0.52 - 40) / b.h), room = s.hints ? 84 : 0;   // room: for the hint button under the pieces
+    const side = q => wide ? { x: b.w * q + 74, y: TOP + 6, w: W - b.w * q - 74 - PAD, h: H - TOP - 6 - PAD - room } : { x: PAD, y: TOP + 14 + b.h * q + 30, w: W - 2 * PAD, h: H - TOP - 44 - b.h * q - PAD - room };
+    let fit = s.fitFor === W + 'x' + H ? s.fit : null;   // worked out once for a screen size, so nothing changes size part way through
+    if (!fit) for (const f of [1, 0.95, 0.9, 0.85, 0.8]) { const got = pack(s, most * f, side(most * f), fit ? fit.m + 0.03 : 0.3); if (got) fit = { ...got, f }; if (fit && fit.m >= GOOD) break; }
+    s.fit = fit; s.fitFor = W + 'x' + H;
+    const k = s.k = most * (fit ? fit.f : 0.8), a = side(k);
     const bw = b.w * k, bh = b.h * k;
-    const bx = s.bx = wide ? (W * 0.56 - bw) / 2 : (W - bw) / 2, by = s.by = wide ? TOP + (H - TOP - bh) / 2 - 8 : TOP + 14;
+    const bx = s.bx = wide ? 37 : (W - bw) / 2, by = s.by = wide ? TOP + (H - TOP - bh) / 2 - 8 : TOP + 14;
     s.wrap.querySelector('.spot').classList.remove('on');
     // the hollow, darker wood with a shadow along its top edge, and the places in it
     const c = 'wdClip' + s.id, out = path(b.outline, k);
@@ -172,27 +181,33 @@
       ${s.lv.grid && b.grid ? `<path d="${gridLines(b, k)}" fill="none" stroke="#5b3a18" stroke-opacity=".5" stroke-width="2"/>` : ''}
       <path d="${out}" fill="none" stroke="#3b230c" stroke-opacity=".35" stroke-width="12" transform="translate(0 2)"/></g>`;
     for (const p of s.pieces) draw(s, p);
-    // the side (or underneath, on a tall screen): the pieces laid out in rows, as big as will fit
-    const a = wide ? { x: W * 0.56 + 6, y: TOP + 6, w: W * 0.44 - 6 - PAD, h: H - TOP - 6 - PAD } : { x: PAD, y: by + bh + 30, w: W - 2 * PAD, h: H - by - bh - 30 - PAD };
-    if (!s.more.hidden) { const w = Math.min(a.w, 380); a.h -= 84; Object.assign(s.more.style, { width: w + 'px', left: a.x + (a.w - w) / 2 + 'px', top: a.y + a.h + 14 + 'px' }); }   // room for the button under the pieces
-    const wide1 = p => s.turn ? Math.max(p.w, p.h) : p.w, tall1 = p => s.turn ? Math.max(p.w, p.h) : p.h;   // room for it whichever way it's turned
-    const rows = m => {
-      const gap = 16, list = [[]]; let x = 0;
-      for (const p of s.order) { const w = wide1(p) * k * m; if (w > a.w) return null; if (x && x + gap + w > a.w) { list.push([]); x = 0; } x += (x ? gap : 0) + w; list[list.length - 1].push(p); }
-      const hs = list.map(r => Math.max(...r.map(p => tall1(p) * k * m)) + DEEP), tall = hs.reduce((t, h) => t + h, 0) + gap * (hs.length - 1);
-      return tall <= a.h ? { list, hs, tall } : null;
-    };
-    let m = 1, r; while (!(r = rows(m)) && m > 0.15) m -= 0.02;
-    s.mini = m;
-    if (r) {
-      const gy = (a.h - r.tall) / (r.list.length + 1); let y = a.y + gy;
-      r.list.forEach((row, i) => {
-        const free = a.w - row.reduce((t, p) => t + wide1(p) * k * m, 0), gx = free / (row.length + 1); let x = a.x + gx;
-        for (const p of row) { const w = wide1(p) * k * m; if (!p.free) { p.x = x + w / 2; p.y = y + r.hs[i] / 2; } x += w + gx; }
-        y += r.hs[i] + gy + 16;
-      });
-    }
+    if (!s.more.hidden) { const w = Math.min(a.w, 380); Object.assign(s.more.style, { width: w + 'px', left: a.x + (a.w - w) / 2 + 'px', top: a.y + a.h + 14 + 'px' }); }
+    s.mini = fit ? fit.m : 0.3;
+    if (fit) fit.at.forEach(([p, x, y]) => { if (!p.free) { p.x = x; p.y = y; } });
     for (const p of s.pieces) { if (p.free) { p.x = clamp(p.x, a.x + 20, a.x + a.w - 20); p.y = clamp(p.y, a.y + 20, a.y + a.h - 20); } place(s, p); }
+  }
+  // a place for every piece in the space beside the board, none over another, with all of them m of their full size (k); the biggest m that works, from 1 down to low
+  function pack(s, k, a, low) {
+    const C = 13, cols = Math.floor(a.w / C), rows = Math.floor(a.h / C); if (cols < 4 || rows < 4) return null;
+    const list = s.order.slice().sort((p, q) => q.w * q.h - p.w * p.h);
+    for (let m = 1; m >= low; m -= 0.03) {
+      const z = k * m, taken = new Uint8Array(cols * rows), at = [];
+      const ok = list.every(p => {
+        // the squares of the grid it covers, with a small gap round it
+        const w = Math.ceil((p.w * z + 12) / C), h = Math.ceil((p.h * z + 12 + DEEP) / C), on = []; if (w > cols || h > rows) return false;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (away(p.pts, p.cx + ((x + 0.5 - w / 2) * C) / z, p.cy + ((y + 0.5 - h / 2) * C - DEEP / 2) / z) * z < 9) on.push(y * cols + x);
+        for (let y = 0; y <= rows - h; y++) for (let x = 0; x <= cols - w; x++) {
+          const o = y * cols + x; if (on.some(i => taken[o + i])) continue;
+          on.forEach(i => { taken[o + i] = 1; }); at.push([p, (x + w / 2) * C, (y + h / 2) * C - DEEP / 2, x, y, w, h]); return true;
+        }
+        return false;
+      });
+      if (!ok) continue;
+      // in the middle of the space, not up in its corner
+      const dx = (a.w - Math.max(...at.map(q => q[3] + q[5])) * C) / 2, dy = (a.h - Math.max(...at.map(q => q[4] + q[6])) * C) / 2;
+      return { m, at: at.map(([p, x, y]) => [p, a.x + x + dx, a.y + y + dy]) };
+    }
+    return null;
   }
   // the middle of a piece on the screen when it's in the hollow
   const inX = (s, p, at) => s.bx + (p.cx + at.x) * s.k, inY = (s, p, at) => s.by + (p.cy + at.y) * s.k;

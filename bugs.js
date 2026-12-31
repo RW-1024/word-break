@@ -521,6 +521,7 @@
   const SOUND_FOR = { zip: 'zip', wriggle: 'wriggle', fly: 'flap', buzz: 'buzz', flutter: 'flutter', hop: 'boing', slow: 'squish', shake: 'clack', scuttle: 'click',
     swoosh: 'splash', dart: 'zip', loop: 'zip', preen: 'flap', buzzround: 'buzz', flutterup: 'flutter', jump: 'boing', hide: 'squish', roll: 'roll', drop: 'drop', spin: 'splash', hover: 'flutter' };
   function animalSound(kind) {
+    if (document.hidden) return;
     if (!st || !st.o.sounds || !kind) return;
     const now = performance.now(); if (now - lastSnd < 200 || active >= 2) return;
     lastSnd = now; active++;

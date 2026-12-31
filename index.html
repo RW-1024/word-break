@@ -480,24 +480,24 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=91"></script>
+<script src="glyphs.js?v=92"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=91"></script>
-<script src="bugs.js?v=91"></script>
-<script src="draw.js?v=91"></script>
-<script src="pictures.js?v=91"></script>
-<script src="dots.js?v=91"></script>
-<script src="spell.js?v=91"></script>
-<script src="first.js?v=91"></script>
-<script src="freescene.js?v=91"></script>
-<script src="playground.js?v=91"></script>
-<script src="memory.js?v=91"></script>
-<script src="puzzle.js?v=91"></script>
-<script src="wood.js?v=91"></script>
-<script src="piano.js?v=91"></script>
-<script src="spot.js?v=91"></script>
-<script src="pipes.js?v=91"></script>
-<script src="world.js?v=91"></script>
+<script src="audio.js?v=92"></script>
+<script src="bugs.js?v=92"></script>
+<script src="draw.js?v=92"></script>
+<script src="pictures.js?v=92"></script>
+<script src="dots.js?v=92"></script>
+<script src="spell.js?v=92"></script>
+<script src="first.js?v=92"></script>
+<script src="freescene.js?v=92"></script>
+<script src="playground.js?v=92"></script>
+<script src="memory.js?v=92"></script>
+<script src="puzzle.js?v=92"></script>
+<script src="wood.js?v=92"></script>
+<script src="piano.js?v=92"></script>
+<script src="spot.js?v=92"></script>
+<script src="pipes.js?v=92"></script>
+<script src="world.js?v=92"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -563,7 +563,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 15,                 // settings version, for one-off changes to saved settings
+  v: 16,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -640,8 +640,8 @@ const DEFAULTS = {
   gamePipes: false,      // connect the pipes: turn and place pipes so the water gets to the bath
   pipesL1: true, pipesL2: false, pipesL3: false,   //   levels, taking turns: 1 turn only, 2 half the pieces at the side, 3 bolted Ts and four-ways to close off
   pipesSize: 'm',        //   the board: 's' 4 x 3, 'm' 5 x 4, 'l' 6 x 5, 'x' 8 x 6
-  pipesSpeed: '2',       //   the water, '1' slowest to '5' fastest
-  pipesShow: true,       //   pipes joined to the start turn green, and GO only works once it's all joined up
+  pipesSpeed: '3',       //   the water, '1' slowest to '5' fastest
+  pipesShow: true,       //   colours: yellow, joined up but with an open end; green, joined up with no leaks
   pipesStars: '2', pipesValve: '2', pipesOver: '3', pipesTwo: '3',   //   extras, from which level up ('0' off): three stars, one-way valves, crossings, two ways out
   pipesHint: true,       //   after 20 s with nobody touching it, a piece wiggles
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
@@ -1071,6 +1071,9 @@ async function loadAll() {
     for (const k of ['gameHundred', 'bigMode', 'bigOrder', 'bigMove', 'bigSounds', 'bigEnd', 'bigRoam', 'bigHintFade', 'bigFadeRounds']) delete S[k];
     S.v = 15; await put('kv', S, 'settings');
   }
+  if (S.v < 16) {   // the pipes' water is one speed faster by default
+    if (S.pipesSpeed === '2') S.pipesSpeed = '3'; S.v = 16; await put('kv', S, 'settings');
+  }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];
@@ -1491,6 +1494,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && fun
 
 /* ---------------- sound ---------------- */
 function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
+  if (document.hidden) return;
   const fs = freqs.map(f => Math.round(f / 10) * 10), gap = dur * 0.8;
   playMade(['tone', type, dur, vol, ...fs].join(), gap * (fs.length - 1) + dur, t => fs.reduce((sum, f, i) => {
     const u = t - i * gap; if (u < 0 || u > dur) return sum;
@@ -1510,6 +1514,7 @@ function stopSpeech() {
 function playBlob(blob) { stopSpeech(); return playBlobRaw(blob); }
 function playBlobRaw(blob) {
   return new Promise(res => {
+    if (document.hidden) { setTimeout(res, 800); return; }
     const url = URL.createObjectURL(blob);
     const a = new Audio(url); curAudio = a;
     const done = () => { URL.revokeObjectURL(url); res(); };
@@ -1523,6 +1528,7 @@ function voices() { if (!voiceList.length && 'speechSynthesis' in window) voiceL
 if ('speechSynthesis' in window && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { voiceList = []; });
 function speakRaw(text, stress) {
   return new Promise(res => {
+    if (document.hidden) { setTimeout(res, 800); return; }
     if (!('speechSynthesis' in window) || !String(text).trim()) return res();
     const u = new SpeechSynthesisUtterance(text);
     const v = voices().find(v => v.name === S.voice) || voices().find(v => /en[-_](NZ|AU|GB)/i.test(v.lang)) || voices().find(v => /^en/i.test(v.lang));
@@ -1596,6 +1602,9 @@ let gameGen = 0;
 // extra games from Pick the picture (3 in a row) when it wasn't right first time: this round of games, and (games first) added to the dots
 let extraGames = 0, unlockExtra = 0;
 // stop any game, wherever it was (a break during a song, the games-first run): used when a grown-up comes in
+/* Whichever way a game is started, every other one is stopped first, and so is the listening from Say the word. */
+{ const all = ['NumberBugs', 'DrawIt', 'DotIt', 'FreeDraw', 'SpellIt', 'FirstIt', 'Playground', 'MemoryGame', 'Puzzle', 'WoodPuzzle', 'Piano', 'SpotMatch', 'Pipes'].map(n => window[n]).filter(Boolean);
+  for (const g of all) { const begin = g.start; g.start = function (...a) { for (const x of all) if (x !== g) x.stop(); if (listener && listener.on) listener.stop(); return begin.apply(this, a); }; } }
 function stopGames() {
   gameGen++;
   clearTimeout(idleTimer); clearTimeout(lockTimer);
@@ -2006,6 +2015,7 @@ async function logAnswer() {
   await put('kv', ss, 'sessions');
 }
 function endBreak() {
+  gameGen++;   // a game still loading doesn't start after this
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#quiz').classList.remove('standdown');
   if (trainOverride) { quizGroupOverride = null; trainOverride = false; }
@@ -2019,7 +2029,7 @@ function endBreak() {
     $('#say').classList.add('hidden');
     breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
     if (breakGame === 'pick' || breakGame === 'pick3' || breakGame === 'picktrain') endSay();
-    setTimeout(() => { if (playOnly) nextQuestion(); }, 600);
+    const gen = gameGen; setTimeout(() => { if (playOnly && gen === gameGen) nextQuestion(); }, 600);
     return;
   }
   playOnly = false;
@@ -2045,7 +2055,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=91');
+  LE = await import('./listen-engine.js?v=92');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2370,6 +2380,8 @@ function picGameSetup(kind) {
   quiz = { game: kind, locked: true, start: Date.now() };
   return quiz;
 }
+// put away (another app, another copy of this one, the screen off): nothing it says or plays comes through
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeech(); });
 const picSay = t => { stopSpeech(); return speakRaw(t); };
 function picDone(kind, q, name, tries) {
   if (quiz !== q) return;
@@ -2818,7 +2830,7 @@ const SPELL_LEVELS = [
 const spellLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one word each.</p>${levelCards(SPELL_LEVELS, 'spelll')}`;
 const SLIDE_FIELDS = [
   ['#', 'Play at the playground', 'Free play: no goal and no wrong answers. One go is one game.'],
-  ['slideMins', 'Minutes of play', 'number', 'How long one go lasts before it hands back (it waits for anyone mid-slide). Default 2.'],
+  ['slideMins', 'Minutes of play', 'number', 'How long one go lasts before it\'s time to go home: mum and dad come with the stroller, the kids get in and they leave (anyone mid-slide finishes first). The stroller button does the same at any time. Default 2.'],
 ];
 const MEMORY_FIELDS = [
   ['#', 'Memory game', 'They pick a deck, then find the pairs. One deck is one game.'],
@@ -2868,7 +2880,7 @@ const PIPES_FIELDS = [
   ['#', 'Connect the pipes', 'One board is one game. The level, the size and the speed are separate, so any of them can be made harder on its own.'],
   ['pipesSize', 'Size of the board', 'select', 'More places, more pipes to work out', [['s', 'Small: 4 x 3'], ['m', 'Medium: 5 x 4'], ['l', 'Large: 6 x 5'], ['x', 'Extra large: 8 x 6']]],
   ['pipesSpeed', 'Speed of the water', 'select', 'How long they have before it gets to the board is worked out from how many pipes there are to turn and bring over', [['1', '1: very slow'], ['2', '2: slow'], ['3', '3: medium'], ['4', '4: fast'], ['5', '5: very fast']]],
-  ['pipesShow', 'Show what\'s joined up', 'check', 'Pipes joined to the start turn green, and the GO button only works once there are no leaks. Off: they have to work it out, and GO always works'],
+  ['pipesShow', 'Colour the pipes that are joined up', 'check', 'Yellow: joined to the water, but water would leak out of that pipe. Green: joined up and not leaking. Orange: not joined up yet. Off: they stay orange. A pipe that\'s leaking always goes red'],
   ['pipesHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a pipe wiggles or an open end glows'],
   ['#', 'Extra pieces and challenges', 'Each can be off, on level 3 only, or on levels 2 and 3.'],
   ['pipesStars', 'Three stars to collect', 'select', 'Three places worth a star if the water goes through them. They don\'t need them to finish, and all three can always be got', PIPES_FROM],
@@ -2930,7 +2942,7 @@ const GAMES = [
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
-  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. When it\'s joined up, GO sends the water straight through. If it leaks, the pipes stay as they are and the water starts again, slower.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
+  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
@@ -3036,11 +3048,13 @@ const releaseCorner = e => { if (!corners.has(e.pointerId)) return; corners.dele
 ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, releaseCorner, true));
 document.addEventListener('pointermove', e => { if (corners.has(e.pointerId) && cornerOf(e.clientX, e.clientY) !== corners.get(e.pointerId)) releaseCorner(e); }, true);
 
-let pinReturn = 'home', pinEntry = '';
+let pinReturn = 'home', pinEntry = '', pinWaiting = false;
 function openPin(from) {
   pinReturn = from === 'pin' ? 'home' : from;
   if (from === 'player') video.pause();
   if (playOnly) stopPlayOnly();
+  pinWaiting = !quiz && breakLeft > 0 && (from === 'player' || from === 'game');   // a break whose game was still loading: it's started again after ✕, not under the PIN
+  if (pinWaiting) gameGen++;
   if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
   pinEntry = ''; drawPin(); show('pin');
 }
@@ -3048,7 +3062,7 @@ function drawPin() { $('#pinDots').textContent = '●'.repeat(pinEntry.length) +
 $('#pinPad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('');
 $('#pinPad').addEventListener('click', e => {
   const k = e.target.closest('button')?.dataset.k; if (k == null) return;
-  if (k === '✕') { show(pinReturn); if (pinReturn === 'player' && quiz) { $('#quiz').classList.remove('hidden'); if (!quiz.locked && quiz.game !== 'say') prompt(); } if (pinReturn === 'home') renderHome(); return; }
+  if (k === '✕') { show(pinReturn); if (pinWaiting) { pinWaiting = false; nextQuestion(); return; } if ((pinReturn === 'player' || pinReturn === 'game') && quiz) { $('#quiz').classList.remove('hidden'); if (!quiz.locked && quiz.game !== 'say') prompt(); } if (pinReturn === 'home') renderHome(); return; }
   if (k === '⌫') { pinEntry = pinEntry.slice(0, -1); drawPin(); return; }
   pinEntry += k; drawPin();
   if (pinEntry.length >= String(S.pin).length) {
@@ -4028,7 +4042,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '1 Jan 2027, 2:00 pm';
+const APP_VERSION = '1 Jan 2027, 3:00 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

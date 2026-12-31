@@ -1,7 +1,9 @@
 /* Play at the playground: free play in a playground. Three kids wait on the path at the bottom; drag one onto the
    equipment and they do what fits where they were put, with a word or two said about it. Arrows at the sides
-   change the equipment. Birds fly past now and then; tapping one says "Bird!". No goal and no wrong answers.
-   In a break it hands back after playMs, once nobody is mid-climb, mid-slide or in the tunnel.
+   move along to the next equipment: everything slides off, and the kids walk in after it from the side they were left on.
+   Birds fly past now and then; tapping one says "Bird!". No goal and no wrong answers.
+   It ends with "Time to go home!" (goHome): mum and dad walk in with a stroller, the kids get in and they all leave.
+   That happens after playMs, or when the stroller button is tapped. Anyone mid-climb or mid-slide finishes first.
    The equipment (EQUIPMENT), always in this order, starting on the slide:
    - Slide: the ladder climbs up and slides down; the top slides straight away; partway down slides from there.
      One kid on the ladder at a time, the rest line up beside it.
@@ -22,19 +24,23 @@
     slide: 'Slide!', swings: 'Swings!', seesaw: 'Seesaw!', fort: 'Monkey bars!', roundabout: 'Roundabout!', ducks: 'Bouncy ducks!', tunnel: 'Tunnel!', sandpit: 'Sandpit!',
     climb: 'Climb!', upupup: 'Up, up, up!', wee: 'Wheee!', down: 'Down!', up: 'Up!', jump: 'Jump!',
     swing: 'Swing!', swingswing: 'Swing, swing!', whoosh: 'Whoosh!', round: 'Round and round!', boing: 'Boing!',
-    in: 'In!', out: 'Out!', dig: 'Dig!', digdig: 'Dig, dig!', bird: 'Bird!', bye: 'Bye bye!',
+    in: 'In!', out: 'Out!', dig: 'Dig!', digdig: 'Dig, dig!', bird: 'Bird!', home: 'Time to go home!', bye: 'Bye bye!',
   };
   const CSS = `
   .pg { position: absolute; inset: 0; background: #8fd3f7; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
-  .pg > svg { width: 100%; height: 100%; display: block; touch-action: none; overflow: visible; }
+  .pg > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; overflow: visible; }
+  .pg > .eqL { will-change: transform; pointer-events: none; }
+  .pg > .still { pointer-events: none; }
+  .pg.going .arrow, .pg.going .homeBtn { display: none; }
+  .pg .homeBtn { cursor: pointer; } .pg .homeBtn:active circle { opacity: .6; }
+  .pg .wave { animation: pgWave .35s ease-in-out infinite alternate; transform-origin: -10px -67px; }
+  @keyframes pgWave { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
   .pg .kid, .pg .arrow, .pg .bird { cursor: pointer; }
   .pg .kid { transition: opacity .3s; }
   .pg .bird .wing { animation: pgFlap .3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
   .pg .bird.flee .wing { animation-duration: .12s; }
   @keyframes pgFlap { from { transform: scaleY(1); } to { transform: scaleY(-.7); } }
   .pg .arrow:active circle { opacity: .6; }
-  .pg .eq { animation: pgIn .5s ease-out; }
-  @keyframes pgIn { from { opacity: 0; } to { opacity: 1; } }
   `;
   const G = 205;          // where feet stand on the grass
   const PATH_Y = 246;     // where the kids wait at the bottom
@@ -49,7 +55,13 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const el = (tag, attrs, html) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
-  const say = t => { if (st) st.o.say(t); };
+  // one line at a time: a new one waits for the one being said (only the newest waits, and not for long), so nothing is cut off
+  function say(t) {
+    const s = st; if (!s) return;
+    if (s.talking) { s.nextLine = { t, at: performance.now() }; return; }
+    s.talking = true;
+    Promise.race([Promise.resolve(s.o.say(t)), sleep(3200)]).then(() => { s.talking = false; const n = s.nextLine; s.nextLine = null; if (st === s && n && performance.now() - n.at < 2500) say(n.t); });
+  }
   const sfx = k => { if (st && st.o.sfx) st.o.sfx(k); };
   const rot = (cx, cy, x, y, deg) => { const r = deg * Math.PI / 180, dx = x - cx, dy = y - cy; return { x: cx + dx * Math.cos(r) - dy * Math.sin(r), y: cy + dx * Math.sin(r) + dy * Math.cos(r) }; };
 
@@ -165,9 +177,9 @@
       const ok = await tween(k, 2000, u => { k.y = G - (G - 81) * u; k.x = 123 + Math.sin(u * Math.PI * 7) * 1.5; });
       k.pose = 'stand';
       if (!ok) { busy = false; return lineUp(); }
-      await move(k, 142, 81, 300);
+      const up = await move(k, 142, 81, 300);
       busy = false; lineUp();
-      goTop(k);
+      if (up) goTop(k);   // not if they were taken away from it meanwhile
     }
     async function goTop(k) {
       k.state = 'slide'; k.pose = 'sit'; k.face = 1; k.x = clamp(k.x, 120, 160); k.y = 81; k.rot = 0; place(k);
@@ -500,21 +512,23 @@
     if (!document.getElementById('pgCss')) { const c = document.createElement('style'); c.id = 'pgCss'; c.textContent = CSS; document.head.appendChild(c); }
     o.root.innerHTML = '<div class="pg"></div>';
     const wrap = o.root.firstChild;
-    const svg = el('svg', { viewBox: '0 0 400 250', preserveAspectRatio: 'xMidYMid meet' });
-    svg.innerHTML = `<rect x="-600" y="-600" width="1600" height="776" fill="#8fd3f7"/>
+    // in layers, so what's moving doesn't redraw what isn't: the background, the clouds, the equipment, then everyone and the buttons
+    const layer = cls => { const v = el('svg', { viewBox: '0 0 400 250', preserveAspectRatio: 'xMidYMid meet', class: cls }); wrap.appendChild(v); return v; };
+    const back = layer('still'), sky = layer('still'), svg = layer('main');
+    back.innerHTML = `<rect x="-600" y="-600" width="1600" height="776" fill="#8fd3f7"/>
       <circle cx="350" cy="30" r="18" fill="#ffd54f"/>
-      <g class="clouds"></g>
-      <path d="M-600 176 Q-200 150 40 168 Q130 140 230 166 Q330 146 1000 170 L1000 176 Z" fill="#81c784"/>
+      <path class="hills" d="M-1000 176 ${[0, 1, 2, 3, 4, 5].map(i => `L${-1000 + i * 400} 168 q90 -28 190 -2 q100 -20 210 2`).join(' ')} V176 Z" fill="#81c784"/>
       <rect x="-600" y="170" width="1600" height="44" fill="#9ccc65"/>
       <rect x="-600" y="212" width="1600" height="600" fill="#ffe0b2"/>
-      <line x1="-600" y1="212" x2="1000" y2="212" stroke="#d7a86e" stroke-width="1.5"/>
-      <g class="eqs"></g><g class="birds"></g><g class="kids"></g>
+      <line x1="-600" y1="212" x2="1000" y2="212" stroke="#d7a86e" stroke-width="1.5"/>`;
+    sky.innerHTML = '<g class="clouds"></g>';
+    svg.innerHTML = `<g class="birds"></g><g class="famBack"></g><g class="kids"></g><g class="famFront"></g>
+      <g class="homeBtn"><circle cx="322" cy="228" r="18" fill="#ffffff" opacity=".95" stroke="#00897b" stroke-width="2"/><g transform="translate(322 236) scale(.62)" stroke-linecap="round"><path d="M-14 -22 A15 15 0 0 1 14 -14 L-14 -14 Z" fill="#26a69a"/><path d="M-14 -14 H14 L9 -2 H-9 Z" fill="#00796b"/><path d="M14 -16 L22 -26" stroke="#455a64" stroke-width="3.5"/><circle cx="-8" cy="4" r="4.5" fill="#37474f"/><circle cx="8" cy="4" r="4.5" fill="#37474f"/></g></g>
       <g class="arrow" data-dir="-1"><circle cx="24" cy="128" r="20" fill="#ffffff" opacity=".9"/><path d="M28 118 L18 128 L28 138" stroke="#455a64" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
       <g class="arrow" data-dir="1"><circle cx="376" cy="128" r="20" fill="#ffffff" opacity=".9"/><path d="M372 118 L382 128 L372 138" stroke="#455a64" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    wrap.appendChild(svg);
-    st = { o, svg, wrap, eqs: EQUIPMENT.map(f => f()), eqI: 0, kids: [], birds: [], clouds: [], startT: performance.now(), ending: false, nextBird: performance.now() + 4000 };
+    st = { o, svg, wrap, layers: [], hills: back.querySelector('.hills'), hillX: 0, eqs: EQUIPMENT.map(f => f()), eqI: 0, kids: [], birds: [], clouds: [], startT: performance.now(), ending: false, nextBird: performance.now() + 4000 };
     const s = st;
-    const cg = svg.querySelector('.clouds');
+    const cg = sky.querySelector('.clouds');
     for (const [x, y, sc] of [[60, 26, 1], [230, 16, 0.8], [420, 40, 0.9]]) {
       const c = el('g', {}, '<ellipse cx="0" cy="0" rx="22" ry="9" fill="#fff"/><ellipse cx="-11" cy="-5" rx="11" ry="8" fill="#fff"/><ellipse cx="9" cy="-7" rx="13" ry="10" fill="#fff"/>');
       cg.appendChild(c); s.clouds.push({ g: c, x, y, sc, v: 3 + sc * 2 });
@@ -527,11 +541,11 @@
     });
     showEq(o.first || 0, false);
     svg.addEventListener('pointerdown', down);
-    let last = performance.now();
+    let last = performance.now(), cloudT = 0;
     (function loop(t) {
       if (st !== s) return;
       const dt = Math.min(100, t - last); last = t;
-      for (const c of s.clouds) { c.x += c.v * dt / 1000; if (c.x > 460) c.x = -60; c.g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y}) scale(${c.sc})`); }
+      if (t - cloudT > 120) { const cd = cloudT ? Math.min(400, t - cloudT) : 0; cloudT = t; for (const c of s.clouds) { c.x += c.v * cd / 1000; if (c.x > 460) c.x = -60; c.g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y}) scale(${c.sc})`); } }   // they drift so slowly that eight times a second is plenty
       if (t > s.nextBird) { addBird(); s.nextBird = t + 7000 + Math.random() * 9000; }
       for (const b of s.birds.slice()) {
         b.x += b.vx * dt / 1000; b.y += (b.flee ? -40 : 0) * dt / 1000;
@@ -539,8 +553,8 @@
         if (b.x < -80 || b.x > 480 || b.y < -80) { b.g.remove(); s.birds.splice(s.birds.indexOf(b), 1); }
       }
       const eq = s.eqs[s.eqI]; if (eq.tick) eq.tick(t, dt);
-      rideTick(t);
-      if (!s.ending && o.playMs && t - s.startT > o.playMs && !s.kids.some(k => BUSY.has(k.state) || k.held)) finish();
+      rideTick(t); if (s.pan) panTick(t); if (s.fam) famTick(t);
+      if (!s.ending && o.playMs && t - s.startT > o.playMs && !s.pan && !s.kids.some(k => k.held)) goHome();
       requestAnimationFrame(loop);
     })(last);
   }
@@ -550,26 +564,48 @@
     s.svg.querySelector('.birds').appendChild(g);
     s.birds.push({ g, x: fromLeft ? -40 : 440, y: 14 + Math.random() * 40, vx: (fromLeft ? 1 : -1) * (34 + Math.random() * 16), flee: false });
   }
-  function showEq(i, speak = true) {
+  const wide = s => { const b = s.wrap; return Math.max(400, 250 * (b.clientWidth || 400) / (b.clientHeight || 250)); };   // how much of the scene shows across, in its own units
+  // the next equipment. dir 1: along to the right, so everything slides off to the left (-1 the other way); 0: just there
+  function showEq(i, speak = true, dir = 0) {
     const s = st;
     s.eqs[s.eqI].reset();
     s.eqI = (i + s.eqs.length) % s.eqs.length;
-    const g = s.svg.querySelector('.eqs'); g.innerHTML = '';
-    const eg = el('g', { class: 'eq' }); g.appendChild(eg);
+    const lay = el('svg', { viewBox: '0 0 400 250', preserveAspectRatio: 'xMidYMid meet', class: 'eqL' }), eg = el('g', { class: 'eq' }); lay.appendChild(eg); s.wrap.insertBefore(lay, s.svg);
     s.eqs[s.eqI].draw(eg); s.eqs[s.eqI].reset();
-    for (const k of s.kids) { k.held = false; k.ride = null; if (k.state !== 'idle' || k.x !== k.home[0]) walkHome(k); }
-    if (speak) say(s.eqs[s.eqI].name);
+    const before = s.layers.at(-1), now = { el: lay, x: before ? before.x + dir : 0 }; s.layers.push(now);
+    // whatever they were doing stops there, and they go with the scenery
+    for (const k of s.kids) if (!k.held) { k.tok = null; k.ride = null; k.state = 'away'; k.g.style.opacity = 1; }
+    const shift = now.x, W = wide(s), say1 = () => { if (speak) say(s.eqs[s.eqI].name); };
+    if (!dir) { s.layers.splice(0, s.layers.length - 1).forEach(l => l.el.remove()); s.kids.forEach(k => { if (!k.held) { k.state = 'idle'; k.x = k.home[0]; k.y = k.home[1]; k.rot = 0; k.pose = 'stand'; place(k); } }); say1(); return; }
+    s.layers.forEach(l => { l.x0 = l.x; l.el.style.transform = `translateX(${l.x * 100}%)`; });
+    s.kids.forEach(k => { k.px = k.x; });
+    s.pan = { t0: performance.now(), shift, W, hill: s.hillX, dir }; say1();
+  }
+  function panTick(t) {
+    const s = st, p = s.pan, u = clamp((t - p.t0) / 500, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    for (const l of s.layers) { l.x = l.x0 - p.shift * e; l.el.style.transform = `translateX(${(l.x * 100).toFixed(2)}%)`; }
+    s.hillX = p.hill - p.shift * p.W * 0.4 * e; s.hills.setAttribute('transform', `translate(${(s.hillX % 400).toFixed(1)} 0)`);
+    for (const k of s.kids) if (k.state === 'away') { k.x = k.px - p.shift * p.W * e; place(k); }
+    if (u < 1) return;
+    s.pan = null; s.layers.splice(0, s.layers.length - 1).forEach(l => l.el.remove());
+    // then they come walking in from the side they were left on, the one with furthest to go first
+    const left = p.dir > 0, line = s.kids.filter(k => k.state === 'away').sort((a, b) => left ? b.home[0] - a.home[0] : a.home[0] - b.home[0]);
+    line.forEach((k, i) => {
+      Object.assign(k, { x: 200 + (left ? -1 : 1) * (p.W / 2 + 22 + i * 26), y: k.home[1], rot: 0, pose: 'stand', state: 'walk' }); const d = Math.abs(k.x - k.home[0]);
+      move(k, k.home[0], k.home[1], d * 7, Math.round(d / 25)).then(ok => { if (ok) { k.state = 'idle'; k.face = 1; place(k); } });
+    });
   }
   function pt(e) { const p = st.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(st.svg.getScreenCTM().inverse()); }
   function down(e) {
     const s = st; if (!s || s.ending) return;
     const arrow = e.target.closest('.arrow');
-    if (arrow) { e.preventDefault(); sfx('pop'); showEq(s.eqI + +arrow.dataset.dir); return; }
+    if (arrow) { e.preventDefault(); sfx('pop'); showEq(s.eqI + +arrow.dataset.dir, true, +arrow.dataset.dir); return; }
+    if (e.target.closest('.homeBtn')) { e.preventDefault(); sfx('pop'); goHome(); return; }
     const bg = e.target.closest('.bird');
     if (bg) { const b = s.birds.find(x => x.g === bg); if (b && !b.flee) { b.flee = true; b.vx *= 2.2; bg.classList.add('flee'); say(LINES.bird); sfx('squeak'); } return; }
     const kg = e.target.closest('.kid'); if (!kg) return;
     const k = s.kids.find(x => x.g === kg), eq = s.eqs[s.eqI];
-    if (!k || BUSY.has(k.state) || k.held) return;
+    if (!k || BUSY.has(k.state) || k.state === 'away' || k.held) return;
     e.preventDefault();
     k.tok = {}; k.ride = null; eq.take(k);
     k.state = 'drag'; k.held = true; k.pose = 'stand'; k.rot = 0; k.g.style.opacity = 1;
@@ -593,13 +629,51 @@
     s.svg.addEventListener('pointermove', mv); s.svg.addEventListener('pointerup', up); s.svg.addEventListener('pointercancel', up);
     mv(e);
   }
-  async function finish() {
-    const s = st; s.ending = true;
-    showEq(s.eqI, false);
-    say(LINES.bye);
-    await sleep(2200); if (st !== s) return;
-    if (s.o.sfx) s.o.sfx('home');
-    await sleep(600); if (st !== s) return;
+
+  /* ---------- time to go home ---------- */
+  function adultSVG(c, waving) {
+    const hair = c.long ? `<path d="M-12 -84 A12 12 0 0 1 12 -84 L13 -64 Q8 -62 8 -70 L8 -86 Q0 -92 -8 -86 L-8 -70 Q-8 -62 -13 -64 Z" fill="${c.hair}"/>` : `<path d="M-11 -85 A11 11 0 0 1 11 -85 Q6 -92 -2 -91 Q-8 -91 -11 -85Z" fill="${c.hair}"/><path d="M-7 -78 Q0 -70 7 -78 Q6 -72 0 -71 Q-6 -72 -7 -78Z" fill="${c.hair}"/>`;
+    return `<g class="lg"><path d="M0 0 L0 38" stroke="${c.pants}" stroke-width="8" stroke-linecap="round"/><path d="M1 39 h-8" stroke="#263238" stroke-width="5" stroke-linecap="round"/></g><g class="lg"><path d="M0 0 L0 38" stroke="${c.pants}" stroke-width="8" stroke-linecap="round"/><path d="M1 39 h-8" stroke="#263238" stroke-width="5" stroke-linecap="round"/></g>
+      <path d="M9 -67 L${waving ? '15 -46' : '-14 -52'}" stroke="${c.skin}" stroke-width="5.5" stroke-linecap="round"/><rect x="-12" y="-73" width="24" height="36" rx="8" fill="${c.shirt}"/>
+      ${waving ? `<path class="wave" d="M-10 -67 L-24 -84" stroke="${c.skin}" stroke-width="5.5" stroke-linecap="round"/>` : `<path d="M-9 -67 L-17 -50" stroke="${c.skin}" stroke-width="5.5" stroke-linecap="round"/>`}
+      <circle cy="-83" r="11" fill="${c.skin}"/>${hair}<circle cx="-5" cy="-84" r="1.5" fill="#263238"/><circle cx="2" cy="-84" r="1.5" fill="#263238"/><path d="M-6 -79 Q-2 -76 2 -79" stroke="#263238" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  }
+  const SEATS = [-31, -3, 25], WHEELS = [-34, 0, 34];
+  function famTick(t) {
+    const f = st.fam, going = Math.abs(f.x - f.last) > 0.01, ph = f.x / 9; f.last = f.x;
+    const at = `translate(${f.x.toFixed(1)} ${(PATH_Y + 2 - (going ? Math.abs(Math.sin(ph)) * 1.2 : 0)).toFixed(1)})`; f.back.setAttribute('transform', at); f.front.setAttribute('transform', at);
+    f.legs.forEach((l, i) => l.setAttribute('transform', `translate(${i % 2 ? 5 : -5} -39) rotate(${going ? (Math.sin(ph + (i % 2) * Math.PI) * 24).toFixed(1) : 0})`));
+    f.wheels.forEach((w, i) => w.setAttribute('transform', `translate(${WHEELS[i]} -8) rotate(${(f.x * 7).toFixed(0)})`));
+  }
+  function famTo(x, ms) {
+    const s = st, f = s.fam, x0 = f.x, t0 = performance.now();
+    return new Promise(res => (function step(t) { if (st !== s) return res(false); const u = clamp((t - t0) / ms, 0, 1); f.x = x0 + (x - x0) * u; if (u < 1) requestAnimationFrame(step); else res(true); })(t0));
+  }
+  async function goHome() {
+    const s = st; if (!s || s.ending) return;
+    s.ending = true; s.wrap.classList.add('going'); s.nextLine = null; say(LINES.home);
+    const W = wide(s), back = s.svg.querySelector('.famBack'), front = s.svg.querySelector('.famFront');
+    back.innerHTML = `<g transform="translate(-80 0)">${adultSVG({ shirt: '#d81b60', pants: '#3949ab', skin: '#f2c9a0', hair: '#5d4037', long: true }, true)}</g><g transform="translate(80 0)">${adultSVG({ shirt: '#43a047', pants: '#5d4037', skin: '#e0ac7e', hair: '#3e2723' })}</g>
+      <path d="M42 -30 L64 -50" stroke="#455a64" stroke-width="4" stroke-linecap="round"/>${SEATS.map((x, i) => `<path d="M${x - 13} -34 A15 24 0 0 1 ${x + 16} -34 Z" fill="${['#ffb300', '#29b6f6', '#ef5350'][i]}"/>`).join('')}<rect x="-47" y="-36" width="92" height="24" rx="5" fill="#00695c"/>`;
+    front.innerHTML = `<rect x="-49" y="-26" width="96" height="16" rx="7" fill="#26a69a"/><path d="M-17 -26 V-10 M11 -26 V-10" stroke="#00897b" stroke-width="2"/>${WHEELS.map(() => '<g class="wh"><circle r="8" fill="#37474f"/><circle r="4.5" fill="#cfd8dc"/><path d="M-4.5 0 H4.5 M0 -4.5 V4.5" stroke="#78909c" stroke-width="1.5"/></g>').join('')}`;
+    s.fam = { back, front, x: 200 + W / 2 + 110, last: 0, legs: [...back.querySelectorAll('.lg')], wheels: [...front.querySelectorAll('.wh')] };
+    famTick(0);
+    while (s.pan) { await sleep(60); if (st !== s) return; }
+    const here = famTo(206, (s.fam.x - 206) * 9);
+    await Promise.all(s.kids.map(async (k, i) => {
+      // whoever's climbing or sliding gets to the end of it; the rest come straight away
+      const t0 = performance.now(); while (st === s && (k.held || BUSY.has(k.state)) && performance.now() - t0 < 12000) await sleep(80);
+      if (st !== s) return;
+      s.eqs[s.eqI].take(k); await walkHome(k); await here; await sleep(i * 350); if (st !== s) return;
+      k.tok = null; k.state = 'walk'; k.pose = 'stand'; const x = 206 + SEATS[i], y0 = PATH_Y;
+      await walk(k, x, y0); if (st !== s) return;
+      k.face = -1; await tween(k, 380, u => { k.y = y0 - 15 * u - Math.sin(u * Math.PI) * 16; }); if (st !== s) return;
+      k.tok = null; k.state = 'ride'; k.pose = 'sit'; k.ride = () => ({ x: s.fam.x + SEATS[i], y: PATH_Y - 15, rot: 0, face: -1 }); sfx('squeak');
+    }));
+    if (st !== s) return;
+    await sleep(450); if (st !== s) return;
+    s.nextLine = null; say(LINES.bye); if (s.o.sfx) s.o.sfx('home');
+    if (!await famTo(200 - W / 2 - 130, (206 - (200 - W / 2 - 130)) * 9)) return;
     const o = s.o; stop(); o.onDone && o.onDone({ tries: 1 });
   }
   function stop() {
@@ -608,5 +682,5 @@
     for (const k of s.kids) k.tok = {};
     try { s.wrap.remove(); } catch (err) {}
   }
-  window.Playground = { start, stop, LINES, EQUIPMENT: EQUIPMENT.length };
+  window.Playground = { start, stop, _st: () => st, LINES, EQUIPMENT: EQUIPMENT.length };
 })();

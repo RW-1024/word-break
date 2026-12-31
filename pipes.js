@@ -16,15 +16,21 @@
    TURN seconds for each piece to turn and FETCH for each to bring over, times HEAD for the speed.
    Every board is made up (make) by laying a way through first and then putting the rocks round it, so it can always be done.
    Any way through counts, not just that one (check).
-   Water that's closed in and can't reach a way out is stuck, which is treated like a leak.
-   A leak isn't the end: the water drains, the pieces stay as they are, and it starts again with more time.
+   Colours: orange, not joined to the water; yellow, joined up but this piece has an open end; green, joined up and this
+   piece isn't leaking; red, water is coming out of it now.
+   A leak isn't the end: the water keeps coming and rises from the bottom of the screen (FLOOD seconds to the top of the
+   bath). Pieces can still be turned and moved with water in them. Close the leak and what's on the floor drains away. If
+   it gets to the top of the bath, that's too much: a button starts the water again, with the pieces where they are.
+   GO can be pressed any time. It sends the water through fast until there's a problem, then it's back to its usual speed.
+   What the water does is worked out afresh from the board every frame (flow), and after every change water that's been
+   cut off from the start goes (rejoin).
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    Pipes.start({ root, level, size, speed, show, hint, valve, over, two, stars, say(text), sfx(kind), burst(el), onDone({ tries, stars }) })
-     size: a key of SIZES; speed 1 to 5; show: joined-up pipes turn green       Pipes.stop() */
+     size: a key of SIZES; speed 1 to 5; show: the colours       Pipes.stop() */
 (() => {
-  const LINES = { start: 'Pipes!', turn: 'Tap to turn!', pick: 'Pick the pipes!', soon: 'Here comes the water!', ready: 'Press go!', leak: 'Oh no! A leak!', stuck: 'Oh no! The water is stuck!', again: 'Try again!', star: 'Star!', three: 'Three stars!', done: 'You did it!' };
+  const LINES = { start: 'Pipes!', turn: 'Tap to turn!', pick: 'Pick the pipes!', soon: 'Here comes the water!', ready: 'Press go!', leak: 'Oh no! A leak!', fixed: 'You fixed it!', stuck: 'The water is stuck!', flood: 'Too much water leaked out!', again: 'Try again!', star: 'Star!', three: 'Three stars!', done: 'You did it!' };
   const SIZES = { s: [4, 3], m: [5, 4], l: [6, 5], x: [8, 6] };
-  const TURN = 4, FETCH = 9, HEAD = [2.6, 1.8, 1.25, 0.9, 0.6], CELL = [4.5, 3.2, 2.3, 1.6, 1.1];   // seconds
+  const TURN = 4, FETCH = 9, HEAD = [2.6, 1.8, 1.25, 0.9, 0.6], CELL = [4.5, 3.2, 2.3, 1.6, 1.1], FLOOD = [45, 36, 28, 21, 15], DRAIN = 9;   // seconds
   const TOP = 44, TAP = 14, IDLE = 20000;
   // openings: 1 up, 2 right, 4 down, 8 left. A direction d is 0 to 3 in the same order
   const TYPES = { cap: 1, straight: 5, corner: 3, tee: 7, cross: 15, valve: 5, over: 15 }, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -49,8 +55,13 @@
   .pp .ppT.held { transition: none; z-index: 20; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
   .pp .ppT svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
   .pp .ppT .ppP { transition: transform .2s cubic-bezier(.3,1.2,.5,1); --pc: #e58b3a; --pd: #8d4a12; --ps: #ffc48a; }
-  .pp .ppT.lit .ppP { --pc: #46b768; --pd: #1d6b37; --ps: #a5ecba; }
-  .pp .ppT.lit0 .l0, .pp .ppT.lit1 .l1 { --pc: #46b768; --pd: #1d6b37; --ps: #a5ecba; }
+  .pp .ppT .joined { --pc: #46b768; --pd: #1d6b37; --ps: #a5ecba; }
+  .pp .ppT .open { --pc: #ffe13a; --pd: #8a7300; --ps: #fff6b0; }
+  .pp .ppT .leaking { --pc: #ef4136; --pd: #7d140d; --ps: #ffa9a2; }
+  .pp .flood path { fill: #35b8ff; opacity: .6; }
+  .pp .ppAgain { position: absolute; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 16px; border: 0; border-radius: 50px; padding: 22px 38px 22px 28px; background: #ffb300; color: #3b2a00; font: 800 32px system-ui, sans-serif; box-shadow: 0 7px 0 #b87f00, 0 0 0 100vmax rgba(8,25,38,.45); }
+  .pp .ppAgain[hidden] { display: none; }
+  .pp .ppAgain svg { width: 54px; height: 54px; position: static; }
   .pp .ppT.wetv .flaps { opacity: 0; }
   .pp .flaps path { fill: #fff; stroke: #c62f2f; stroke-width: 3; stroke-linejoin: round; }
   .pp .ppStar { transition: transform .8s cubic-bezier(.4,-.2,.4,1); }
@@ -203,9 +214,9 @@
     stop();
     if (!document.getElementById('ppCss')) { const c = document.createElement('style'); c.id = 'ppCss'; c.textContent = CSS; document.head.appendChild(c); }
     const level = clamp(+o.level || 1, 1, 3), speed = clamp(+o.speed || 2, 1, 5) - 1, wrap = document.createElement('div'); wrap.className = 'pp'; o.root.appendChild(wrap);
-    wrap.innerHTML = '<svg class="ppBack"></svg><div class="ppSide" hidden></div><svg class="ppWater" style="z-index:4"></svg><button class="ppGo" aria-label="Turn the water on">GO</button>';
+    wrap.innerHTML = '<svg class="ppBack"></svg><div class="ppSide" hidden></div><svg class="ppWater" style="z-index:4"></svg><button class="ppGo" aria-label="Turn the water on">GO</button><button class="ppAgain" hidden><svg viewBox="0 0 48 48" fill="none" stroke="#3b2a00" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M39 24a15 15 0 1 1-5-11M35 4v10H25"/></svg>Start again</button>';
     const b = make(o.size in SIZES ? o.size : 'm', level, level > 1 ? o : {});
-    const s = st = { o, level, speed, wrap, ...b, go: wrap.querySelector('.ppGo'), side: wrap.querySelector('.ppSide'), drags: new Map(), wet: [], reached: new Set(), head: 0, headSecs: Math.max(12, b.need * HEAD[speed]), fast: false, mode: 'wait', tries: 1, last: Date.now(), z: 0 };
+    const s = st = { o, level, speed, wrap, ...b, go: wrap.querySelector('.ppGo'), side: wrap.querySelector('.ppSide'), drags: new Map(), wet: [], reached: new Set(), flood: 0, leaks: [], head: 0, headSecs: Math.max(12, b.need * HEAD[speed]), fast: false, mode: 'wait', tries: 1, last: Date.now(), z: 0 };
     s.sideSlots = s.tiles.filter(t => t.kind === 'free').length;
     let slot = 0; for (const t of shuffle(s.tiles)) if (t.side) t.slot = slot++;
     for (const t of s.tiles) {
@@ -218,9 +229,10 @@
     wrap.addEventListener('pointerup', e => up(s, e)); wrap.addEventListener('pointercancel', e => up(s, e));
     // on the finger lifting, not on a click: the browser drops the click when a tap comes soon after a drag or wobbles
     s.go.addEventListener('pointerup', e => { const q = s.go.getBoundingClientRect(); if (!s.go.disabled && e.clientX > q.left - 20 && e.clientX < q.right + 20 && e.clientY > q.top - 20 && e.clientY < q.bottom + 20) turnOn(s); });
+    s.again = wrap.querySelector('.ppAgain'); s.again.addEventListener('pointerup', () => restart(s));
     (async () => {
       await Promise.race([o.say(LINES.start), sleep(2500)]); if (st !== s) return;
-      s.mode = 'run'; s.t = performance.now(); s.raf = requestAnimationFrame(() => tick(s));
+      s.mode = 'run'; look(s); s.t = performance.now(); s.raf = requestAnimationFrame(() => tick(s));
       o.say(level === 1 ? LINES.turn : LINES.pick);
     })();
   }
@@ -251,7 +263,7 @@
       <g transform="translate(${xr - 6 * k} ${ty}) scale(${k})"><rect x="0" y="-36" width="46" height="72" rx="10" fill="#d5473c" stroke="#7d1f18" stroke-width="4"/><path d="M23 -36V-46M8 -48H38" stroke="#7d1f18" stroke-width="8" stroke-linecap="round"/></g>`;
     // the bath: behind its front edge, the water comes up and the duck with it
     const bx = ex + u * 0.2, by = ey + u * 0.3;
-    water.innerHTML = `<defs><clipPath id="ppCut0"><path d="M0 0H100V22H0ZM0 78H100V100H0Z"/></clipPath><clipPath id="ppCut1"><path d="M0 0H22V100H0ZM78 0H100V100H78Z"/></clipPath></defs><g class="flow"></g><path class="wt top" d="${s.inPath}" pathLength="1" stroke-dasharray="1 2" style="stroke-width:${22 * k}px"/>${[s.outPath, out2].filter(Boolean).map(d => `<path class="wt out" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1" style="stroke-width:${22 * k}px"/>`).join('')}<g class="bits"></g>
+    water.innerHTML = `<defs><clipPath id="ppCut0"><path d="M0 0H100V22H0ZM0 78H100V100H0Z"/></clipPath><clipPath id="ppCut1"><path d="M0 0H22V100H0ZM78 0H100V100H78Z"/></clipPath></defs><g class="flow"></g><path class="wt top" d="${s.inPath}" pathLength="1" stroke-dasharray="1 2" style="stroke-width:${22 * k}px"/>${[s.outPath, out2].filter(Boolean).map(d => `<path class="wt out" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1" style="stroke-width:${22 * k}px"/>`).join('')}<g class="bits"></g><g class="glow"></g>
       <g transform="translate(${bx} ${by}) scale(${k * 1.2})"><defs><clipPath id="ppBath"><path d="M4 -60H96V32Q96 54 74 54H26Q4 54 4 32Z"/></clipPath></defs>
       <path d="M4 14H96V32Q96 54 74 54H26Q4 54 4 32Z" fill="#b9cbd6"/><g clip-path="url(#ppBath)"><g class="duckAt" transform="translate(12 6) scale(.52)">${DUCK}</g><rect class="bathWater" x="0" y="20" width="100" height="40" fill="#35b8ff" opacity=".85" style="transform: translateY(36px)"/></g>
       <path d="M4 26H96V32Q96 54 74 54H26Q4 54 4 32Z" fill="#fff" opacity=".55"/><path d="M0 14H100" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M4 14V32Q4 54 26 54H74Q96 54 96 32V14" fill="none" stroke="#fff" stroke-width="5"/></g>
@@ -259,7 +271,9 @@
     s.starEls = [...water.querySelectorAll('.ppStar')]; s.starEls.forEach(e => { e.style.transition = 'none'; }); paintStars(s); void water.getBoundingClientRect(); s.starEls.forEach(e => { e.style.transition = ''; });
     const g = s.exits.length > 1 ? Math.min(u * 0.88, 110) : clamp(u * 0.95, 76, 120), mid = s.exits.length > 1 ? (s.exits[1] + 0.72 + R - 0.78) / 2 : (R - 1) / 2 + 0.05; Object.assign(s.go.style, { width: g + 'px', height: g + 'px', left: (s.exits.length > 1 ? ex + u * 0.48 - g / 2 : Math.min(W - g - 8, ex + u * 0.85 - g / 2)) + 'px', fontSize: g * 0.27 + 'px', top: gy + (s.exits.length > 1 ? mid * u - g / 2 : Math.max(0, (R - 1) * u / 2 - g / 2) + u * 0.05) + 'px' });
     for (const t of s.tiles) { t.el.style.width = t.el.style.height = u + 'px'; place(s, t); }
-    s.topEl = water.querySelector('.top'); s.outEls = [...water.querySelectorAll('.out')]; s.outEls.forEach((e, i) => { if (s.reached.has(s.exits[i])) e.style.strokeDashoffset = 0; });
+    // water on the floor: from the bottom of the screen up to the top of the bath
+    s.rim = by + 14 * k * 1.2; water.insertAdjacentHTML('beforeend', `<g class="flood"><path d="M${-W * 0.2} 0 ${Array.from({ length: 14 }, () => `q${W * 0.025} -9 ${W * 0.05} 0 t${W * 0.05} 0`).join(' ')} V${H} H${-W * 0.2} Z"/></g>`); s.floodEl = water.querySelector('.flood'); s.H = H; s.leakKey = null; paintFlood(s);
+    s.topEl = water.querySelector('.top'); s.outEls = [...water.querySelectorAll('.out')]; s.outEls.forEach((e, i) => { const on = s.reached.has(s.exits[i]); e.dataset.on = on ? '0' : '1'; e.style.strokeDashoffset = on ? 0 : 1; });
     for (const w of s.wet) { w.els = null; paint(s, w); }
     paintHead(s);
   }
@@ -294,12 +308,21 @@
     }
     return { seen, held, open, solved: out.size === s.exits.length && !open.length };
   }
+  // the colours and the GO button, after anything changes
   function look(s) {
-    const c = check(s), was = s.solved; s.solved = c.solved;
-    for (const t of s.tiles) { const l = s.o.show !== false && c.seen.get(t), two = t.type === 'over'; t.el.classList.toggle('lit', !!l && !two); t.el.classList.toggle('lit0', !!l && two && l.has(0)); t.el.classList.toggle('lit1', !!l && two && l.has(1)); }
-    const usable = s.mode !== 'done' && !s.fast;
-    s.go.disabled = !(usable && (c.solved || s.o.show === false)); s.go.classList.toggle('ready', usable && c.solved && s.o.show !== false);
-    if (c.solved && !was && s.o.show !== false && s.mode === 'run' && !s.fast) { s.o.sfx('squeak'); s.o.say(LINES.ready); }
+    if (s.wet.length) rejoin(s);
+    colour(s); const c = s.now;
+    if (c.solved && !s.solved && s.o.show !== false && s.mode === 'run' && !s.fast && !s.leaks.length) { s.o.sfx('squeak'); s.o.say(LINES.ready); }
+    s.solved = c.solved; s.stuckSaid = false; button(s);
+  }
+  function button(s) { const can = s.mode === 'run' && !s.fast; s.go.disabled = !can; s.go.classList.toggle('ready', can && s.solved && s.o.show !== false); }
+  function colour(s) {
+    const c = s.now = check(s);
+    for (const t of s.tiles) for (const l of t.type === 'over' ? [0, 1] : [0]) {
+      const e = t.type === 'over' ? t.pipe.querySelector('.l' + l) : t.pipe, on = c.seen.get(t), mine = o => o.from === t && lane(t, o.q) === l;
+      const how = s.leaks.some(mine) ? 'leaking' : s.o.show === false || !on || !(on.has(l) || c.held.has(t)) ? '' : c.open.some(mine) ? 'open' : 'joined';
+      for (const k of ['leaking', 'open', 'joined']) e.classList.toggle(k, k === how);
+    }
   }
 
   /* ---------- the water ---------- */
@@ -310,33 +333,57 @@
     if (st === s && s.mode !== 'done') { idle(s); s.raf = requestAnimationFrame(() => tick(s)); }
   }
   function flow(s, dt) {
+    const leaks = [];
     if (s.head < 1) {
       const secs = s.fast ? Math.min(2, s.headSecs) : s.headSecs; s.head = Math.min(1, s.head + dt / secs); paintHead(s);
       if (!s.fast && !s.warned && (1 - s.head) * secs < 6) { s.warned = true; if (!s.solved) s.o.say(LINES.soon); }
-      if (s.head >= 1) { const t = tileAt(s, 0, 0); if (t && maskOf(t) & 1) enter(s, t, 0); else { leak(s, 0, 0, 0); return; } }
-      return;
-    }
-    for (const w of s.wet) {
-      if (w.p >= 1) continue;
-      w.p = Math.min(1, w.p + dt / ((s.fast ? 0.28 : CELL[s.speed]) * (w.t.tank ? (s.fast ? 2 : 4) : 1))); paint(s, w);
-      if (w.p < 1) continue;
-      if (!w.shut) star(s, w.t);
-      for (const q of w.outs) {
-        const t = w.t; if (q === 1 && t.c === s.C - 1 && s.exits.includes(t.r)) { if (!s.reached.has(t.r)) { s.reached.add(t.r); const e = s.outEls[s.exits.indexOf(t.r)]; e.style.transition = 'stroke-dashoffset .5s linear'; e.style.strokeDashoffset = 0; } continue; }
-        if (t.c === 0 && t.r === 0 && q === 0) continue;
-        const x = tileAt(s, t.c + DX[q], t.r + DY[q]);
-        if (!x || !(maskOf(x) & 1 << (q + 2) % 4)) { leak(s, t.c + DX[q] / 2 + 0.5, t.r + DY[q] / 2 + 0.5, q); return; }
-        enter(s, x, (q + 2) % 4);
+    } else {
+      const first = tileAt(s, 0, 0); if (first && maskOf(first) & 1) enter(s, first, 0); else leaks.push({ c: 0, r: 0, q: 2, x: 0.5, y: 0 });
+      s.reached.clear();
+      for (const w of s.wet) {
+        const t = w.t;
+        if (w.p < 1) { w.p = Math.min(1, w.p + dt / ((s.fast ? 0.28 : CELL[s.speed]) * (t.tank ? (s.fast ? 2 : 4) : 1))); paint(s, w); if (w.p >= 1 && !w.shut) star(s, t); }
+        if (w.p < 1) continue;
+        for (const q of w.outs) {
+          if (q === 1 && t.c === s.C - 1 && s.exits.includes(t.r)) { s.reached.add(t.r); continue; }
+          if (t.c === 0 && t.r === 0 && q === 0) continue;
+          const c = t.c + DX[q], r = t.r + DY[q], x = tileAt(s, c, r);
+          if (x && maskOf(x) & 1 << (q + 2) % 4) enter(s, x, (q + 2) % 4); else leaks.push({ c, r, q, from: t, x: t.c + DX[q] / 2 + 0.5, y: t.r + DY[q] / 2 + 0.5 });
+        }
       }
+      s.outEls.forEach((e, i) => { const on = s.reached.has(s.exits[i]) ? '0' : '1'; if (e.dataset.on !== on) { e.dataset.on = on; e.style.transition = 'stroke-dashoffset .5s linear'; e.style.strokeDashoffset = on; } });
     }
-    if (s.wet.every(w => w.p >= 1)) { if (s.reached.size === s.exits.length) win(s); else leak(s); }   // nowhere left to go: it got there, or it's stuck
+    spray(s, leaks);
+    if (leaks.length) s.flood = Math.min(1, s.flood + dt / FLOOD[s.speed] * (leaks.length > 1 ? 1.5 : 1)); else if (s.flood > 0) s.flood = Math.max(0, s.flood - dt / DRAIN);
+    paintFlood(s); if (s.flood >= 1) { tooMuch(s); return; }
+    if (s.wet.length && !leaks.length && s.wet.every(w => w.p >= 1)) {   // nowhere left to go: it got there, or it's closed in
+      if (s.reached.size === s.exits.length) win(s); else if (!s.stuckSaid) { s.stuckSaid = true; slow(s); s.o.sfx('nope'); s.o.say(LINES.stuck); s.wet.filter(w => w.shut || !w.outs.length).forEach(w => shake(w.t, 'wig')); }
+    }
   }
+  const slow = s => { if (s.fast) { s.fast = false; button(s); } };
+  // where it's coming out: drops, the piece in red, and a word when it starts and when it's fixed
+  function spray(s, leaks) {
+    const key = leaks.map(l => [l.c, l.r, l.q].join()).join(' '); if (key === s.leakKey) return;
+    const had = s.leaks.length; s.leakKey = key; s.leaks = leaks; colour(s);
+    if (leaks.length) { slow(s); s.last = Date.now(); }
+    if (leaks.length > had) { s.o.sfx('nope'); if (!had) s.o.say(LINES.leak); } else if (had && !leaks.length) { s.o.sfx('squeak'); if (s.flood > 0.06) s.o.say(LINES.fixed); }
+    s.wrap.querySelector('.bits').innerHTML = leaks.map(l => { const cx = s.gx + l.x * s.u, cy = s.gy + l.y * s.u; return Array.from({ length: 12 }, (_, i) => { const a = (l.q - 1) * Math.PI / 2 + (Math.random() - 0.5) * 2.2, d = s.u * (0.35 + Math.random() * 0.5); return `<circle class="drop" cx="${cx}" cy="${cy}" r="${s.u * (0.035 + Math.random() * 0.045)}" style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + s.u * 0.25}px;animation-delay:${-i * 0.06}s"/>`; }).join(''); }).join('');
+  }
+  function paintFlood(s) { const y = s.H + 12 - s.flood * (s.H + 12 - s.rim); s.floodEl.setAttribute('transform', `translate(${(Math.sin(performance.now() / 700) * 14).toFixed(1)} ${y.toFixed(1)})`); s.floodEl.style.display = s.flood > 0 ? '' : 'none'; }
   function enter(s, t, from) {
     const no = shut(t, from), key = no ? 'shut' : lane(t, from); if (t.got.has(key)) return;
-    t.got.add(key); t.wet = true; if (t.type === 'valve') t.el.classList.add('wetv');
-    // still under a finger that was about to drag it: too late, the water's in it
-    for (const [id, d] of s.drags) if (d.t === t) s.drags.delete(id);
-    s.wet.push({ t, from, p: 0, shut: no, outs: outsOf(t, from) }); s.o.sfx('pop');
+    t.got.add(key); if (t.type === 'valve') t.el.classList.add('wetv');
+    s.wet.push({ t, from, key, p: 0, shut: no, outs: outsOf(t, from), rot: t.rot, c: t.c, r: t.r }); s.o.sfx('pop');
+  }
+  // something was turned or moved: water stays only where it still runs back to the start; the rest is gone
+  function rejoin(s) {
+    const same = w => !w.t.at && !w.t.side && w.t.rot === w.rot && w.t.c === w.c && w.t.r === w.r, find = (t, from) => s.wet.find(w => w.t === t && w.from === from && same(w));
+    const first = tileAt(s, 0, 0), a = first && find(first, 0), keep = new Set(a ? [a] : []);
+    for (const w of keep) if (w.p >= 1) for (const q of w.outs) { const x = tileAt(s, w.c + DX[q], w.r + DY[q]), n = x && find(x, (q + 2) % 4); if (n) keep.add(n); }
+    for (const w of s.wet) if (!keep.has(w)) { w.t.got.delete(w.key); if (w.g) w.g.remove(); }
+    s.wet = s.wet.filter(w => keep.has(w));
+    for (const t of s.tiles) if (t.type === 'valve') t.el.classList.toggle('wetv', t.got.size > 0);
+    s.stars.forEach(x => { if (x.got && !s.wet.some(w => w.c === x.c && w.r === x.r && !w.shut)) x.got = false; }); let n = 0; s.stars.filter(x => x.got).sort((a, b) => a.slot - b.slot).forEach(x => { x.slot = n++; }); paintStars(s);
   }
   function star(s, t) {
     const x = s.stars.find(x => !x.got && x.c === t.c && x.r === t.r); if (!x) return;
@@ -345,7 +392,7 @@
   // two openings: one line from side to side. Otherwise to the middle, then out along every arm together
   function paint(s, w) {
     if (!w.els) {
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); s.wrap.querySelector('.flow').appendChild(g);
+      const g = w.g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); s.wrap.querySelector('.flow').appendChild(g);
       g.setAttribute('transform', `translate(${s.gx + w.t.c * s.u} ${s.gy + w.t.r * s.u}) scale(${s.u / 100})`);
       const p = d => `<path class="wt" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/>`, a = END[w.from], deep = w.outs.length ? 0.22 : w.shut ? -0.36 : -0.42, past = [50 + (50 - a[0]) * deep, 50 + (50 - a[1]) * deep];
       g.innerHTML = w.outs.length === 1 ? p(across(w.from, w.outs[0])) + (w.t.tank ? `<rect x="${24}" y="${29}" width="52" height="42" rx="9" fill="#35b8ff" opacity="0" transform="rotate(${w.t.rot * 90} 50 50)"/>` : '') : p(`M${a}L${past}`) + w.outs.map(q => p(`M50 50L${END[q]}`)).join('');
@@ -358,19 +405,20 @@
   }
   function turnOn(s) {
     if (st !== s || s.mode !== 'run' || s.fast) return;
-    s.last = Date.now(); s.fast = true; look(s); s.o.sfx('squeak');
+    s.last = Date.now(); s.fast = true; s.stuckSaid = false; button(s); s.o.sfx('squeak');
+    if (s.leaks.length) { s.fast = false; button(s); }   // it's leaking already: that has to be fixed first
   }
-  // out of an open end: it sprays, then drains away and starts again, slower. The pieces stay as they are
-  async function leak(s, x, y, q) {
-    s.mode = 'leak'; s.o.sfx('nope'); const stuck = q === undefined;
-    if (stuck) s.wet.filter(w => w.shut || !w.outs.length).forEach(w => shake(w.t, 'wig'));
-    const first = !s.wet.length, cx = s.gx + (first ? 0.5 : x) * s.u, cy = s.gy + (first ? 0 : y) * s.u, bits = s.wrap.querySelector('.bits');
-    const way = first ? 2 : q;
-    bits.innerHTML = stuck ? '' : Array.from({ length: 16 }, (_, i) => { const a = (way - 1) * Math.PI / 2 + (Math.random() - 0.5) * 2.2, l = s.u * (0.4 + Math.random() * 0.6); return `<circle class="drop" cx="${cx}" cy="${cy}" r="${s.u * (0.035 + Math.random() * 0.045)}" style="--x:${Math.cos(a) * l}px;--y:${Math.sin(a) * l + s.u * 0.2}px;animation-delay:${-i * 0.05}s"/>`; }).join('');
-    await Promise.all([Promise.race([s.o.say(stuck ? LINES.stuck : LINES.leak), sleep(3000)]), sleep(1900)]); if (st !== s) return;
-    bits.innerHTML = ''; s.wrap.querySelector('.flow').innerHTML = ''; s.wet.forEach(w => { w.t.wet = false; w.t.got.clear(); w.t.el.classList.remove('wetv'); }); s.stars.forEach(x => { x.got = false; }); paintStars(s); s.outEls.forEach(e => { e.style.transition = ''; e.style.strokeDashoffset = 1; });
-    Object.assign(s, { wet: [], head: 0, headSecs: s.headSecs * 1.4, fast: false, warned: false, reached: new Set(), solved: false, mode: 'run', last: Date.now() }); s.tries++;
-    paintHead(s); s.o.say(LINES.again); look(s);
+  // up to the top of the bath: that's the end of this go
+  function tooMuch(s) {
+    s.mode = 'flood'; for (const d of s.drags.values()) if (d.held) back(s, d); s.drags.clear(); button(s); s.o.sfx('nope'); s.o.say(LINES.flood);
+    setTimeout(() => { if (st === s && s.mode === 'flood') s.again.hidden = false; }, 900);
+  }
+  function restart(s) {
+    if (st !== s || s.mode !== 'flood') return;
+    s.again.hidden = true; s.wrap.querySelector('.flow').innerHTML = ''; s.tiles.forEach(t => { t.got.clear(); t.el.classList.remove('wetv'); }); s.stars.forEach(x => { x.got = false; }); paintStars(s);
+    s.outEls.forEach(e => { e.dataset.on = '1'; e.style.transition = ''; e.style.strokeDashoffset = 1; });
+    Object.assign(s, { wet: [], head: 0, headSecs: s.headSecs * 1.4, fast: false, warned: false, solved: false, flood: 0, leakKey: null, mode: 'run', last: Date.now() }); s.reached.clear(); s.tries++;
+    spray(s, []); paintFlood(s); paintHead(s); s.o.say(LINES.again); look(s);
   }
   async function win(s) {
     s.mode = 'done'; s.go.disabled = true; s.go.classList.remove('ready'); for (const d of s.drags.values()) if (d.held) back(s, d); s.drags.clear();
@@ -387,13 +435,13 @@
   function shake(t, c) { t.el.classList.remove('wig', 'no'); void t.el.offsetWidth; t.el.classList.add(c); }
   function spin(s, t) { t.rot = (t.rot + 1) % 4; t.spin += 90; place(s, t); s.o.sfx('pop'); look(s); }
   function down(s, e) {
-    if (st !== s || e.target.closest('.ppGo')) return;
-    s.last = Date.now(); if (s.mode === 'wait' || s.mode === 'done') return;
+    if (st !== s || e.target.closest('.ppGo, .ppAgain')) return;
+    s.last = Date.now(); if (s.mode !== 'run') return;
     e.preventDefault();
     const q = at(s, e); let t = null, bd = 1e9;
     for (const x of s.tiles) { if (x.at || [...s.drags.values()].some(d => d.t === x)) continue; const m = middle(s, x), h = s.u * (x.side ? s.mini : 1) / 2 + (x.side ? 8 : 0), dx = Math.abs(q.x - m.x), dy = Math.abs(q.y - m.y); if (dx > h || dy > h) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; t = x; } }
     if (!t) return;
-    if (t.kind === 'bolt' || t.wet) { shake(t, 'no'); return; }
+    if (t.kind === 'bolt') { shake(t, 'no'); return; }
     if (t.kind === 'turn') { spin(s, t); return; }   // straight away: it can't be dragged, so there's nothing to wait for
     try { s.wrap.setPointerCapture(e.pointerId); } catch (err) {}
     const m = middle(s, t); s.drags.set(e.pointerId, { t, x: q.x, y: q.y, dx: m.x - q.x, dy: m.y - q.y, from: { side: t.side, slot: t.slot, c: t.c, r: t.r }, held: false });
@@ -412,7 +460,7 @@
     const c = Math.floor((t.at.x - s.gx) / s.u), r = Math.floor((t.at.y - s.gy) / s.u);
     if (c < 0 || r < 0 || c >= s.C || r >= s.R) { aside(s, t); drop(s, t); return; }   // off the board: back to the side
     const there = tileAt(s, c, r);
-    if (s.rocks.has(r * s.C + c) || (there && (there.kind !== 'free' || there.wet || [...s.drags.values()].some(x => x.t === there)))) { s.o.sfx('nope'); back(s, d); return; }
+    if (s.rocks.has(r * s.C + c) || (there && (there.kind !== 'free' || [...s.drags.values()].some(x => x.t === there)))) { s.o.sfx('nope'); back(s, d); return; }
     if (there) { if (d.from.side || tileAt(s, d.from.c, d.from.r)) aside(s, there); else { there.c = d.from.c; there.r = d.from.r; } place(s, there); }   // they swap
     Object.assign(t, { side: false, slot: undefined, c, r }); s.o.sfx('squeak'); drop(s, t);
   }
@@ -425,17 +473,17 @@
     if (s.o.hint === false || s.mode !== 'run' || s.fast || s.drags.size || Date.now() - s.last < IDLE) return;
     s.last = Date.now() - IDLE / 2;
     if (s.solved) { s.o.say(LINES.ready); return; }
-    const t = s.level === 1 && s.tiles.filter(t => !plain(t) && !t.wet && maskOf(t) !== t.right).sort((a, b) => (a.order < 0) - (b.order < 0) || a.order - b.order)[0];
+    const t = s.level === 1 && s.tiles.filter(t => !plain(t) && maskOf(t) !== t.right).sort((a, b) => (a.order < 0) - (b.order < 0) || a.order - b.order)[0];
     if (t) { shake(t, 'wig'); return; }
     const now = check(s), o = now.open[0], x = o && tileAt(s, o.c, o.r);
     if (!o) { const v = [...now.held, ...[...now.seen.keys()].filter(t => t.type === 'cap')].find(t => t.kind !== 'bolt'); if (v) shake(v, 'wig'); return; }   // no leaks, but closed in
     if (x && x.kind !== 'bolt') shake(x, 'wig'); else if (o.from && o.from.kind !== 'bolt') shake(o.from, 'wig');
-    const c = clamp(o.c, 0, s.C - 1), r = clamp(o.r, 0, s.R - 1), bits = s.wrap.querySelector('.bits');
-    bits.innerHTML = `<rect class="ppGlow on" x="${s.gx + c * s.u + 3}" y="${s.gy + r * s.u + 3}" width="${s.u - 6}" height="${s.u - 6}" rx="${s.u * 0.1}"/>`;
+    const c = clamp(o.c, 0, s.C - 1), r = clamp(o.r, 0, s.R - 1), glow = s.wrap.querySelector('.glow');
+    glow.innerHTML = `<rect class="ppGlow on" x="${s.gx + c * s.u + 3}" y="${s.gy + r * s.u + 3}" width="${s.u - 6}" height="${s.u - 6}" rx="${s.u * 0.1}"/>`;
   }
   function stop() {
     const s = st; st = null; if (!s) return;
     cancelAnimationFrame(s.raf); clearTimeout(s.sizeT); removeEventListener('resize', s.onSize); s.wrap.remove();
   }
-  window.Pipes = { start, stop, LINES, SIZES, _st: () => st, _make: make, _check: check, _mask: maskOf };
+  window.Pipes = { start, stop, LINES, SIZES, _st: () => st, _make: make, _check: check, _mask: maskOf, _svg: pipeSVG };
 })();
