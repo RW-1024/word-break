@@ -1,4 +1,4 @@
-/* Draw the number / Draw the letter: one big number or letter at a time, in up to three levels. One game goes
+/* Draw numbers and letters: one big number or letter at a time, in up to three levels. One game goes
    through every level that's ticked, easiest first:
    1 Slide: each stroke is a coloured track with a numbered knob at its start; they slide the knob along the
      track (it stays on the track), stroke 1 then stroke 2.

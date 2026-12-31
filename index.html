@@ -481,24 +481,24 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=94"></script>
+<script src="glyphs.js?v=95"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=94"></script>
-<script src="bugs.js?v=94"></script>
-<script src="draw.js?v=94"></script>
-<script src="pictures.js?v=94"></script>
-<script src="dots.js?v=94"></script>
-<script src="spell.js?v=94"></script>
-<script src="first.js?v=94"></script>
-<script src="freescene.js?v=94"></script>
-<script src="playground.js?v=94"></script>
-<script src="memory.js?v=94"></script>
-<script src="puzzle.js?v=94"></script>
-<script src="wood.js?v=94"></script>
-<script src="piano.js?v=94"></script>
-<script src="spot.js?v=94"></script>
-<script src="pipes.js?v=94"></script>
-<script src="world.js?v=94"></script>
+<script src="audio.js?v=95"></script>
+<script src="bugs.js?v=95"></script>
+<script src="draw.js?v=95"></script>
+<script src="pictures.js?v=95"></script>
+<script src="dots.js?v=95"></script>
+<script src="spell.js?v=95"></script>
+<script src="first.js?v=95"></script>
+<script src="freescene.js?v=95"></script>
+<script src="playground.js?v=95"></script>
+<script src="memory.js?v=95"></script>
+<script src="puzzle.js?v=95"></script>
+<script src="wood.js?v=95"></script>
+<script src="piano.js?v=95"></script>
+<script src="spot.js?v=95"></script>
+<script src="pipes.js?v=95"></script>
+<script src="world.js?v=95"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -546,25 +546,24 @@ const clearStore = s => rq(store(s, 'readwrite').clear());
 const DEFAULTS = {
   interval: 30,          // seconds of watching between breaks
   perBreak: 1,           // questions per break
-  gridSize: 9,           // 4, 6 or 9 pictures
+  pickCount: '9',        // pictures to choose from: '1', '2', '3', '4', '6', '9' or 'learn' (builds up from 1, startBuildUp)
   lockout: 3,            // seconds the grid is locked after a wrong tap (the older greyed-out way)
-  wrongStyle: 'red',     // a wrong tap in Pick the picture (and 3 in a row): 'grey' (the wrong one crossed out, the rest greyed out) or 'red' (a brief "No", the screen goes red and the pictures hide, then come back in the same places)
+  wrongStyle: 'red',     // a wrong tap in Pick the picture: 'grey' (the wrong one crossed out, the rest greyed out) or 'red' (a brief "No", the screen goes red and the pictures hide, then come back in the same places)
   standDown: 0.5,        //   seconds the screen stays red after a wrong tap ('red')
   redoAgain: true,       //   then the question starts again: the picture on its own with redoLine said, then the same choices
   redoLine: '{targetTileName}. This is the {targetTileName}.',   // what's said with the picture then; one version per line, a short gap after each sentence
   wrongGrace: 2,         //   minimum seconds after the pictures show (or come back) when a wrong tap is ignored; the right one always works
   graceAsk: true,        //   and keep ignoring them until the question has been said
   wrongWords: 'no',      // what's said after a wrong tap, either style: 'no' (just "No") or 'phrase' (the longer line, "No, that's the cat", from Settings or the word group)
-  gamePickTrain: false,  // pick the picture, training: 1 picture, then 2, then 3, going up with first-try wins
+  // pickCount 'learn': 1 picture, then 2, then 3, going up with first-try wins
   trainGroup: '',        //   word group with the pictures to find ('' = the main word group)
   trainOther: '',        //   word group the other pictures come from ('' = a different one, picked automatically)
   trainUp: 3,            //   first-try wins in a row to go up a step
   trainDown: 2,          //   questions in a row with a miss to go down a step
-  trainWrong: 'red',     //   a wrong tap in the training game: 'red' or 'grey' (as above)
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 16,                 // settings version, for one-off changes to saved settings
+  v: 17,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -578,9 +577,8 @@ const DEFAULTS = {
   pickGames: true,       // with noMedia: a menu of the learning games that are on; they pick each one, and have to finish it before the next
   noMedia: false,        // "Just the games, no media" (chosen in the media library): rounds one after another, no videos
   gamePick: true,        // games: pick the picture
-  gamePick3: false,      // pick the picture, 3 in a row: if it isn't right first time, there's another one
-  pick3Miss: 'again',    //   not right first time: 'again' (it doesn't count), 'add' (it counts, and one more game is added) or 'none'
-  pick3Max: 3,           //   at most this many extra games each time (so a hard run can't go on and on)
+  pickMissExtra: 'none', //   not right first time: 'again' (it doesn't count, there's another), 'add' (it counts, and one more is added) or 'none'
+  pickMissMost: 3,       //   at most this many extra each time (so a hard run can't go on and on)
   gameSay: false,        //        say the word, speech therapy (needs the sounds model)
   gameWords: false,      //        say the word, dictation (needs the words model)
   gameNumbers: false,    //        line up the numbers (number bugs)
@@ -597,8 +595,8 @@ const DEFAULTS = {
   abcRunners: true,      //   each letter put home sends its real animal (a little picture) running off the screen
   abcCase: 'alternate',  //   'alternate' (capitals one game, lower case the next), 'random', 'upper' or 'lower'
   abcOrder: 'any', abcMove: 'lots', abcSounds: true, abcHintFade: false, abcFadeRounds: 5,
-  gameDrawNum: false,    // draw the number
-  gameDrawLet: false,    // draw the letter
+  gameWriting: false,    // draw numbers and letters
+  writeNumbers: true, writeCapitals: true, writeSmall: false,   //   what to draw, taking turns: 0 to 9, A to Z, a to z
   gameShapes: false,     // draw shapes (circle, star ...), through the three drawing levels
   shapeL1: true, shapeL2: true, shapeL3: true,
   gameObjects: false,    // draw objects: dot to dot, then it turns into the real thing
@@ -1074,6 +1072,18 @@ async function loadAll() {
   }
   if (S.v < 16) {   // the pipes' water is one speed faster by default
     if (S.pipesSpeed === '2') S.pipesSpeed = '3'; S.v = 16; await put('kv', S, 'settings');
+  }
+  if (S.v < 17) {   // three Pick the picture games are one, and two drawing games are one
+    const grid = !!S.gamePick, threes = !!S.gamePick3, building = !!S.gamePickTrain;
+    // how many pictures: from the one that was on. With more than one on, building up wins, because it finds his level by itself
+    S.pickCount = building ? 'learn' : grid || !threes ? String(S.gridSize || 9) : '3';
+    S.pickMissExtra = S.pickCount === '3' && threes ? S.pick3Miss || 'again' : 'none'; S.pickMissMost = +S.pick3Max || 3;
+    if (building && !grid && !threes && S.trainWrong) S.wrongStyle = S.trainWrong;
+    S.gamePick = grid || threes || building;
+    S.gameWriting = !!(S.gameDrawNum || S.gameDrawLet);
+    if (S.gameWriting) { S.writeNumbers = !!S.gameDrawNum; S.writeCapitals = !!S.gameDrawLet; }
+    for (const k of ['gridSize', 'gamePick3', 'gamePickTrain', 'trainWrong', 'pick3Miss', 'pick3Max', 'gameDrawNum', 'gameDrawLet']) delete S[k];
+    S.v = 17; await put('kv', S, 'settings');
   }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
@@ -1600,7 +1610,7 @@ let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
 /* Only one game at a time. gameGen goes up whenever a game starts or everything stops; a game still loading
    (its waits for saved progress) checks it and gives up if another has started since. */
 let gameGen = 0;
-// extra games from Pick the picture (3 in a row) when it wasn't right first time: this round of games, and (games first) added to the dots
+// extra games from Pick the picture when it wasn't right first time (pickMissExtra): this round of games, and (games first) added to the dots
 let extraGames = 0, unlockExtra = 0;
 // stop any game, wherever it was (a break during a song, the games-first run): used when a grown-up comes in
 /* Whichever way a game is started, every other one is stopped first, and so is the listening from Say the word. */
@@ -1625,7 +1635,7 @@ let choice = null;
 const pickMode = () => S.noMedia && S.pickGames;
 const chosen = () => pickMode() && choice;
 const setChoice = c => { choice = c; return put('kv', c, 'choice'); };
-const QUESTION_GAMES = ['pick', 'pick3', 'picktrain', 'say', 'words', 'first'];   // one question is short: a pick of these is a few of them
+const QUESTION_GAMES = ['pick', 'say', 'words', 'first'];   // one question is short: a pick of these is a few of them
 const gameOfId = id => GAMES.find(g => g.id === id);
 function gameMenu() {
   const on = gamesOn(); if (choice && !on.includes(choice)) setChoice(null);
@@ -1732,8 +1742,8 @@ async function finishUnlock() {
 }
 // the games that are switched on and ready, and which one this break plays: the ones switched on, taking turns or at random
 function gamesOn() {
-  return [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
-    S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
+  return [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
+    S.gameLetters && window.NumberBugs && 'letters', S.gameWriting && window.DrawIt && 'writing',
     S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
     S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot', S.gamePipes && window.Pipes && 'pipes'].filter(Boolean);
 }
@@ -1763,29 +1773,30 @@ function pickTarget(pool) {
   return list[list.length - 1];
 }
 function nextQuestion() {
+  if (current === 'pin') { pinWaiting = true; return; }   // a grown-up is in the corner: it comes after ✕
   gameGen++;
   $('#quiz').classList.remove('standdown');
-  if (trainOverride) { quizGroupOverride = null; trainOverride = false; }   // the training game's group is for its own questions only
-  if (breakGame === 'picktrain') { startTrain(); return; }
+  if (trainOverride) { quizGroupOverride = null; trainOverride = false; }   // building up can use a group of its own, for its own questions only
+  if (breakGame === 'pick' && S.pickCount === 'learn') { startBuildUp(); return; }
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
   if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
-  if (DRAW_SETS[breakGame]) { startDraw(breakGame); return; }
+  if (breakGame === 'writing') { startWriting(); return; }
   if (PIC_GAMES[breakGame]) { PIC_GAMES[breakGame](); return; }
   if (breakGame === 'spell') { startSpell(); return; }
   if (breakGame === 'first') { startFirst(); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
-  const n = breakGame === 'pick3' ? 3 : Math.min([4, 6, 9].includes(+S.gridSize) ? +S.gridSize : 9, pool.length);
+  const n = Math.min(+S.pickCount || 9, pool.length);
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { game: breakGame === 'pick3' ? 'pick3' : 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: questionLine(target), intro: !!S.introShow };
+  quiz = { game: 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
   else setTimeout(() => prompt(true), 250);
 }
-/* Pick the picture, training. Step 1: one picture. Step 2: two, the other from a different word group (so it looks
+/* Pick the picture, building up (pickCount 'learn'). Step 1: one picture. Step 2: two, the other from a different word group (so it looks
    nothing like it). Step 3: three, both others from that group. Step 4: three from the same group (the usual game).
    Up a step after trainUp first-try wins in a row, down after trainDown questions in a row with a miss; the step
    is kept between sessions. */
@@ -1798,7 +1809,7 @@ function trainOtherId(target) {
   const ok = id => id !== target && groupWords(id).length >= 2;
   return prefer.find(ok) || (wordGroups.find(g => ok(g.id)) || {}).id || null;
 }
-async function startTrain() {
+async function startBuildUp() {
   const gid = trainGroupId(), pool = groupWords(gid);
   if (!pool.length) { endBreak(); return; }
   const otherId = trainOtherId(gid), others = otherId ? groupWords(otherId) : [];
@@ -1809,14 +1820,15 @@ async function startTrain() {
   lastTargetId = target.id;
   const rest = step === 1 ? [] : step === 4 ? shuffle(pool.filter(w => w.id !== target.id)).slice(0, 2) : shuffle(others).slice(0, step - 1);
   quizGroupOverride = gid; trainOverride = true;   // its own group's question lines
-  quiz = { game: 'picktrain', step, target, options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0,
+  quiz = { game: 'pick', step, target,   // only building up has a step
+    options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0,
     qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
   else setTimeout(() => prompt(true), 250);
 }
-async function trainResult(q) {
+async function buildUpResult(q) {
   let step = q.step, wins = (await get('kv', 'trainWins')) || 0, misses = (await get('kv', 'trainMisses')) || 0;
   if (q.wrong === 0) { wins++; misses = 0; if (wins >= Math.max(1, +S.trainUp || 3) && step < 4) { step++; wins = 0; } }
   else { misses++; wins = 0; if (misses >= Math.max(1, +S.trainDown || 2) && step > 1) { step--; misses = 0; } }
@@ -1915,7 +1927,7 @@ $('#grid').addEventListener('pointerdown', async e => {
   }
   clearTimeout(idleTimer);
   quiz.idle = 0;
-  const id = tileEl.dataset.id;
+  const id = tileEl.dataset.id, answered = quiz;
   if (id === quiz.target.id) {
     quiz.locked = true;
     stopSpeech();
@@ -1923,13 +1935,14 @@ $('#grid').addEventListener('pointerdown', async e => {
     $('#grid').classList.add('locked');
     chime(); burst(tileEl);
     logAnswer();
-    if (quiz.game === 'picktrain') trainResult(quiz);
+    if (quiz.step) buildUpResult(quiz);
     await sayPraise(quiz.target);
     await sleep(500);
-    if (quiz.game === 'pick3' && quiz.wrong > 0 && S.pick3Miss !== 'none' && extraGames < (+S.pick3Max || 0)) {
+    if (quiz !== answered) return;   // left, or another game started, during the praise
+    if (quiz.wrong > 0 && S.pickMissExtra !== 'none' && extraGames < (+S.pickMissMost || 0)) {
       // not right first time: another one. 'again': this one doesn't count; 'add': it counts, and a game is added
       extraGames++;
-      if (S.pick3Miss === 'add') { breakLeft--; gameItemDone(); breakLeft++; if (unlockRun) { unlockLeft++; unlockExtra++; unlockDots(); } }
+      if (S.pickMissExtra === 'add') { breakLeft--; gameItemDone(); breakLeft++; if (unlockRun) { unlockLeft++; unlockExtra++; unlockDots(); } }
       nextQuestion(); return;
     }
     breakLeft--; gameItemDone();
@@ -1940,7 +1953,7 @@ $('#grid').addEventListener('pointerdown', async e => {
     stopSpeech(); boop();
     const lastClickedTile = quiz.options.find(w => w.id === id);
     if (lastClickedTile) quiz.picks.push(lastClickedTile.label);
-    if ((quiz.game === 'picktrain' ? S.trainWrong : S.wrongStyle) === 'red') {
+    if (S.wrongStyle === 'red') {
       // a brief "No", the space goes red and the pictures hide; they come back in the same places. Tapping fast
       // gets nothing but red; the right picture always works the moment it's showing.
       const said = S.wrongWords === 'no' ? speakRaw('No.') : sayNope(lastClickedTile);
@@ -2009,7 +2022,7 @@ async function logAnswer() {
   const now = Date.now();
   put('log', { t: now, sessionId: session.id, wordId: quiz.target.id, word: quiz.target.label, groupId: quiz.target.groupId,
     wrong: quiz.wrong, picks: quiz.picks, ms: now - quiz.start, episode: playing ? playing.name : funPlaying ? 'Little World' : null, shownFirst: !!quiz.intro,
-    game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : quiz.game === 'pick3' ? 'pick3' : quiz.game === 'picktrain' ? 'picktrain' : 'pick', step: quiz.step, heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
+    game: quiz.game === 'say' ? (quiz.kind === 'words' ? 'words' : 'say') : quiz.step ? 'picktrain' : 'pick', step: quiz.step, heard: quiz.heard ? quiz.heard.map(h => `${h.phones} ${Math.round(h.score * 100)}%`) : undefined, said: quiz.game === 'say' ? !!quiz.caught : undefined });
   const ss = (await get('kv', 'sessions')) || [];
   const cur = ss.find(x => x.id === session.id);
   if (cur) cur.end = now; else ss.push({ id: session.id, start: session.start, end: now, excluded: false });
@@ -2029,7 +2042,7 @@ function endBreak() {
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
     breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
-    if (breakGame === 'pick' || breakGame === 'pick3' || breakGame === 'picktrain') endSay();
+    if (breakGame === 'pick') endSay();
     const gen = gameGen; setTimeout(() => { if (playOnly && gen === gameGen) nextQuestion(); }, 600);
     return;
   }
@@ -2056,7 +2069,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=94');
+  LE = await import('./listen-engine.js?v=95');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2340,9 +2353,9 @@ async function startBugs(kind = 'numbers') {
 }
 function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
 /* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
-const DRAW_SETS = { drawnum: () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], drawlet: () => GLYPHS.letters };
-async function startDraw(kind) {
-  const set = DRAW_SETS[kind](), gen = gameGen;
+const WRITING_SETS = [['drawnum', () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], ['drawlet', () => GLYPHS.letters], ['drawsmall', () => GLYPHS.lower]];   // each keeps its own place and progress
+async function startWriting() {
+  const gen = gameGen, [kind, listOf] = WRITING_SETS[await turnLevel('writing', [S.writeNumbers, S.writeCapitals, S.writeSmall]) - 1], set = listOf();
   let i = (await get('kv', kind + 'Next')) || 0;
   if (S.drawOrder === 'random') i = Math.floor(Math.random() * set.length);
   const glyph = set[i % set.length];
@@ -2354,7 +2367,7 @@ async function startDraw(kind) {
   quiz = { game: kind, locked: true, start: Date.now() };
   const q = quiz;
   DrawIt.start({
-    root: $('#draw'), glyph, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: drawLevels(),
+    root: $('#draw'), glyph, title: GLYPHS.sayName(glyph), viewBox: kind === 'drawsmall' ? '0 0 100 160' : undefined, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: drawLevels(),
     say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
     onDone: r => {
       if (quiz !== q) return;
@@ -2800,7 +2813,9 @@ const NUM_LEVELS = [
 const numLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one round each. The settings here are for all of them.</p>${levelCards(NUM_LEVELS, 'numl')}<p class="secnote">Level 1 hints</p>${await lineHintHTML('numbers')()}<p class="secnote">Levels 2 and 3 hints</p>${await lineHintHTML('hundred')()}`;
 const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal'], ['abcRunners', 'The real animal runs off', 'check', 'Each letter put in its home sends its animal (a little picture: an alligator for A) running off the far side of the screen']]);
 const DRAW_FIELDS = [
-  ['#', 'Drawing', 'These settings are shared by Draw the number and Draw the letter.'],
+  ['#', 'What to draw', 'The ticked ones take turns, one each. Each carries on from where it got to.'],
+  ['writeNumbers', 'Numbers, 0 to 9', 'check', ''], ['writeCapitals', 'Capital letters', 'check', ''], ['writeSmall', 'Small letters', 'check', ''],
+  ['#', 'Drawing'],
   ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
   ['drawStart', 'Show where to start (level 2)', 'check', 'A dot at the start of each stroke, numbered when there is more than one'],
   ['drawDemo', 'Draw it for them first', 'check', 'Each stroke in order, in its own colour (A: up and down, then across)'],
@@ -2924,14 +2939,11 @@ const FREE_FIELDS = [
   ['sceneAnimals', 'Animals: their letters to draw, and they come out', 'check', 'Shared with Draw a scene (there, they come out at the end)'],
   PIC_ORDER];
 const GAMES = [
-  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture.', fields: () => PICK_FIELDS },
-  { key: 'gamePickTrain', img: 'picktrain', short: 'One picture, then two, then three: up a step as he gets them right first time.', icon: '🎯', name: 'Pick the picture (training)', note: 'For getting started. Step 1 is one picture to tap. Step 2 adds one from a different word group, so it looks nothing like it (Bingo and a banana), step 3 adds two, and step 4 is three from the same group. Three right first time in a row goes up a step; two questions in a row with a miss goes back down. A wrong tap turns the screen red with the pictures hidden for 2 seconds (or the usual crossed-out way, a setting); what\'s said ("No, that\'s the cat" or just "No") is set under Pick the picture. Choose the groups below.', fields: () => TRAIN_FIELDS(), extra: () => trainStepHTML() },
-  { key: 'gamePick3', img: 'pick3', short: 'Three pictures in a row; right first time to move on.', icon: '🖼', name: 'Pick the picture (3 in a row)', note: 'The same as Pick the picture (the same words, pictures and voice, and its settings), but always 3 pictures in one row. If it isn\'t right first time, he gets another one afterwards: either that one doesn\'t count, or it counts and a game is added (an extra dot with games first). At most a few extras each time, a setting.', fields: () => PICK3_FIELDS },
+  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture. From 1 to 9 pictures, or building up as he learns.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. "Builds up as he learns" is for getting started: step 1 is one picture to tap, step 2 adds one from a different word group, so it looks nothing like it (a dog and a banana), step 3 adds two, and step 4 is three from the same group. Right first time a few times in a row goes up a step; a few questions with a miss goes back down.', fields: () => PICK_FIELDS(), extra: () => buildUpStepHTML() },
   { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
   { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals home, in order: 0 to 10, the tens, or up to 100.', icon: '🐞', name: 'Line up the numbers', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game. Three levels: 0 to 10, the tens to 100, and eleven in a row up to 100.', fields: () => BUGS_FIELDS, extra: numLevelsHTML },
   { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
-  { key: 'gameDrawNum', img: 'drawnum', short: 'Draw a big number over the guide.', icon: '✏️', name: 'Draw the number', note: 'One big number at a time. It shows where to start and draws it in order, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
-  { key: 'gameDrawLet', img: 'drawlet', short: 'Draw a capital letter, stroke by stroke.', icon: '✍️', name: 'Draw the letter', note: 'The same with capital letters A to Z, each stroke in its own colour.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
+  { key: 'gameWriting', img: 'writing', short: 'Draw a big number or letter over the guide, stroke by stroke.', icon: '✏️', name: 'Draw numbers and letters', note: 'One big number or letter at a time. It shows where to start and draws it in order, each stroke in its own colour, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
   { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '40 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral, octagon, ring, stairs, figure 8 and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
   { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
   { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. The sky and the big background (hills, grass, sand, water, mountains) are already drawn; it says each part to draw (the sun, a tree, a house, a boat) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
@@ -2947,8 +2959,7 @@ const GAMES = [
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
-{ const ID = { gameNumbers: 'numbers', gameDrawNum: 'drawnum', gameDrawLet: 'drawlet', gameSceneThings: 'scenethings' };   // what each one is called when it's played
-  for (const g of GAMES) g.id = ID[g.key] || g.key.slice(4).toLowerCase(); }
+for (const game of GAMES) game.id = game.key.slice(4).toLowerCase();   // what each one is called when it's played: gamePipes is 'pipes'
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
   return m.state === 'ready' ? `✓ Model ready on this tablet, ${m.device === 'webgpu' ? 'on the graphics chip (fast)' : 'on the processor'}, ${m.workers} of ${m.wanted} cop${m.wanted === 1 ? 'y' : 'ies'} running.${m.note ? ' ' + esc(m.note) : ''}`
@@ -3767,23 +3778,17 @@ const FIELDS = [
   ['#', 'Grown-ups', 'To get back here from the child screens: hold two opposite corners of the screen at the same time for 2 seconds (top-left and bottom-right, or top-right and bottom-left), then enter the PIN. On a computer, hold the mouse button down in any corner for 3 seconds.'],
   ['pin', 'Grown-up PIN (4 digits)', 'text', ''],
 ];
-const TRAIN_FIELDS = () => [
-  ['#', 'Words', 'The pictures and the question come from the Words tab; this picks which groups.'],
-  ['trainGroup', 'Pictures to find', 'select', 'Their group\'s question is used ("Which one is Bingo?")', [['', 'The main word group'], ...wordGroups.map(g => [g.id, g.name])]],
+const buildUpStepHTML = async () => { const st = (await get('kv', 'trainStep')) || 1; return `<p class="secnote" style="margin-top:12px">Building up: he's on step ${st} of 4. <button class="btn light" type="button" onclick="(async () => { await put('kv', 1, 'trainStep'); await put('kv', 0, 'trainWins'); await put('kv', 0, 'trainMisses'); this.parentNode.firstChild.textContent = 'Building up: he\'s on step 1 of 4. '; })()">Back to step 1</button></p>`; };
+const PICK_FIELDS = () => [
+  ['#', 'How many pictures'],
+  ['pickCount', 'Pictures to choose from', 'select', '"Builds up as he learns" starts with one and adds more as he gets them right', [['learn', 'Builds up as he learns'], ['1', '1'], ['2', '2'], ['3', '3 in a row'], ['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
+  ['pickMissExtra', 'If it isn\'t right first time', 'select', '', [['none', 'Nothing extra'], ['again', 'It doesn\'t count: another one'], ['add', 'It counts, and one more is added']]],
+  ['pickMissMost', 'Extra ones at most, each time', 'select', 'So a hard run can\'t go on and on', [['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]],
+  ['#', 'Builds up as he learns', 'Only used with that setting above. 1: one picture. 2: two, the other from another group. 3: three, both others from another group. 4: three from the same group.'],
+  ['trainGroup', 'Pictures to find', 'select', 'Their group\'s question is used', [['', 'The main word group'], ...wordGroups.map(g => [g.id, g.name])]],
   ['trainOther', 'The other pictures come from', 'select', 'A group that looks nothing like it, so the right one is easy to see', [['', 'Picked automatically (foods, or vehicles)'], ...wordGroups.map(g => [g.id, g.name])]],
-  ['#', 'Steps', '1: one picture. 2: two, the other from the other group. 3: three, both others from the other group. 4: three from the same group.'],
   ['trainUp', 'Right first time, in a row, to go up a step', 'number', ''],
   ['trainDown', 'Questions in a row with a miss, to go down a step', 'number', ''],
-  ['#', 'A wrong tap', 'How long, what is said, and ignoring wrong taps straight after the pictures show are under Pick the picture.'],
-  ['trainWrong', 'After a wrong tap', 'select', '', [['red', 'The screen goes red, then the question starts again'], ['grey', 'The wrong one is crossed out and the rest greyed out']]],
-];
-const trainStepHTML = async () => { const st = (await get('kv', 'trainStep')) || 1; return `<p class="secnote" style="margin-top:12px">He's on step ${st} of 4. <button class="btn light" type="button" onclick="(async () => { await put('kv', 1, 'trainStep'); await put('kv', 0, 'trainWins'); await put('kv', 0, 'trainMisses'); this.parentNode.firstChild.textContent = 'He\'s on step 1 of 4. '; })()">Back to step 1</button></p>`; };
-const PICK3_FIELDS = [
-  ['#', 'Not right first time'],
-  ['pick3Miss', 'If it isn\'t right first time', 'select', 'Either way, one more picture before the video', [['again', 'It doesn\'t count: another one'], ['add', 'It counts, and one more game is added'], ['none', 'Nothing extra']]],
-  ['pick3Max', 'Extra pictures at most, each time', 'select', 'So a hard run can\'t go on and on', [['1', '1'], ['2', '2'], ['3', '3'], ['5', '5']]],
-];
-const PICK_FIELDS = [
   ['#', 'Asking again'],
   ['idleReprompt', 'Repeat the question if no tap after (seconds)', 'number', ''],
   ['maxReprompts', 'Times to repeat it with no tap', 'number', 'Then it waits quietly. Tapping 🔊 still plays it. Any tap starts the count again'],
@@ -3793,7 +3798,6 @@ const PICK_FIELDS = [
   ['intro', 'What is said with the picture', 'lines', 'One version per line. A short gap after each sentence. e.g. {targetTileName}. This is the {targetTileName}.'],
   ['sayWordFirst', 'With the picture-first off: say the word on its own before the first question', 'check', 'e.g. "Sheep. Which one is the sheep?" Repeats just ask the question'],
   ['#', 'Pictures and answers'],
-  ['gridSize', 'Pictures to choose from', 'select', '', [['4', '4 (2×2)'], ['6', '6 (3×2)'], ['9', '9 (3×3)']]],
   ['showTileLabels', 'Show the word under each picture', 'check', ''],
   ['showQuestionText', 'Show the question in writing', 'check', 'Above the 🔊 button, with the word to find coloured and underlined'],
   ['wrongStyle', 'After a wrong tap', 'select', 'The red screen: nothing is crossed out. After a moment of red, the picture is shown on its own and the word said, then the same pictures come back and the question is asked again. The right picture always works the moment it shows. The training game has its own setting', [['red', 'The screen goes red, then the question starts again'], ['grey', 'The wrong one is crossed out and the rest greyed out']]],
@@ -3803,7 +3807,7 @@ const PICK_FIELDS = [
   ['redoLine', 'What is said with the picture then', 'lines', 'One version per line. A short gap after each sentence. e.g. {targetTileName}. This is the {targetTileName}.'],
   ['wrongGrace', 'Ignore wrong taps for at least this long after the pictures show (seconds)', 'number', 'The minimum grace period. Also after they come back from a wrong tap. The right picture still works straight away. Wrong taps in this time do nothing and are not counted. 0 = off'],
   ['graceAsk', 'Keep ignoring them until the question has been said', 'check', 'So the grace period lasts as long as the question, or the minimum above if that is longer'],
-  ['wrongWords', 'What is said after a wrong tap', 'radio', 'Pick the picture, 3 in a row and training', [['no', 'Just "No"', 'Said once, then straight on'], ['phrase', 'Say why it was wrong', 'One of the "After a wrong tap" lines below, or the word group\'s own']]],
+  ['wrongWords', 'What is said after a wrong tap', 'radio', '', [['no', 'Just "No"', 'Said once, then straight on'], ['phrase', 'Say why it was wrong', 'One of the "After a wrong tap" lines below, or the word group\'s own']]],
   ['hintAfter', 'Show a hint after this many wrong taps', 'number', 'The right picture pulses. 0 = never'],
   ['wrongSound', 'Soft low tone on a wrong tap', 'check', ''],
   ['#', 'Voice lines', 'One version per line: a different one is picked each time.'],
@@ -3936,7 +3940,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', pipes: 'connect the pipes', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', drawsmall: 'draw the small letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (building up)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', pipes: 'connect the pipes', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -4043,7 +4047,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '1 Jan 2027, 4:30 pm';
+const APP_VERSION = '1 Jan 2027, 5:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

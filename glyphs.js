@@ -1,5 +1,5 @@
 /* Shapes of the numbers and letters (capitals and lower case), as pen strokes in writing order, in a 100 x 140 box
-   (x 20..80, y 20..120). Used by Draw the number / Draw the letter (the strokes to trace, in order) and by
+   (x 20..80, y 20..120). Used by Draw numbers and letters (the strokes to trace, in order) and by
    Line up the letters (the letter animals). Each entry is a list of strokes; each stroke is an SVG path
    drawn from where the pen starts. */
 window.GLYPHS = {

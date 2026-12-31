@@ -36,7 +36,7 @@ SETUP = """() => {
     if (badFor === 10) found.push(`${unseen ? 'running unseen' : listening ? 'still listening' : 'two at once'}: ${showing} on the ${current} screen, after: ${trail.slice(-12).join(', ')}`);
   }, 50);
   for (const game of GAMES) S[game.key] = !['gameSay', 'gameWords'].includes(game.key);
-  Object.assign(S, { noMedia: true, pickGames: false, puzPics: 'cartoons', worldPlaySecs: 10, unlockGames: 2 }); renderHome(); show('home');
+  Object.assign(S, { noMedia: true, pickGames: false, puzPics: 'cartoons', worldPlaySecs: 10, unlockGames: 2, pickCount: '4', introShow: false }); renderHome(); show('home');
 }"""
 ACT = """action => {
   note(action); const covered = !document.getElementById('quiz').classList.contains('hidden');
@@ -47,6 +47,9 @@ ACT = """action => {
     const open = [...document.querySelectorAll('.lgame:not(.locked)')], tapped = open[Math.floor(Math.random() * open.length)]; if (tapped) startChoice(tapped.dataset.gameId);
   };
   if (action === 'tap' || action === 'double tap') { begin(); if (action === 'double tap') setTimeout(begin, 120); }
+  if (action === 'finish' && quiz && quiz.game === 'pick' && !quiz.locked) {   // no engine of its own: tap the right picture
+    const right = document.querySelector(`#grid [data-id="${quiz.target.id}"]`); if (right) right.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  }
   if (action === 'finish' && lastGame && quiz) {   // the way each engine ends: most stop themselves first
     const { name, engine, options } = lastGame; lastGame = null; if (!['NumberBugs', 'DrawIt', 'DotIt', 'FreeDraw', 'SpellIt', 'FirstIt'].includes(name)) engine.stop();
     try { options.onDone && options.onDone({ tries: 1, deck: 'Animals', stars: null }); } catch (error) { note('error ' + error.message); }
