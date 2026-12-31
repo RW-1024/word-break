@@ -306,6 +306,7 @@
   .ubar { width: min(420px, 70vw); height: 26px; border-radius: 13px; background: rgba(255,255,255,.25); overflow: hidden; margin: 0 auto; }
   .ubar i { display: block; height: 100%; width: 0; background: #fff; border-radius: 13px; }
   .ep.game .thumb { background-color: #6fb64f; }
+  .gpick { display: flex; gap: 14px; align-items: center; cursor: pointer; margin-bottom: 14px; } .gpick input { width: 32px; height: 32px; flex: none; } .gpick b { font-size: 18px; } .gpick small { display: block; margin-top: 3px; }
   .subtabs { margin: 18px 0 12px; gap: 8px; }
   .subtab.on { background: var(--accent); color: #fff; }
   #funList .gtop { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
@@ -448,6 +449,7 @@
 
   <div class="pane hidden" data-pane="games">
     <h2>Games</h2>
+    <label class="card gpick"><input type="checkbox" id="gpPick"><span><b>👆 They pick which game to play next</b><small id="gpNote"></small></span></label>
     <p class="note">The games that fill a break. They all use the word group chosen on the Words tab. When more than one is ticked, breaks take turns between them (or go at random, below).</p>
     <div class="row" style="margin-bottom:8px"><h3 style="margin:0;margin-right:auto">Games in the mix</h3>
       <button class="btn light" id="gAll">Select all</button><button class="btn light" id="gNone">Unselect all</button></div>
@@ -478,23 +480,24 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=89"></script>
+<script src="glyphs.js?v=90"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=89"></script>
-<script src="bugs.js?v=89"></script>
-<script src="draw.js?v=89"></script>
-<script src="pictures.js?v=89"></script>
-<script src="dots.js?v=89"></script>
-<script src="spell.js?v=89"></script>
-<script src="first.js?v=89"></script>
-<script src="freescene.js?v=89"></script>
-<script src="playground.js?v=89"></script>
-<script src="memory.js?v=89"></script>
-<script src="puzzle.js?v=89"></script>
-<script src="wood.js?v=89"></script>
-<script src="piano.js?v=89"></script>
-<script src="spot.js?v=89"></script>
-<script src="world.js?v=89"></script>
+<script src="audio.js?v=90"></script>
+<script src="bugs.js?v=90"></script>
+<script src="draw.js?v=90"></script>
+<script src="pictures.js?v=90"></script>
+<script src="dots.js?v=90"></script>
+<script src="spell.js?v=90"></script>
+<script src="first.js?v=90"></script>
+<script src="freescene.js?v=90"></script>
+<script src="playground.js?v=90"></script>
+<script src="memory.js?v=90"></script>
+<script src="puzzle.js?v=90"></script>
+<script src="wood.js?v=90"></script>
+<script src="piano.js?v=90"></script>
+<script src="spot.js?v=90"></script>
+<script src="pipes.js?v=90"></script>
+<script src="world.js?v=90"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -571,6 +574,7 @@ const DEFAULTS = {
   wd3Folder: '', wd3Minutes: 0, wd3Fade: true,     // wind-down step 3 (0 minutes = no limit)
   fadeEvery: 5,          // minutes between each 10% volume drop (never below 10%)
   wd1Breaks: true, wd2Breaks: false, wd3Breaks: false,   // word breaks during each wind-down step
+  pickGames: true,       // with noMedia: a menu of the learning games that are on; they pick each one, and have to finish it before the next
   noMedia: false,        // "Just the games, no media" (chosen in the media library): rounds one after another, no videos
   gamePick: true,        // games: pick the picture
   gamePick3: false,      // pick the picture, 3 in a row: if it isn't right first time, there's another one
@@ -633,6 +637,12 @@ const DEFAULTS = {
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
   pianoSound: 'now',     //   'now' sounds the moment a key is hit; 'safe' is a slightly slower backup
   pianoLetters: false,   //   level 1 says each letter as its key lights up
+  gamePipes: false,      // connect the pipes: turn and place pipes so the water gets to the bath
+  pipesL1: true, pipesL2: false, pipesL3: false,   //   levels, taking turns: 1 turn only, 2 half the pieces at the side, 3 bolted Ts and four-ways to close off
+  pipesSize: 'm',        //   the board: 's' 4 x 3, 'm' 5 x 4, 'l' 6 x 5, 'x' 8 x 6
+  pipesSpeed: '2',       //   the water, '1' slowest to '5' fastest
+  pipesShow: true,       //   pipes joined to the start turn green, and GO only works once it's all joined up
+  pipesHint: true,       //   after 20 s with nobody touching it, a piece wiggles
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
   spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card
   spotSecs: 3,           //   seconds before the next card
@@ -986,6 +996,7 @@ function phrasesInUse() {
   if (window.WoodPuzzle) for (const t of Object.values(WoodPuzzle.LINES)) add(t, 'Wooden shape puzzle');
   if (window.Piano) for (const t of Object.values(Piano.LINES)) add(t, 'Piano');
   if (window.SpotMatch) for (const t of Object.values(SpotMatch.LINES)) add(t, 'Spot the match');
+  if (window.Pipes) for (const t of Object.values(Pipes.LINES)) add(t, 'Connect the pipes');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
@@ -1113,7 +1124,7 @@ async function loadAll() {
     await put('kv', mediaFolders, 'mediaFolders');
   }
   activeFolder = (await get('kv', 'activeFolder')) || 'all';
-  unlocked = !!(await get('kv', 'unlocked'));
+  unlocked = !!(await get('kv', 'unlocked')); choice = (await get('kv', 'choice')) || null;
   recentPicks = (await get('kv', 'recentPicks')) || [];
   if ((await get('kv', 'repeatV')) !== 2) { recentPicks = []; await put('kv', [], 'recentPicks'); await put('kv', 2, 'repeatV'); }   // older versions counted a tap, not a finished play
   setTimeout(scanEmbeddedArt, 3000);
@@ -1174,7 +1185,13 @@ document.addEventListener('contextmenu', e => { if (current !== 'parent') e.prev
 /* ---------------- child home ---------------- */
 function renderHome() {
   // just the games: one big play button, no shows
-  $('#playOnly').classList.toggle('hidden', !S.noMedia);
+  const menu = pickMode() ? gameMenu() : '';
+  $('#playOnly').classList.toggle('hidden', !S.noMedia || !!menu);
+  $('#unlockBar').classList.toggle('hidden', true);
+  if (menu) {
+    $('#home h1').textContent = choice ? 'Finish this one first!' : 'Pick a game!'; $('#home h1').classList.remove('hidden');
+    $('#homeStopped').classList.add('hidden'); $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = menu; return;
+  }
   if (S.noMedia) {
     $('#home h1').textContent = "Let's play!"; $('#home h1').classList.remove('hidden');
     $('#homeStopped').classList.add('hidden'); $('#homeEmpty').classList.add('hidden'); $('#episodes').innerHTML = ''; return;
@@ -1213,6 +1230,7 @@ function renderHome() {
 }
 onTap($('#unlockBtn'), () => startUnlock($('#unlockBtn').dataset.folder || null));
 onTap($('#episodes'), async target => {
+  const lg = target.closest('.ep.lgame'); if (lg) { startChoice(lg.dataset.gameId); return; }
   const fg = target.closest('.ep.game');
   if (fg) {   // a fun game
     if (fg.classList.contains('locked')) { startUnlock(funFolder()); return; }
@@ -1589,6 +1607,27 @@ function stopGames() {
 let breakGame = 'pick', gameTurn = 0;
 // just the games: rounds of S.perBreak questions one after another, until a grown-up opens the corners
 let playOnly = false;
+/* They pick each game (S.pickGames, with S.noMedia): the home screen is a menu of the games that are on. choice is the
+   one being played. It's kept until it's finished, so going out of it (the PIN screen, a reload) leaves the others locked;
+   handing over from the grown-ups' screen clears it. */
+let choice = null;
+const pickMode = () => S.noMedia && S.pickGames;
+const chosen = () => pickMode() && choice;
+const setChoice = c => { choice = c; return put('kv', c, 'choice'); };
+const QUESTION_GAMES = ['pick', 'pick3', 'picktrain', 'say', 'words', 'first'];   // one question is short: a pick of these is a few of them
+const gameOfId = id => GAMES.find(g => g.id === id);
+function gameMenu() {
+  const on = gamesOn(); if (choice && !on.includes(choice)) setChoice(null);
+  return on.map(gameOfId).filter(Boolean).map(g => `
+    <button class="ep lgame ${choice && choice !== g.id ? 'locked' : ''}" data-game-id="${g.id}">
+      <div class="thumb" style="background-image:url(img/games/${g.img}.jpg)"></div>
+      <div class="name">${g.icon} ${esc(g.name)}</div>
+    </button>`).join('');
+}
+async function startChoice(id) {
+  if (choice && choice !== id) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // finish that one first
+  setChoice(id); startPlayOnly();
+}
 function startPlayOnly() {
   if (quizWords().length < 2) { alert('The chosen word group needs at least 2 words switched on.'); return; }
   goFullscreen(); keepAwake();
@@ -1680,20 +1719,25 @@ async function finishUnlock() {
   renderHome(); show('home');
   speakRaw(pickPhrase(activeFolder) + '!');
 }
-// which game this break plays: the ones switched on, taking turns or at random
-function pickGame() {
-  const on = [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
+// the games that are switched on and ready, and which one this break plays: the ones switched on, taking turns or at random
+function gamesOn() {
+  return [S.gamePick && 'pick', S.gamePick3 && 'pick3', S.gamePickTrain && 'picktrain', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
     S.gameLetters && window.NumberBugs && 'letters', S.gameDrawNum && window.DrawIt && 'drawnum', S.gameDrawLet && window.DrawIt && 'drawlet',
     S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
-    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot'].filter(Boolean);
+    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot', S.gamePipes && window.Pipes && 'pipes'].filter(Boolean);
+}
+function pickGame() {
+  if (chosen()) return choice;   // they picked it themselves
+  const on = gamesOn();
   if (!on.length) return 'pick';
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
 }
+const roundSize = () => chosen() ? (QUESTION_GAMES.includes(choice) ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
   video.pause();
   endBugs(); endDraw(); endSpell(); endFirst(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
-  breakLeft = curCfg().perBreak;
+  breakLeft = roundSize();
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;
   breakGame = pickGame();
   nextQuestion();
@@ -1967,6 +2011,9 @@ function endBreak() {
   $('#intro').classList.add('hidden');
   endBugs(); endDraw(); endSpell(); endFirst();
   if (unlockRun && unlockLeft <= 0) { finishUnlock(); return; }
+  if (playOnly && chosen() && current === 'home') {   // finished: back to the menu to pick the next one
+    setChoice(null); playOnly = false; endSay(); quizGroupOverride = null; quiz = null; $('#quiz').classList.add('hidden'); renderHome(); scrollTo(0, 0); return;
+  }
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');
     breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
@@ -1997,7 +2044,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=89');
+  LE = await import('./listen-engine.js?v=90');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -2437,6 +2484,13 @@ const PIC_GAMES = {
     WoodPuzzle.start({ root: $('#draw'), board, level, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay, sfx: bugSfx, burst: el => burst(el),
       onDone: r => picDone('wood', q, board.name.toLowerCase(), r.tries) });
   },
+  // connect the pipes: the ticked levels take turns, one board each
+  async pipes() {
+    const q = picGameSetup('pipes'), level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
+    if (quiz !== q) return;
+    Pipes.start({ root: $('#draw'), level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, say: clipSay, sfx: bugSfx, burst: el => burst(el),
+      onDone: r => picDone('pipes', q, `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}`, r.tries) });
+  },
   // piano: the ticked levels take turns, a few tunes each
   async piano() {
     const q = picGameSetup('piano'), level = await turnLevel('piano', [S.pianoL1, S.pianoL2, S.pianoL3]);
@@ -2598,7 +2652,7 @@ const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Leve
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markDrawLevels() {
-  for (const [p, keys] of [['numl', ['numL1', 'numL2', 'numL3']], ['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']]]) {
+  for (const [p, keys] of [['numl', ['numL1', 'numL2', 'numL3']], ['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']], ['pipesl', ['pipesL1', 'pipesL2', 'pipesL3']]]) {
     const none = keys.every(k => !S[k]);
     document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
   }
@@ -2665,7 +2719,7 @@ async function startFirst() {
 }
 function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first'); if (d) d.classList.add('hidden'); }
 function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
-function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.WoodPuzzle) WoodPuzzle.stop(); if (window.Piano) Piano.stop(); if (window.SpotMatch) SpotMatch.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
+function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.WoodPuzzle) WoodPuzzle.stop(); if (window.Piano) Piano.stop(); if (window.SpotMatch) SpotMatch.stop(); if (window.Pipes) Pipes.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly && !funPlaying) return;
   if (!session) beginSession();
@@ -2808,6 +2862,19 @@ const PIANO_LEVELS = [
 ];
 const pianoTest = async backup => { const r = await Piano.play(60, 1, backup); $('#pianoTestSays').textContent = (r === 'played' ? 'Played.' : r) + ' Version ' + APP_VERSION; };
 const pianoLevelsHTML = async () => `<p style="margin-top:12px"><button class="btn" onclick="pianoTest(false)">🔊 Test instant sound</button> <button class="btn light" onclick="pianoTest(true)">🔊 Test backup sound</button> <span class="small" id="pianoTestSays"></span></p><h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
+const PIPES_FIELDS = [
+  ['#', 'Connect the pipes', 'One board is one game. The level, the size and the speed are separate, so any of them can be made harder on its own.'],
+  ['pipesSize', 'Size of the board', 'select', 'More places, more pipes to work out', [['s', 'Small: 4 x 3'], ['m', 'Medium: 5 x 4'], ['l', 'Large: 6 x 5'], ['x', 'Extra large: 8 x 6']]],
+  ['pipesSpeed', 'Speed of the water', 'select', 'How long they have before it gets to the board is worked out from how many pipes there are to turn and bring over', [['1', '1: very slow'], ['2', '2: slow'], ['3', '3: medium'], ['4', '4: fast'], ['5', '5: very fast']]],
+  ['pipesShow', 'Show what\'s joined up', 'check', 'Pipes joined to the start turn green, and the GO button only works once there are no leaks. Off: they have to work it out, and GO always works'],
+  ['pipesHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a pipe wiggles or an open end glows'],
+];
+const PIPES_LEVELS = [
+  ['pipesL1', 1, 'Turn the pipes', 'Every pipe is already in the right place on a silver disc. Tap to turn them until the water can get through.'],
+  ['pipesL2', 2, 'Bring the pipes', 'About half the pipes wait at the side, with a few spare. Some on the board are bolted down, some only turn. More rocks. Any way through counts.'],
+  ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
+];
+const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
 const SPOT_FIELDS = [
   ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
   ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
@@ -2856,9 +2923,12 @@ const GAMES = [
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
+  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. When it\'s joined up, GO sends the water straight through. If it leaks, the pipes stay as they are and the water starts again, slower.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
   { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
 ];
+{ const ID = { gameNumbers: 'numbers', gameDrawNum: 'drawnum', gameDrawLet: 'drawlet', gameSceneThings: 'scenethings' };   // what each one is called when it's played
+  for (const g of GAMES) g.id = ID[g.key] || g.key.slice(4).toLowerCase(); }
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
   return m.state === 'ready' ? `✓ Model ready on this tablet, ${m.device === 'webgpu' ? 'on the graphics chip (fast)' : 'on the processor'}, ${m.workers} of ${m.wanted} cop${m.wanted === 1 ? 'y' : 'ies'} running.${m.note ? ' ' + esc(m.note) : ''}`
@@ -2875,6 +2945,7 @@ function renderSayState() {
   if (quiz && quiz.game === 'say') sayHead();
 }
 async function renderGames() {
+  renderGamePick();
   try { await engine(); } catch (err) {}
   $('#gameList').innerHTML = (await Promise.all(GAMES.map(async g => `<div class="card gcard"><div class="gtop"><img src="img/games/${g.img}.jpg" alt="" loading="lazy">
       <div><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
@@ -2894,6 +2965,13 @@ async function renderGames() {
       : '<span class="small">Both Say the word games can check every word in the chosen group.</span>';
   } catch (err) { $('#sayNoRef').textContent = ''; }
 }
+// the button at the top: games only, from a menu. The same settings are under "What they can pick" on the Rewards tab
+function renderGamePick() {
+  $('#gpPick').checked = pickMode();
+  $('#gpNote').textContent = pickMode() ? 'On: just the games, with no shows, songs or fun games. The home screen is a menu of the games ticked below. They finish the one they picked, then pick again. Each game uses the settings it has here.'
+    : S.noMedia ? 'Off: just the games, one after another, in the order set at the bottom.' : 'Off. Turning it on hides the shows, songs and fun games, and the home screen becomes a menu of the games ticked below. To bring them back, untick "No rewards" on the Rewards tab.';
+}
+$('#gpPick').addEventListener('change', async e => { S.pickGames = e.target.checked; if (e.target.checked) S.noMedia = true; await saveSettings(); renderGamePick(); renderRewardPick(); });
 async function setGame(key, on) {
   S[key] = on; await saveSettings();
   const g = GAMES.find(x => x.key === key);
@@ -3008,6 +3086,7 @@ $('#handOver').addEventListener('click', () => {
   exitFun();
   resetRun();
   if (playing) unloadVideo();
+  setChoice(null);
   unlocked = false; put('kv', false, 'unlocked');      // a fresh hand-over: games first again
   renderHome(); show('home'); goFullscreen();
   beginSession();
@@ -3132,16 +3211,17 @@ $('#watchPick').addEventListener('change', async e => {
 });
 // what the picker offers: media, fun games, or no rewards at all (just the learning games, one big ▶)
 function renderRewardPick() {
-  const box = (id, on, label, sub) => `<label class="pick"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${S.noMedia && id !== 'rwNone' ? 'disabled' : ''}> ${label} ${sub ? `<span class="small">${sub}</span>` : ''}</label>`;
+  const box = (id, on, label, sub) => `<label class="pick"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${S.noMedia && id !== 'rwNone' && id !== 'rwPick' ? 'disabled' : ''}> ${label} ${sub ? `<span class="small">${sub}</span>` : ''}</label>`;
   $('#rewardPick').innerHTML = box('rwMedia', S.rewardMedia, '📺 Media', `(${videos.length})`)
     + box('rwGames', S.rewardGames, '🎮 Fun games', `(${FUN_GAMES.filter(g => S[g.key]).length} on)`)
     + box('rwNone', S.noMedia, 'No rewards: just the learning games', '')
-    + (S.noMedia ? '<div class="small" style="flex-basis:100%">The home screen shows one big ▶ button; it plays the games ticked on the Learning games tab, one round after another, with no rewards. Answers still go into Progress. Hold two opposite corners to stop.</div>'
+    + (S.noMedia ? box('rwPick', S.pickGames, 'They pick each game', '') : '')
+    + (S.noMedia ? '<div class="small" style="flex-basis:100%">' + (S.pickGames ? 'The home screen is a menu of the games ticked on the Learning games tab. They pick one, finish it, then pick the next.' : 'The home screen shows one big ▶ button; it plays the games ticked on the Learning games tab, one round after another.') + ' There are no rewards. Answers still go into Progress. Hold two opposite corners to stop.</div>'
       : !S.rewardMedia && !S.rewardGames ? '<div class="small" style="flex-basis:100%;color:#a33">Nothing is ticked, so the picker is empty.</div>' : '');
 }
 $('#rewardPick').addEventListener('change', async e => {
   const id = e.target.id;
-  if (id === 'rwMedia') S.rewardMedia = e.target.checked; else if (id === 'rwGames') S.rewardGames = e.target.checked; else if (id === 'rwNone') S.noMedia = e.target.checked; else return;
+  if (id === 'rwMedia') S.rewardMedia = e.target.checked; else if (id === 'rwGames') S.rewardGames = e.target.checked; else if (id === 'rwNone') S.noMedia = e.target.checked; else if (id === 'rwPick') S.pickGames = e.target.checked; else return;
   await saveSettings(); renderRewardPick();
 });
 function showSub(sub) {
@@ -3834,7 +3914,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
+const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (training)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', pipes: 'connect the pipes', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
@@ -3941,7 +4021,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '1 Jan 2027, 11:00 am';
+const APP_VERSION = '1 Jan 2027, 12:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;
