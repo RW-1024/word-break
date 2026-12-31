@@ -481,24 +481,24 @@
 <input type="file" id="fileClips" accept="audio/*" multiple class="hidden">
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
-<script src="glyphs.js?v=93"></script>
+<script src="glyphs.js?v=94"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=93"></script>
-<script src="bugs.js?v=93"></script>
-<script src="draw.js?v=93"></script>
-<script src="pictures.js?v=93"></script>
-<script src="dots.js?v=93"></script>
-<script src="spell.js?v=93"></script>
-<script src="first.js?v=93"></script>
-<script src="freescene.js?v=93"></script>
-<script src="playground.js?v=93"></script>
-<script src="memory.js?v=93"></script>
-<script src="puzzle.js?v=93"></script>
-<script src="wood.js?v=93"></script>
-<script src="piano.js?v=93"></script>
-<script src="spot.js?v=93"></script>
-<script src="pipes.js?v=93"></script>
-<script src="world.js?v=93"></script>
+<script src="audio.js?v=94"></script>
+<script src="bugs.js?v=94"></script>
+<script src="draw.js?v=94"></script>
+<script src="pictures.js?v=94"></script>
+<script src="dots.js?v=94"></script>
+<script src="spell.js?v=94"></script>
+<script src="first.js?v=94"></script>
+<script src="freescene.js?v=94"></script>
+<script src="playground.js?v=94"></script>
+<script src="memory.js?v=94"></script>
+<script src="puzzle.js?v=94"></script>
+<script src="wood.js?v=94"></script>
+<script src="piano.js?v=94"></script>
+<script src="spot.js?v=94"></script>
+<script src="pipes.js?v=94"></script>
+<script src="world.js?v=94"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -2056,7 +2056,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('./listen-engine.js?v=93');
+  LE = await import('./listen-engine.js?v=94');
   LE.setWorkers(S.sayWorkers);
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
@@ -4043,7 +4043,7 @@ const CORNERS_PIC = (() => {
     <text x="180" y="62" fill="#a9b4c4" font-size="16" font-family="system-ui,sans-serif" text-anchor="middle">or</text>
     <text x="180" y="134" fill="#a9b4c4" font-size="14" font-family="system-ui,sans-serif" text-anchor="middle">Hold both corners for 2 seconds</text></svg>`;
 })();
-const APP_VERSION = '1 Jan 2027, 4:00 pm';
+const APP_VERSION = '1 Jan 2027, 4:30 pm';
 const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function importPackFromLink() {
   const m = location.hash.match(/^#pack=([\w-]+)\.([\w-]+)$/); if (!m) return;

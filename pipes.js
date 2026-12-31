@@ -11,7 +11,7 @@
    Rocks take up a place where nothing can go. A tank (always bolted) takes the water longer to fill.
    Levels: 1 every piece is already in its place, only turned the wrong way; 2 about half of them wait at the side, with a
    few spare, and more rocks; 3 the same with a longer way round, more rocks, bolted Ts and four-ways whose spare ends
-   need closing, and bolted pieces that aren't on the way at all.
+   need closing, and bolted decoys that aren't on the way at all.
    Size and water speed are separate from the level. How long the water takes to arrive is worked out from the board:
    TURN seconds for each piece to turn and FETCH for each to bring over, times HEAD for the speed.
    Every board is made up (make) by laying a way through first and then putting the rocks round it, so it can always be done.
@@ -170,8 +170,21 @@
       loose.slice(half).forEach((t, i) => { t.kind = ['turn', 'bolt', 'turn', 'free'][i % 4]; if (t.type === 'over' && t.kind === 'turn') t.kind = 'bolt'; });
       for (let i = 0; i < 2 + (big > 1); i++) spare.push({ type: ['straight', 'corner', 'corner', 'cap'][rnd(4)], rot: 0, kind: 'free', side: true });
       if (x.valve) spare.push({ type: 'valve', rot: 0, kind: 'free', side: true });
-      // bolted pieces that lead nowhere
-      if (level === 3) for (let i = 0; i < 1 + (big > 1) && left.length > 2; i++) { const j = left.pop(); tiles.push({ type: ['tee', 'cross', 'corner', ...(x.valve ? ['valve'] : [])][rnd(x.valve ? 4 : 3)], rot: rnd(4), c: j % C, r: Math.floor(j / C), kind: 'bolt', lure: true, order: -1 }); }
+      // bolted decoys that aren't on the way. Every end faces an empty place, so one that's joined up by mistake can still be capped
+      if (level === 3) for (let i = 0; i < 1 + (big > 1); i++) {
+        const decoys = [];
+        for (const place of left) for (const type of ['tee', 'cross', 'corner', ...(x.valve ? ['valve'] : [])]) for (let rot = 0; rot < 4; rot++) {
+          const decoy = { type, rot, c: place % C, r: Math.floor(place / C), kind: 'bolt', lure: true, order: -1 };
+          const ends = [0, 1, 2, 3].filter(q => maskOf(decoy) & 1 << q).map(q => [decoy.c + DX[q], decoy.r + DY[q]]);
+          if (ends.every(([c, r]) => c >= 0 && r >= 0 && c < C && r < R && left.includes(r * C + c))) decoys.push(decoy);
+        }
+        if (!decoys.length) break;
+        const kinds = [...new Set(decoys.map(d => d.type))], type = kinds[rnd(kinds.length)], fair = decoys.filter(d => d.type === type), decoy = fair[rnd(fair.length)];
+        tiles.push(decoy);
+        // its own place and the ones its ends face are taken, so a second decoy can't block the first
+        const taken = [decoy.r * C + decoy.c, ...[0, 1, 2, 3].filter(q => maskOf(decoy) & 1 << q).map(q => (decoy.r + DY[q]) * C + decoy.c + DX[q])];
+        for (const place of taken) left.splice(left.indexOf(place), 1);
+      }
     }
     for (const t of tiles) if (!t.lure) t.home0 = { c: t.c, r: t.r, right: t.right, rot: t.type === 'valve' ? t.rot : -1 };   // one way of doing it (tests use this)
     for (const t of [...tiles, ...spare]) if (t.kind !== 'bolt') {
