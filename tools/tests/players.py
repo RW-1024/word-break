@@ -114,13 +114,14 @@ def play_memory(app):
         if app.run("!MemoryGame._st() || MemoryGame._st().found === MemoryGame._st().n"): return
 
 
-def play_spot(app):
+def play_spot(app, matches=99):
     app.wait('SpotMatch._st()')
-    for _ in range(60):
+    for _ in range(matches):
         app.wait("!SpotMatch._st() || SpotMatch._st().state === 'run'", 25)
-        match = app.run("""() => { const s = SpotMatch._st(); if (!s) return []; if (!s.deck.same) return null; return [s.pile, s.deck].map(card => { const r = card.tiles.find(t => t.it === s.deck.same).el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }""")
-        if match == []: return
-        if match is None: app.wait("!SpotMatch._st() || SpotMatch._st().state !== 'run'", 10); continue
+        match = app.run("""() => { const s = SpotMatch._st(); if (!s) return null; const shared = s.pile.items.filter(i => s.deck.items.includes(i)); if (shared.length !== 1) return 'wrong';
+          return [s.pile, s.deck].map(card => { const r = card.tiles.find(t => t.it === shared[0]).el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }""")
+        assert match != 'wrong', 'the two cards have none, or more than one, the same'
+        if not match: return
         score = app.run('SpotMatch._st().score')
         for picture in match: app.tap(*picture); app.pause(80)
         app.wait('score => !SpotMatch._st() || SpotMatch._st().score > score', 15, score)
@@ -210,6 +211,6 @@ GAMES = {
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
-    'spot': ('gameSpot', [dict(level, spotWins=2, spotSecs=2) for level in THREE('spot')], play_spot, {'spot'}),
+    'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }

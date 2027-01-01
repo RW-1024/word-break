@@ -52,7 +52,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 19,                 // settings version, for one-off changes to saved settings
+  v: 20,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -134,11 +134,9 @@ const DEFAULTS = {
   pipesStars: '2', pipesValve: '2', pipesOver: '3', pipesBall: '2', pipesTwo: '3',   //   extras, from which level up ('0' off): three stars, one-way valves, crossings, ball valves, two ways out
   pipesHint: true,       //   after 20 s with nobody touching it, a piece wiggles
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
-  spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card
-  spotSecs: 3,           //   seconds before the next card
-  spotWins: 5,           //   matches to win
-  spotEase: true,        //   more time after 3 missed matches in a row
-  spotHint: true,        //   after STOP, the match wiggles if nobody taps for 9 s
+  spotLevel: '1',        //   matches to find before the sand runs out: '1' 3, '2' 7, '3' 11
+  spotMins: 3,           //   minutes of sand
+  spotHint: true,        //   the match wiggles if nobody taps for 12 s, or after 3 wrong tries
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s

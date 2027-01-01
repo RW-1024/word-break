@@ -170,17 +170,15 @@ const DRESS_LEVELS = [
 const dressLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one row of people each.</p>${levelCards(DRESS_LEVELS, 'dressupl')}`;
 const SPOT_FIELDS = [
   ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
-  ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
-  ['spotWins', 'Matches to win', 'number', 'Default 5'],
-  ['spotEase', 'More time when it\'s too fast', 'check', 'After 3 missed matches in a row the timer gets a second longer each time (5 at most). Each win takes a second off again'],
-  ['spotHint', 'Help when they\'re stuck', 'check', 'After STOP, if nobody taps for 9 seconds, the match wiggles'],
+  ['spotMins', 'Minutes of sand in the timer', 'number', 'Default 3. The sand stops while the cards change'],
+  ['spotHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, or three wrong tries, the match wiggles'],
 ];
 const SPOT_LEVELS = [
-  ['spotL1', 1, '5 pictures on a card', 'All different sizes and turned any way up.'],
-  ['spotL2', 2, '8 pictures', 'A couple of big ones, with smaller ones fitted in round them.'],
-  ['spotL3', 3, '11 pictures', 'The same, fuller, with more small ones.'],
+  ['1', '3 matches', 'About a minute for each one.'],
+  ['2', '7 matches', 'About 25 seconds each.'],
+  ['3', '11 matches', 'About 16 seconds each.'],
 ];
-const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(SPOT_LEVELS, 'spotl')}`;
+const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">How many to find</h3><p class="secnote">Pick one. They all have to be found before the sand runs out. (The times are with 3 minutes of sand.)</p>${pickCards(SPOT_LEVELS, 'spotLevel', 'spotl')}`;
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -244,8 +242,8 @@ const GAMES = [
     engine: 'DressUp', prepare: prepareDressUp, progress: { dressup: 'mix and match people' } },
   { key: 'gamePiano', img: 'piano', short: 'Play the start of a well-known tune, key by key, then hear it played back.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. They play the start of a well-known tune (17 of them: Twinkle Twinkle, Jingle Bells, Ode to Joy, Old MacDonald...), at their own speed, with the next key lit up and the whole tune along the top. Then it is played back in its proper rhythm and says its name. Medium and hard light up two keys at a time on some notes, to play as a harmony. The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML,
     engine: 'Piano', score: ([{ mistakes, result: r }]) => ({ stars: mistakes <= 2 ? 3 : mistakes <= 8 ? 2 : 1, line: `🎵 ${r.tunes.join('<br>🎵 ')}` }), prepare: preparePiano, progress: { piano: 'piano' } },
-  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML,
-    engine: 'SpotMatch', prepare: prepareSpot, progress: { spot: 'spot the match' } },
+  { key: 'gameSpot', img: 'spot', short: 'Two round cards, and one picture is on both. Find it, again and again, before the sand runs out.', icon: '⏳', name: 'Spot the match', note: 'Two round cards with 6 pictures each: a mix of animals, food, vehicles, clothes, things at home and shapes. There is always one picture that is on both, and only one. They tap it on one card and then on the other, it goes in the row at the top, and two new cards come. The pictures are all different sizes and turned any way up, so the match might be a small dog on one card and a big dog on the other. The wrong two: "Not a match.", and they keep looking. A sand timer in the middle runs for the whole game: it ends when the row is full, or when the sand runs out, however many they have found.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML,
+    engine: 'SpotMatch', score: ([{ result: r }]) => ({ stars: r.found === r.goal ? 3 : r.found >= r.goal / 2 ? 2 : 1, line: `🔍 ${r.found} of ${r.goal} matches${r.timeUp ? ' before the sand ran out' : ''}` }), prepare: prepareSpot, progress: { spot: 'spot the match' } },
   { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
     engine: 'Pipes', score: ([{ result: r }]) => r.stars === null ? null : { stars: r.stars, line: `⭐ ${r.stars} of 3 stars` }, prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
 ];

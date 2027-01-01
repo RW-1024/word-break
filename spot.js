@@ -1,22 +1,21 @@
-/* Spot the match. Round cards full of little pictures: one on top of the deck, one on top of the pile. Sometimes the
-   two have a picture in common, sometimes not. A timer runs down round the STOP button; at the end the deck's card
-   goes onto the pile and a new one turns over. If they see a match they press STOP, which holds everything still,
-   then tap the picture on both cards. Right: "Match!" and it goes in the row at the top. When the row is full, done.
-   STOP with no match: "No match!" and on it goes. The wrong two pictures: "Not a match."; after two of those the
-   match shows itself and isn't scored. Tapping a matching picture while the timer runs stops it too.
-   Three levels (LEVELS): 5, 8 or 11 pictures on a card. Every picture on a card is a different size, a couple of big
-   ones near the middle and smaller ones fitted in round them, all turned any way up. The shared picture is always a
-   clearly different size, turned differently and in a different spot on the two cards.
-   ease: after 3 missed matches in a row the timer gets a second longer each time (5 at most); each win takes one off.
-   If nobody touches it for a while it stops and waits, with a play button.
+/* Spot the match. Two round cards of little pictures, and always exactly one picture is on both. They tap it on one card
+   and then on the other: "Match!", it goes in the row at the top, and two new cards come. The wrong two: "Not a match.",
+   and they carry on with the same cards. A sand timer in the middle runs for the whole game; it's over when the row is
+   full or the sand has run out, however many they've found. The sand stops while cards move, and while nobody can see it.
+   Every card has PICTURES pictures (6, like the children's version of the card game this comes from), all different sizes,
+   a couple of big ones near the middle and smaller ones fitted in round them, turned any way up. The shared picture is
+   always a clearly different size, turned differently and in a different spot on the two cards.
+   Three levels (LEVELS): more matches to find in the same time.
+   hint: with nobody touching it for a while, or after three wrong tries, the match wiggles.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   SpotMatch.start({ root, items, level, secs, wins, ease, hint, say(text), sfx(kind), burst(el), onDone({ tries }) })
-     items: [{ name, mount(el), say() }], at least SpotMatch.need(level) of them       SpotMatch.stop() */
+   SpotMatch.start({ root, items, level, mins, hint, say(text), sfx(kind), burst(el), onDone({ tries, found, goal, timeUp }) })
+     items: [{ name, mount(el), say() }], at least SpotMatch.need() of them       SpotMatch.stop() */
 (() => {
-  const LINES = { start: 'Spot the match!', find: 'Find the match!', match: 'Match!', none: 'No match!', nope: 'Not a match.', done: 'You did it!' };
-  const LEVELS = { 1: { n: 5, ratio: 2.3 }, 2: { n: 8, ratio: 2.6 }, 3: { n: 11, ratio: 2.7 } };   // ratio: the biggest picture to the smallest
+  const LINES = { start: 'Spot the match!', match: 'Match!', nope: 'Not a match.', done: 'You found them all!', up: "Time's up!" };
+  const LEVELS = { 1: { goal: 3 }, 2: { goal: 7 }, 3: { goal: 11 } };
+  const PICTURES = { n: 6, ratio: 2.4 };   // on each card; ratio: the biggest to the smallest
   const DIFF = 1.45;       // the shared picture is at least this much bigger on one card than on the other
-  const TOP = 44, IDLE = 9000, ASLEEP = 8;   // ASLEEP: cards going by untouched before it waits
+  const TOP = 44, IDLE = 12000, HURRY = 15000;   // HURRY: the sand changes colour for the last of it
   const CSS = `
   .sp { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, #5b4aa8, #2a2160); touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
   .sp .won { position: absolute; border-radius: 50%; background: rgba(0,0,0,.2); border: 3px dashed rgba(255,255,255,.35); box-sizing: border-box; }
@@ -44,35 +43,48 @@
   .sp .pic1 img.pic { object-fit: contain; padding: 3%; box-sizing: border-box; }
   .sp .pic1 svg { width: 78%; height: 78%; }
   .sp .pic1 .emoji { line-height: 1; }
-  .sp .stop { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; z-index: 5000; transition: transform .12s, opacity .25s; }
-  .sp .stop:active { transform: scale(.92); }
-  .sp .stop svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .sp .stop .left { transition: none; }
-  .sp .stop.off { opacity: .3; pointer-events: none; }
-  .sp .stop .go { display: none; }
-  .sp .stop.wait .go { display: block; } .sp .stop.wait .sign { display: none; }
-  .sp .stop.wait { animation: spYes 1s ease-in-out infinite; }
+  .sp .sand { position: absolute; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+  .sp .sand svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .sp .sand .grains { fill: #ffca28; transition: fill 1s; }
+  .sp .sand .stream { stroke: #ffca28; stroke-width: 2.6; stroke-dasharray: 5 2; animation: spPour .25s linear infinite; transition: stroke 1s; }
+  @keyframes spPour { to { stroke-dashoffset: -7; } }
+  .sp .sand.still .stream { opacity: 0; }
+  .sp .sand.hurry .grains { fill: #ff7043; } .sp .sand.hurry .stream { stroke: #ff7043; }
+  .sp .sand.hurry:not(.still) svg { animation: spotSandShake .5s ease-in-out infinite; }
+  @keyframes spotSandShake { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+  .sp.over .disc, .sp.over .base { opacity: .25; }
+  .sp .won.hop { animation: spotWonHop .6s calc(var(--i) * .12s) 3; }
+  @keyframes spotWonHop { 50% { transform: translateY(16px) scale(1.15); } }
   `;
-  const oct = r => Array.from({ length: 8 }, (_, i) => { const a = (22.5 + i * 45) * Math.PI / 180; return `${(60 + r * Math.cos(a)).toFixed(1)},${(60 + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
-  const LONG = 2 * Math.PI * 56;
-  const STOP = `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1c1645" stroke="rgba(255,255,255,.2)" stroke-width="8"/><circle class="left" cx="60" cy="60" r="56" fill="none" stroke="#ffeb3b" stroke-width="8" stroke-linecap="round" stroke-dasharray="${LONG}" transform="rotate(-90 60 60)"/>
-    <g class="sign"><polygon points="${oct(47)}" fill="#fff"/><polygon points="${oct(43)}" fill="#e0262d"/><text x="60" y="61" text-anchor="middle" font-size="27" font-weight="800" fill="#fff" font-family="system-ui, sans-serif">STOP</text><text class="num" x="60" y="87" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="system-ui, sans-serif"></text></g>
-    <g class="go"><circle cx="60" cy="60" r="46" fill="#43a047"/><path d="M47 36 L86 60 L47 84 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></g></svg>`;
-  const need = level => (LEVELS[level] || LEVELS[1]).n * 2 + 2;
+  // the sand timer: the glass is two bulbs meeting in the middle, from y 14 to 146, and the sand in each is cut off at a level
+  const BULB = 'M22 14 H78 C78 50 54 62 53 80 H47 C46 62 22 50 22 14 Z';
+  const SAND = `<svg viewBox="0 0 100 160"><defs><clipPath id="spTop"><path d="${BULB}"/></clipPath><clipPath id="spBottom"><path d="${BULB}" transform="rotate(180 50 80)"/></clipPath></defs>
+    <g fill="rgba(225,240,255,.28)" stroke="rgba(255,255,255,.75)" stroke-width="3"><path d="${BULB}"/><path d="${BULB}" transform="rotate(180 50 80)"/></g>
+    <g clip-path="url(#spTop)"><path class="grains high"/></g><line class="stream" x1="50" y1="76" x2="50" y2="144"/><g clip-path="url(#spBottom)"><path class="grains low"/></g>
+    <path d="M30 20 C31 38 38 48 42 56" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="4" stroke-linecap="round"/>
+    <g fill="#8d5a33" stroke="#5d3a1f" stroke-width="2"><rect x="12" y="4" width="76" height="11" rx="5"/><rect x="12" y="145" width="76" height="11" rx="5"/></g></svg>`;
+  // f: how much of the time is left. The bulbs narrow towards the middle, so the level drops slowly at first and then faster
+  function showSand(s) {
+    const f = clamp(s.left / s.total, 0, 1), top = 80 - 58 * Math.sqrt(f), dip = 5 * Math.min(1, f * 6), low = 146 - 58 * (1 - Math.sqrt(f)), heap = Math.min(9, (1 - f) * 60);
+    s.high.setAttribute('d', `M0 ${top} H32 Q50 ${top + dip * 2} 68 ${top} H100 V82 H0 Z`);
+    s.low.setAttribute('d', `M0 148 V${low + heap} Q32 ${low + heap} 50 ${low} Q68 ${low + heap} 100 ${low + heap} V148 Z`);
+    s.stream.setAttribute('y2', Math.max(84, low)); s.sand.classList.toggle('hurry', s.left < HURRY);
+  }
+  const need = () => PICTURES.n * 2 + 2;
   let st = null;
 
   async function start(o) {
     stop();
     if (!document.getElementById('spCss')) { const c = document.createElement('style'); c.id = 'spCss'; c.textContent = CSS; document.head.appendChild(c); }
     const wrap = document.createElement('div'); wrap.className = 'sp'; o.root.appendChild(wrap);
-    const wins = Math.max(1, +o.wins || 5);
-    wrap.innerHTML = Array.from({ length: wins }, () => '<div class="won"></div>').join('') + `<div class="base low"></div><div class="base"></div><button class="stop off" aria-label="Stop">${STOP}</button>`;
-    const s = st = { o, wrap, lv: LEVELS[o.level] || LEVELS[1], wins, score: 0, tries: 1, cards: [], pile: null, deck: null, z: 10, none: 0, missed: 0, extra: 0, quiet: 0, state: 'busy', last: Date.now(), lastItem: null,
-      won: [...wrap.querySelectorAll('.won')], bases: [...wrap.querySelectorAll('.base')], btn: wrap.querySelector('.stop'), ring: wrap.querySelector('.left'), num: wrap.querySelector('.num') };
+    const wins = (LEVELS[o.level] || LEVELS[1]).goal, total = Math.max(0.05, +o.mins || 3) * 60000;
+    wrap.innerHTML = Array.from({ length: wins }, (_, i) => `<div class="won" style="--i:${i}"></div>`).join('') + `<div class="base low"></div><div class="base"></div><div class="sand still">${SAND}</div>`;
+    const s = st = { o, wrap, wins, total, left: total, score: 0, tries: 1, cards: [], pile: null, deck: null, z: 10, state: 'busy', last: Date.now(), now: Date.now(), lastItem: null,
+      won: [...wrap.querySelectorAll('.won')], bases: [...wrap.querySelectorAll('.base')], sand: wrap.querySelector('.sand'), high: wrap.querySelector('.high'), low: wrap.querySelector('.low.grains'), stream: wrap.querySelector('.stream') };
     s.onSize = () => { clearTimeout(s.sizeT); s.sizeT = setTimeout(() => { if (st === s) layout(s); }, 120); };
     addEventListener('resize', s.onSize);
     wrap.addEventListener('pointerdown', e => tap(s, e));
-    layout(s);
+    layout(s); showSand(s);
     s.tick = setInterval(() => tick(s), 50);
     await spoken(o.say(LINES.start), 900, 2000); if (st !== s) return;
     deal(s);
@@ -81,13 +93,14 @@
   /* ---------- sizes ---------- */
   function layout(s) {
     const W = s.wrap.clientWidth, H = s.wrap.clientHeight; if (!W || !H) return;
-    const wide = W >= H, row = Math.max(44, Math.min(84, H * 0.1, (W - 30) / s.wins - 10)), y0 = TOP + row + 14, h = H - y0 - 34;   // 34: the thickness of the deck, and a bit
-    const btn = wide ? Math.min(180, W * 0.14) : Math.min(160, h * 0.15);
+    const wide = W >= H, row = Math.max(40, Math.min(84, H * 0.1, (W - 30) / s.wins - 10)), y0 = TOP + row + 14, h = H - y0 - 34;   // 34: the thickness of the deck, and a bit
+    const btn = wide ? Math.min(170, W * 0.14) : Math.min(150, h * 0.14);   // the sand timer: how wide (side by side), or how tall (one above the other)
     const D = s.D = Math.floor(wide ? Math.min((W - btn - 56) / 2, h) : Math.min(W - 40, (h - btn - 60) / 2));
     if (wide) { const gap = (W - 2 * D - btn) / 4, y = y0 + (h - D) / 2; s.at = { pile: [gap, y], deck: [W - gap - D, y] }; }
     else s.at = { pile: [(W - D) / 2, y0], deck: [(W - D) / 2, H - 34 - D] };
     const by = wide ? s.at.pile[1] + D / 2 : (s.at.pile[1] + D + 20 + s.at.deck[1]) / 2;
-    Object.assign(s.btn.style, { width: btn + 'px', height: btn + 'px', left: (W - btn) / 2 + 'px', top: by - btn / 2 + 'px' });
+    const sw = wide ? btn : btn / 1.6, sh = sw * 1.6;
+    Object.assign(s.sand.style, { width: sw + 'px', height: sh + 'px', left: (W - sw) / 2 + 'px', top: by - sh / 2 + 'px' });
     s.won.forEach((e, i) => { e.x = (W - s.wins * (row + 10) + 10) / 2 + i * (row + 10); Object.assign(e.style, { left: e.x + 'px', top: TOP + 'px', width: row + 'px', height: row + 'px' }); }); s.row = row;
     [s.at.pile, s.at.deck].forEach(([x, y], i) => Object.assign(s.bases[i].style, { left: x + 'px', top: y + 'px', width: D + 'px', height: D + 'px' }));
     for (const c of s.cards) { c.el.style.width = c.el.style.height = D + 'px'; put(s, c); }
@@ -125,16 +138,13 @@
   }
 
   /* ---------- the cards ---------- */
-  // a card for next to the one on the pile: with one picture in common, or none
+  // a card for next to the one on the pile: exactly one picture in common, as all the others are ones that card hasn't got
   function make(s, beside) {
-    const n = s.lv.n, on = beside ? beside.items : []; let same = null;
-    if (beside) {
-      const match = s.none >= 2 || (s.none >= 0 && Math.random() < 0.5);   // never more than two in a row without one
-      if (match) { const ok = on.filter(i => i !== s.lastItem); same = ok[Math.floor(Math.random() * ok.length)]; s.lastItem = same; s.none = 0; } else s.none++;
-    }
+    const n = PICTURES.n, on = beside ? beside.items : [], ok = on.filter(i => i !== s.lastItem), same = beside ? ok[Math.floor(Math.random() * ok.length)] : null;
+    if (same) s.lastItem = same;
     const others = shuffle(s.o.items.filter(i => !on.includes(i))).slice(0, n - (same ? 1 : 0));
     // the shared picture goes in a spot of a clearly different size, and the whole card is turned so it isn't in the same place
-    const spots = pack(s.lv), twin = same && beside.tiles.find(t => t.it === same), items = shuffle(others); let turn = Math.random() * 6.28;
+    const spots = pack(PICTURES), twin = same && beside.tiles.find(t => t.it === same), items = shuffle(others); let turn = Math.random() * 6.28;
     if (twin) {
       const far = spots.map((p, i) => ({ i, by: Math.max(p.k / twin.k, twin.k / p.k) })), ok = far.filter(x => x.by >= DIFF), i = (ok.length ? ok[Math.floor(Math.random() * ok.length)] : far.sort((a, b) => b.by - a.by)[0]).i;
       items.splice(i, 0, same);
@@ -157,62 +167,38 @@
     return c;
   }
   function drop(s, c) { c.gone = true; s.cards = s.cards.filter(x => x !== c); c.el.remove(); }
-  // the deck's card goes onto the pile and the next one turns over
+  // two new cards: one goes onto the pile, and the next turns over beside it
   async function deal(s) {
-    s.state = 'busy'; s.btn.classList.add('off'); setRing(s, 1); s.num.textContent = '';
-    const toPile = async () => {
-      const c = s.deck, old = s.pile; if (!c) return;
-      c.where = 'pile'; c.el.style.zIndex = ++s.z; put(s, c); s.pile = c; s.deck = null; s.o.sfx('pop');
-      await sleep(430); if (st === s && old) drop(s, old);
-    };
-    if (!s.deck && !s.pile) { s.deck = make(s, null); s.wrap.getBoundingClientRect(); s.deck.el.classList.remove('shut'); await sleep(420); if (st !== s) return; }
-    await toPile(); if (st !== s) return;
-    s.deck = make(s, s.pile); s.wrap.getBoundingClientRect(); s.deck.el.classList.remove('shut'); s.o.sfx('pop');
-    await sleep(440); if (st !== s) return;
-    s.picks = []; s.wrong = 0; s.total = ((+s.o.secs || 3) + s.extra) * 1000; s.left = s.total; s.now = Date.now();
-    s.state = 'run'; s.btn.classList.remove('off');
+    s.state = 'busy';
+    const turnUp = async beside => { s.deck = make(s, beside); s.wrap.getBoundingClientRect(); s.deck.el.classList.remove('shut'); s.o.sfx('pop'); await sleep(430); return st === s; };
+    if (!await turnUp(null)) return;
+    const c = s.pile = s.deck; s.deck = null; c.where = 'pile'; c.el.style.zIndex = ++s.z; put(s, c); s.o.sfx('pop');
+    await sleep(430); if (st !== s || !await turnUp(c)) return;
+    Object.assign(s, { picks: [], wrong: 0, last: Date.now(), now: Date.now(), state: 'run' });
   }
-  function setRing(s, f) { s.ring.setAttribute('stroke-dashoffset', (LONG * (1 - f)).toFixed(1)); s.ring.setAttribute('stroke', f > 0.4 ? '#ffeb3b' : '#ff7043'); }
-
   function tick(s) {
     if (st !== s) return;
-    const t = Date.now(), gone = Math.min(250, t - s.now); s.now = t;   // a hidden or frozen page doesn't use up the time
-    if (s.state === 'run' && s.wrap.offsetParent && !document.hidden) {
-      s.left -= gone; setRing(s, Math.max(0, s.left / s.total)); s.num.textContent = Math.max(1, Math.ceil(s.left / 1000));
-      if (s.left > 0) return;
-      if (s.deck.same) { s.missed++; if (s.o.ease !== false && s.missed >= 3) s.extra = Math.min(5, s.extra + 1); }
-      if (++s.quiet >= ASLEEP) { s.state = 'wait'; s.num.textContent = ''; s.btn.classList.add('wait'); return; }
-      deal(s);
-    } else if (s.state === 'pick' && s.o.hint !== false && t - s.last > IDLE) {
-      s.last = t; both(s).forEach(x => { x.el.classList.add('yes'); setTimeout(() => s.state === 'pick' && x.el.classList.remove('yes'), 1500); });
-      s.o.say(LINES.find);
+    const t = Date.now(), gone = Math.min(250, t - s.now), running = s.state === 'run' && !!s.wrap.offsetParent && !document.hidden; s.now = t;   // a hidden or frozen page doesn't use up the time
+    s.sand.classList.toggle('still', !running);
+    if (!running) return;
+    const before = Math.ceil(s.left / 1000); s.left -= gone; showSand(s);
+    if (s.left <= 0) { finish(s, true); return; }
+    if (s.left < 5000 && Math.ceil(s.left / 1000) < before) s.o.sfx('pop');
+    if (s.o.hint !== false && (t - s.last > IDLE || s.wrong >= 3)) {
+      s.last = t; s.wrong = 0;
+      both(s).forEach(x => { x.el.classList.add('yes'); setTimeout(() => s.state === 'run' && x.el.classList.remove('yes'), 1500); });
     }
   }
   const both = s => [s.pile, s.deck].map(c => c.tiles.find(t => t.it === s.deck.same));
 
   /* ---------- touching ---------- */
   function tap(s, e) {
-    if (st !== s) return;
-    e.preventDefault(); s.quiet = 0; s.last = Date.now();
-    if (e.target.closest('.stop')) {
-      if (s.state === 'wait') { s.btn.classList.remove('wait'); s.o.say(LINES.start); deal(s); } else if (s.state === 'run') halt(s);
-      return;
-    }
+    if (st !== s || s.state !== 'run') return;
+    e.preventDefault(); s.last = Date.now();
     // the picture under the finger, or the nearest one if it only just missed
     let t = null, near = 0.8;
-    for (const x of [s.pile, s.deck].flatMap(c => c ? c.tiles : [])) { const r = x.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (x.k * s.D); if (d < near) { near = d; t = x; } }
-    if (!t) return;
-    if (s.state === 'run') { if (t.it !== s.deck.same) return; halt(s, true); }
-    if (s.state === 'pick') choose(s, t);
-  }
-  async function halt(s, tapped) {
-    s.btn.classList.add('off'); s.o.sfx('squeak');
-    if (s.deck.same) { s.state = 'pick'; if (!tapped) s.o.say(LINES.find); return; }
-    s.state = 'busy'; s.tries++; s.o.sfx('nope');
-    [s.pile, s.deck].forEach(c => c.el.classList.add('no'));
-    await spoken(s.o.say(LINES.none), 1100, 2000); if (st !== s) return;
-    [s.pile, s.deck].forEach(c => c.el.classList.remove('no'));
-    deal(s);
+    for (const x of [...s.pile.tiles, ...s.deck.tiles]) { const r = x.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (x.k * s.D); if (d < near) { near = d; t = x; } }
+    if (t) choose(s, t);
   }
   async function choose(s, t) {
     // one from each card: another on the same card changes the choice
@@ -222,24 +208,18 @@
     s.picks.push(t); t.el.classList.remove('yes'); t.el.classList.add('picked'); s.o.sfx('pop');
     const said = t.it.say();
     if (s.picks.length < 2) return;
-    s.state = 'busy';
     const [a, b] = s.picks;
+    s.state = 'busy';
     if (a.it === b.it) return win(s, a, b, said);
     s.tries++; s.wrong++;
-    await spoken(said, 350, 1100); if (st !== s) return;
+    await spoken(said, 300, 900); if (st !== s) return;
     [a, b].forEach(x => { x.el.classList.remove('picked'); x.el.classList.add('bad'); }); s.o.sfx('nope');
-    await spoken(s.o.say(LINES.nope), 900, 1800); if (st !== s) return;
-    [a, b].forEach(x => x.el.classList.remove('bad')); s.picks = [];
-    if (s.wrong < 2) { s.state = 'pick'; s.last = Date.now(); return; }
-    // twice wrong: here it is, and on to the next
-    both(s).forEach(x => x.el.classList.add('yes'));
-    await spoken(s.deck.same.say(), 1900, 2600); if (st !== s) return;
-    both(s).forEach(x => x.el.classList.remove('yes'));
-    deal(s);
+    await spoken(s.o.say(LINES.nope), 700, 1300); if (st !== s) return;
+    [a, b].forEach(x => x.el.classList.remove('bad')); s.picks = []; s.last = Date.now(); s.state = 'run';
   }
   async function win(s, a, b, said) {
     [a, b].forEach(x => { x.el.classList.remove('picked'); x.el.classList.add('yes'); s.o.burst(x.el); });
-    s.o.sfx('home'); s.missed = 0; s.extra = Math.max(0, s.extra - 1);
+    s.o.sfx('home');
     await spoken(said, 600, 1300); if (st !== s) return;
     await spoken(s.o.say(LINES.match), 800, 1500); if (st !== s) return;
     // the two cards shrink into the row at the top
@@ -252,10 +232,16 @@
     if (s.score === s.wins) return finish(s);
     deal(s);
   }
-  async function finish(s) {
-    s.state = 'busy'; s.o.sfx('home'); s.won.forEach((e, i) => setTimeout(() => st === s && s.o.burst(e), i * 130));
-    await spoken(s.o.say(LINES.done), 2200, 3200); if (st !== s) return;
-    const o = s.o, r = { tries: s.tries }; stop(); o.onDone(r);
+  // all found, or the sand has run out
+  async function finish(s, timeUp = false) {
+    s.state = 'busy'; s.sand.classList.add('still');
+    const found = s.won.slice(0, s.score);
+    if (timeUp) s.wrap.classList.add('over');
+    found.forEach((e, i) => { e.classList.add('hop'); setTimeout(() => st === s && s.o.burst(e), i * 130); });
+    if (!timeUp || s.score) s.o.sfx('home');
+    await spoken(s.o.say(timeUp ? LINES.up : LINES.done), timeUp ? 1200 : 2200, 3200); if (st !== s) return;
+    if (timeUp) { await spoken(s.o.say(s.score ? `You found ${s.score}!` : 'Good try!'), 1800, 2600); if (st !== s) return; }
+    const o = s.o, r = { tries: s.tries, found: s.score, goal: s.wins, timeUp }; stop(); o.onDone(r);
   }
   function stop() {
     if (!st) return;

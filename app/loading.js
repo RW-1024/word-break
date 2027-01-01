@@ -95,6 +95,11 @@ async function loadAll() {
     for (const k of ['woodL1', 'woodL2', 'woodL3']) delete S[k];
     S.v = 19; await put('kv', S, 'settings');
   }
+  if (S.v < 20) {   // Spot the match always has a match, and a sand timer in place of STOP; the level is one of three
+    if (S.spotL1 || S.spotL2 || S.spotL3) S.spotLevel = S.spotL3 ? '3' : S.spotL2 ? '2' : '1';
+    for (const k of ['spotL1', 'spotL2', 'spotL3', 'spotSecs', 'spotWins', 'spotEase']) delete S[k];
+    S.v = 20; await put('kv', S, 'settings');
+  }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];

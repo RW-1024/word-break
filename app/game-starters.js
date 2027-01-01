@@ -213,8 +213,8 @@ async function prepareDressUp() {
   return { about: () => 'level ' + level, options: { level, hint: S.dressHint, say: clipSay } };
 }
 async function prepareSpot() {
-  const level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
-  return { about: () => 'level ' + level, options: { items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay } };
+  const level = +S.spotLevel || 1, items = await spotItems(SpotMatch.need());
+  return { about: r => `${r.found} of ${r.goal} matches`, options: { items, level, mins: clamp(+S.spotMins || 3, 0.5, 15), hint: S.spotHint, say: clipSay } };
 }
 // a line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
 const clipSay = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };

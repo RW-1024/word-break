@@ -143,6 +143,15 @@ def play_again(app):
     assert app.run("document.getElementById('scorePage').classList.contains('hidden') && document.querySelectorAll('.lgame:not(.locked)').length === 2"), 'the menu is not back after the PIN screen'
 
 
+def sand_runs_out(app):
+    """Spot the match: it ends when the sand has run out, with what they've found, and the sand stops under the PIN screen's cover"""
+    app.menu_only(gameSpot=True, spotLevel='2', spotMins=0.5); app.choose('spot'); players.play_spot(app, 1); app.wait("SpotMatch._st().score === 1 && SpotMatch._st().state === 'run'", 15)
+    left = app.run("() => { document.getElementById('quiz').classList.add('hidden'); return SpotMatch._st().left; }"); app.pause(1200)
+    assert app.run("SpotMatch._st().left") > left - 200, 'the sand runs while nobody can see it'
+    app.run("() => { document.getElementById('quiz').classList.remove('hidden'); SpotMatch._st().left = 3000; }"); app.wait("!document.getElementById('scorePage').classList.contains('hidden')", 20)
+    assert '1 of 7' in app.run("document.getElementById('scorePage').textContent") and app.run("document.querySelectorAll('.scoreStars .won').length") == 1
+
+
 def quick_cards(app):
     """Memory game: a third card straight away covers the last two"""
     app.menu_only(gameMemory=True, memPairs=3); app.choose('memory'); app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
@@ -269,6 +278,7 @@ def every_test():
     tests['places taking turns'] = (carries_on_after_games, ())
     tests['places an update, half an update and no internet'] = (new_release, ())
     tests['play again'] = (play_again, ())
+    tests['play spot, the sand runs out'] = (sand_runs_out, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())
