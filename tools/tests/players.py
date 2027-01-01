@@ -102,6 +102,20 @@ def play_playground(app):
     app.tap(*at(322, 228))   # time to go home
 
 
+# ----- Little Swimmer: hold a finger towards the nearest food, with a palm resting in the corner; a few bites, then time is nearly up
+def play_swimmer(app):
+    app.wait('LittleSwimmer._st()'); app.pause(300); palm = (1230, 760); app.finger('touchStart', palm)
+    for _ in range(250):
+        state = app.run("""() => { const s = LittleSwimmer._st(), v = s.view, food = s.swarms.flatMap(w => w.krill).concat(s.puffs.filter(p => !(p.away > 0)), s.plants.flatMap(p => p.bits.filter(b => b.q && !(b.back > 0)).map(b => b.q)))
+            .filter(f => f.x > v.l + 90 && f.x < v.r - 90 && f.y > v.t + 60 && f.y < v.b - 90).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+          return { ate: s.ate.plants + s.ate.krill, at: food ? [(food.x - v.l) * v.k, (food.y - v.t) * v.k] : [s.w * .3, s.hgt * .5], steering: !!s.steer && Math.hypot(s.steer.x - 1230, s.steer.y - 760) > 1 }; }""")
+        if state['ate'] >= 4: break
+        app.finger('touchStart' if _ == 0 else 'touchMove', palm, state['at']); app.pause(70)
+        if _ > 15: assert state['steering'], 'the resting palm is steering'
+    assert state['ate'] >= 4, f"it only ate {state['ate']}"
+    app.finger('touchEnd'); app.run('() => { LittleSwimmer._st().left = 300; }')
+
+
 # ----- Memory, spot the match, puzzles
 def play_memory(app):
     app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
@@ -206,6 +220,7 @@ GAMES = {
     'spell': ('gameSpell', THREE('spell'), play_spelling, {'spell'}),
     'first': ('gameFirst', [{'firstL1': True, 'firstL2': False}, {'firstL1': False, 'firstL2': True}], play_first_letter, {'first'}),
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
+    'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
