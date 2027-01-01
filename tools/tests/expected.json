@@ -9669,5 +9669,80 @@
     "sounds": true
    }
   }
+ },
+ "play contraptions (contraptionLevel 1)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
+ },
+ "play contraptions (contraptionLevel 2)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
+ },
+ "play contraptions (contraptionLevel 3)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
  }
 }
