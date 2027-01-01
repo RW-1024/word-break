@@ -2,6 +2,7 @@
    playNow(key, secs, wave(t) -> -1..1, volume): a sound made here, from a buffer made once for each key. Returns false if the
      tablet isn't letting sound run just then. The output is kept alive: a paused one is started again, and a dead one (closed,
      stuck, or its clock stopped) is swapped for a new one.
+   hushNow(start): stops the ones whose keys start with that, part way through.
    readyNow(key, secs, wave): make it now so it starts at once later.
    playClip(blob): a recorded voice line.
    Never as an audio file (new Audio) from a game: starting one freezes an iPad's whole screen for about 0.8 s (2 Jan 2027). */
@@ -36,12 +37,13 @@
   window.playNow = (key, secs, wave, volume = 1) => {
     try {
       const c = live(); if (c.state !== 'running') return false;
-      const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer(key, secs, wave); g.gain.value = volume; s.connect(g).connect(out); s.start();
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer(key, secs, wave); g.gain.value = volume; s.connect(g).connect(out); s.key = key; s.start();
       voices.push(s); s.onended = () => { voices = voices.filter(v => v !== s); g.disconnect(); };
       if (voices.length > MOST) voices.shift().stop();
       return true;
     } catch (e) { return false; }
   };
+  window.hushNow = start => { for (const v of voices) if (v.key.startsWith(start)) try { v.stop(); } catch (e) {} };   // stops sounds part way, by the start of their keys: for long, slow notes
   // a recording (a Blob), the same quick way: { done: a promise for its end, pause() }. Null if the tablet won't let it sound just now
   const clips = new WeakMap();   // Blob -> a promise for its buffer, or null if it can't be read
   window.playClip = blob => {
