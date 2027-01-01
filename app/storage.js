@@ -115,6 +115,9 @@ const DEFAULTS = {
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way
+  gameRobot: true,       // Robot Rumble: a robot rolls through the jungle and they build it bigger as it goes
+  robotMins: 4,          //   minutes before the big wall of rock at the end
+  robotBelt: 'normal',   //   how fast the parts go past: 'slow', 'normal', 'fast'
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
   memPairs: 6,           //   pairs to find (3 to 10)
   gamePuzzle: false,     // jigsaw puzzle of an animal

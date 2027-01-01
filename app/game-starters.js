@@ -192,6 +192,8 @@ async function prepareBunny() {
   await put('kv', world, key);
   return { about: r => `level ${level}: ${world.toLowerCase()}`, options: { level, world, hint: S.bunnyHint, sounds: S.sounds, say: clipSay } };
 }
+// Robot Rumble: ends with a big wall of rock after the minutes set
+const prepareRobot = () => ({ about: r => `${r.parts} parts, ${r.smashed} things smashed`, options: { belt: S.robotBelt, playMs: clamp(+S.robotMins || 4, 0.5, 30) * 60000, sounds: S.sounds, say: clipSay } });
 // memory game: they pick a deck, then find the pairs
 const prepareMemory = async () => ({ about: r => r.deck.toLowerCase(), options: { pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks: await memoryDecks(), say: clipSay } });
 // the rest: the ticked levels take turns, one picture, board or game each
