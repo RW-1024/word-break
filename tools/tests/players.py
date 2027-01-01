@@ -152,6 +152,24 @@ def play_bunny(app, home=True, seen=lambda step: None):
     if home and app.run('!!BunnyHop._st()'): app.pause(600); app.run('() => { const s = BunnyHop._st(); if (s) s.show.T = Math.max(s.show.T, 9.5); }')   # most of the cuddle
 
 
+# ----- Toy Factory: does what its own help would do next, twice as fast, after a few things that don't fit
+def play_factory(app, home=True):
+    app.wait('ToyFactory._st()'); app.run('() => { ToyFactory._st().rate = 2; }'); drags = 0
+    for _ in range(4000):
+        step = app.run('ToyFactory._next()')
+        if not step or step.get('wait') == 'parade': break
+        if 'tap' in step: app.tap(*step['tap'])
+        elif 'from' in step:
+            drags += 1; (x0, y0), (x1, y1) = step['from'], step['to']; palm = (1240, 780)
+            if drags == 2:   # a palm comes down half way through, and stays when the finger lifts
+                half = ((x0 + x1) / 2, (y0 + y1) / 2); app.finger('touchStart', (x0, y0)); app.finger('touchMove', half); app.finger('touchStart', half, palm); app.finger('touchMove', (x1, y1), palm); app.pause(40)
+                assert app.run('!!(ToyFactory._st().finger && ToyFactory._st().finger.p)'), 'a second finger dropped it'
+                app.finger('touchEnd'); app.pause(30)
+            else: app.drag((x0, y0), (x1, y1), 6)
+        app.pause(50)
+    assert app.run("!ToyFactory._st() || ToyFactory._st().mode === 'parade'"), 'the toys were never finished'
+
+
 # ----- Sleepyhead Tower: carries each animal to the best place its own help knows, three times as fast; then a few more past the star, and done
 def play_stack(app, home=True):
     app.wait('SleepyTower._st()'); app.run('() => { SleepyTower._st().rate = 3; }'); pieces = 0; more = 2; rules = 'SleepyTower._st().T'
@@ -353,6 +371,7 @@ GAMES = {
     'first': ('gameFirst', [{'firstL1': True, 'firstL2': False}, {'firstL1': False, 'firstL2': True}], play_first_letter, {'first'}),
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
+    'factory': ('gameFactory', [{'factoryLevel': level} for level in '123'], play_factory, {'factory'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
     'stack': ('gameStack', [{'stackLevel': level} for level in '123'], play_stack, {'stack'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),

@@ -112,6 +112,9 @@ const DEFAULTS = {
   gameStack: true,       // Sleepyhead Tower: an owl brings sleepy animals to stack, up to a star
   stackLevel: '1',       //   '1' wide and friendly, '2' more shapes, and a tap turns them, '3' small stump, awkward shapes, a breeze
   stackHint: true,       //   after 20 s with nobody touching it, a pale animal shows a good place
+  gameFactory: true,     // Toy Factory: packs of parts go into a machine, which makes them into a toy
+  factoryLevel: '3',     //   '1' two kinds of part, '2' a snipper and a joiner, '3' two machines, the first makes part of the toy
+  factoryHint: true,     //   after 20 s without getting any further, a hand shows a good move
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way

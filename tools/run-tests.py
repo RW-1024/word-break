@@ -22,6 +22,7 @@ from app_driver import App, QuietServer, REPO, SLOW_STORAGE
 import players
 from bunny_rules import bunny_rules
 from stack_rules import stack_rules
+from factory_rules import factory_rules
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -491,6 +492,7 @@ def every_test():
     tests['play mouse, by touch'] = (mouse_touches, ())
     tests['play bunny, the rules'] = (bunny_rules, ())
     tests['play stack, the rules'] = (stack_rules, ())
+    tests['play factory, the rules'] = (factory_rules, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())

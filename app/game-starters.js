@@ -226,6 +226,10 @@ async function prepareStack() {
   const level = clamp(+S.stackLevel || 1, 1, 3);
   return { about: r => `level ${level}: ${r.high} blocks high`, options: { level, hint: S.stackHint, sounds: S.sounds, say: clipSay } };
 }
+async function prepareFactory() {
+  const level = clamp(+S.factoryLevel || 3, 1, 3);
+  return { about: r => `level ${level}: ${r.toys.join(', ')}`, options: { level, hint: S.factoryHint, sounds: S.sounds, say: clipSay } };
+}
 async function prepareDigger() {
   const level = +S.diggerLevel || 1;
   return { about: r => `level ${level}: ${r.gems} gems`, options: { level, goblins: S.diggerGoblins, hint: S.diggerHint, sounds: S.sounds, say: clipSay } };
