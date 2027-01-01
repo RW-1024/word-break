@@ -604,6 +604,7 @@
 
   /* ---------- every frame ---------- */
   function puff(s, x, y) { for (let i = 0; i < 7; i++) s.bits.push({ x, y, vx: (i - 3) * 34, vy: -30 - (i * 37) % 40, r: 7, t: 0.5, max: 0.5, col: 'rgba(255,255,255,.85)' }); }
+  const goldStar = () => sprite('star', 19, () => starAt(0, 0, 16, '#ffd34d', INK, 3));
   function stars(s, x, y) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.3; s.bits.push({ x, y, vx: cos(a) * 190, vy: sin(a) * 190, r: 0, t: 1, max: 1, spin: i, star: true }); } }
   function confetti(s) { const C = ['#ff5f8f', '#ffd34d', '#4fc3f7', '#8bd450', '#c58bff', '#ff9a3d']; for (let i = 0; i < (plain ? 12 : 30); i++) s.bits.push({ x: s.x + Math.random() * s.m.C * U * s.k, y: s.y - 10 - Math.random() * 120, vx: (Math.random() - 0.5) * 80, vy: 130 + Math.random() * 130, r: 5 + Math.random() * 5, t: 3.6, max: 3.6, col: C[i % 6], spin: Math.random() * 6 }); }
   function tick(s) {
@@ -633,9 +634,9 @@
   let soundsReady = false;
   function* preparing(s) {
     if (s.o.sounds && !soundsReady && window.readyNow) { for (const name in SOUNDS) { readyNow('contraption ' + name, SOUNDS[name][0], SOUNDS[name][1]); yield; } soundsReady = true; }
-    const dry = build(s.m, s.m.gaps), scrap = document.createElement('canvas').getContext('2d'); scrap.canvas.width = scrap.canvas.height = 1; let known = pictures.size;
+    const dry = build(s.m, s.m.gaps), scrap = document.createElement('canvas').getContext('2d'); scrap.canvas.width = scrap.canvas.height = 1; let known = pictures.size; g = scrap; goldStar();
     while (!dry.won && !dry.over) {
-      for (let i = 0; i < 6 && !dry.won; i++) step(dry); dry.news.length = 0;
+      for (let i = 0; i < 5 && !dry.won; i++) step(dry); dry.news.length = 0;
       for (const p of [...dry.parts, ...dry.actors]) {
         if (p.goal || p.dead) continue; g = scrap; if (p.def) { show(DRAW, STILL, p, dry, 0); if (FRONT[p.type]) show(FRONT, STILL_FRONT, p, dry, 0); } else MOVERS[p.kind](p, 0);
         if (pictures.size !== known) { known = pictures.size; yield; }
@@ -715,7 +716,7 @@
     for (const p of s.pieces) if (p.held) { g.save(); g.globalAlpha = 0.25; egg(p.now.x, p.now.y + tall(p) * k * 0.62, p.w * U * k * 0.45, 9, '#000', null); g.restore(); paintPiece(s, p, p.now.x, p.now.y, p.now.k); }
     for (const q of s.bits) {
       g.globalAlpha = Math.min(1, q.t / q.max * 2); if (q.spin === undefined) { dot(q.x, q.y, q.r * (1.6 - q.t / q.max), q.col, null); continue; }
-      at(q.x, q.y, q.spin + q.t * 4, () => { if (q.star) sprite('star', 19, () => starAt(0, 0, 16, '#ffd34d', INK, 3)); else { g.fillStyle = q.col; g.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); } });
+      at(q.x, q.y, q.spin + q.t * 4, () => { if (q.star) goldStar(); else { g.fillStyle = q.col; g.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); } });
     } g.globalAlpha = 1;
   }
   // help: its place glows, and a hand carries a faint copy there, twice
