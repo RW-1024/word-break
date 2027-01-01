@@ -12,13 +12,14 @@
    What happens is worked out in steps of a 120th of a second (step), always the same way, so the same parts in the same places always do
      the same thing. Parts that catch something let it go again from the same place at the same speed, so small differences don't add up.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   Contraptions.start({ root, machine, hint, sounds, say(text), sfx(kind), burst(el), onDone({ tries, fails, wrong, machine }) })
+   Contraptions.start({ root, machine, hint, sounds, say(text), onDone({ tries, fails, wrong, machine }) })
      machine: one of list(level); fails: runs with every place filled that didn't get there       Contraptions.stop() */
 (() => {
   // goals' own lines are added from GOALS, below
   const LINES = { drag: 'Drag it!', press: 'Press go!', ball: 'Ball!', roll: 'Roll!', tip: 'Knock knock!', up: 'Up!', boing: 'Boing!', whee: 'Whee!', boom: 'Boom!', push: 'Push!', in: 'In!', drop: 'Drop!', blow: 'Blow!', turn: 'Turn!', toast: 'Toast!', run: 'Run!', pop: 'Pop!', oops: 'Uh oh!', done: 'You did it!' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const U = 80, DT = 1 / 120, FALL = 1000, TOPV = 420;   // U: a place on the grid; speeds are in pixels (of the scene) a second
+  const WIND = 170;      // steps a winder has to be turned for
   const LATE = 36;       // steps a signal takes to run along its wire
   const clampTo = (v, a, b) => Math.max(a, Math.min(b, v)), near = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
 
@@ -75,16 +76,16 @@
     hatch: { w: 1, h: 1, layer: 'floor', colours: true, lines: [[0, 80, 80, 80]], on(p, s) { if (p.open) return; p.open = s.t; s.lines = null; note(s, 'drop', p); } },
     fan: { w: 1, h: 1, turns: true, floor: true, colours: true, on(p, s) { p.run = true; note(s, 'blow', p); }, tick(p, s) { if (!p.k && !p.run) TYPES.fan.on(p, s); } },
     belt: { w: 2, h: 1, layer: 'floor', turns: true, colours: true, lines: [[0, 80, 160, 80]], on(p) { p.run = true; }, tick(p) { if (!p.k) p.run = true; } },
-    motor: { w: 1, h: 1, colours: true, gear: [0, 0], on(p, s) { p.run = true; note(s, 'turn', p); }, tick(p, s) { if (!p.k && !p.run) TYPES.motor.on(p, s); } },
+    motor: { w: 1, h: 1, colours: true, gear: [0, 0], on(p, s) { p.run = true; s.started = true; note(s, 'turn', p); }, tick(p, s) { if (!p.k && !p.run) TYPES.motor.on(p, s); } },
     gear: { w: 1, h: 1, gear: [0, 0] },
-    winder: { w: 1, h: 1, colours: true, gear: [0, 0], tick(p, s) { if (p.spin && p.wound < 110) { s.busy = true; if (++p.wound === 110) { note(s, 'ding', p); emit(s, p); } } }, made(p) { p.wound = 0; } },
+    winder: { w: 1, h: 1, colours: true, gear: [0, 0], tick(p, s) { if (p.spin && p.wound < WIND) { s.busy = true; if (++p.wound === WIND) { note(s, 'ding', p); emit(s, p); } } }, made(p) { p.wound = 0; } },
     cactus: { w: 1, h: 1, floor: true, zone: [16, 8, 48, 66], touch(p, s, a) { if (a.kind === 'balloon') { a.dead = s.t; s.popped++; note(s, 'pop', { x: a.x - 40, y: a.y - 40 }); } else if (a.vx * (p.x + 40 - a.x) > 0) a.vx *= -0.3; } },
     toaster: { w: 1, h: 1, floor: true, colours: true, zone: [10, 6, 60, 70], made(p, s) { p.a = actor(s, p, 'toast', 40, 36); catchIt(p, p.a); },
       touch(p, s, a) { if (a === p.a || a.kind === 'balloon') return; if (!p.lit) TYPES.toaster.on(p, s); if (a.y < p.y + 20) { a.y = p.y + 6 - a.r; a.vy = -120; a.vx = a.vx < 0 ? -190 : 190; } else a.vx = a.x < p.x + 40 ? -60 : 60; },
       on(p, s) { if (p.lit) return; p.lit = s.t; note(s, 'push', p); }, hold(p, s, a) { if (p.lit) { s.busy = true; if (s.t - p.lit > 60) { a.x = p.x + 40; a.y = p.y + 6; launch(a, 0, -900); p.done = s.t; note(s, 'toast', p); } } } },
     pig: { w: 1, h: 1, turns: true, made: (p, s) => { const a = actor(s, p, 'pig', 40, U - 24); a.r = 24; a.d = p.d; } },
     goal: { w: 1, h: 1, made(p) { p.wind = 0; p.wound = 0; }, on(p, s) { reach(s, p); },
-      tick(p, s) { const by = p.goal; if (by.gear && p.spin && p.wound < 110) { s.busy = true; if (++p.wound === 110) reach(s, p); } if (by.pops && s.popped >= s.balloons && s.popped) reach(s, p); },
+      tick(p, s) { const by = p.goal; if (by.gear && p.spin && p.wound < WIND) { s.busy = true; if (++p.wound === WIND) reach(s, p); } if (by.pops && s.popped >= s.balloons && s.popped) reach(s, p); },
       touch(p, s, a) { if (!p.goal.hit || a.kind === 'balloon') return; if (p.goal.eat && !s.won) { a.dead = s.t; } else if (p.goal.hard && !s.won && a.kind !== 'poke') { a.vx = a.x < p.zone[0] + p.zone[2] / 2 ? -170 : 170; a.vy = -260; } else if (p.goal.hard) a.vx *= -0.3; reach(s, p); } },
   };
   function knock(p, s, i, way) { if (p.fell[i]) return; p.fell[i] = s.t; p.way[i] = way; note(s, 'tip', p); }
@@ -140,7 +141,7 @@
     s.t++; s.busy = false;
     for (const g of s.sent) if (s.t === g.t + LATE) { for (const p of s.parts) if (p.k === g.k && p !== g.p && (p.goal ? p.goal.sig : p.def.on)) p.def.on(p, s); } else if (s.t < g.t + LATE) s.busy = true;
     for (const p of s.parts) if (p.def.tick) p.def.tick(p, s);
-    mesh(s); for (const p of s.parts) if (p.spin) p.ang += p.spin * 1.5 * DT;
+    if (s.started) { s.started = false; mesh(s); } for (const p of s.parts) if (p.spin) p.ang += p.spin * 1.5 * DT;
     if (!s.lines) s.lines = linesOf(s);
     const fans = s.parts.filter(p => p.type === 'fan' && p.run);
     for (const p of s.parts) if (p.goal && p.goal.windy && fans.some(f => inWind(f, p.x + p.w * 40, p.y + p.h * U - 40))) { s.busy = true; if (++p.wind === 50) reach(s, p); }
@@ -201,14 +202,18 @@
   const starAt = (x, y, r, fill, edge, lw, turn = 0) => poly(Array.from({ length: 10 }, (_, i) => { const a = turn - Math.PI / 2 + i * TAU / 10, q = i % 2 ? r * 0.46 : r; return [x + cos(a) * q, y + sin(a) * q]; }), fill, edge, lw);
   const screw = (x, y) => { dot(x, y, 4.5, '#e9ddc4', INK, 1.8); line([[x - 2.4, y - 1.6], [x + 2.4, y + 1.6]], INK, 1.6); };
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), pop = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
-  // drawn once, then used as a picture, for the things that turn: half is how far it goes each way from 0, 0;
-  // again: it has changed
-  const pictures = new Map(); let crisp = 1;
-  function sprite(name, half, draw, again) {
+  /* Lines and curves are what costs a tablet time, so everything is drawn once and kept as a picture, and a frame is mostly putting pictures
+     in place. x, y, w, h: how much room it needs. again: it has changed, so draw it afresh in the same picture */
+  const pictures = new Map(); let crisp = 1, plain = false;   // plain: it's a slow tablet, so leave out what isn't needed
+  function picture(name, x, y, w, h, draw, again) {
     let c = pictures.get(name);
-    if (!c || again) { if (!c) c = document.createElement('canvas'); c.width = c.height = Math.ceil(half * 2 * crisp); const was = g; g = c.getContext('2d'); g.lineJoin = g.lineCap = 'round'; g.scale(c.width / half / 2, c.width / half / 2); g.translate(half, half); draw(); g = was; pictures.set(name, c); }
-    g.drawImage(c, -half, -half, half * 2, half * 2);
+    if (!c || again) {
+      const was = g; if (!c) { c = document.createElement('canvas'); c.width = Math.ceil(w * crisp); c.height = Math.ceil(h * crisp); pictures.set(name, c); }
+      g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); if (again) g.clearRect(0, 0, c.width, c.height); g.lineJoin = g.lineCap = 'round'; g.scale(c.width / w, c.height / h); g.translate(-x, -y); draw(); g = was;
+    }
+    if (g) g.drawImage(c, x, y, w, h);
   }
+  const sprite = (name, half, draw) => picture(name, -half, -half, half * 2, half * 2, draw);
   // a wooden board whose top edge is at y
   function board(x, y, w, fill = WOOD) { box(x + 1, y, w - 2, 15, 5, fill); line([[x + 8, y + 5], [x + w - 8, y + 5]], 'rgba(255,255,255,.4)', 2.5); }
   const wheel = (r, teeth, fill) => sprite('wheel' + [r, teeth, fill], r + 8, () => cog(r, teeth, fill));
@@ -220,13 +225,13 @@
   // the things that move. a.rot: how far it has rolled
   const MOVERS = {
     ball: a => at(a.x, a.y, a.rot, () => sprite('ball', a.r + 4, () => BALL_FACE(a))),
-    toast: a => at(a.x, a.y, a.rot, () => { curve([-19, 19, -19, 19, -18, 0, -17, -4, -27, -12, -18, -23, 0, -20, 18, -23, 27, -12, 17, -4, 18, 0, 19, 19, 19, 19, 19, 19, -19, 19, -19, 19], '#e9b566'); box(-12, -11, 24, 24, 7, '#f8dc9f', null); eyes(0, -2, 5, false, 2.4); smile(0, 1, 5, 2.2); }),
-    balloon: (a, now) => at(a.x, a.y, sin(now * 2 + a.p.c) * 0.06, () => { line([[0, 30], [3, 40], [-2, 50]], INK, 2); egg(0, 0, 25, 29, ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3]); poly([[-5, 34], [5, 34], [0, 27]], ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3], INK, 2.5); egg(-9, -12, 5, 9, 'rgba(255,255,255,.6)', null, 0, 0.5); }),
+    toast: a => at(a.x, a.y, a.rot, () => sprite('toast', 32, () => { curve([-19, 19, -19, 19, -18, 0, -17, -4, -27, -12, -18, -23, 0, -20, 18, -23, 27, -12, 17, -4, 18, 0, 19, 19, 19, 19, 19, 19, -19, 19, -19, 19], '#e9b566'); box(-12, -11, 24, 24, 7, '#f8dc9f', null); eyes(0, -2, 5, false, 2.4); smile(0, 1, 5, 2.2);})),
+    balloon: (a, now) => at(a.x, a.y, sin(now * 2 + a.p.c) * 0.06, () => sprite('balloon' + a.p.c % 3, 56, () => { line([[0, 30], [3, 40], [-2, 50]], INK, 2); egg(0, 0, 25, 29, ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3]); poly([[-5, 34], [5, 34], [0, 27]], ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3], INK, 2.5); egg(-9, -12, 5, 9, 'rgba(255,255,255,.6)', null, 0, 0.5); })),
     pig: (a, now) => at(a.x, a.y + 2, 0, () => {   // a guinea pig
       const run = a.awake && Math.abs(a.vx) > 20, hop = run ? Math.abs(sin(a.x / 11)) * 4 : a.awake ? 0 : sin(now * 2) * 0.8, leg = run ? sin(a.x / 8) * 7 : 0;
-      for (const [x, d] of [[-14, 1], [13, -1]]) egg(x + leg * d, 19, 6, 4.5, '#f7c9a9', INK, 2.5);
-      at(0, -hop, 0, () => { g.beginPath(); g.ellipse(-1, 2, 30, 19, 0, 0, TAU); paint('#fff3e0'); g.save(); g.clip(); egg(-22, -2, 15, 24, '#b9672f', null); egg(24, -8, 17, 20, '#b9672f', null); g.restore(); g.beginPath(); g.ellipse(-1, 2, 30, 19, 0, 0, TAU); paint(null);
-        egg(8, -14, 7, 6, '#8d4a20', INK, 2.5, -0.5); if (a.awake) { dot(18, -3, 3.6, INK, null); dot(19, -4, 1.3, '#fff', null); } else arc(18, -4, 4, 0.2, Math.PI - 0.2, INK, 2.6); dot(29, 2, 3, '#e77c85', INK, 1.6); egg(14, 6, 4.5, 3, '#f7a9a0', null); });
+      for (const [x, d] of [[-14, 1], [13, -1]]) at(x + leg * d, 19, 0, () => sprite('foot', 9, () => egg(0, 0, 6, 4.5, '#f7c9a9', INK, 2.5)));
+      at(0, -hop, 0, () => sprite(a.awake ? 'pig' : 'pig asleep', 36, () => { g.beginPath(); g.ellipse(-1, 2, 30, 19, 0, 0, TAU); paint('#fff3e0'); g.save(); g.clip(); egg(-22, -2, 15, 24, '#b9672f', null); egg(24, -8, 17, 20, '#b9672f', null); g.restore(); g.beginPath(); g.ellipse(-1, 2, 30, 19, 0, 0, TAU); paint(null);
+        egg(8, -14, 7, 6, '#8d4a20', INK, 2.5, -0.5); if (a.awake) { dot(18, -3, 3.6, INK, null); dot(19, -4, 1.3, '#fff', null); } else arc(18, -4, 4, 0.2, Math.PI - 0.2, INK, 2.6); dot(29, 2, 3, '#e77c85', INK, 1.6); egg(14, 6, 4.5, 3, '#f7a9a0', null); }));
       if (!a.awake) { const t = now * 0.6 % 1; at(26 + t * 10, -22 - t * 22, 0, () => { g.globalAlpha *= 1 - t; line([[-5, -6], [5, -6], [-5, 5], [5, 5]], '#4b6c9e', 3.5); }); }
     }, a.d, 1),
   };
@@ -239,9 +244,9 @@
     balloon() {},
     ramp() { poly([[1, 0], [159, 79], [159, 93], [1, 15]], '#f2b632'); line([[10, 10], [150, 80]], 'rgba(255,255,255,.55)', 3); screw(18, 17); screw(141, 78); },
     dominoes(p, s) {
-      board(0, U, 160, '#c9d98a'); const C = ['#e5574a', '#f4f0e4', '#3f8fd0', '#f4f0e4'];
+      picture('shelf', -3, U - 3, 166, 22, () => board(0, U, 160, '#c9d98a')); const C = ['#e5574a', '#f4f0e4', '#3f8fd0', '#f4f0e4'];
       const order = [0, 1, 2, 3]; if (p.way && p.way[0] > 0) order.reverse();
-      for (const i of order) { const t = p.fell && p.fell[i] ? Math.min(1, (s.t - p.fell[i]) / 22) : 0, way = p.way ? p.way[i] : 1, last = !p.fell || !p.fell[i + way]; at(20 + 40 * i + way * 6 * (t ? 1 : 0), U - 1, way * t * t * (last ? 1.45 : 1.12), () => { const x = t ? (way > 0 ? -12 : 0) : -6; box(x, -56, 12, 56, 3, C[i], INK, 3); dot(x + 6, -42, 2.6, INK, null); dot(x + 6, -14, 2.6, INK, null); line([[x + 2, -28], [x + 10, -28]], INK, 2); }); }
+      for (const i of order) { const t = p.fell && p.fell[i] ? Math.min(1, (s.t - p.fell[i]) / 22) : 0, way = p.way ? p.way[i] : 1, last = !p.fell || !p.fell[i + way]; at(20 + 40 * i + way * 6 * (t ? 1 : 0), U - 1, way * t * t * (last ? 1.45 : 1.12), () => { const x = t ? (way > 0 ? -12 : 0) : -6; picture('domino' + C[i] + x, x - 2, -58, 16, 60, () => { box(x, -56, 12, 56, 3, C[i], INK, 3); dot(x + 6, -42, 2.6, INK, null); dot(x + 6, -14, 2.6, INK, null); line([[x + 2, -28], [x + 10, -28]], INK, 2); }); }); }
     },
     seesaw(p) {
       const up = p.f ? -p.up : p.up, lift = p.tip ? up * (1 - p.tip / 5) : up, a = Math.atan2(-28 * lift, 95);
@@ -263,14 +268,16 @@
     bucket(p) { line([[40, 0], [40, 8]], INK, 7); const d = p.a ? Math.min(p.a.ct, 40) * 0.4 : 0; line([[12, 34 + d], [40, 6], [68, 34 + d]], INK, 3); dot(40, 6, 7, WIRE[p.k], INK, 3); box(10, 28 + d, 60, 10, 4, '#4d8fb5'); },
     hatch(p, s) { const t = p.open ? Math.min(1, (s.t - p.open) / 18) : 0; for (const d of [0, 1]) at(d ? 79 : 1, U + 3, (d ? -1 : 1) * t * 1.5, () => { box(d ? -39 : 0, -3, 39, 13, 3, WIRE[p.k]); line(d ? [[-31, 4], [-10, 4]] : [[10, 4], [31, 4]], 'rgba(255,255,255,.7)', 3); }); dot(2, U + 3, 5, STEEL, INK, 2.5); dot(78, U + 3, 5, STEEL, INK, 2.5); },
     fan(p, s) {
+      const turn = p.run ? Math.floor(s.t / 3) % 6 : -1; picture('fan' + p.k + turn, -3, -3, 86, 102, () => {
       board(0, U, 80, '#c9d98a'); box(24, 62, 32, 17, 5, '#6b5a52'); line([[38, 62], [38, 44]], INK, 8); lamp(p, 40, 71, 5, p.run);
-      const a = p.run ? s.t * 0.5 : 0.4; egg(42, 36, 15, 33, '#eaf5f7'); for (let i = 0; i < 3; i++) egg(42, 36 + sin(a + i * TAU / 3) * 15, 5 + Math.abs(cos(a + i * TAU / 3)) * 4, 13, '#e5574a', INK, 2.5); g.beginPath(); g.ellipse(42, 36, 15, 33, 0, 0, TAU); paint(null); dot(44, 36, 5, '#f2b632', INK, 2.5);
-      if (p.run) for (let i = 0; i < 5; i++) { const x = (s.t * 2.6 + i * 83) % 380; g.save(); g.globalAlpha *= 0.75 * Math.min(1, (380 - x) / 200); const y = 12 + (i * 29) % 58; curve([66 + x, y, 80 + x, y - 9, 92 + x, y + 9, 108 + x, y], null, '#fff', 4); g.restore(); }
+      const a = p.run ? turn * TAU / 18 : 0.4; egg(42, 36, 15, 33, '#eaf5f7'); for (let i = 0; i < 3; i++) egg(42, 36 + sin(a + i * TAU / 3) * 15, 5 + Math.abs(cos(a + i * TAU / 3)) * 4, 13, '#e5574a', INK, 2.5); g.beginPath(); g.ellipse(42, 36, 15, 33, 0, 0, TAU); paint(null); dot(44, 36, 5, '#f2b632', INK, 2.5);
+      });
+      if (p.run && !plain) for (let i = 0; i < 5; i++) { const x = (s.t * 2.6 + i * 83) % 380; g.save(); g.globalAlpha *= 0.75 * Math.min(1, (380 - x) / 200); const y = 12 + (i * 29) % 58; at(66 + x, y, 0, () => picture('wind', -4, -8, 50, 16, () => curve([0, 0, 14, -9, 26, 9, 42, 0], null, '#fff', 4))); g.restore(); }
     },
-    belt(p, s) { box(2, U, 156, 24, 12, '#6b5a52'); for (const x of [15, 48, 80, 112, 145]) dot(x, U + 12, 7.5, STEEL, INK, 2.5); const m = p.run ? s.t * 1.5 % 26 : 0; for (let x = 6; x < 130; x += 26) poly([[x + m, U - 1], [x + m + 11, U + 3], [x + m, U + 7]], p.k ? WIRE[p.k] : '#ffd34d', null); },
-    motor(p, s) { box(8, 8, 64, 64, 12, p.k ? WIRE[p.k] : '#7c6a9c'); at(40, 40, p.ang, () => wheel(31, 10, '#f2b632')); if (p.run) { const b = sin(s.t / 4) * 2; line([[68 + b, 8], [76 + b, 2]], INK, 3); line([[72 + b, 16], [80 + b, 14]], INK, 3); } },
+    belt(p, s) { picture('belt', -2, U - 4, 164, 32, () => { box(2, U, 156, 24, 12, '#6b5a52'); for (const x of [15, 48, 80, 112, 145]) dot(x, U + 12, 7.5, STEEL, INK, 2.5); }); const m = p.run ? s.t * 1.5 % 26 : 0; for (let x = 6; x < 130; x += 26) poly([[x + m, U - 1], [x + m + 11, U + 3], [x + m, U + 7]], p.k ? WIRE[p.k] : '#ffd34d', null); },
+    motor(p, s) { picture('motor' + p.k, 5, 5, 70, 70, () => box(8, 8, 64, 64, 12, p.k ? WIRE[p.k] : '#7c6a9c')); at(40, 40, p.ang, () => wheel(31, 10, '#f2b632')); if (p.run) { const b = sin(s.t / 4) * 2; line([[68 + b, 8], [76 + b, 2]], INK, 3); line([[72 + b, 16], [80 + b, 14]], INK, 3); } },
     gear(p) { at(40, 40, p.ang + (p.c + p.r) % 2 * TAU / 20, () => wheel(36, 10, '#4bb0a5')); },
-    winder(p) { box(4, 4, 72, 72, 12, '#f4e3c1'); at(40, 40, p.ang + (p.c + p.r) % 2 * TAU / 20, () => wheel(35, 10, WIRE[p.k])); arc(40, 40, 26, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, (p.wound || 0) / 110), '#ffe14a', 7); },
+    winder(p) { picture('winder', 1, 1, 78, 78, () => box(4, 4, 72, 72, 12, '#f4e3c1')); at(40, 40, p.ang + (p.c + p.r) % 2 * TAU / 20, () => wheel(35, 10, WIRE[p.k])); arc(40, 40, 26, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, (p.wound || 0) / WIND), '#ffe14a', 7); },
     cactus() { board(0, U, 80); box(22, 58, 36, 21, 5, '#d9693c'); box(18, 52, 44, 10, 4, '#e98a5a'); box(30, 8, 22, 46, 11, '#58a845'); box(12, 20, 15, 22, 7, '#58a845'); box(53, 14, 15, 24, 7, '#58a845'); box(22, 33, 12, 9, 2, '#58a845', null); box(48, 29, 12, 9, 2, '#58a845', null); for (const [x, y, d, e] of [[41, 8, 0, -9], [30, 14, -8, -4], [52, 13, 7, -5], [18, 20, -2, -8], [60, 14, 2, -8], [12, 30, -8, 0], [68, 26, 8, 0], [30, 46, -8, 2], [52, 46, 8, 2]]) line([[x, y], [x + d, y + e]], INK, 2.6); eyes(41, 24, 5, false, 2.4); smile(41, 27, 5, 2.2); },
     toaster(p) { board(0, U, 80, '#c9d98a'); const down = p.lit && !p.done ? 14 : 0; box(8, 26, 64, 52, 13, '#ef8354'); box(20, 27, 40, 7, 3, INK, null); line([[70, 42], [70, 62]], INK, 3); box(65, 40 + down, 12, 8, 3, '#f2b632', INK, 2.5); lamp(p, 23, 64, 5, p.lit); eyes(40, 50, 8, false, 3); smile(40, 54, 7); },
     pig() {},
@@ -288,10 +295,18 @@
   };
   // how a part looks while it's keeping still (the same answer, the same picture), or null while it's moving. What's still is drawn only when it changes
   const STILL = {
-    goal: () => null, fan: p => p.run ? null : 0, belt: p => p.run ? null : 0, motor: p => p.spin ? null : 0, gear: p => p.spin ? null : 0, winder: p => p.spin ? null : 0, seesaw: p => p.tip ? null : p.up, button: p => p.down ? 1 : 0, claw: p => p.open ? 1 : 0,
+    goal: () => null, fan: p => p.run ? null : 0, belt: p => p.run ? null : 0, motor: p => p.spin ? null : 0, gear: p => p.spin ? null : 0, winder: p => p.spin ? null : 0, seesaw: p => p.tip ? null : p.f ? -p.up : p.up, button: p => p.down ? 1 : 0, claw: p => p.open ? 1 : 0,
     dominoes: (p, s) => p.fell.some(t => t && s.t - t < 24) ? null : p.fell.map(t => t ? 1 : 0).join('') + p.way, spring: (p, s) => p.a || s.t - (p.hit || -99) < 32 ? null : 0, cannon: (p, s) => p.a || s.t - (p.shot || -99) < 42 ? null : 0,
     bucket: p => p.a && p.a.ct < 42 ? null : p.a ? 1 : 0, hatch: (p, s) => p.open && s.t - p.open < 20 ? null : p.open ? 1 : 0, toaster: p => p.lit && !p.done ? null : p.done ? 1 : 0,
   };
+  // the same for what goes in front
+  const STILL_FRONT = { bucket: p => p.a ? p.a.ct > 40 ? 1 : null : 0, toaster: p => p.done ? 1 : 0, goal: () => null };
+  const ROOM = 62;   // how far a part can stick out of its places
+  // one part, as a picture unless it's in the middle of something
+  function show(which, still, p, s, clock) {
+    const look = still[p.type] ? still[p.type](p, s) : 0, draw = which[p.type]; if (look === null) { draw(p, s, clock); return; }
+    picture((which === FRONT ? 'front ' : '') + [p.type, p.k, p.w, look, p.def.gear ? (p.c + p.r) % 2 : 0], -ROOM, -ROOM, p.w * U + ROOM * 2, p.h * U + ROOM * 2, () => draw(p, s, clock));
+  }
 
   /* ---------- what each machine is for ----------
      line: what it says at the start. What sets it off: hit, something touching its zone (eat: it goes in and stays; hard: it bounces off);
@@ -391,14 +406,14 @@
   /* ---------- the machines ----------
      [name, level, what's there already, what's missing (one way of doing it, in order), parts too many, the goal's wire]. Level 3 is 14 places by 9, the others 12 by 8 */
   const MACHINES = [
-    ['bell', 1, 'goal:bell 10 4, claw 10 0, ramp< 9 1, dominoes 7 1, dominoes 5 1, ball 4 1, plank 3 1, tube 0 3, plank*4 2 4, plank 8 4', 'plank 6 4'],
-    ['splash', 1, 'goal:pool 4 6, claw 10 1, ramp< 9 2, ramp 7 3, ramp< 9 4', 'ramp< 7 5'],
-    ['dog', 1, 'goal:dog 8 5, claw 10 0, ramp< 9 1, dominoes 7 1, button:red 6 1, claw:red 0 2, ramp 0 3, belt 2 3', 'spring 5 6'],
-    ['cat', 1, 'goal:cat 9 5, plank*4 8 5, claw 7 0, ramp< 6 1, dominoes 4 1, button:red 3 1, fan:red 1 4, ball 3 4, plank*4 2 4', 'tube 6 4'],
-    ['balloons', 1, 'goal:pops 0 0, claw 0 0, ramp 0 1, dominoes 2 1, dominoes 4 1, button:red 6 1, fan:red 3 5, plank*6 4 4, balloon 5 6, balloon 7 6', 'cactus 10 5'],
-    ['lamp', 1, 'goal:lamp 5 6, claw 10 0, ramp< 9 1, pig< 8 1, plank*4 5 1', 'plank 3 3, button:blue 2 3', '', 'blue'],
-    ['rocket', 1, 'goal:rocket 10 6, claw 0 0, ramp 0 1, bucket:blue 3 3, motor:blue 2 5, gear 3 5, gear 5 5, gear 6 5, winder:red 7 5', 'gear 4 5', '', 'red'],
-    ['flower', 1, 'goal:flower 10 5, claw 8 0, button:red 8 1, claw:red 1 2, seesaw< 1 6, ball 3 5, plank*3 5 3', 'ramp 8 4'],
+    ['bell', 1, 'goal:bell 10 4, motor 1 7, gear 2 7, gear 3 7, winder:red 4 7, claw:red 10 0, ramp< 9 1, dominoes 7 1, dominoes 5 1, ball 4 1, plank 3 1, tube 0 3, plank*4 2 4, plank 8 4', 'plank 6 4'],
+    ['splash', 1, 'goal:pool 4 6, claw 0 0, ramp 0 1, dominoes 2 1, button:red 4 1, cactus 5 1, motor:red 0 3, gear 1 3, gear 2 3, winder:blue 3 3, claw:blue 10 1, ramp< 9 2, ramp 7 3, ramp< 9 4', 'ramp< 7 5'],
+    ['dog', 1, 'goal:dog 8 5, claw 10 0, ramp< 9 1, dominoes 7 1, dominoes 5 1, button:red 4 1, motor:red 3 0, gear 2 0, gear 1 0, winder:blue 0 0, claw:blue 0 2, ramp 0 3, belt 2 3', 'spring 5 6'],
+    ['cat', 1, 'goal:cat 9 5, plank*4 8 5, claw 10 0, ramp< 9 1, pig< 8 1, plank*6 3 1, button:red 2 1, motor:red 1 6, gear 2 6, gear 3 6, winder:blue 4 6, fan:blue 1 4, ball 3 4, plank*4 2 4', 'tube 6 4'],
+    ['balloons', 1, 'goal:pops 0 0, claw 0 0, ramp 0 1, dominoes 2 1, dominoes 4 1, button:red 6 1, claw:red 10 1, ramp< 9 2, pig< 8 2, plank*5 4 2, button:blue 3 2, fan:blue 3 5, plank*6 4 4, balloon 5 6, balloon 7 6', 'cactus 10 5'],
+    ['lamp', 1, 'goal:lamp 5 6, motor 0 6, gear 1 6, gear 2 6, winder:yellow 3 6, claw:yellow 6 2, ramp 6 3, dominoes 8 3, button:green 10 3, motor:green 11 5, gear 10 5, gear 9 5, winder:red 8 5, claw:red 10 0, ramp< 9 1, pig< 8 1, plank*4 5 1', 'plank 3 3, button:blue 2 3', '', 'blue'],
+    ['rocket', 1, 'goal:rocket 10 6, motor 7 3, gear 8 3, gear 9 3, winder:yellow 10 3, claw:yellow 11 0, ramp< 10 1, pig< 9 1, plank*5 5 1, button:green 4 1, claw:green 0 0, ramp 0 1, bucket:blue 3 3, motor:blue 2 5, gear 3 5, gear 5 5, gear 6 5, winder:red 7 5', 'gear 4 5', '', 'red'],
+    ['flower', 1, 'goal:flower 10 5, claw 11 0, ramp< 10 1, dominoes 8 1, button:red 7 1, cactus 6 1, motor:red 5 0, gear 4 0, gear 3 0, winder:blue 2 0, claw:blue 1 2, seesaw< 1 6, ball 3 5, plank*3 5 3', 'ramp 8 4'],
 
     ['egg', 2, 'goal:egg 8 5, plank 8 5, claw 0 0, dominoes 2 1, ball 6 1, plank 6 1', 'ramp 0 1, dominoes 4 1, tube 8 1, spring< 11 5', 'plank'],
     ['jack', 2, 'goal:jack 6 7, claw 2 0, ramp 2 1, dominoes 4 1, button:blue 6 1, claw:blue 9 1, ramp< 8 2, motor:red 1 4, gear 2 4, gear 3 5, gear 3 6, gear 4 7', 'bucket:red 6 4, gear 3 4, gear 3 7, gear 5 7', 'spring'],
@@ -427,6 +442,7 @@
     boom: [0.6, t => (slide(t, 130, 40, 0.6) + hiss(t) * 0.35 * fall(t, 14)) * fall(t, 6), 0.8], push: [0.16, t => (t < 0.06 ? hum(t, 420) : hum(t, 640)) * fall(t % 0.06, 24), 0.35], pop: [0.14, t => (hiss(t) * 0.8 + slide(t, 900, 300, 0.14)) * fall(t, 32), 0.5],
     blow: [0.7, t => hiss(Math.floor(t * 5200) / 5200) * 0.5 * sin(Math.PI * t / 0.7), 0.25], turn: [0.4, t => hum(t, 700) * fall(t % 0.08, 90), 0.3], in: [0.2, t => slide(t, 420, 210, 0.2) * fall(t, 14), 0.45], run: [0.42, t => slide(t % 0.14, 1100, 1900, 0.14) * sin(Math.PI * (t % 0.14) / 0.14), 0.18],
     toast: [0.5, t => hum(t, 1318) * fall(t, 8) + hiss(t) * 0.5 * fall(t, 60), 0.35], ding: [0.5, t => hum(t, 1568) * fall(t, 8), 0.3], bell: [0.8, t => hum(t, 1046) * fall(t, 4) + hum(t, 2637) * 0.3 * fall(t, 7) + (t > 0.35 ? hum(t, 784) * fall(t - 0.35, 4) : 0), 0.4],
+    hooray: [0.6, t => [660, 880, 1320].reduce((sum, f, i) => { const u = t - i * 0.13; return u < 0 ? sum : sum + hum(u, f) * fall(u, 9) * 0.6; }, 0), 0.4],   // made here, as the app's own chime is a sound file and those can be slow to start
     splash: [0.6, t => hiss(t) * fall(t, 7) * (0.6 + 0.4 * hum(t, 9)), 0.4], whoosh: [0.8, t => (hiss(Math.floor(t * 6000) / 6000) * 0.7 + slide(t, 90, 300, 0.8) * 0.4) * Math.min(1, t * 6) * (1 - t / 0.8), 0.5], choo: [0.7, t => (hum(t, 622) + hum(t, 740) + hum(t, 932)) / 3 * (t < 0.2 || t > 0.28 ? 1 : 0) * Math.min(1, (0.7 - t) * 9), 0.35],
   };
   const GOAL_SOUND = { bell: 'bell', pool: 'splash', rocket: 'whoosh', drum: 'boom', train: 'choo', sparks: 'boom', cat: 'bell', boat: 'whoosh', hippo: 'splash', flower: 'splash', egg: 'pop', jack: 'boing' };
@@ -435,7 +451,7 @@
     const [secs, wave, volume] = sound; if (window.playNow) playNow('contraption ' + name, secs, wave, volume);   // no playMade when it can't: starting one of those froze an iPad for most of a second
   }
   // the word for what just happened: each one once in a run, and never on top of the last
-  function tell(s, name, wait = 1000) { const now = performance.now(); if (!LINES[name] || s.told.has(name) || now - s.spoke < wait) return; s.told.add(name); s.spoke = now; s.o.say(LINES[name]); }
+  function tell(s, name, wait = 1500) { const now = performance.now(); if (!LINES[name] || s.told.has(name) || now - s.spoke < wait) return; s.told.add(name); s.spoke = now; clearTimeout(s.talk); s.talk = setTimeout(() => { if (st === s) s.o.say(LINES[name]); }, 0); }   // once the frame is out of the way: handing words to the tablet can hold it up
 
   /* ---------- where everything goes ----------
      The tray down the left with the button under it, the goal at the top, and the machine in the rest. On a tall screen the tray is at the bottom */
@@ -448,14 +464,13 @@
   .contraptionGame .contraptionGo.halting { background: #ee8434; box-shadow: 0 7px 0 #9a4a12; }
   .contraptionGame .contraptionGo.halting .contraptionHalt { display: block; }
   .contraptionGame .contraptionGo.ready { animation: contraptionReady .9s ease-in-out infinite; }
-  @keyframes contraptionReady { 50% { transform: scale(1.13); } }
-  .contraptionGame .contraptionSpot { position: absolute; width: 2px; height: 2px; pointer-events: none; }`;
+  @keyframes contraptionReady { 50% { transform: scale(1.13); } }`;
   let st = null;
   const inTray = q => q.c === null, flat = p => layer(p) === 'floor', tall = p => flat(p) ? 34 : size(p).h * U, midway = p => flat(p) ? size(p).h * U + 8 : size(p).h * U / 2;   // a plank or a belt is only as tall as its board, and its middle is the board's
   function layout(s) {
     const W = s.wrap.clientWidth, H = s.wrap.clientHeight; if (!W || !H) return;
-    const wide = W >= H, sharp = Math.min(window.devicePixelRatio || 1, 1.5), { C, R } = s.m, n = s.pieces.length, top = clampTo(H * 0.125, 62, 104), goSize = clampTo(Math.min(W, H) * 0.17, 84, 132);
-    Object.assign(s, { W, H, sharp, wide }); for (const c of [s.canvas, s.back, s.calm]) { c.width = Math.round(W * sharp); c.height = Math.round(H * sharp); } s.canvas.style.width = W + 'px'; s.canvas.style.height = H + 'px';
+    const wide = W >= H, sharp = Math.min(window.devicePixelRatio || 1, 1.25) * s.quality, { C, R } = s.m, n = s.pieces.length, top = clampTo(H * 0.125, 62, 104), goSize = clampTo(Math.min(W, H) * 0.17, 84, 132);
+    Object.assign(s, { W, H, wide }); s.canvas.style.width = W + 'px'; s.canvas.style.height = H + 'px';
     const tw = wide ? clampTo(W * 0.185, 150, 270) : W - goSize - 40, th = wide ? H - goSize - 46 : clampTo(H * 0.2, 120, 260); s.tray = { x: 10, y: wide ? 10 : H - th - 10, w: tw, h: th };
     const x0 = wide ? tw + 26 : 14, k = s.k = Math.min((W - x0 - 20) / (C * U), (H - top - (wide ? 24 : th + 34)) / (R * U)); s.x = Math.round(x0 + (W - x0 - 20 - C * U * k) / 2); s.y = Math.round(top + Math.max(0, H - top - (wide ? 24 : th + 34) - R * U * k) * 0.5);
     s.badge = { x: Math.max(s.x + C * U * k / 2, W / 2 + 170), y: Math.max(top, s.y - 6) / 2, r: Math.min(top, s.y) / 2 - 5 }; if (!wide) s.badge.x = W / 2 + 150;
@@ -465,7 +480,13 @@
     const cw = (tw - 20) / best.c, rh = Math.min((th - 20) / best.r, 190), y0 = s.tray.y + 10 + (th - 20 - rh * best.r) / 2;
     s.pieces.forEach(p => { p.home = { x: s.tray.x + 10 + (p.slot % best.c + 0.5) * cw, y: y0 + (Math.floor(p.slot / best.c) + 0.5) * rh, w: cw, h: rh, k: fit(p, cw, rh) }; if (inTray(p) && !p.held) p.now = { ...p.home }; });
     Object.assign(s.go.style, { width: goSize + 'px', height: goSize + 'px', left: (wide ? s.tray.x + tw / 2 - goSize / 2 : W - goSize - 14) + 'px', top: (wide ? H - goSize - 18 : H - 10 - th / 2 - goSize / 2) + 'px' });
-    crisp = Math.max(k, 1) * sharp * 1.1; pictures.clear(); s.stillKey = null; backdrop(s);
+    crisp = k * sharp * 1.05; pictures.clear(); canvases(s);
+  }
+  function canvases(s) { s.sharp = Math.min(window.devicePixelRatio || 1, 1.25) * s.quality; for (const c of [s.canvas, s.back, s.calm]) { c.width = Math.round(s.W * s.sharp); c.height = Math.round(s.H * s.sharp); } s.stillKey = null; backdrop(s); }
+  // frames coming late for a while (s.late, in ms): between runs, fewer dots to fill, then leave out the trimmings. (A tablet saving its battery gives a steady 33 ms: that's not late)
+  function keepUp(s) {
+    if (s.late < 37) return; s.late = 17;
+    if (s.quality > 0.7) { s.quality -= 0.18; plain = s.quality < 0.7; canvases(s); }
   }
   // what never changes: the workshop wall, the pegboard and the tray
   function backdrop(s) {
@@ -473,7 +494,7 @@
     g.fillStyle = '#8a5a36'; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 92) { g.fillStyle = x / 92 % 2 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.035)'; g.fillRect(x, 0, 92, H); line([[x, 0], [x, H]], 'rgba(60,30,10,.35)', 2); }
     box(s.x - 11, s.y - 11, w + 22, h + 24, 16, '#b97a3f', INK, 4); box(s.x, s.y, w, h, 6, '#f4e2bd', null);
     g.save(); g.beginPath(); g.rect(s.x, s.y, w, h); g.clip(); for (const [x, y, r, n, c] of [[0.93, 0.97, 190, 16, '#ecd5a4'], [0.72, 1.02, 110, 12, '#eedab0'], [0.04, 0.9, 130, 12, '#ecd5a4'], [0.5, 0.06, 90, 10, '#eedab0']]) at(s.x + w * x, s.y + h * y, 0.2, () => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n; for (const e of [-0.5, 0.5]) g.lineTo(cos(a + e * Math.PI / n * 0.8) * (i % 2 ? r : r * 0.86), sin(a + e * Math.PI / n * 0.8) * (i % 2 ? r : r * 0.86)); } g.closePath(); paint(c, null); dot(0, 0, r * 0.42, '#f4e2bd', null); }, k); g.restore();
-    g.fillStyle = '#dfc492'; for (let c = 0; c <= m.C * 2; c++) for (let r = 0; r <= m.R * 2; r++) { const x = s.x + c * U * k / 2, y = s.y + r * U * k / 2; if (c && r && c < m.C * 2 && r < m.R * 2) { g.beginPath(); g.arc(x, y, 2.6 * k + 0.4, 0, TAU); g.fill(); } }
+    g.fillStyle = '#dfc492'; g.beginPath(); for (let c = 0; c <= m.C * 2; c++) for (let r = 0; r <= m.R * 2; r++) { const x = s.x + c * U * k / 2, y = s.y + r * U * k / 2; if (c && r && c < m.C * 2 && r < m.R * 2) { g.moveTo(x + 2.6 * k + 0.4, y); g.arc(x, y, 2.6 * k + 0.4, 0, TAU); } } g.fill();
     line([[s.x, s.y + h + 1], [s.x + w, s.y + h + 1]], INK, 3); line([[s.x - 2, s.y + h + 7], [s.x + w + 2, s.y + h + 7]], 'rgba(255,255,255,.3)', 3);
     box(tray.x, tray.y, tray.w, tray.h, 18, '#c98d52', INK, 4); box(tray.x + 8, tray.y + 8, tray.w - 16, tray.h - 16, 12, '#f1d6a6', null);
   }
@@ -506,7 +527,7 @@
     s.full = s.m.level < 3 ? s.m.gaps.every(q => filled(s, q)) : s.pieces.filter(p => !inTray(p)).length >= s.m.gaps.length;
     s.go.classList.toggle('ready', s.mode === 'edit' && s.full);
   }
-  const point = (s, e) => { const b = s.wrap.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  const point = (s, e) => ({ x: e.clientX - s.box.left, y: e.clientY - s.box.top });
   function grabbed(s, x, y) {
     let best = null, far = 1e9;
     for (const p of s.pieces) {
@@ -520,7 +541,7 @@
   const LIFT = 0.45;     // held this many places above the finger, so it can be seen
   function takeHold(s, e) {
     if (st !== s || !s.W || e.target.closest('.contraptionGo')) return; e.preventDefault();
-    const q = point(s, e); s.last = Date.now(); s.demo = null;
+    s.box = s.wrap.getBoundingClientRect(); const q = point(s, e); s.last = Date.now(); s.demo = null;
     if (Math.hypot(q.x - s.badge.x, q.y - s.badge.y) < s.badge.r + 12) { s.ring = performance.now(); if (s.mode === 'edit') s.o.say(s.goal.line); return; }
     if (s.mode !== 'edit') return;
     const p = grabbed(s, q.x, q.y); if (!p) return;
@@ -564,8 +585,8 @@
   }
   async function won(s) {
     s.mode = 'done'; s.runs++; s.go.classList.remove('halting'); s.go.style.visibility = 'hidden'; const p = s.sim.parts.find(p => p.goal), q = s.m.goal === 'pops' ? s.sim.last : { x: p.x + p.w * 40, y: p.y + p.h * 40 }, name = s.m.goal;
-    play(s, GOAL_SOUND[name] || 'ding'); s.spot.style.left = s.x + q.x * s.k + 'px'; s.spot.style.top = s.y + q.y * s.k + 'px'; s.o.burst(s.spot); confetti(s);
-    await sleep(700); if (st !== s) return; s.o.sfx('home'); const said = s.o.say(LINES.done); await sleep(1500); if (st !== s) return; s.o.burst(s.spot); confetti(s); if (name === 'sparks') play(s, 'boom');
+    const x = s.x + q.x * s.k, y = s.y + q.y * s.k; play(s, GOAL_SOUND[name] || 'ding'); stars(s, x, y); confetti(s);
+    await sleep(700); if (st !== s) return; play(s, 'hooray'); const said = s.o.say(LINES.done); await sleep(1500); if (st !== s) return; stars(s, x, y); confetti(s); if (name === 'sparks') play(s, 'boom');
     await Promise.all([Promise.race([said, sleep(3500)]), sleep(2300)]); if (st !== s) return;
     const o = s.o, r = { tries: s.runs, fails: s.fails, wrong: Math.max(0, s.fails - 1), machine: s.m.id }; stop(); o.onDone(r);
   }
@@ -583,11 +604,16 @@
 
   /* ---------- every frame ---------- */
   function puff(s, x, y) { for (let i = 0; i < 7; i++) s.bits.push({ x, y, vx: (i - 3) * 34, vy: -30 - (i * 37) % 40, r: 7, t: 0.5, max: 0.5, col: 'rgba(255,255,255,.85)' }); }
-  function confetti(s) { const C = ['#ff5f8f', '#ffd34d', '#4fc3f7', '#8bd450', '#c58bff', '#ff9a3d']; for (let i = 0; i < 46; i++) s.bits.push({ x: s.x + Math.random() * s.m.C * U * s.k, y: s.y - 10 - Math.random() * 120, vx: (Math.random() - 0.5) * 80, vy: 130 + Math.random() * 130, r: 5 + Math.random() * 5, t: 3.6, max: 3.6, col: C[i % 6], spin: Math.random() * 6 }); }
+  function stars(s, x, y) { for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.3; s.bits.push({ x, y, vx: cos(a) * 190, vy: sin(a) * 190, r: 0, t: 1, max: 1, spin: i, star: true }); } }
+  function confetti(s) { const C = ['#ff5f8f', '#ffd34d', '#4fc3f7', '#8bd450', '#c58bff', '#ff9a3d']; for (let i = 0; i < (plain ? 12 : 30); i++) s.bits.push({ x: s.x + Math.random() * s.m.C * U * s.k, y: s.y - 10 - Math.random() * 120, vx: (Math.random() - 0.5) * 80, vy: 130 + Math.random() * 130, r: 5 + Math.random() * 5, t: 3.6, max: 3.6, col: C[i % 6], spin: Math.random() * 6 }); }
   function tick(s) {
     if (st !== s) return; s.raf = requestAnimationFrame(() => tick(s));
-    const now = performance.now(), dt = Math.min(0.05, (now - s.t) / 1000); if (!s.wrap.offsetParent) { s.t = now; s.last = Date.now(); return; }
+    const now = performance.now(), dt = Math.min(0.05, (now - s.t) / 1000), since = now - s.frame; s.frame = now;
+    if (now - s.looked > 250) { s.looked = now; s.seen = !!s.wrap.offsetParent; }   // asking where things are on the page is slow, so only now and then
+    if (!s.seen) { s.t = now; s.last = Date.now(); return; }
     if (!s.W) layout(s);   // it was started out of sight
+    if (since < 400 && s.ready) s.late += (Math.min(since, 120) - s.late) * 0.04;
+    if (s.mode === 'edit' && !s.drags.size) { if (s.ready) keepUp(s); else getReady(s); }
     if (s.mode === 'edit' && !s.drags.size && !s.demo && now - s.t < 30) return;   // nothing much to see: about half as often
     s.t = now; s.clock += dt;
     if (s.mode === 'run' || s.mode === 'done') {
@@ -602,15 +628,41 @@
     for (const p of s.pieces) if (inTray(p) && !p.held) for (const key of ['x', 'y', 'k']) p.now[key] += (p.home[key] - p.now[key]) * Math.min(1, dt * 13);
     draw(s, now);
   }
+  /* Made ready while nothing is happening, a little each frame: the sounds, then every picture the machine will need, by running it through to the end
+     on a canvas of one dot. Nothing is then worked out in the middle of a run */
+  let soundsReady = false;
+  function* preparing(s) {
+    if (s.o.sounds && !soundsReady && window.readyNow) { for (const name in SOUNDS) { readyNow('contraption ' + name, SOUNDS[name][0], SOUNDS[name][1]); yield; } soundsReady = true; }
+    const dry = build(s.m, s.m.gaps), scrap = document.createElement('canvas').getContext('2d'); scrap.canvas.width = scrap.canvas.height = 1; let known = pictures.size;
+    while (!dry.won && !dry.over) {
+      for (let i = 0; i < 6 && !dry.won; i++) step(dry); dry.news.length = 0;
+      for (const p of [...dry.parts, ...dry.actors]) {
+        if (p.goal || p.dead) continue; g = scrap; if (p.def) { show(DRAW, STILL, p, dry, 0); if (FRONT[p.type]) show(FRONT, STILL_FRONT, p, dry, 0); } else MOVERS[p.kind](p, 0);
+        if (pictures.size !== known) { known = pictures.size; yield; }
+      }
+      yield;
+    }
+  }
+  function getReady(s) {
+    if (s.ready) return; const until = performance.now() + 2.5; if (!s.jobs) s.jobs = preparing(s);
+    do s.ready = s.jobs.next().done; while (!s.ready && performance.now() < until);
+  }
   const placed = (p, draw) => { g.save(); g.translate(p.x + (p.f ? p.w * U : 0), p.y); if (p.f) g.scale(-1, 1); draw(); g.restore(); };
   function paintParts(sim, clock, parts = sim.parts) {
-    for (const p of parts) placed(p, () => DRAW[p.type](p, sim, clock));
+    for (const p of parts) placed(p, () => p.goal && st && sim === st.sim ? paintGoal(st, p, 'draw', clock) : show(DRAW, STILL, p, sim, clock));
     for (const a of sim.actors) if (!a.dead && !a.hide && !(a.kind === 'toast' && a.cap && a.p.lit)) MOVERS[a.kind](a, clock);
-    for (const p of sim.parts) if (FRONT[p.type]) placed(p, () => FRONT[p.type](p, sim, clock));
+    for (const p of sim.parts) if (FRONT[p.type]) placed(p, () => p.goal ? p.goal.front && (st && sim === st.sim ? paintGoal(st, p, 'front', clock) : p.goal.front(-1, clock, p, sim)) : show(FRONT, STILL_FRONT, p, sim, clock));
   }
-  // one part on its own, with its middle at x, y
-  function paintPiece(s, p, x, y, k) { const age = (performance.now() - (p.wiggle || -9e3)) / 1000; at(x, y, age < 0.45 ? sin(age * 28) * 0.12 * (1 - age / 0.45) : 0, () => { g.translate(-p.w * U / 2, -midway(p)); paintParts(p.sim, s.clock); }, k); }
-  function turnSign(x, y, k) { at(x, y, 0, () => { dot(0, 0, 15, '#fff', INK, 2.5); line([[-8, 0], [8, 0]], INK, 3.5); for (const d of [-1, 1]) line([[d * 4, -5], [d * 9, 0], [d * 4, 5]], INK, 3.5); }, k); }
+  // the goal sways and breathes while it waits: a new picture of it 8 times a second, and none while a part is being carried
+  function paintGoal(s, p, which, clock) {
+    if (s.sim.won) { p.goal[which](s.sim.won ? (s.sim.t - s.sim.won) * DT : -1, clock, p, s.sim); return; }
+    const at = which + 'At', again = clock - (s[at] ?? -1) > 0.12 && !s.drags.size; if (again) s[at] = clock;
+    picture('goal ' + which, -70, -70, p.w * U + 140, p.h * U + 140, () => p.goal[which](-1, clock, p, s.sim), again);
+  }
+  // one part on its own, as a picture: from its corner, and with its middle at x, y
+  const onePart = (p, sim) => picture('piece ' + [p.type, p.k, sim.parts[0].f], -ROOM, -ROOM, sim.W + ROOM * 2, sim.H + ROOM * 2, () => paintParts(sim, 0.5));
+  function paintPiece(s, p, x, y, k) { const age = (performance.now() - (p.wiggle || -9e3)) / 1000; at(x, y, age < 0.45 ? sin(age * 28) * 0.12 * (1 - age / 0.45) : 0, () => { g.translate(-p.w * U / 2, -midway(p)); onePart(p, p.sim); }, k); }
+  function turnSign(x, y, k) { at(x, y, 0, () => sprite('turn', 18, () => { dot(0, 0, 15, '#fff', INK, 2.5); line([[-8, 0], [8, 0]], INK, 3.5); for (const d of [-1, 1]) line([[d * 4, -5], [d * 9, 0], [d * 4, 5]], INK, 3.5); }), k); }
   const ENDS = { button: [40, 70], bucket: [40, 60], winder: [40, 40], fan: [40, 68], motor: [40, 40], hatch: [40, 84], belt: [80, 92], toaster: [23, 64], claw: [40, 14] };
   // sparks: only what's running along them
   function wires(sim, sparks) {
@@ -625,22 +677,23 @@
     const { sim } = s, looks = sim.parts.map(p => STILL[p.type] ? STILL[p.type](p, sim) : 0), key = looks.join() + (s.changed ? s.changes = (s.changes || 0) + 1 : s.changes); s.changed = false;
     if (key !== s.stillKey) {
       s.stillKey = key; s.moving = sim.parts.filter((p, i) => looks[i] === null); g = s.calm.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.back, 0, 0); g.setTransform(s.sharp * s.k, 0, 0, s.sharp * s.k, s.sharp * s.x, s.sharp * s.y); g.lineJoin = g.lineCap = 'round';
-      wires(sim); sim.parts.forEach((p, i) => { if (looks[i] !== null) placed(p, () => DRAW[p.type](p, sim, 0)); });
+      wires(sim); sim.parts.forEach((p, i) => { if (looks[i] !== null) placed(p, () => show(DRAW, STILL, p, sim, 0)); });
     }
     return s.calm;
   }
   const dashes = (x, y, w, h, r, edge, lw, fill) => { g.save(); g.setLineDash([13, 11]); box(x, y, w, h, r, fill, edge, lw); g.restore(); };
-  function ringAt(x, y, r, t) { g.save(); g.globalAlpha *= 0.5 + sin(t * 6) * 0.35; dot(x, y, r + sin(t * 6) * 5, 'rgba(255,214,60,.35)', '#ffb300', 6); g.restore(); }
-  function hand(x, y, k, press) { at(x, y, -0.25, () => { curve([-8, 0, -9, -12, 9, -12, 8, 0, 8, 10, 8, 14, 8, 20, 22, 20, 34, 24, 33, 38, 33, 52, 26, 62, 12, 64, -4, 66, -14, 56, -22, 42, -28, 32, -18, 26, -8, 34, -8, 34, -8, 10, -8, 0], '#fff', INK, 4); }, k * (press ? 0.92 : 1)); }
+  function ringAt(x, y, r, t) { g.save(); g.globalAlpha *= 0.5 + sin(t * 6) * 0.35; at(x, y, 0, () => sprite('ring', 54, () => dot(0, 0, 50, 'rgba(255,214,60,.35)', '#ffb300', 6)), (r + sin(t * 6) * 5) / 50); g.restore(); }
+  function hand(x, y, k, press) { at(x, y, -0.25, () => picture('hand', -32, -16, 72, 88, () => { curve([-8, 0, -9, -12, 9, -12, 8, 0, 8, 10, 8, 14, 8, 20, 22, 20, 34, 24, 33, 38, 33, 52, 26, 62, 12, 64, -4, 66, -14, 56, -22, 42, -28, 32, -18, 26, -8, 34, -8, 34, -8, 10, -8, 0], '#fff', INK, 4); }), k * (press ? 0.92 : 1)); }
   function draw(s, now) {
     const calm = calmed(s); g = s.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(calm, 0, 0); g.setTransform(s.sharp, 0, 0, s.sharp, 0, 0); g.lineJoin = g.lineCap = 'round'; const c = s.clock, { sim, k } = s, edit = s.mode === 'edit';
     // the machine
-    g.save(); g.beginPath(); g.rect(0, 0, s.W, s.H); g.clip(); g.translate(s.x, s.y); g.scale(k, k);
+    g.save(); g.translate(s.x, s.y); g.scale(k, k);
     if (s.m.level < 3) for (const q of s.ghosts) if (!filled(s, q.q)) {
       const z = size(q.q), x = q.q.c * U, y = q.q.r * U, beat = sin(c * 3) * 0.5 + 0.5, aimed = [...s.drags.values()].some(d => d.to && d.to.c === q.q.c && d.to.r < q.q.r + z.h && d.to.r >= q.q.r);
       const slim = flat(q.q), my = slim ? y + U + 8 : y + z.h * 40;
-      dashes(x + 2, slim ? y + U - 14 : y + 2, z.w * U - 4, slim ? 44 : z.h * U + (s.m.level === 1 ? 14 : 0), 14, aimed ? '#2fa04a' : '#8a6a45', aimed ? 7 : 4, aimed ? 'rgba(90,200,110,.35)' : `rgba(255,255,255,${0.35 + beat * 0.3})`);
-      if (s.m.level === 1) { g.save(); g.globalAlpha = 0.3 + beat * 0.12; g.translate(x, y); paintParts(q.sim, 0); g.restore(); } else { g.save(); g.globalAlpha = 0.5; line([[x + z.w * 40 - 13, my], [x + z.w * 40 + 13, my]], '#8a6a45', 7); line([[x + z.w * 40, my - 13], [x + z.w * 40, my + 13]], '#8a6a45', 7); g.restore(); }
+      const w = z.w * U, t = slim ? 44 : z.h * U + (s.m.level === 1 ? 14 : 0); g.save(); g.translate(x, slim ? y + U - 14 : y); g.globalAlpha = aimed ? 1 : 0.7 + beat * 0.3;
+      picture('place' + [w, t, aimed], -4, -4, w + 8, t + 8, () => dashes(2, 2, w - 4, t - 4, 14, aimed ? '#2fa04a' : '#8a6a45', aimed ? 7 : 4, aimed ? 'rgba(90,200,110,.35)' : 'rgba(255,255,255,.6)')); g.restore();
+      g.save(); if (s.m.level === 1) { g.globalAlpha = 0.3 + beat * 0.12; g.translate(x, y); onePart(q.q, q.sim); } else { g.globalAlpha = 0.5; g.translate(x + z.w * 40, my); sprite('plus', 18, () => { line([[-13, 0], [13, 0]], '#8a6a45', 7); line([[0, -13], [0, 13]], '#8a6a45', 7); }); } g.restore();
     }
     for (const d of s.drags.values()) if (s.m.level === 3 && d.to) box(d.to.c * U + 2, d.to.r * U + midway(d.p) - tall(d.p) / 2, d.p.w * U - 4, tall(d.p), 12, 'rgba(90,200,110,.4)', '#2fa04a', 5);
     const goal = sim.parts.find(p => p.goal); if (edit && c < 5.5 && goal.w) ringAt(goal.x + goal.w * 40, goal.y + goal.h * 40, Math.max(goal.w, goal.h) * 40 + 12, c);
@@ -653,12 +706,17 @@
     if (s.mode === 'oops' && s.glow) { const t = (now - s.since) / 1000; for (let i = 0; i < 4; i++) { const a = t * 5 + i * TAU / 4; starAt(s.glow.x + cos(a) * 44, s.glow.y - 26 + sin(a) * 15, 11, '#ffd34d', INK, 2.5, a); } }
     g.restore();
     // the goal, at the top: how it looks when it's done
-    const b = s.badge, bump = 1 + Math.max(0, 0.16 - (now - (s.ring || -9e3)) / 2500); at(b.x, b.y, 0, () => { dot(0, 3, b.r, '#5a3820', null); dot(0, 0, b.r, '#fffaf0', '#f2b632', b.r * 0.13); g.save(); g.beginPath(); g.arc(0, 0, b.r * 0.9, 0, TAU); g.clip(); const fresh = now - (s.badgeAt || 0) > 110; if (fresh) s.badgeAt = now; sprite('badge', b.r, () => s.goalPicture(b.r, c), fresh); g.restore(); dot(0, 0, b.r, null, INK, 2.5); starAt(b.r * 0.78, b.r * 0.66, b.r * 0.34, '#ffd34d', INK, 3, sin(c * 2) * 0.15); }, bump);
+    const b = s.badge, bump = 1 + Math.max(0, 0.16 - (now - (s.ring || -9e3)) / 2500); at(b.x, b.y, 0, () => sprite('badge', 62, () => {
+      dot(0, 3, 50, '#5a3820', null); dot(0, 0, 50, '#fffaf0', '#f2b632', 7); g.save(); g.beginPath(); g.arc(0, 0, 45, 0, TAU); g.clip(); s.goalPicture(50, 0.8); g.restore(); dot(0, 0, 50, null, INK, 2.5); starAt(39, 33, 17, '#ffd34d', INK, 3);
+    }), bump * b.r / 50);
     // the tray and whatever's being carried
     const dull = edit ? 1 : 0.55; g.save(); g.globalAlpha = dull; for (const p of s.pieces) if (inTray(p) && !p.held && !(s.demo && s.demo.p === p && (now - s.demo.t) % 2600 > 500)) { paintPiece(s, p, p.now.x, p.now.y, p.now.k); if (s.m.level === 3 && TYPES[p.type].turns) turnSign(Math.min(p.home.x + p.w * U * p.home.k / 2 + 6, p.home.x + p.home.w / 2 - 11), Math.max(p.home.y - tall(p) * p.home.k / 2 - 4, p.home.y - p.home.h / 2 + 12), 0.72); } g.restore();
     if (s.demo) showHow(s, now);
     for (const p of s.pieces) if (p.held) { g.save(); g.globalAlpha = 0.25; egg(p.now.x, p.now.y + tall(p) * k * 0.62, p.w * U * k * 0.45, 9, '#000', null); g.restore(); paintPiece(s, p, p.now.x, p.now.y, p.now.k); }
-    for (const q of s.bits) { g.save(); g.globalAlpha = Math.min(1, q.t / q.max * 2); if (q.spin === undefined) dot(q.x, q.y, q.r * (1.6 - q.t / q.max), q.col, null); else at(q.x, q.y, q.spin + q.t * 4, () => { g.fillStyle = q.col; g.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); }); g.restore(); }
+    for (const q of s.bits) {
+      g.globalAlpha = Math.min(1, q.t / q.max * 2); if (q.spin === undefined) { dot(q.x, q.y, q.r * (1.6 - q.t / q.max), q.col, null); continue; }
+      at(q.x, q.y, q.spin + q.t * 4, () => { if (q.star) sprite('star', 19, () => starAt(0, 0, 16, '#ffd34d', INK, 3)); else { g.fillStyle = q.col; g.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); } });
+    } g.globalAlpha = 1;
   }
   // help: its place glows, and a hand carries a faint copy there, twice
   function showHow(s, now) {
@@ -672,10 +730,10 @@
     stop();
     if (!document.getElementById('contraptionCss')) { const c = document.createElement('style'); c.id = 'contraptionCss'; c.textContent = CSS; document.head.appendChild(c); }
     const m = ALL.find(x => x.id === o.machine) || ALL[0], wrap = document.createElement('div'); wrap.className = 'contraptionGame'; o.root.appendChild(wrap);
-    wrap.innerHTML = '<canvas></canvas><button class="contraptionGo" aria-label="Go"><svg class="contraptionStart" viewBox="0 0 48 48"><path d="M14 7L41 24L14 41Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg><svg class="contraptionHalt" viewBox="0 0 48 48"><rect x="9" y="9" width="30" height="30" rx="5" fill="#fff"/></svg></button><i class="contraptionSpot"></i>';
+    wrap.innerHTML = '<canvas></canvas><button class="contraptionGo" aria-label="Go"><svg class="contraptionStart" viewBox="0 0 48 48"><path d="M14 7L41 24L14 41Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg><svg class="contraptionHalt" viewBox="0 0 48 48"><rect x="9" y="9" width="30" height="30" rx="5" fill="#fff"/></svg></button>';
     const pieces = [...m.gaps, ...m.spare].map(q => ({ type: q.type, k: q.k, f: m.level < 3 && q.f, n: 0, w: size(q).w, h: size(q).h, c: null, r: null })); shuffled(pieces.map((_, i) => i)).forEach((slot, i) => { pieces[i].slot = slot; pieces[i].sim = alone(pieces[i]); });
-    const s = st = { o, m, wrap, pieces, goal: GOALS[m.goal], canvas: wrap.querySelector('canvas'), back: document.createElement('canvas'), calm: document.createElement('canvas'), go: wrap.querySelector('button'), spot: wrap.querySelector('.contraptionSpot'), drags: new Map(), bits: [], mode: 'edit', clock: 0, t: performance.now(), last: Date.now(), pressed: 0, runs: 0, fails: 0, sinceHelp: 0, told: new Set(), spoke: 0, heard: {} };
-    s.ctx = s.canvas.getContext('2d'); s.ghosts = m.gaps.map(q => ({ q, sim: alone({ ...q, ...size(q) }) })); s.goalPicture = pictureOf(m);
+    const s = st = { o, m, wrap, pieces, goal: GOALS[m.goal], canvas: wrap.querySelector('canvas'), back: document.createElement('canvas'), calm: document.createElement('canvas'), go: wrap.querySelector('button'), drags: new Map(), bits: [], mode: 'edit', clock: 0, t: performance.now(), last: Date.now(), pressed: 0, runs: 0, fails: 0, sinceHelp: 0, told: new Set(), spoke: 0, heard: {} };
+    Object.assign(s, { quality: 1, late: 17, frame: performance.now(), looked: 0, seen: false }); plain = false; s.ctx = s.canvas.getContext('2d', { alpha: false }); s.ghosts = m.gaps.map(q => ({ q, sim: alone({ ...q, ...size(q) }) })); s.goalPicture = pictureOf(m);
     rebuild(s); layout(s);
     s.onSize = () => { clearTimeout(s.sizing); s.sizing = setTimeout(() => { if (st !== s) return; dropAll(s); layout(s); }, 120); }; addEventListener('resize', s.onSize);
     wrap.addEventListener('pointerdown', e => takeHold(s, e)); wrap.addEventListener('pointermove', e => carry(s, e)); for (const kind of ['pointerup', 'pointercancel']) wrap.addEventListener(kind, e => letGo(s, e));
@@ -689,7 +747,7 @@
     return (r, now) => { const k = r * 1.72 / w; p.ang = now; at(0, 0, 0, () => { g.translate(-x, -y); goal.draw(goal.ready, now, p, {}); if (goal.front) goal.front(goal.ready, now, p, {}); }, k); };
   }
   const shuffled = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  function stop() { const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); clearTimeout(s.sizing); removeEventListener('resize', s.onSize); s.drags.clear(); s.wrap.remove(); g = null; pictures.clear(); }
+  function stop() { const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); clearTimeout(s.sizing); clearTimeout(s.talk); removeEventListener('resize', s.onSize); s.drags.clear(); s.wrap.remove(); g = null; pictures.clear(); }
 
   const ALL = MACHINES.map(([id, level, fixed, gaps, spare = '', wire = '']) => { const all = readAll(fixed); return { id, level, wire, C: level === 3 ? 14 : 12, R: level === 3 ? 9 : 8, goal: all.find(p => p.type === 'goal').k, fixed: all, gaps: readAll(gaps), spare: readAll(spare.split(',').filter(x => x.trim()).map(x => x + ' 0 0').join(',')) }; });
   /* For the tests. _next: the next thing to do to build the stored answer, as places on the screen: { from, to } to drag, or { tap }; null when
