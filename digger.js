@@ -166,7 +166,7 @@
   };
   function play(s, key, volume = 1) {
     if (!s.o.sounds || document.hidden || s.silent) return; const [secs, wave, loud] = SOUNDS[key], safe = t => clamp(wave1(t), -1, 1), wave1 = wave();
-    if (!playNow('digger-' + key, secs, safe, loud * volume)) playMade('digger-' + key, secs, safe, loud * volume);   // audio.js
+    playNow('digger-' + key, secs, safe, loud * volume);   // audio.js. No playMade when it can't: starting one of those froze an iPad for most of a second
   }
 
   /* ---------- talking: one line at a time, never cut off. A newer line takes the place of one that's waiting; a gem's colour keeps its place ---------- */

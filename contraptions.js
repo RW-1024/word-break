@@ -432,7 +432,7 @@
   const GOAL_SOUND = { bell: 'bell', pool: 'splash', rocket: 'whoosh', drum: 'boom', train: 'choo', sparks: 'boom', cat: 'bell', boat: 'whoosh', hippo: 'splash', flower: 'splash', egg: 'pop', jack: 'boing' };
   function play(s, name) {
     const at = performance.now(), sound = SOUNDS[name]; if (!sound || !s.o.sounds || document.hidden || at - (s.heard[name] || -999) < 70) return; s.heard[name] = at;
-    const [secs, wave, volume] = sound; if (window.playNow && !playNow('contraption ' + name, secs, wave, volume)) playMade('contraption ' + name, secs, wave, volume);
+    const [secs, wave, volume] = sound; if (window.playNow) playNow('contraption ' + name, secs, wave, volume);   // no playMade when it can't: starting one of those froze an iPad for most of a second
   }
   // the word for what just happened: each one once in a run, and never on top of the last
   function tell(s, name, wait = 1000) { const now = performance.now(); if (!LINES[name] || s.told.has(name) || now - s.spoke < wait) return; s.told.add(name); s.spoke = now; s.o.say(LINES[name]); }

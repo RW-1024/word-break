@@ -153,6 +153,11 @@ const DEFAULTS = {
   gameContraptions: true,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
   contraptionLevel: '1', //   parts missing: '1' one or two near the end, '2' more, '3' most of them
   contraptionHint: true, //   after 20 s with nobody touching it, or 3 goes that didn't get there, a hand shows where a part goes
+  gameMouse: true,       // push and squeak: a mouse pushes crates about a maze and brings the cheeses home
+  mouseLevel: '1',       //   how many cats: '0' to '3' (and 3, 4, 5 or 6 cheeses)
+  mouseCats: 'normal',   //   how fast they run: 'slow', 'normal' or 'fast'
+  mouseBig: false,       //   bigger squares, and the view follows the mouse; off: the whole maze on the screen
+  mouseHint: true,       //   after 20 s with nobody touching it, the next crate or cheese glows
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

@@ -178,6 +178,19 @@ const CONTRAPTION_LEVELS = [
   ['3', 'Hard: seven or eight missing', 'Big machines. Parts go anywhere on the board, a tap turns one round, and there are one or two too many. Any way that gets to the end counts.'],
 ];
 const contraptionLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Pick one. There are 8 machines in each.</p>${pickCards(CONTRAPTION_LEVELS, 'contraptionLevel', 'contraptionl')}`;
+const MOUSE_FIELDS = [
+  ['#', 'Push and Squeak', 'One maze is one game, and every maze is different.'],
+  ['mouseCats', 'How fast the cats run', 'select', 'A mouse with no cheese is always faster', [['slow', 'Slower'], ['normal', 'Normal'], ['fast', 'Faster']]],
+  ['mouseBig', 'Bigger squares', 'check', 'Half as big again, and the view follows the mouse. Easier to touch, but the cats can be out of sight. Off: the whole maze is on the screen'],
+  ['mouseHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, the next crate to move or cheese to get glows'],
+];
+const MOUSE_LEVELS = [
+  ['0', 'No cats', 'Practice: 3 cheeses, and nothing to run from. Just running, pushing and pulling.'],
+  ['1', 'One cat', '4 cheeses. The sleepy cat: slow, and it sits down a lot.'],
+  ['2', 'Two cats', '5 cheeses. A curious one comes too, and goes to see when it hears a crate move.'],
+  ['3', 'Three cats', '6 cheeses. The third is quick, so more than one cheese at a time is a risk.'],
+];
+const mouseLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">How many cats</h3><p class="secnote">Pick one.</p>${pickCards(MOUSE_LEVELS, 'mouseLevel', 'mousel')}`;
 const DRESS_FIELDS = [
   ['#', 'Mix and match people', 'One row of people is one game.'],
   ['dressHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, two tiles that go together wiggle'],
@@ -306,5 +319,7 @@ const GAMES = [
     engine: 'GemDigger', score: ([{ result: r }]) => ({ stars: 3, line: `💎 ${r.gems || 0} gems on the shelf${r.extra ? `, and ${r.extra} more in the sack` : ''}` }), prepare: prepareDigger, progress: { digger: 'glimmer mine' } },
   { key: 'gameContraptions', folder: 'puzzles', img: 'contraptions', short: 'Put the missing parts into a crazy machine, press GO and watch it run.', icon: '⚙️', name: 'Crazy contraptions', note: 'A machine where one thing sets off the next: a ball rolls down a ramp, dominoes fall, a fan blows, a cannon goes off, a guinea pig runs. At the end something good happens, and the picture at the top shows what: a bell rings, a puppy gets its dinner, the cat wakes up, a rocket goes up. Some parts are missing and wait in the tray. They drag them in and press GO. If it doesn\'t get to the end, everything goes back to the start, the parts they put in stay, and the place it got to glows. They can have as many goes as they like, and can press GO any time just to watch. 24 machines: 8 easy, 8 medium and 8 hard. Starts count as mistakes only once every place is filled, and the first one is free.', fields: () => CONTRAPTION_FIELDS, extra: contraptionLevelsHTML,
     engine: 'Contraptions', score: ([{ result: r }]) => ({ stars: !(r.fails > 1) ? 3 : r.fails <= 5 ? 2 : 1, line: r.tries > 1 ? `🔧 It worked on go number ${r.tries}` : '🔧 It worked first go' }), prepare: prepareContraptions, progress: { contraptions: 'crazy contraptions' } },
+  { key: 'gameMouse', folder: 'puzzles', img: 'mouse', short: 'Push crates about a maze and bring the cheeses home, while the cats aren\'t looking.', icon: '🐭', name: 'Push and Squeak', note: 'A mouse pushes a crate out of its doorway and runs about a maze for the cheeses, then brings them home to its hole. Tap the floor and it runs there. A crate next to it lights up with arrows: drag it away from the mouse to push it, or towards the mouse to pull it. A tap pushes too. One crate is easy to push; two in a row, or pulling one, is slower, and three won\'t move. Brick walls never move. The cats wander about and see in a straight line, shown as a pale beam, until a crate or a wall is in the way, so a crate is something to hide behind. A cat shut in with crates curls up and goes to sleep. The more cheese the mouse carries, the slower it runs. If it\'s caught, the cat gulps it down, a mouse pops out of the hole, and the cheese it was carrying is left where it was: nothing that\'s home is lost, and it never ends until all the cheese is in. A new maze every time.', fields: () => MOUSE_FIELDS, extra: mouseLevelsHTML,
+    engine: 'PushAndSqueak', score: ([{ result: r }]) => ({ stars: r.caught <= 2 ? 3 : 2, line: `🧀 ${r.cheeses} cheeses home` }), prepare: prepareMouse, progress: { mouse: 'push and squeak' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }

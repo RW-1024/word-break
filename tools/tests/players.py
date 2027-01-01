@@ -239,6 +239,18 @@ def play_contraptions(app, go=True):
         app.pause(60)
     assert not app.run('Contraptions._next()'), "a part wouldn't go in"
     if go: app.tap_on('.contraptionGo'); app.wait("!Contraptions._st() || Contraptions._st().mode === 'done'", 30)
+# ----- Push and squeak: does what its own help would point to next, five times as fast
+def play_mouse(app):
+    app.wait('PushAndSqueak._st()'); app.run('() => { PushAndSqueak._st().rate = 5; }')
+    for _ in range(600):
+        app.wait("!PushAndSqueak._st() || PushAndSqueak._st().feast || (PushAndSqueak._st().begun && PushAndSqueak._next() && PushAndSqueak._st().w.mouse.path.length === 0)", 60)
+        step = app.run('PushAndSqueak._next()')
+        if not step:
+            if app.run('!PushAndSqueak._st() || !!PushAndSqueak._st().feast'): return
+        elif 'tap' in step: app.tap(*step['tap'])
+        elif not step['near']: app.tap(*step['stand'])
+        else: app.drag(step['from'], step['to'], 5)
+        app.pause(60)
 
 
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
@@ -268,4 +280,5 @@ GAMES = {
     'marbles': ('gameMarbles', [{'marbleLevel': level, 'marbleMins': 0.5} for level in '123'], play_marbles, {'marbles'}),
     'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '1', 'diggerHint': True, 'diggerGoblins': False}], play_digger, {'digger'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
+    'mouse': ('gameMouse', [{'mouseLevel': level} for level in '0123'] + [{'mouseLevel': '1', 'mouseBig': True}], play_mouse, {'mouse'}),
 }

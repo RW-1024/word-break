@@ -197,6 +197,70 @@ def contraption_goes_wrong(app):
     app.tap_on('.contraptionGo'); app.pause(900); app.tap_on('.contraptionGo'); app.wait("Contraptions._st().mode === 'edit'", 4)
     players.play_contraptions(app); app.wait("!document.getElementById('scorePage').classList.contains('hidden')", 20)
     assert app.run("document.querySelectorAll('.scoreStars .won').length") == 3, 'looking at it with parts missing counted against them'
+def mouse_rules(app):
+    """Push and squeak: the rules, on little mazes drawn here. m the mouse, x a crate, # brick, k a cat, c a cheese, ~ carpet, O the hole"""
+    wrong = app.run("""() => { const wrong = [], Q = PushAndSqueak._rules, N = Q.C * Q.R, is = (what, got, want) => { if (Math.abs(got - want) > 0.021 * Math.abs(want) + 1e-9 || Number.isNaN(got)) wrong.push(`${what}: ${got}, not ${want}`); };
+      const make = rows => { const cell = new Uint8Array(N).fill(1), map = { cell, crates: [], cheeses: [], cats: [], hole: 0, door: 1, plug: 1, left: true }; let mouse = 0;
+        rows.forEach((row, y) => [...row].forEach((ch, x) => { const i = (y + 2) * Q.C + x; cell[i] = ch === '#' ? 1 : ch === '~' ? 2 : ch === 'O' ? 3 : 0; if (ch === 'x') map.crates.push(i); if (ch === 'c') map.cheeses.push(i); if (ch === 'k') map.cats.push(i); if (ch === 'm') mouse = i; if (ch === 'O') map.hole = i; }));
+        if (!map.cheeses.length) { map.cheeses.push(N - 1); cell[N - 1] = 0; }
+        const w = Q.makeWorld(map, { rnd: Q.random(5) }); Object.assign(w.mouse, { i: mouse, to: mouse, px: mouse % Q.C, py: Math.floor(mouse / Q.C), state: 'on' }); w.out = true; w.at = (x, y) => (y + 2) * Q.C + x; w.heard = [];
+        w.go = (secs, until) => { let t = 0; while (t < secs && !(until && until())) { Q.step(w, 0.005); t += 0.005; w.heard.push(...w.news.map(n => n.what)); w.news = []; } return t; }; return w; };
+      const time = (rows, pull, held) => { const w = make(rows); w.mouse.held = Array(held).fill(0); const did = Q.shift(w, 0, pull); return [did, w.go(5, () => !w.mouse.act), w]; };
+      const [one, quick, w1] = time(['mx    ~'], false, 0), [two, slow, w2] = time(['mxx   ~'], false, 0), [pull, back, w3] = time([' mx   ~'], true, 0), [three, , w4] = time(['mxxx  ~'], false, 0);
+      if (one !== 'push' || w1.crates[0].i !== w1.at(2, 0) || w1.mouse.i !== w1.at(1, 0)) wrong.push('one crate is not pushed one square, with the mouse behind it');
+      if (two !== 'push' || w2.crates[0].i !== w2.at(2, 0) || w2.crates[1].i !== w2.at(3, 0)) wrong.push('two in a row are not pushed together'); is('pushing two, against one', slow / quick, 2);
+      if (pull !== 'pull' || w3.crates[0].i !== w3.at(1, 0) || w3.mouse.i !== w3.at(0, 0)) wrong.push('one is not pulled'); is('pulling one, against pushing one', back / quick, 2);
+      if (three !== 'heavy' || w4.crates.some((c, n) => c.i !== w4.at(n + 1, 0)) || w4.mouse.i !== w4.at(0, 0)) wrong.push('three in a row moved');
+      if (Q.shift(make(['mx#']), 0, false) !== 'wall' || Q.shift(make(['mx~']), 0, false) !== 'wall' || Q.shift(make(['mxk']), 0, false) !== 'wall') wrong.push('a crate went into brick, onto the carpet or onto a cat');
+      const row = make([' mxx ']); Q.shift(row, 0, true); row.go(1); if (row.crates[1].i !== row.at(3, 0)) wrong.push('pulling moved two');
+      // carrying
+      const run = held => { const w = make(['m                    ']); w.mouse.held = Array(held).fill(0); Q.goTo(w, w.at(20, 0)); return w.go(60, () => w.mouse.i === w.at(20, 0)); }; const empty = run(0); let before = empty;
+      for (let held = 1; held <= 6; held++) { const t = run(held); if (t <= before * 1.05) wrong.push('no slower with ' + held); before = t; } is('running with nothing', empty, 20 / Q.RUN);
+      for (const kind of Q.CATS) if (kind.chase >= Q.RUN * Q.LOAD[1] || kind.chase <= Q.RUN * 0.5) wrong.push(kind.id + "'s speed");
+      if (time(['mx    ~'], false, 2)[1] <= quick * 1.1) wrong.push('pushing is no slower with cheese');
+      // seeing
+      const see = rows => { const w = make(rows.map((row, y) => y ? row : row + ' '.repeat(21 - row.length))), c = w.cats[0]; c.dir = 2; c.t = 99; c.turn = 99; w.go(0.2); if (c.state === 'sleep') wrong.push('asleep, so it proves nothing: ' + rows[0]); return c.state === 'alert'; };
+      if (!see(['m        k'])) wrong.push('a cat does not see along a row'); if (see(['m   x    k'])) wrong.push('a cat sees through a crate'); if (see(['m   #    k'])) wrong.push('a cat sees through brick'); if (see(['m         ', '      k   '])) wrong.push('a cat sees round a corner'); if (see(['O~m~      k']) !== false) wrong.push('a cat sees into the safe room');
+      const behind = make(['m     k              ']); Object.assign(behind.cats[0], { dir: 0, t: 99, turn: 99 }); behind.go(0.2); if (behind.cats[0].state !== 'rest') wrong.push('a cat sees behind it');
+      // and a crate pushed across in front of it hides the mouse
+      const hide = make(['    m                ', '#x###################', '#    ################']); hide.cats.length = 0; if (!Q.sees(hide, hide.at(9, 0), hide.at(1, 0))) wrong.push('the row is not clear'); hide.mouse.i = hide.mouse.to = hide.at(1, 2); hide.mouse.py = 4; hide.mouse.px = 1; Q.shift(hide, 3, false); hide.go(1); if (Q.sees(hide, hide.at(9, 0), hide.at(0, 0))) wrong.push('a crate pushed into the way hides nothing');
+      // chased, it gets round two corners in time: the cat goes to where it was last seen, looks about, and gives up
+      const lost = make(['k    m  ', '####### ', '####### ', '        ', ' #######', '         O~          ']); Object.assign(lost.cats[0], { dir: 0, t: 99, turn: 99 }); lost.go(0.1); const seen = lost.cats[0].state; lost.mouse.held = []; Q.goTo(lost, lost.at(6, 5)); let looked = false; lost.go(25, () => { looked = looked || lost.cats[0].state === 'look'; return looked && lost.cats[0].state === 'walk'; }); if (seen !== 'alert' || !lost.heard.includes('chase') || !looked || lost.caught) wrong.push(`the chase: ${seen}, ${looked ? 'looked about' : 'never looked about'}, caught ${lost.caught}`);
+      // shut in: asleep; let out: awake
+      const den = make(['#####~#    ', '#k x m     ', '#####~#    ']); den.cats[0].t = 99; den.cats[0].dir = 3; den.go(0.3); if (den.cats[0].state !== 'sleep' || !den.heard.includes('night')) wrong.push('a cat shut in does not sleep');
+      Q.goTo(den, den.at(4, 1)); den.go(2); Q.shift(den, 2, true); den.go(0.3); if (den.cats[0].state !== 'sleep') wrong.push('it woke while still shut in'); den.go(1); Q.goTo(den, den.at(6, 0)); 
+      const out = make(['           ', ' kxm       ', '           ']); out.cats[0].t = 99; for (const y of [0, 2]) for (const x of [0, 1, 2]) out.cell[out.at(x, y)] = 1; out.changed = true; out.go(0.3); const slept = out.cats[0].state; out.cell[out.at(1, 0)] = out.cell[out.at(2, 0)] = 0; out.changed = true; out.go(0.1); if (slept !== 'sleep' || out.cats[0].state !== 'wake') wrong.push('a cat let out does not wake: ' + slept + ', ' + out.cats[0].state);
+      // caught: what it held stays there, what's home stays home, crates stay, and a mouse comes out of the hole
+      const gone = make(['O~~   m  x  ', '###### #### ', '###### #### ', '######     k']); gone.total = 9; gone.home = [5]; gone.mouse.held = [0, 1, 2]; Object.assign(gone.cats[0], { i: gone.at(4, 0), to: gone.at(4, 0), px: 4, py: 2, state: 'chase', wind: 9, seen: gone.at(6, 0) });
+      gone.go(3, () => gone.heard.includes('gulp')); const fell = gone.loose.map(q => q.i).filter(i => i !== N - 1);
+      if (gone.caught !== 1 || !fell.includes(gone.at(6, 0)) || new Set(fell).size !== 3 || fell.some(i => Math.abs(i % Q.C - 6) + Math.abs(Math.floor(i / Q.C) - 2) > 2)) wrong.push('the cheese is not left where it was caught: ' + fell);
+      if (gone.mouse.held.length || gone.home.join() !== '5' || gone.crates[0].i !== gone.at(9, 0)) wrong.push('something else was lost when it was caught');
+      const wait = gone.go(5, () => gone.mouse.state === 'on'); if (gone.mouse.i !== gone.map.hole || wait > 2.5 || gone.cats[0].state === 'chase') wrong.push('no new mouse came out of the hole in time');
+      // a crate pushed onto a cheese flips it to the mouse; cheese is safe at home
+      const flip = make(['O~~  mxc ']); flip.total = 2; Q.shift(flip, 0, false); flip.go(1); if (flip.mouse.held.length !== 1) wrong.push('the cheese was not flipped over'); Q.goTo(flip, flip.map.hole); flip.go(5); if (flip.home.length !== 1) wrong.push('it did not get home');
+      // shut in for good by crates that can't be moved: one falls to bits
+      const walled = make(['O~~##########', '######m xxx c', '#############']); walled.cell[walled.at(6, 0)] = 1; walled.crates.forEach(c => c); walled.go(8); if (!walled.heard.includes('crack')) wrong.push('shut in by three crates, and nothing helps');
+      return wrong; }""")
+    assert not wrong, '; '.join(wrong)
+
+
+def mouse_touches(app):
+    """Push and squeak by touch: a tap pushes, holding a drag keeps going with another finger on the screen, and it can be let go; then pause"""
+    app.run("() => { const begin = PushAndSqueak.start; PushAndSqueak.start = options => begin({ ...options, seed: 1 }); }")
+    app.menu_only(gameMouse=True, mouseLevel='0'); app.choose('mouse'); app.wait('PushAndSqueak._st() && PushAndSqueak._st().begun')
+    still = "(() => { const m = PushAndSqueak._st().w.mouse; return m.state === 'on' && !m.act && m.to === m.i && !m.path.length; })()"
+    plug = "(() => { const s = PushAndSqueak._st(), c = s.w.crates.find(c => c.id === %s); return [(c.px + 1) * s.u - s.cam.x, (c.py + 1) * s.u - s.cam.y, c.i]; })()"
+    app.wait(still); door = app.run("PushAndSqueak._st().w.crateAt[PushAndSqueak._st().w.map.plug]"); way = app.run("PushAndSqueak._st().w.map.left ? 1 : -1"); crate = lambda: app.run(plug % door); size = app.run('PushAndSqueak._st().u')
+    was = crate(); app.tap(*was[:2]); app.pause(500); app.wait(still); assert crate()[2] == was[2] + way, 'a tap did not push it one square'
+    was = crate(); app.tap(was[0], was[1]); app.pause(500); app.wait(still); assert crate()[2] == was[2] + way
+    was = crate(); x, y = was[:2]; app.finger('touchStart', (x, y))   # now back again: pulled, with a hand coming to rest on the screen
+    for step in range(1, 7): app.finger('touchMove', (x - way * size * step * 0.12, y))
+    app.finger('touchStart', (x - way * size * 0.72, y), (640, 780)); app.pause(2000)
+    app.wait('([id, want]) => PushAndSqueak._st().w.crates[id].i === want', 10, [door, was[2] - 2 * way]); app.pause(900); assert crate()[2] == was[2] - 2 * way, 'it should stop at the carpet'
+    app.finger('touchEnd'); app.wait(still)
+    resting = crate()[2]; app.pause(700); assert crate()[2] == resting, 'it went on moving after the finger lifted'
+    app.run('PushAndSqueak.pause()'); t = app.run('PushAndSqueak._st().t'); app.pause(300); assert app.run('PushAndSqueak._st().t') == t; app.run('PushAndSqueak.resume()'); app.pause(300); assert app.run('PushAndSqueak._st().t') > t
+    app.run('stopGames()'); assert app.run('!PushAndSqueak._st()') and not app.left_running()
 
 
 def quick_cards(app):
@@ -399,6 +463,8 @@ def every_test():
     tests['play marbles, none lost or stuck'] = (marbles_never_stick, ())
     tests['play contraptions, every machine'] = (every_contraption, ())
     tests['play contraptions, one that goes wrong'] = (contraption_goes_wrong, ())
+    tests['play mouse, the rules'] = (mouse_rules, ())
+    tests['play mouse, by touch'] = (mouse_touches, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())
