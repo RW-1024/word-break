@@ -85,7 +85,7 @@
     pig: { w: 1, h: 1, turns: true, made: (p, s) => { const a = actor(s, p, 'pig', 40, U - 24); a.r = 24; a.d = p.d; } },
     goal: { w: 1, h: 1, made(p) { p.wind = 0; p.wound = 0; }, on(p, s) { reach(s, p); },
       tick(p, s) { const by = p.goal; if (by.gear && p.spin && p.wound < 110) { s.busy = true; if (++p.wound === 110) reach(s, p); } if (by.pops && s.popped >= s.balloons && s.popped) reach(s, p); },
-      touch(p, s, a) { if (!p.goal.hit || (a.kind === 'balloon' && !p.goal.soft)) return; if (p.goal.eat && !s.won) { a.dead = s.t; } else if (p.goal.hard && !s.won && a.kind !== 'poke') { a.vx = a.x < p.zone[0] + p.zone[2] / 2 ? -170 : 170; a.vy = -260; } else if (p.goal.hard) a.vx *= -0.3; reach(s, p); } },
+      touch(p, s, a) { if (!p.goal.hit || a.kind === 'balloon') return; if (p.goal.eat && !s.won) { a.dead = s.t; } else if (p.goal.hard && !s.won && a.kind !== 'poke') { a.vx = a.x < p.zone[0] + p.zone[2] / 2 ? -170 : 170; a.vy = -260; } else if (p.goal.hard) a.vx *= -0.3; reach(s, p); } },
   };
   function knock(p, s, i, way) { if (p.fell[i]) return; p.fell[i] = s.t; p.way[i] = way; note(s, 'tip', p); }
   // the top of the last domino comes down here: whatever is there gets a push
