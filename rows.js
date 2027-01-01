@@ -379,8 +379,8 @@
   const newPiece = (cells, col, more) => dress({ cells, col, egg: false, px: 0, py: 0, x: 0, y: 0, off: 0, sq: 0, glad: 0, rot: 0, leaf: 0, live: true, ...more });
   const cutPiece = (p, cells) => newPiece(cells, p.col, { glad: p.glad });
   function bring(s) {
-    // over the good place while they're getting the idea, or if a row has been a long time coming; otherwise a little way off
-    const { cells, colour, egg, best } = offer(s.B, s.level, s.rnd, s.memo), w = wideOf(cells), most = s.B.wide - w, easy = (s.level === 1 && s.count < 3) || s.sinceRow > 60 || s.played > LONGEST[s.level] * .7;
+    // the first is a little way off its good place, so the hand that helps shows a move across; then over the good place while they're getting the idea, or if a row has been a long time coming; otherwise a little way off
+    const { cells, colour, egg, best } = offer(s.B, s.level, s.rnd, s.memo), w = wideOf(cells), most = s.B.wide - w, easy = (s.level === 1 && s.count > 0 && s.count < 3) || s.sinceRow > 60 || s.played > LONGEST[s.level] * .7;
     const turnedToo = !sameCells(best.cells, cells); let x = min(best.x, most); if (!easy) { const spots = []; for (let i = 0; i <= most; i++) if (abs(i - best.x) > 0 && abs(i - best.x) < 4) spots.push(i); if (spots.length) x = spots[floor(s.rnd() * spots.length)]; }
     s.fall = newPiece(easy && turnedToo ? best.cells : cells, COLOURS[colour], { egg, mode: 'enter', leaf: 1 }); dress(s.fall); const p = s.fall; p.tx = min(x, s.B.wide - p.w); p.px = p.tx; p.py = -p.hgt - 2.4; s.count++; s.plan = null; if (egg) word('egg', 2);
   }
@@ -614,12 +614,12 @@
       if (s.glance && s.B.pieces.has(s.glance.p) && !s.glance.p.live) pieceAt(s, g, q, s.glance.p, s.glance.p.x, s.glance.p.y, s.glance.mood);
       if (!busy(s)) for (const [p, mood] of glances(s)) pieceAt(s, g, q, p, p.x, p.y, t % 3 < .14 ? 'blink' : mood);
       // where it will sit
-      const p = h ? h.p : s.fall; if (p && !busy(s)) { let to = null, al = 1; if (h) to = h.target; else if (p.mode !== 'enter') { const r = max(-OVER, ceil(p.py - .02)); if (fits(s.B, p.cells, p.tx, r)) { to = { x: p.tx, y: dropTo(s.B, p.cells, p.tx, r) }; al = .42; } } if (to && to.y - p.py > -.9) { const [x, y] = sx(to.x, to.y); stamp(g, q, p.ghost, x, y, k, 0, 1, 1, h ? .82 + .18 * sin(t * 6) : al); } else if (to && h) { const [x, y] = sx(to.x, to.y); stamp(g, q, p.ghost, x, y, k, 0, 1, 1, .82 + .18 * sin(t * 6)); } }
+      const p = h ? h.p : s.fall; if (p && !busy(s)) { let to = null, al = 1; if (h) to = h.target; else if (p.mode !== 'enter' && !s.help) { const r = max(-OVER, ceil(p.py - .02)); if (fits(s.B, p.cells, p.tx, r)) { to = { x: p.tx, y: dropTo(s.B, p.cells, p.tx, r) }; al = .42; } } if (to && to.y - p.py > -.9) { const [x, y] = sx(to.x, to.y); stamp(g, q, p.ghost, x, y, k, 0, 1, 1, h ? .82 + .18 * sin(t * 6) : al); } else if (to && h) { const [x, y] = sx(to.x, to.y); stamp(g, q, p.ghost, x, y, k, 0, 1, 1, .82 + .18 * sin(t * 6)); } }
       for (const e of s.gaps) { const [x, y] = sx(e.x + .5, e.y + .5); if (at(s.B, e.x, e.y)) continue; if (e.one) { const u = t * .8 % 1; stamp(g, q, A.ring, x, y, k * (.35 + .5 * u), 0, 1, 1, 1 - u); } for (let i = 0; i < (e.one ? 3 : 1); i++) { const u = (t * .7 + i * .37 + e.x * .21) % 1, a = i * 2.4 + floor(t * .7 + i * .37 + e.x * .21) * 1.9; stamp(g, q, A.spark, x + cos(a) * U * .24, y + sin(a) * U * .24, k * .9 * sin(u * PI), u); } }
-      if (s.help && !h && s.fall) showHow(s, g, q);
       for (const c of s.made) if (c.live) crawler(s, g, q, c);
       for (const p of s.sinks) pieceAt(s, g, q, p, p.px, p.py, p.glad > t ? 'happy' : 'oh');
       if (s.fall && (!h || h.p !== s.fall)) floating(s, g, q, s.fall);
+      if (s.help && !h && s.fall) showHow(s, g, q);
       for (const c of s.walkers) crawler(s, g, q, c);
       if (h) { const u = 1 + .06 * back(h.t / .16); pieceAt(s, g, q, h.p, h.p.px, h.p.py, 'happy', 0, u, u); if (h.p.leaf > 0) umbrella(s, g, q, h.p, h.p.px, h.p.py, 0); }
     } else {
