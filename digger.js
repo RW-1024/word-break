@@ -191,7 +191,7 @@
   .diggerLamp { background: conic-gradient(#ffd34d calc(var(--full, 1) * 360deg), #77675a 0); }
   .diggerLamp.diggerReady { animation: diggerReadyGlow 1.6s ease-in-out infinite; }
   @keyframes diggerReadyGlow { 50% { box-shadow: 0 6px 0 #3a2413, 0 0 26px 8px rgba(255,214,90,.65); } }
-  .diggerShow { position: absolute; z-index: 4; left: 50%; top: 4%; transform: translateX(-50%); display: grid; gap: 1.2vh; padding: 2.2vh 2.4vw; border-radius: 26px; background: #7a4b27; border: 8px solid #4f2e15; box-shadow: inset 0 0 0 4px #a9713f, 0 14px 30px rgba(0,0,0,.35); }
+  .diggerShow { position: absolute; z-index: 4; left: 70%; top: 4%; transform: translateX(-50%); display: grid; gap: 1.2vh; padding: 2.2vh 2.4vw; border-radius: 26px; background: #7a4b27; border: 8px solid #4f2e15; box-shadow: inset 0 0 0 4px #a9713f, 0 14px 30px rgba(0,0,0,.35); }
   .diggerShow > div { display: flex; gap: 1.2vw; justify-content: flex-start; border-bottom: 6px solid #4f2e15; padding: 0 .6vw .5vh; }
   .diggerShow span { position: relative; display: block; opacity: 0; }
   .diggerShow span.diggerIn { opacity: 1; animation: diggerPopIn .35s cubic-bezier(.3,1.6,.5,1); }
@@ -265,7 +265,7 @@
     const r = s.wrap.getBoundingClientRect(), now = performance.now(), f = { x: e.clientX - r.left, y: e.clientY - r.top, at: now, movedAt: now, size: Math.max(e.width || 0, e.height || 0) }; f.x0 = f.x; f.y0 = f.y;
     if (f.x < s.sw) { pokeShelf(s, f.y); return; }
     s.fingers.set(e.pointerId, f); s.touched = true; const other = s.fingers.get(s.steer);
-    if (!other || (!palm(f) && resting(s, other))) { s.steer = e.pointerId; s.aim = null; } else if (!palm(f)) f.takeAt = now + 180;
+    if (!other || (!palm(f) && resting(s, other))) { s.steer = e.pointerId; s.aim = null; } else if (!palm(f)) f.takeAt = now + 250;
   }
   function moved(s, e) {
     const f = s.fingers.get(e.pointerId); if (!f) return; const r = s.wrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -764,8 +764,8 @@
     // the bit he's digging now, and ones he left half done
     for (const [i, q] of s.part) {
       const x = i % s.cols, y = Math.floor(i / s.cols); if (!seen(x, y)) continue; const a = x + 0.5 - DX[q.d], b = y + 0.5 - DY[q.d];   // from the middle of the place it was dug from
-      [[0.98, 'rgba(255,232,190,.3)'], [0.91, mix(GROUND[layerOf(y, s.rows)].base, '#1c0a18', 0.6)]].forEach(([wide, col], inner) => {
-        c.save(); c.beginPath(); c.rect(x - 1, 0, 3, s.rows); c.clip(); c.translate(a, b); c.rotate((q.d - 1) * Math.PI / 2); c.beginPath(); c.rect(inner ? 0 : 0.45, -0.6, 2, 1.2); if (inner) c.arc(0, 0, 0.46, 0, TAU); c.clip('evenodd');
+      [[0.98, 'rgba(255,232,190,.3)'], [0.91, 'rgba(28,10,24,.66)']].forEach(([wide, col], inner) => {
+        c.save(); c.beginPath(); c.rect(x - 1, 0, 3, s.rows); c.clip(); c.translate(a, b); c.rotate((q.d - 1) * Math.PI / 2); c.beginPath(); c.rect(inner ? 0 : 0.45, -0.6, 2, 1.2); if (inner) { c.moveTo(0, -0.455); c.arc(0, 0, 0.455, -Math.PI / 2, Math.PI / 2); } c.clip('evenodd');
         line(c, col, wide, [0, 0], [Math.max(0.01, q.k), 0]); c.restore(); });
     }
     const pic = (what, x, y, d) => c.drawImage(sprite(s, what, d * cs), x + 0.5 - d / 2, y + 0.5 - d / 2, d, d), y0 = Math.max(0, Math.floor(oy)), y1 = Math.min(s.rows - 1, Math.ceil(oy + h)), x0 = Math.max(0, Math.floor(ox)), x1 = Math.min(s.cols - 1, Math.ceil(ox + w)), gems = [];
@@ -786,7 +786,7 @@
     for (const g of s.goblins) if (g.state === 'peep') { line(c, '#fff27a', 0.09, [g.x + 0.5, g.y - 0.35], [g.x + 0.5, g.y - 0.12]); dot(c, g.x + 0.5, g.y + 0.04, 0.05, 0.05, '#fff27a'); }
     if (s.guide) { const { way, at } = s.guide, last = way[way.length - 1]; for (let i = 0; i < way.length; i++) { const q = ((t - at) * 5 - i) / 3; if (q > 0 && q % 3 < 1) flash4(c, way[i].x + 0.5, way[i].y + 0.5, 0.2 * Math.sin((q % 3) * Math.PI), '#ffe98a'); } ringOf(c, last.x, last.y, t, '#ffe98a'); }
     if (s.ping && t - s.ping.t < 0.45) { const q = (t - s.ping.t) / 0.45; c.globalAlpha = 1 - q; c.strokeStyle = '#fff7d0'; c.lineWidth = 0.06; c.beginPath(); c.arc(s.ping.x + 0.5, s.ping.y + 0.5, 0.15 + q * 0.4, 0, TAU); c.stroke(); c.globalAlpha = 1; }
-    for (const b of s.bits) { c.globalAlpha = clamp(b.life / b.full * 1.6, 0, 1) * (b.soft ? 0.45 : 1); if (b.star) flash4(c, b.x + 0.5, b.y + 0.5, b.r * 1.5, b.c); else if (b.soft) dot(c, b.x + 0.5, b.y + 0.5, b.r, b.r, b.c); else { c.fillStyle = b.c; const a = (b.full - b.life) * (b.spin || 0), m = b.r * Math.abs(Math.cos(a)) + 0.01; c.fillRect(b.x + 0.5 - m, b.y + 0.5 - b.r, m * 2, b.r * 2); } } c.globalAlpha = 1;
+    for (const b of s.bits) { c.globalAlpha = clamp(b.life / b.full * 1.6, 0, 1) * (b.soft ? 0.3 : 1); if (b.star) flash4(c, b.x + 0.5, b.y + 0.5, b.r * 1.5, b.c); else if (b.soft) dot(c, b.x + 0.5, b.y + 0.5, b.r, b.r, b.c); else { c.fillStyle = b.c; const a = (b.full - b.life) * (b.spin || 0), m = b.r * Math.abs(Math.cos(a)) + 0.01; c.fillRect(b.x + 0.5 - m, b.y + 0.5 - b.r, m * 2, b.r * 2); } } c.globalAlpha = 1;
     if (!s.touched && s.mode === 'play' && t > 2) hand(s, c);
   }
   const isNear = (a, b, far) => Math.hypot(a.x - b.x, a.y - b.y) < far;

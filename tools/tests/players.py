@@ -226,6 +226,6 @@ GAMES = {
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
-    'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '2', 'diggerGoblins': False}], play_digger, {'digger'}),
+    'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '1', 'diggerHint': True, 'diggerGoblins': False}], play_digger, {'digger'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }
