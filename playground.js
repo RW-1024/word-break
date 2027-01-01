@@ -44,12 +44,17 @@
   `;
   const G = 205;          // where feet stand on the grass
   const PATH_Y = 246;     // where the kids wait at the bottom
+  // Smallest first. Their sizes are in the scene's units, measured up from the feet: hip (where the legs turn), bottom and top
+  // of the body, shoulder, middle of the head (r is its radius). half: half the body's width; arm: how far down the hands hang;
+  // foot: how far each leg is from the middle; limb: how thick the arms are. Everything they do is worked out from these, so
+  // hands and bottoms land on the equipment whatever the size.
   const KIDS = [
-    { shirt: '#7e57c2', pants: '#37474f', skin: '#f2c9a0', hair: '#6d4c41', style: 'short' },
-    { shirt: '#26a69a', pants: '#5d4037', skin: '#c68b59', hair: '#212121', style: 'puffs' },
-    { shirt: '#ff8f00', pants: '#1565c0', skin: '#ffdbb5', hair: '#f9a825', style: 'bun' },
+    { shirt: '#ec407a', pants: '#ad1457', skin: '#f9cfab', hair: '#7a4e2d', style: 'bunches', hip: 9.5, bottom: 8, shoulder: 20, top: 23, head: 31, r: 10, half: 7.5, arm: 10, foot: 3.5, limb: 4.2 },
+    { shirt: '#fb8c00', pants: '#a84300', skin: '#f9cfab', hair: '#4a2d1d', style: 'short', hip: 15, bottom: 13, shoulder: 29, top: 33, head: 41, r: 10.3, half: 9, arm: 13, foot: 4, limb: 4.5 },
+    { shirt: '#7c4dff', pants: '#4527a0', skin: '#f9cfab', hair: '#c69a5b', style: 'tousled', hip: 21, bottom: 18, shoulder: 38, top: 42, head: 51.5, r: 10.5, half: 10, arm: 17, foot: 4.5, limb: 4.8 },
   ];
   const HOMES = [150, 200, 250];
+  const SWING_ROPE = 13;  // how far each rope is from the middle of a swing
   const BUSY = new Set(['climb', 'slide', 'crawl']);   // can't be picked up, and the game waits for them to finish
   let st = null;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -66,32 +71,63 @@
   const rot = (cx, cy, x, y, deg) => { const r = deg * Math.PI / 180, dx = x - cx, dy = y - cy; return { x: cx + dx * Math.cos(r) - dy * Math.sin(r), y: cy + dx * Math.sin(r) + dy * Math.cos(r) }; };
 
   /* ---------- the kids ---------- */
+  // hair, drawn round the middle of a head of radius 10.5: what goes behind the head, and what goes over it
+  const HAIR = {
+    bunches: c => [`<circle cx="-10.5" cy="-7" r="4.3" fill="${c.hair}"/><circle cx="10.5" cy="-7" r="4.3" fill="${c.hair}"/>`,
+      `<path d="M-11 1 A11 11.9 0 0 1 11 1 Q10 -4 6 -5.5 Q0 -3.5 -6 -5.5 Q-10 -4 -11 1Z" fill="${c.hair}"/><path d="M-9 -8.5 l2.5 3.5 M9 -8.5 l-2.5 3.5" stroke="#ffeb3b" stroke-width="2" stroke-linecap="round"/>`],
+    short: c => ['', `<path d="M-11 1 A11 11.9 0 0 1 11 1 Q10.5 -4 8 -5.5 Q1 -4 -4 -7 Q-9 -5 -11 1Z" fill="${c.hair}"/>`],
+    tousled: c => ['', `<path d="M-11.2 1 Q-13 -8 -8 -10.5 Q-6 -13.5 -2 -12 Q3 -14.5 6 -11 Q12.5 -9 11.2 1 Q10 -3 7.5 -5 L4 -4 L2 -6 L-2.5 -4 L-5 -6 Q-9.5 -4 -11.2 1Z" fill="${c.hair}"/>`],
+  };
   function kidSVG(c) {
-    const hair = c.style === 'puffs' ? `<circle cx="-10" cy="-50" r="5.5" fill="${c.hair}"/><circle cx="10" cy="-50" r="5.5" fill="${c.hair}"/><path d="M-10 -43 A10 10 0 0 1 10 -43 Q0 -48 -10 -43Z" fill="${c.hair}"/>`
-      : c.style === 'bun' ? `<circle cy="-55" r="5" fill="${c.hair}"/><path d="M-10.5 -42 A10.5 10.5 0 0 1 10.5 -42 Q4 -47 -10.5 -40Z" fill="${c.hair}"/>`
-      : `<path d="M-10.5 -41 A10.5 10.5 0 0 1 10.5 -41 Q10 -47 4 -46 Q-4 -50 -10.5 -41Z" fill="${c.hair}"/>`;
-    return `<rect x="-18" y="-62" width="36" height="68" fill="transparent"/>
-      <g class="legs"><path d="M-4 -15 L-4 -1 M4 -15 L4 -1" stroke="${c.pants}" stroke-width="6" stroke-linecap="round"/>
-        <path d="M-6 0 h4 M4 0 h4" stroke="#263238" stroke-width="4" stroke-linecap="round"/></g>
-      <path class="arms" d="" stroke="${c.skin}" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-      <rect x="-10" y="-33" width="20" height="20" rx="6" fill="${c.shirt}"/>
-      <circle cy="-41" r="10.5" fill="${c.skin}"/>${hair}
-      <circle cx="3" cy="-41" r="1.5" fill="#263238"/><circle cx="-4" cy="-41" r="1.5" fill="#263238"/>
-      <path d="M-3 -36.5 Q0 -34 3 -36.5" stroke="#263238" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+    const [behind, over] = HAIR[c.style](c), f = c.foot;
+    // the clear box is what a finger has to touch: as big for the smallest as for the others
+    return `<rect x="-20" y="${-Math.max(62, c.head + 18)}" width="40" height="${Math.max(62, c.head + 18) + 6}" fill="transparent"/>
+      <g class="legs"><path d="M${-f} ${-c.hip} L${-f} -1 M${f} ${-c.hip} L${f} -1" stroke="${c.pants}" stroke-width="6" stroke-linecap="round"/>
+        <path d="M${-f - 2} 0 h4 M${f} 0 h4" stroke="#263238" stroke-width="4" stroke-linecap="round"/></g>
+      <rect x="${-c.half}" y="${-c.top}" width="${c.half * 2}" height="${c.top - c.bottom}" rx="6" fill="${c.shirt}"/>
+      <path class="arms" d="" stroke="${c.skin}" stroke-width="${c.limb}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path class="sleeves" d="" stroke="${c.shirt}" stroke-width="${c.limb + 1}" stroke-linecap="round" fill="none"/>
+      <g transform="translate(0 ${-c.head}) scale(${(c.r / 10.5).toFixed(3)})">${behind}<circle r="10.5" fill="${c.skin}"/>${over}
+        <circle cx="3.5" cy="0.5" r="1.5" fill="#263238"/><circle cx="-3.5" cy="0.5" r="1.5" fill="#263238"/>
+        <circle cx="6.5" cy="4" r="1.8" fill="#f48fb1" opacity=".5"/><circle cx="-6.5" cy="4" r="1.8" fill="#f48fb1" opacity=".5"/>
+        <path d="M-3 4.5 Q0 7 3 4.5" stroke="#263238" stroke-width="1.3" fill="none" stroke-linecap="round"/></g>`;
   }
-  function arms(k) {
-    const s = Math.sin(k.anim || 0);
-    if (k.held || k.pose === 'hang') return 'M-9 -29 L-6 -60 M9 -29 L6 -60';
-    if (k.pose === 'climb') { const c = Math.sin(k.y / 6); return `M-9 -29 L-11 ${(-47 - 5 * c).toFixed(1)} M9 -29 L11 ${(-47 + 5 * c).toFixed(1)}`; }
-    if (k.pose === 'dig') return `M-9 -29 L3 ${(-20 + 4 * s).toFixed(1)} M9 -29 L16 ${(-19 - 4 * s).toFixed(1)}`;
-    if (k.pose === 'sit') return 'M-9 -29 L-1 -25 M9 -29 L17 -25';
-    return 'M-9 -29 L-13 -18 M9 -29 L13 -18';
+  // poses sitting down: k.x, k.y is then where their bottom goes (standing, it's where their feet go)
+  const SEATED = new Set(['sit', 'swing', 'seesaw', 'duck', 'dig', 'stroller']);
+  const sitDrop = c => c.bottom - 1;   // how far down the whole kid moves for that
+  const poleGap = c => c.half + 2.5;   // how far beside the fireman's pole they slide down
+  // where both hands are (left then right, as [x, y, elbow x, elbow y]), measured from k.x, k.y. Forwards is +x
+  function hands(k) {
+    const c = k.c, s = Math.sin(k.anim || 0), sh = SEATED.has(k.pose) ? sitDrop(c) - c.shoulder : -c.shoulder;
+    const both = (x, y, ex, ey) => [[-x, y, -ex, ey], [x, y, ex, ey]];
+    if (k.held || k.pose === 'hang') { const up = k.held ? -c.head - c.r - 2 : k.barY - k.y; return both(12.5, up, c.r + 4, -c.head + 2); }
+    if (k.pose === 'climb') {   // one hand over the other up the ladder's sides, but never past the top of them
+      const reach = 5 * Math.sin(k.y / 6), y = d => Math.max(k.railTop - k.y, sh - 6 + d), ey = sh + 5;
+      return [[-11, y(-reach), -c.half - 3, ey], [11, y(reach), c.half + 3, ey]];
+    }
+    if (k.pose === 'pole') return [[poleGap(c), sh + 9, 1, sh + 9], [poleGap(c), sh + 2, c.half + 1, sh + 6]];
+    if (k.pose === 'swing') return both(SWING_ROPE, sh - 3, c.half + 4, sh + 5);
+    if (k.pose === 'seesaw') return [[11, -12, 2, sh + 7], [14, -12, c.half + 1, sh + 6]];
+    if (k.pose === 'duck') return [[11, -9, 2, sh + 8], [14, -9, c.half + 1, sh + 7]];
+    if (k.pose === 'dig') { const reach = c.half + c.arm * 0.7; return [[reach - 7, -3 + 3 * s, 0, sh + 8], [reach, -2 - 3 * s, c.half + 2, sh + 6]]; }
+    if (k.pose === 'stroller') return both(5, -10, c.half + 1, sh + 5);   // on the edge in front of them
+    if (k.pose === 'sit') return [[c.arm * 0.6, sh + 7, -c.half + 3, sh + 7], [c.half + c.arm * 0.5, sh + 5, c.half + 2, sh + 6]];
+    return both(c.half + 3.5, sh + c.arm, c.half + 2, sh + c.arm * 0.5);
   }
   function place(k) {
-    const sit = k.pose === 'sit' || k.pose === 'dig', sc = k.held ? 1.12 : 1;
-    k.g.setAttribute('transform', `translate(${k.x.toFixed(1)} ${k.y.toFixed(1)}) rotate(${k.rot.toFixed(1)}) translate(0 ${sit ? 12 : 0}) scale(${k.face * sc} ${sc})`);
-    k.legs.setAttribute('transform', sit ? 'rotate(-75 0 -15)' : k.pose === 'hang' ? `rotate(${(Math.sin(k.x / 9) * 14).toFixed(1)} 0 -15)` : '');
-    k.arms.setAttribute('d', arms(k));
+    const c = k.c, drop = SEATED.has(k.pose) ? sitDrop(c) : 0, sc = k.held ? 1.12 : 1, n = v => v.toFixed(1);
+    k.g.setAttribute('transform', `translate(${n(k.x)} ${n(k.y)}) rotate(${n(k.rot)}) translate(0 ${drop}) scale(${k.face * sc} ${sc})`);
+    const turn = k.pose === 'duck' ? -40 : drop ? -75 : k.pose === 'pole' ? -20 : k.pose === 'hang' ? Math.sin(k.x / 9) * 14 : 0;
+    k.legs.setAttribute('transform', turn ? `rotate(${n(turn)} 0 ${-c.hip})` : '');
+    k.legs.style.display = k.pose === 'stroller' ? 'none' : '';   // down inside it, out of sight
+    let arms = '', sleeves = '';
+    hands(k).forEach(([x, y, ex, ey], i) => {
+      const from = (i ? 1 : -1) * (c.half - 1.5), top = -c.shoulder;
+      ey -= drop; y -= drop;
+      arms += `M${n(from)} ${top} L${n(ex)} ${n(ey)} L${n(x)} ${n(y)} `;
+      sleeves += `M${n(from)} ${top} L${n(from + (ex - from) * 0.55)} ${n(top + (ey - top) * 0.55)} `;
+    });
+    k.arms.setAttribute('d', arms); k.sleeves.setAttribute('d', sleeves);
   }
   // move a kid along f(u) for ms; false if something else took the kid over (or the game stopped)
   function tween(k, ms, f) {
@@ -173,7 +209,7 @@
       busy = true; k.state = 'climb'; k.pose = 'stand';
       if (k.y < G - 1 && !await fall(k)) { busy = false; return lineUp(); }
       if (!await walk(k, 123, G)) { busy = false; return lineUp(); }
-      k.pose = 'climb'; say(LINES.upupup);
+      k.pose = 'climb'; k.railTop = 68; say(LINES.upupup);
       const ok = await tween(k, 2000, u => { k.y = G - (G - 81) * u; k.x = 123 + Math.sin(u * Math.PI * 7) * 1.5; });
       k.pose = 'stand';
       if (!ok) { busy = false; return lineUp(); }
@@ -210,8 +246,8 @@
       draw(g) {
         g.innerHTML = `<g stroke="#546e7a" stroke-width="5" stroke-linecap="round"><line x1="112" y1="${PY}" x2="88" y2="208"/><line x1="112" y1="${PY}" x2="136" y2="208"/>
           <line x1="288" y1="${PY}" x2="264" y2="208"/><line x1="288" y1="${PY}" x2="312" y2="208"/><line x1="104" y1="${PY}" x2="296" y2="${PY}" stroke="#e53935" stroke-width="7"/></g>`
-          + sw.map((s, i) => `<g class="sw${i}"><path d="M${s.px - 9} ${PY} L${s.px - 9} ${PY + LEN} M${s.px + 9} ${PY} L${s.px + 9} ${PY + LEN}" stroke="#90a4ae" stroke-width="2" stroke-dasharray="3 1.5"/>
-            <rect x="${s.px - 13}" y="${PY + LEN - 2}" width="26" height="6" rx="2" fill="${i ? '#1e88e5' : '#43a047'}"/></g>`).join('');
+          + sw.map((s, i) => `<g class="sw${i}"><path d="M${s.px - SWING_ROPE} ${PY} V${PY + LEN} M${s.px + SWING_ROPE} ${PY} V${PY + LEN}" stroke="#90a4ae" stroke-width="2" stroke-dasharray="3 1.5"/>
+            <rect x="${s.px - 16}" y="${PY + LEN - 2}" width="32" height="6" rx="2" fill="${i ? '#1e88e5' : '#43a047'}"/></g>`).join('');
         sw.forEach((s, i) => { s.g = g.querySelector('.sw' + i); });
         this.reset();
       },
@@ -222,7 +258,7 @@
         if (!best) { if (p.x > 120 && p.x < 280 && p.y > PY && p.y < 214) best = sw.find(s => !s.kid); }
         if (!best) return false;
         const s = best; s.kid = k; s.wees = 0;
-        getOn(k, () => { const q = seat(s); return { x: q.x, y: q.y - 3, rot: -s.a, face: 1 }; }).then(ok => { if (ok) say(LINES.swing); });
+        getOn(k, () => { const q = seat(s); return { x: q.x, y: q.y - 3, rot: -s.a, face: 1 }; }, 'swing').then(ok => { if (ok) say(LINES.swing); });
         return true;
       },
       tick(t, dt) {
@@ -266,7 +302,7 @@
         if (seats[side]) side = side === 'L' ? 'R' : 'L';
         if (seats[side]) return false;
         seats[side] = k;
-        getOn(k, () => { const q = seatPos(side); return { x: P.x + q.x, y: P.y + q.y, rot: angle, face: side === 'L' ? 1 : -1 }; })
+        getOn(k, () => { const q = seatPos(side); return { x: P.x + q.x, y: P.y + q.y, rot: angle, face: side === 'L' ? 1 : -1 }; }, 'seesaw')
           .then(ok => { if (ok && seats[side] === k) say(seats.L && seats.R ? LINES.up : LINES.down); });
         return true;
       },
@@ -293,18 +329,18 @@
 
   // the fort: ladder up to a fort, monkey bars across, the other fort, the fireman's pole down
   function fortEq() {
-    const DECK = 110, BAR = 70, BX0 = 128, BX1 = 272, POLE = 338, HANG = BAR + 60;
-    const fort = (x0, col) => `<g stroke="#795548" stroke-width="5" stroke-linecap="round"><line x1="${x0}" y1="208" x2="${x0}" y2="62"/><line x1="${x0 + 44}" y1="208" x2="${x0 + 44}" y2="62"/></g>
+    const DECK = 110, BAR = 70, BX0 = 128, BX1 = 272, POLE = 332, HANG = BAR + 60, RAIL = DECK - 24;   // RAIL: the top of the ladder's sides
+    const fort = (x0, col) => `<g stroke="#795548" stroke-width="5" stroke-linecap="round"><line x1="${x0}" y1="208" x2="${x0}" y2="48"/><line x1="${x0 + 44}" y1="208" x2="${x0 + 44}" y2="48"/></g>
       <rect x="${x0 - 4}" y="${DECK}" width="52" height="7" rx="2" fill="#8d6e63"/>
       <path d="M${x0} ${DECK - 2} v-18 M${x0 + 44} ${DECK - 2} v-18 M${x0} ${DECK - 14} h44" stroke="#a1887f" stroke-width="3" fill="none"/>
-      <path d="M${x0 - 8} 64 L${x0 + 22} 38 L${x0 + 52} 64 Z" fill="${col}"/>`;
+      <path d="M${x0 - 8} 48 L${x0 + 22} 24 L${x0 + 52} 48 Z" fill="${col}"/>`;
     return {
       name: LINES.fort,
       draw(g) {
-        const rungs = Array.from({ length: 5 }, (_, i) => `<line x1="56" y1="${190 - i * 18}" x2="72" y2="${190 - i * 18}"/>`).join('');
+        const rungs = Array.from({ length: 5 }, (_, i) => `<line x1="53" y1="${190 - i * 18}" x2="75" y2="${190 - i * 18}"/>`).join('');
         const bars = Array.from({ length: 8 }, (_, i) => `<circle cx="${BX0 + 10 + i * 18.5}" cy="${BAR}" r="3" fill="#fdd835" stroke="#455a64" stroke-width="1.5"/>`).join('');
         g.innerHTML = fort(84, '#e53935') + fort(272, '#1e88e5')
-          + `<g stroke="#546e7a" stroke-width="4" stroke-linecap="round"><line x1="56" y1="208" x2="56" y2="${DECK}"/><line x1="72" y1="208" x2="72" y2="${DECK}"/>${rungs}</g>
+          + `<g stroke="#546e7a" stroke-width="4" stroke-linecap="round"><line x1="53" y1="208" x2="53" y2="${RAIL}"/><line x1="75" y1="208" x2="75" y2="${RAIL}"/>${rungs}</g>
           <line x1="${BX0}" y1="${BAR}" x2="${BX1}" y2="${BAR}" stroke="#455a64" stroke-width="5" stroke-linecap="round"/>${bars}
           <path d="M316 92 H${POLE} V208" stroke="#b0bec5" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
       },
@@ -326,19 +362,20 @@
           say(LINES.climb);
           if (k.y < G - 1 && !await fall(k)) return;
           if (!await walk(k, 64, G)) return;
-          k.pose = 'climb'; say(LINES.upupup);
+          k.pose = 'climb'; k.railTop = RAIL + 2; say(LINES.upupup);
           if (!await tween(k, 1500, u => { k.y = G - (G - DECK) * u; })) return;
           k.pose = 'stand';
         } else if (step === 'deckA') {
           if (from === 'deckA') { k.pose = 'stand'; k.y = DECK; k.x = clamp(k.x, 88, 124); place(k); }
           if (!await walk(k, 122, DECK)) return;
         } else if (step === 'bars') {
-          k.pose = 'hang'; k.face = 1; say(LINES.swingswing);
+          k.pose = 'hang'; k.face = 1; k.barY = BAR; say(LINES.swingswing);
+          const hangY = BAR + k.c.head + k.c.r + 3;   // their feet, with their head just under the bar
           const x0 = from === 'bars' ? at : BX0 + 4;
-          if (!await move(k, x0, HANG, 250)) return;
+          if (!await move(k, x0, hangY, 250)) return;
           for (let x = x0; x < BX1 - 6; x += 18.5) {
             const nx = Math.min(BX1 - 6, x + 18.5);
-            if (!await tween(k, 420, u => { k.x = x + (nx - x) * u; k.y = HANG + Math.sin(u * Math.PI) * -3; })) return;
+            if (!await tween(k, 420, u => { k.x = x + (nx - x) * u; k.y = hangY + Math.sin(u * Math.PI) * -3; })) return;
           }
           k.pose = 'stand'; sfx('pop');
           if (!await move(k, BX1 + 10, DECK, 300)) return;
@@ -347,8 +384,8 @@
           if (!await walk(k, 322, DECK)) return;
         } else if (step === 'pole') {
           const y0 = from === 'pole' ? at : DECK;
-          k.pose = 'climb'; k.face = -1;
-          if (!await move(k, POLE + 7, y0, 250)) return;
+          if (!await move(k, POLE + poleGap(k.c), y0, 250)) return;
+          k.pose = 'pole'; k.face = -1;
           say(LINES.whoosh); sfx('squeak');
           if (!await tween(k, 300 + (G - y0) * 7, u => { k.y = y0 + (G - y0) * u * u; })) return;
           k.pose = 'stand'; place(k); say(LINES.down);
@@ -383,6 +420,9 @@
       tick(t, dt) {
         if (!posts) return;
         const on = riders.some(r => r.k.state === 'ride');
+        // whoever is further round the back is drawn behind, so a tall one there doesn't hide a small one in front
+        const order = riders.filter(r => r.k.state === 'ride').map(r => r.k).sort((a, b) => a.y - b.y);
+        for (let i = order.length - 1; i > 0; i--) if (order[i].g.compareDocumentPosition(order[i - 1].g) & Node.DOCUMENT_POSITION_FOLLOWING) order[i].g.before(order[i - 1].g);
         w += ((on ? 1.3 : 0) - w) * Math.min(1, dt / 900);
         spin += w * dt / 1000;
         posts.innerHTML = [0, 1, 2, 3].map(i => { const a = spin + i * Math.PI / 2, x = CX + RX * 0.86 * Math.cos(a), y = CY + RY * 0.86 * Math.sin(a); return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 24).toFixed(1)}" stroke="${i % 2 ? '#fdd835' : '#29b6f6'}" stroke-width="4" stroke-linecap="round"/>`; }).join('');
@@ -411,7 +451,7 @@
         const d = ducks.filter(d => !d.kid && Math.abs(p.x - d.x) < 46 && p.y > 110 && p.y < 214).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
         if (!d) return false;
         d.kid = k; d.boings = 0;
-        getOn(k, () => { const q = seat(d); return { x: q.x, y: q.y, rot: d.a, face: 1 }; }).then(ok => { if (ok) say(LINES.boing); });
+        getOn(k, () => { const q = seat(d); return { x: q.x, y: q.y, rot: d.a, face: 1 }; }, 'duck').then(ok => { if (ok) say(LINES.boing); });
         return true;
       },
       tick(t, dt) {
@@ -536,7 +576,7 @@
     const kg = svg.querySelector('.kids');
     KIDS.forEach((c, i) => {
       const g = el('g', { class: 'kid' }, kidSVG(c)); kg.appendChild(g);
-      const k = { g, legs: g.querySelector('.legs'), arms: g.querySelector('.arms'), home: [HOMES[i], PATH_Y], x: HOMES[i], y: PATH_Y, rot: 0, face: 1, pose: 'stand', state: 'idle', tok: null };
+      const k = { c, g, legs: g.querySelector('.legs'), arms: g.querySelector('.arms'), sleeves: g.querySelector('.sleeves'), home: [HOMES[i], PATH_Y], x: HOMES[i], y: PATH_Y, rot: 0, face: 1, pose: 'stand', state: 'idle', tok: null };
       place(k); s.kids.push(k);
     });
     showEq(o.first || 0, false);
@@ -653,8 +693,9 @@
     const s = st; if (!s || s.ending) return;
     s.ending = true; s.wrap.classList.add('going'); s.nextLine = null; say(LINES.home);
     const W = wide(s), back = s.svg.querySelector('.famBack'), front = s.svg.querySelector('.famFront');
-    back.innerHTML = `<g transform="translate(-80 0)">${adultSVG({ shirt: '#d81b60', pants: '#3949ab', skin: '#f2c9a0', hair: '#5d4037', long: true }, true)}</g><g transform="translate(80 0)">${adultSVG({ shirt: '#43a047', pants: '#5d4037', skin: '#e0ac7e', hair: '#3e2723' })}</g>
-      <path d="M42 -30 L64 -50" stroke="#455a64" stroke-width="4" stroke-linecap="round"/>${SEATS.map((x, i) => `<path d="M${x - 13} -34 A15 24 0 0 1 ${x + 16} -34 Z" fill="${['#ffb300', '#29b6f6', '#ef5350'][i]}"/>`).join('')}<rect x="-47" y="-36" width="92" height="24" rx="5" fill="#00695c"/>`;
+    const hood = c => c.head + c.r - sitDrop(c) - 14;   // each seat's hood is as tall as who sits under it needs
+    back.innerHTML = `<g transform="translate(-80 0)">${adultSVG({ shirt: '#2e9e4f', pants: '#1b5e20', skin: '#f9cfab', hair: '#6d4527', long: true }, true)}</g><g transform="translate(80 0)">${adultSVG({ shirt: '#1e88e5', pants: '#1a3f7a', skin: '#f9cfab', hair: '#4a4f55' })}</g>
+      <path d="M42 -30 L64 -50" stroke="#455a64" stroke-width="4" stroke-linecap="round"/>${SEATS.map((x, i) => `<path d="M${x - 14.5} -34 A14.5 ${hood(KIDS[i])} 0 0 1 ${x + 14.5} -34 Z" fill="${['#ffb300', '#29b6f6', '#ef5350'][i]}"/>`).join('')}<rect x="-47" y="-36" width="92" height="24" rx="5" fill="#00695c"/>`;
     front.innerHTML = `<rect x="-49" y="-26" width="96" height="16" rx="7" fill="#26a69a"/><path d="M-17 -26 V-10 M11 -26 V-10" stroke="#00897b" stroke-width="2"/>${WHEELS.map(() => '<g class="wh"><circle r="8" fill="#37474f"/><circle r="4.5" fill="#cfd8dc"/><path d="M-4.5 0 H4.5 M0 -4.5 V4.5" stroke="#78909c" stroke-width="1.5"/></g>').join('')}`;
     s.fam = { back, front, x: 200 + W / 2 + 110, last: 0, legs: [...back.querySelectorAll('.lg')], wheels: [...front.querySelectorAll('.wh')] };
     famTick(0);
@@ -668,7 +709,7 @@
       k.tok = null; k.state = 'walk'; k.pose = 'stand'; const x = 206 + SEATS[i], y0 = PATH_Y;
       await walk(k, x, y0); if (st !== s) return;
       k.face = -1; await tween(k, 380, u => { k.y = y0 - 15 * u - Math.sin(u * Math.PI) * 16; }); if (st !== s) return;
-      k.tok = null; k.state = 'ride'; k.pose = 'sit'; k.ride = () => ({ x: s.fam.x + SEATS[i], y: PATH_Y - 15, rot: 0, face: -1 }); sfx('squeak');
+      k.tok = null; k.state = 'ride'; k.pose = 'stroller'; k.ride = () => ({ x: s.fam.x + SEATS[i], y: PATH_Y - 15, rot: 0, face: -1 }); sfx('squeak');
     }));
     if (st !== s) return;
     await sleep(450); if (st !== s) return;
