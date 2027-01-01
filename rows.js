@@ -278,8 +278,10 @@
       fall: null, hold: null, sinks: [], walkers: [], made: [], coming: false, leaving: 0, bed: null, beds: 0, count: 0, wait: .5, gaps: [], saidGap: '', drags: 0, sinceRow: 0, press: [0, 0], fingers: new Map(), inbox: [], bits: [], jobs: [], words: {}, glance: null, nextGlance: 2, drawn: 0, started: 0 };
     s.fq = s.q; s.hats = PLAIN_HATS.slice(); for (let i = s.hats.length - 1; i > 0; i--) { const j = floor(rnd() * (i + 1)); [s.hats[i], s.hats[j]] = [s.hats[j], s.hats[i]]; }
     s.sizer = new ResizeObserver(() => st === s && fit(s)); s.sizer.observe(wrap); fit(s);
-    if (o.sounds !== false && window.readyNow) for (const k in SOUNDS) s.jobs.push(() => readyNow('rows' + k, SOUNDS[k][0], SOUNDS[k][1]));
+    const sounds = o.sounds !== false && window.readyNow ? Object.keys(SOUNDS).filter(k => !soundReady.has(k)).sort((a, b) => SOUNDS[a][0] - SOUNDS[b][0]) : [], soon = sounds.filter(k => SOUNDS[k][0] < .35);   // the short ones, which are heard first, then pictures, then the long ones
+    for (const k of soon) s.jobs.push(soundMaker(k));
     const A = () => s.art; for (const col of [...COLOURS.slice(0, L.colours), 'egg']) { for (const mood of ['open', 'happy', 'oh', 'blink', 'left', 'right', 'yawn', 'sleepy']) s.jobs.push(() => A().face(col, mood)); s.jobs.push(() => { A().ball(col); A().head(col); }); } for (const k of [...s.hats.slice(0, L.goal), 'crown', 'rainbow']) s.jobs.push(() => A().hat(k));
+    for (const k of sounds) if (!soon.includes(k)) s.jobs.push(soundMaker(k));
     s.onHide = () => { letGo(s); s.last = 0; }; document.addEventListener('visibilitychange', s.onHide); addEventListener('blur', s.onHide);
     for (const [ev, f] of [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onUp]]) wrap.addEventListener(ev, f);
     for (const ev of ['touchstart', 'contextmenu', 'selectstart', 'gesturestart', 'dblclick']) wrap.addEventListener(ev, e => e.preventDefault(), { passive: false });   // no magnifier, menu or selection on a long press
@@ -310,8 +312,10 @@
     if (s.hidden || document.hidden) { s.last = 0; return; }
     const gap = s.last ? now - s.last : 16; s.last = now; if (s.manual) return;
     let left = min(gap, 50) / 1000 * (s.rate || 1); while (left > 0 && st === s) { const d = min(left, .025); step(s, d); left -= d; } if (st !== s) return;
-    draw(s); if (s.jobs.length) s.jobs.shift()(); else tooSlow(s, gap);
+    draw(s); if (s.jobs.length) nextJob(s); else tooSlow(s, gap);
   }
+  // what's made ready a little each frame: a job that says true isn't finished yet
+  const nextJob = s => { const job = s.jobs.shift(); if (job() === true) s.jobs.unshift(job); };
   // most frames late for two seconds: fewer, bigger dots for what's moving
   function tooSlow(s, gap) { if (gap > 200) return; s.frames++; if (gap > 21) s.slow++; if (s.frames < 100) return; if (s.slow > 50 && s.fq > .7) { s.fq = s.fq > 1 ? 1 : s.fq > .8 ? .8 : .66; s.cf.width = round(s.w * s.fq); s.cf.height = round(s.h * s.fq); s.drawNext = true; } s.frames = s.slow = 0; }
 
@@ -336,7 +340,10 @@
     yawn: [1, t => .35 * sin(TAU * (330 * t - 100 * t * t)) * sin(PI * t) * (1 + .2 * tone(6, t)), .45], bed: [1.5, t => run(t, .28, [12, 9, 7, 0], (n, u) => .3 * reed(262 * up(n), u, 3)), .4], pod: [.5, t => .3 * (noise() * 2 - 1) * sin(PI * t / .5) * (.5 + .5 * sin(TAU * 11 * t)), .25], pop: [.3, t => .7 * on(t) * sin(TAU * (260 * t + 1500 * t * t)) * fade(t, 12), .55], flit: [.6, t => .28 * sin(TAU * (700 + 160 * sin(TAU * 9 * t)) * t) * sin(PI * t / .6), .25], grand: [2.6, t => run(t, .12, [0, 4, 7, 11, 14, 19, 16, 23], (n, u) => .2 * reed(294 * up(n), u, 1.8)), .6],
   };
   SCALE.forEach((n, i) => { SOUNDS['note' + i] = [.6, t => .55 * reed(330 * up(n), t, 7), .5]; if (i < 4) SOUNDS['step' + i] = [.12, t => .5 * on(t) * tone(200 + i * 45, t) * fade(t, 32), .28]; });
-  function sound(k, loud = 1) { const s = st; if (!s || s.silent || s.o.sounds === false || document.hidden || !window.playNow) return; const [secs, wave, vol] = SOUNDS[k]; playNow('rows' + k, secs, wave, vol * loud); }
+  // a sound is worked out a few thousandths of a second at a time, then handed to audio.js, which keeps it. Until then it isn't played: working it all out at once would hold up the picture
+  const soundReady = new Set(), SAMPLES = 24000, SLICE = 4;   // SAMPLES: as many a second as audio.js uses
+  function soundMaker(k) { const [secs, wave] = SOUNDS[k], n = ceil(secs * SAMPLES), made = new Float32Array(n); let i = 0; return () => { const stopAt = performance.now() + SLICE; while (i < n) { for (const end = min(n, i + 200); i < end; i++) made[i] = wave(i / SAMPLES); if (performance.now() > stopAt) return true; } readyNow('rows' + k, secs, t => made[min(n - 1, round(t * SAMPLES))]); soundReady.add(k); }; }
+  function sound(k, loud = 1) { const s = st; if (!s || s.silent || !soundReady.has(k) || s.o.sounds === false || document.hidden || !window.playNow) return; const [secs, wave, vol] = SOUNDS[k]; playNow('rows' + k, secs, wave, vol * loud); }
 
   /* ---------- fingers: these only note what happened; step() acts on it ----------
      One finger carries a piece, and nothing any other finger does changes that. A palm resting on an empty place does nothing: an empty place only
@@ -639,5 +646,5 @@
       return { from: spot(p.px + p.w / 2, p.py + p.hgt / 2), to: spot(way.x + p.w / 2, way.y + p.hgt / 2 + LIFT), x: way.x, y: way.y, full: way.full };
     },
     _touch: (kind, x, y, id = 1) => { const s = st; if (s) ({ down: onDown, move: onMove, up: onUp, cancel: onUp })[kind]({ pointerId: id, clientX: x + s.left, clientY: y + s.top, type: 'pointer' + kind, preventDefault() {} }); },
-    _stepOnly: ms => { const s = st; if (!s) return; s.manual = true; for (let left = ms; left > 0 && st === s; left -= 16) step(s, .016); }, _step: ms => { const s = st; if (!s) return; s.manual = true; for (let left = ms; left > 0 && st === s; left -= 16) step(s, .016); if (st === s) { while (s.jobs.length) s.jobs.shift()(); draw(s); } } };
+    _stepOnly: ms => { const s = st; if (!s) return; s.manual = true; for (let left = ms; left > 0 && st === s; left -= 16) step(s, .016); }, _step: ms => { const s = st; if (!s) return; s.manual = true; for (let left = ms; left > 0 && st === s; left -= 16) step(s, .016); if (st === s) { while (s.jobs.length) nextJob(s); draw(s); } } };
 })();

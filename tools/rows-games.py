@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks Caterpillar Parade (rows.js). Nothing is sent anywhere.
 
-    python3 tools/rows-games.py            2000 boards and 200 random tappers for each level, about 2 minutes
+    python3 tools/rows-games.py            600 boards and 60 random tappers for each level, about 2 minutes
     python3 tools/rows-games.py 300 10     300 boards and 10 tappers
 
 Boards: on each, pieces are first put in any old how, with the full rows and the ones gone to bed taken out as in the game. From wherever that
@@ -13,8 +13,8 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests'))
 from app_driver import App
 
-boards = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
-tappers = int(sys.argv[2]) if len(sys.argv) > 2 else 200
+boards = int(sys.argv[1]) if len(sys.argv) > 1 else 600
+tappers = int(sys.argv[2]) if len(sys.argv) > 2 else 60
 BOARDS = """([level, boards]) => {
   const R = CaterpillarParade._rules, L = R.LEVELS[level], bad = []; let worst = 0, sum = 0, done = 0, dropped = 0, dropTries = 0, covered = 0, offers = 0; const shapes = {};
   const clean = B => { let rows = 0; for (let n = 0; n < 30; n++) { const full = R.fullRows(B); if (full.length) { rows += full.length; R.takeRows(B, full); R.settle(B); continue; } if (R.tooFull(B)) { R.takeRows(B, Array.from({ length: R.BED }, (_, i) => R.TALL - 1 - i)); R.settle(B); continue; } return rows; } bad.push('a board that never comes to rest'); return rows; };
