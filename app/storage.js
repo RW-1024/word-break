@@ -106,7 +106,7 @@ const DEFAULTS = {
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
   gameSlide: false,      // play at the playground: free play, drag kids onto the equipment
   slideMins: 2,          // minutes of play before it hands back
-  gameSwimmer: false,    // little swimmer: a sea creature that eats, grows and swims away from biters
+  gameSwimmer: true,    // little swimmer: a sea creature that eats, grows and swims away from biters
   swimmerLevel: '1',     //   '1' calm, '2' more biters, an otter and an osprey, '3' some can only be eaten once they're smaller
   swimmerMins: 4,        //   minutes before it ends, if it isn't full size by then
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
@@ -143,14 +143,14 @@ const DEFAULTS = {
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
-  gameMarbles: false,    // marble tower: build a marble run upwards, block by block; free play
+  gameMarbles: true,    // marble tower: build a marble run upwards, block by block; free play
   marbleLevel: '1',      //   which pieces: '1' gentle, '2' lively ones and a magnet shooter too, '3' magnets and machines too
   marbleMins: 4,         //   minutes of play before the marble shower at the end
-  gameDigger: false,     // Glimmer Mine: dig down for gems and line them up on the shelf
+  gameDigger: true,     // Glimmer Mine: dig down for gems and line them up on the shelf
   diggerLevel: '1',      //   '1' 6 gems, '2' 9, '3' 12 in a bigger mine, with an order to fetch
   diggerGoblins: true,   //   goblins that come after him and pinch a gem
   diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
-  gameContraptions: false,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
+  gameContraptions: true,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
   contraptionLevel: '1', //   parts missing: '1' one or two near the end, '2' more, '3' most of them
   contraptionHint: true, //   after 20 s with nobody touching it, or 3 goes that didn't get there, a hand shows where a part goes
   rewardMedia: true,     // rewards in the picker: their shows and songs
