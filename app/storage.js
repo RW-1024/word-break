@@ -115,6 +115,9 @@ const DEFAULTS = {
   gameSlime: true,       // Slip and Split: a slime with dots is split and joined to get down through old drains
   slimeLevel: '2',       //   '1' 4 or 5 dots, '2' ten dots, '3' ten dots, two steps on a floor, and the dots change
   slimeHint: true,       //   after 20 s with nobody doing anything, a hand shows one good move
+  gameCrew: true,        // Block Crew: One, Two and Three make bridges, stairs and towers to get a small animal home
+  crewLevel: '2',        //   '1' amounts to 3 or so, '2' amounts to 6, some with part done already, '3' two jobs at once
+  crewHint: true,        //   after 20 s without getting any nearer, a hand shows one good move
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way

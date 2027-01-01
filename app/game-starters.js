@@ -231,6 +231,9 @@ async function prepareStack() {
 async function prepareSlime() {
   const level = clamp(+S.slimeLevel || 2, 1, 3);
   return { about: r => `level ${level}: ${r.floors} floors, ${r.total} dots at the end`, options: { level, hint: S.slimeHint, sounds: S.sounds, say: clipSay } };
+async function prepareCrew() {
+  const level = clamp(+S.crewLevel || 2, 1, 3);
+  return { about: r => `level ${level}: ${r.animal}, ${r.solved} obstacles`, options: { level, hint: S.crewHint, sounds: S.sounds, say: clipSay } };
 }
 async function prepareDigger() {
   const level = +S.diggerLevel || 1;
