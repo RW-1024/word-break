@@ -20,10 +20,10 @@
     const r = -k.rot * Math.PI / 180, dx = x - k.x, dy = y - k.y, z = sizeOf(k);
     return [(dx * Math.cos(r) - dy * Math.sin(r)) / z * (k.face < 0 ? -1 : 1), (dx * Math.sin(r) + dy * Math.cos(r)) / z];
   }
-  // an arm from the shoulder to the hand: the elbow sticks out as far as is left of the arm's length, and always clear of the head
+  // an arm from the shoulder to the hand: the elbow sticks out a little when the hand's close, and always clear of the head
   function arm(c, side, x, y, shoulder = -c.shoulder) {
-    const sx = side * shoulderX(c), long = c.arm * 1.35, away = Math.hypot(x - sx, y - shoulder), out = Math.sqrt(Math.max(0, long * long - away * away)) / 2;
-    const ex = (sx + x) / 2 + side * (out + 1.5), ey = (shoulder + y) / 2;
+    const sx = side * shoulderX(c), long = c.arm * 1.12, away = Math.hypot(x - sx, y - shoulder), out = Math.min(4, Math.sqrt(Math.max(0, long * long - away * away)) / 2);
+    const ex = (sx + x) / 2 + side * (out + 1.5), ey = (shoulder + y) / 2 + out / 2;
     return [x, y, y < -c.head ? side * Math.max(c.r + 3, side * ex) : ex, ey];
   }
   const holding = (k, shoulder) => {
@@ -102,10 +102,10 @@
     function show() {
       if (!belly) return;
       let d = `M${n1(X - RX + 6 * S)} ${n1(MAT)}`;
-      for (let i = 1; i < 12; i++) {
-        const x = X - RX + 6 * S + (2 * RX - 12 * S) * i / 12;
-        const low = spots.reduce((sum, p) => sum + p.dip * Math.max(0, 1 - Math.abs(x - p.x) / (30 * S)), 0);
-        d += `L${n1(x)} ${n1(MAT + RY * Math.sin(Math.PI * i / 12) + low * 1.5)}`;
+      for (let i = 1; i < 16; i++) {
+        const x = X - RX + 6 * S + (2 * RX - 12 * S) * i / 16;
+        const low = spots.reduce((sum, p) => sum + p.dip * smooth(Math.max(0, 1 - Math.abs(x - p.x) / (42 * S))), 0);
+        d += `L${n1(x)} ${n1(MAT + RY * Math.sin(Math.PI * i / 16) + low * 1.5)}`;
       }
       d += `L${n1(X + RX - 6 * S)} ${n1(MAT)}Z`;
       if (d !== drawn) { belly.setAttribute('d', d); drawn = d; }
@@ -240,8 +240,8 @@
       }))) return;
       kit.sfx('pop');   // the stop: their legs swing through, and back, and settle
       if (!await ok(kit.tween(k, 1700, u => {
-        const swing = Math.exp(-2.6 * u) * Math.cos(u * Math.PI * 4);
-        car.u = 1 - 0.05 * Math.sin(Math.PI * Math.min(1, u * 2.5)); car.turn = 20 * swing; k.hold.legs = 26 * swing * (1 - u); hang(k); show();
+        const swing = Math.exp(-1.9 * u) * Math.cos(u * Math.PI * 4);
+        car.u = 1 - 0.05 * Math.sin(Math.PI * Math.min(1, u * 2.5)); const calm = 1 - part(u, 0.6, 1); car.turn = 20 * swing * calm; k.hold.legs = 26 * swing * calm; hang(k); show();
       }))) return;
       rider = null;   // the handle's free to go back
       if (!await ok(kit.fall(k, Y))) return;
@@ -292,11 +292,11 @@
     const side = (way, to) => ({ gap: GAP, top: 10, ms: 360, to, body: n => ({ x: X + way * (edge(n) - 13 * S), y: Y - n * GAP, rot: -way * SLOPE }), grip: (n, hand) => [X + way * (edge(n) - 13 * S) + hand * 11.5 * S, Y - n * GAP] });
     const highest = k => Math.floor((HIGH - k.c.bottom * sizeOf(k)) / GAP);   // the last rung for their feet, before they sit on the top
     const off = k => { on.delete(k); const i = line.indexOf(k); if (i >= 0) line.splice(i, 1); };
-    // someone close ahead: hold on and wait
-    const behind = (k, far, gap) => { for (const [other, o] of on) if (other !== k && o.far > far && o.far - far < gap) return true; return false; };
+    // someone close ahead (or level, and there first): hold on and wait
+    const behind = (k, far, gap) => { let before = true; for (const [other, o] of on) { if (other === k) before = false; else if ((o.far > far || (o.far === far && before)) && o.far - far < gap) return true; } return false; };
     const job = (k, far) => { const me = { far }; on.set(k, me); return { me, ok: async going => await going && on.get(k) === me }; };
     function lineUp() {
-      while (line.length && !behind(null, -0.5, 5)) climb(line.shift());
+      while (line.length && !behind(null, -0.5, 8)) climb(line.shift());
       line.forEach((k, i) => {
         const x = Math.max(12, X - FOOT - (16 + i * 25) * S), here = k.goal = {}, still = async going => await going && k.goal === here && line.includes(k);
         still(k.y < Y - 1 ? kit.fall(k, Y) : true).then(ok => ok && still(kit.walk(k, x, Y))).then(ok => { if (ok) { k.face = 1; kit.place(k); } });
@@ -310,8 +310,8 @@
         if (!await ok(kit.walk(k, way.body(0).x, Y))) return;
       }
       if (!await ok(startClimb(kit, k, way, from))) return;
-      if (!await ok(climbAlong(kit, k, way, from, n => { me.far = n; return behind(k, n, 5); }))) return;
-      while (behind(k, 9.5, 5)) if (!await ok(kit.tween(k, 120, nothing))) return;   // until whoever's up there has gone
+      if (!await ok(climbAlong(kit, k, way, from, n => { me.far = n; return behind(k, n, 9); }))) return;
+      while (behind(k, 9.5, 6)) if (!await ok(kit.tween(k, 120, nothing))) return;   // until whoever's up there has gone
       sit(k);
     }
     // one leg over, and a wave
@@ -336,7 +336,7 @@
         for (const what in was) k[what] = mix(was[what], k[what], e);
         k.hold.hands = k.hold.hands.map((p, i) => [mix(held[i][0], p[0], e), mix(held[i][1], p[1], e)]);
       }))) return;
-      if (!await ok(climbAlong(kit, k, way, from, n => { me.far = 20 - n; return behind(k, 20 - n, 5); }))) return;
+      if (!await ok(climbAlong(kit, k, way, from, n => { me.far = 20 - n; return behind(k, 20 - n, 6); }))) return;
       on.delete(k); leaving.add(k); finish(kit, k, () => leaving.delete(k));
     }
     const leaving = new Set();   // off it, and standing a moment before going home
@@ -360,9 +360,8 @@
         else { k.state = 'queued'; k.pose = 'stand'; line.push(k); lineUp(); }
         return true;
       },
-      tick() { if (line.length) lineUpSoon(); },
+      tick() { if (line.length && !behind(null, -0.5, 8)) lineUp(); },
     };
-    function lineUpSoon() { if (!behind(null, -0.5, 5)) lineUp(); }
   }
 
   window.PlaygroundThings = Object.assign(window.PlaygroundThings || {}, { trampoline, flyingFox, climbingNet });
