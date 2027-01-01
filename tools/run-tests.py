@@ -20,6 +20,7 @@ import concurrent.futures, json, os, re, shutil, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests'))
 from app_driver import App, QuietServer, REPO, SLOW_STORAGE
 import players
+from bunny_rules import bunny_rules
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -465,6 +466,7 @@ def every_test():
     tests['play contraptions, one that goes wrong'] = (contraption_goes_wrong, ())
     tests['play mouse, the rules'] = (mouse_rules, ())
     tests['play mouse, by touch'] = (mouse_touches, ())
+    tests['play bunny, the rules'] = (bunny_rules, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())

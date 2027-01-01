@@ -109,13 +109,13 @@
      flat(w) ground to walk on   rise(h) the ground goes up (or down, if less than 0)   water(w) a gap with water in it   box: solid
      plat: something to stand on that can be jumped up through   carrot, big: middle of the carrot, or the ground under a big one */
   function builder(level, r) {
-    const ops = [], tops = [], W = { level, plats: [], carrots: [], winds: [], brollies: [], waters: [], turnips: [], holes: [], hogs: [], bees: [], foxes: [], signs: [], bits: [], boxes: [], zones: [], mills: [], trees: [] };
+    const ops = [], tops = [], W = { level, plats: [], carrots: [], winds: [], brollies: [], waters: [], turnips: [], holes: [], hogs: [], bees: [], foxes: [], signs: [], bits: [], boxes: [], zones: [], mills: [], trees: [], rooms: [] };
     let x = 0, y = 0, x0 = 0, y0 = 0;
     const b = { W, level, r, ops, tops, piece() { x0 = x; y0 = y; }, get x() { return x; }, get y() { return y; },
       flat(w) { for (let i = 0; i < w * 2; i++) tops.push(y); x += w; }, rise(h) { y -= h; },
       water(w, deep = 2.5) { const a = x; for (let i = 0; i < w * 2; i++) tops.push(y + deep); x += w; W.waters.push({ x0: a, x1: x, y: y + .7, h: deep - .7 }); },
       box(dx, dy, w, h, skin) { ops.push([1, x0 + dx, y0 + dy, w, h]); if (skin) W.boxes.push({ x: x0 + dx, y: y0 + dy, w, h, skin }); },
-      earth(dx, dy, w, h) { ops.push([1, x0 + dx, y0 + dy, w, h]); }, room(dx, dy, w, h) { ops.push([-1, x0 + dx, y0 + dy, w, h]); },
+      earth(dx, dy, w, h) { ops.push([1, x0 + dx, y0 + dy, w, h]); }, room(dx, dy, w, h) { ops.push([-1, x0 + dx, y0 + dy, w, h]); W.rooms.push({ x: x0 + dx, y: y0 + dy, w, h }); },
       plat(dx, dy, w, kind, more) { W.plats.push({ kind, x: x0 + dx, y: y0 + dy, w, ...more }); },
       carrot(dx, dy) { W.carrots.push({ x: x0 + dx, y: y0 + dy, size: 1 }); }, big(dx, dy = 0, gold) { W.carrots.push({ x: x0 + dx, y: y0 + dy, size: 3, gold: !!gold }); },
       put(list, dx, dy, more) { W[list].push({ x: x0 + dx, y: y0 + dy, ...more }); }, zone(name) { W.zones.push({ x, name }); } };
@@ -345,6 +345,8 @@
     A.fly = ['#ffb13d', '#8fb8ff', '#ff9fc4', '#fff3a8'].map(c => [1, .35].map(k => pic(40, 34, g => { for (const e of [-1, 1]) { g.save(); g.scale(e * k, 1); oval(g, 8, -5, 8, 8, c, .4); oval(g, 6, 6, 5.5, 6, c, -.3); circle(g, 9, -6, 2.5, 'rgba(255,255,255,.8)'); g.restore(); } g.fillStyle = '#5b4038'; g.beginPath(); g.roundRect(-1.5, -9, 3, 18, 2); g.fill(); })));
     A.ladybird = pic(36, 28, g => { shape(g, 'M-13 6 C-13 -12 11 -12 11 6 Z', '#f0524a', '#a83030', 1.6); circle(g, 12, 2, 5, '#3a2b35'); circle(g, 13.5, .5, 1.3, W); for (const [x, y] of [[-6, 0], [1, -4], [4, 3]]) circle(g, x, y, 2.3, '#3a2b35'); }, 18, 20);
     A.moleHead = pic(70, 60, g => { shape(g, 'M-26 30 C-30 -10 -14 -24 0 -24 C14 -24 30 -10 26 30 Z', down(g, -24, 30, '#8d7f94', '#665a70'), '#4a3f54', 2); oval(g, 0, 2, 13, 9, '#f3c3c0'); circle(g, 0, -3, 5, '#e8808a'); g.strokeStyle = '#2f2735'; g.lineWidth = 2.5; for (const e of [-1, 1]) { g.beginPath(); g.arc(e * 13, -7, 4, PI + .3, -.3); g.stroke(); } g.strokeStyle = '#8b4a50'; g.lineWidth = 1.8; g.beginPath(); g.arc(0, 2, 6, .4, PI - .4); g.stroke(); shape(g, 'M-20 -16 C-18 -30 18 -30 20 -16 C10 -21 -10 -21 -20 -16 Z', '#ffcf45', '#c98f1e', 1.8); circle(g, 0, -24, 5, '#fff6c8'); }, 35, 28);
+    A.lamp = pic(60, 110, g => { g.strokeStyle = '#8a6244'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -60); g.lineTo(0, -16); g.stroke(); shape(g, 'M-15 -16 L15 -16 L19 18 L-19 18 Z', '#ffe9a0', '#a8713f', 3); shape(g, 'M-17 -16 C-12 -28 12 -28 17 -16 Z', '#c98a4e', '#8a5a34', 2); circle(g, 0, 4, 7, '#fffbe0'); }, 30, 62);
+    A.shroom = pic(110, 74, g => { for (const [x, h, c] of [[-34, 26, '#8fe0d0'], [-10, 46, '#c3aaff'], [16, 32, '#ffb3d0'], [36, 20, '#8fe0d0']]) { g.fillStyle = '#fff1d6'; g.beginPath(); g.roundRect(x - 4, -h, 8, h + 2, 3); g.fill(); shape(g, `M${x - 15} ${2 - h} C${x - 13} ${-22 - h} ${x + 13} ${-22 - h} ${x + 15} ${2 - h} Z`, c, 'rgba(255,255,255,.5)', 1.5); circle(g, x - 4, -h - 7, 2.4, '#fff'); } }, 55, 70);
     A.zed = pic(30, 30, g => { shape(g, 'M-8 -9 L8 -9 L-8 9 L8 9', null, '#fff', 5); shape(g, 'M-8 -9 L8 -9 L-8 9 L8 9', null, '#7f8fc8', 2.6); }); A.straw = pic(24, 10, g => { g.strokeStyle = '#f3cf6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-9, 1); g.lineTo(9, -1); g.stroke(); });
     // little rooms in the deep earth, with somebody asleep or something kept in each
     const nook = draw => pic(230, 170, g => { shape(g, 'M-96 44 C-108 -10 -72 -66 0 -68 C74 -66 108 -8 96 44 C60 60 -60 60 -96 44 Z', '#3c2530', 'rgba(255,226,180,.28)', 7); const s = g.createRadialGradient(0, -14, 6, 0, 0, 98); s.addColorStop(0, 'rgba(255,206,120,.75)'); s.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = s; g.fillRect(-100, -66, 200, 120); shape(g, 'M-94 42 C-60 34 60 34 94 42 C60 58 -60 58 -94 42 Z', '#8a5f45'); g.strokeStyle = '#6b4a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -66); g.lineTo(0, -46); g.stroke(); shape(g, 'M-10 -46 L10 -46 L13 -26 L-13 -26 Z', '#ffe9a0', '#a8713f', 2.5); draw(g); }, 115, 90, 1.25);
@@ -513,7 +515,7 @@
     art = art || makeArt();
     const level = lim(round(+o.level || 1), 1, 3), rnd = random(o.seed ?? floor(Math.random() * 1e9)), n = o.world === undefined ? floor(rnd() * LAYOUTS[level].length) : o.world % LAYOUTS[level].length, W = makeWorld(level, n), cv = wrap.querySelector('canvas');
     W.shape = outline(W);
-    const s = st = { o, wrap, cv, g: cv.getContext('2d', { alpha: false }), line: wrap.querySelector('.bunnyLine'), veil: wrap.querySelector('.bunnyVeil'), W, level, rnd, t: 0, state: 'play', quality: o.quality || min(1.5, max(1, devicePixelRatio || 1)), fixed: !!o.quality, frames: 0, slow: 0, w: 0, hgt: 0,
+    const s = st = { o, wrap, cv, g: cv.getContext('2d', { alpha: false }), line: wrap.querySelector('.bunnyLine'), veil: wrap.querySelector('.bunnyVeil'), W, level, rnd, t: 0, state: 'play', quality: o.quality || min(1.25, max(1, devicePixelRatio || 1)), fixed: !!o.quality, frames: 0, slow: 0, w: 0, hgt: 0,
       me: { x: W.start.x, y: W.start.y, p: null, dir: 1, mode: 'stand', mt: 0, hop: 0, lift: 0, sq: 0, sv: 0, ear: 0, earV: 0, tilt: 0, chew: 0, shake: 0, slide: 0, wobble: 0, blink: 2, look: 0, air: null, airT: 0 }, safeAt: { x: W.start.x, y: W.start.y }, safe: 0, falls: 0, eaten: 0, row: [],
       press: null, steer: null, goal: null, others: new Map(), preview: { pts: [], marks: [], end: null }, spare: { pts: [], marks: [], end: null }, bits: [], words: {}, idle: 0, bestX: W.start.x, zoom: 1, look: 130, patches: new Map(), pool: [], far: [[], []], jobs: [], ring: 0, pressed: 0, girl: { x: W.goal.x, y: W.goal.y, dir: -1, hop: 0 }, nextNote: 1.5, noteAt: 2, glimpse: null };
     s.cam = { x: W.start.x + 300, y: W.start.y - 175 };
@@ -551,7 +553,7 @@
   // most frames late for two seconds: fewer, bigger dots, then no glows or swaying grass either
   function tooSlow(s, gap) {
     if (s.fixed || gap > 200) return; s.frames++; if (gap > 21) s.slow++; if (s.frames < 100) return;
-    if (s.slow > 50) { if (s.quality > 1.25) { s.quality = 1.2; fit(s); } else if (s.quality > .95) { s.quality = .9; fit(s); } else if (!s.plain) s.plain = true; else if (s.quality > .7) { s.quality = .66; fit(s); } }
+    if (s.slow > 50) { if (s.quality > .95) { s.quality = .9; fit(s); } else if (!s.plain) s.plain = true; else if (s.quality > .7) { s.quality = .66; fit(s); } }
     s.frames = s.slow = 0;
   }
 
@@ -788,7 +790,7 @@
   function finale(s, dt) {
     const q = s.show, m = s.me, g = s.girl, was = q.T; q.T += dt; const T = q.T, at = t => was < t && T >= t, hop = (o, on, v = 1) => { if (on || o.hop % 1 > .04) { const h = o.hop; o.hop += dt / .3 * v; if (floor(o.hop) > floor(h)) { sound('step'); if (!on) o.hop = 0; } } else o.hop = 0; o.lift = abs(sin(o.hop * PI)) * 24; }; m.mt += dt;
     if (s.heartAt) { const v = s.view, f = s.heartAt; s.heartAt = null; burst(s, 'heart', v.l + f.x / v.k, v.t + f.y / v.k, 4, 90, .9, 1.1, -60); sound('count'); }
-    const apart = 37 + 17 * fromT(T, 6.4, 7) - 8 * fromT(T, 9.6, 10.2), meetL = q.mid - apart, meetR = q.mid + apart; q.zoom = T < 1.1 ? 1.12 : q.leave ? 1.15 : q.count >= 0 ? 1.3 : 1.55; q.y = g.y - (q.leave ? 190 : q.count >= 0 ? 165 : 130);
+    const apart = 47 + 9 * fromT(T, 6.4, 7) - 8 * fromT(T, 9.6, 10.2), meetL = q.mid - apart, meetR = q.mid + apart; q.zoom = T < 1.1 ? 1.12 : q.leave ? 1.15 : q.count >= 0 ? 1.3 : 1.55; q.y = g.y - (q.leave ? 190 : q.count >= 0 ? 165 : 130);
     if (T < 1.1) { hop(g, true); m.sq = .05 * sin(T * 20); } else if (T < 2.5) { m.x = lerp(q.x0, meetL, ease((T - 1.1) / 1.35)); g.x = lerp(s.W.goal.x, meetR, ease((T - 1.1) / 1.35)); hop(m, T < 2.3); hop(g, T < 2.3); } else if (!q.leave) { m.x = meetL; g.x = meetR; hop(m, false); hop(g, false); }
     q.x = lerp(q.x, q.leave ? q.mid + 200 : q.mid, min(1, dt * 1.5)); q.hug = fromT(T, 2.4, 2.9) * (1 - fromT(T, 6.3, 6.9));
     if (at(2.5)) { sound('cuddle'); word('cuddle', 3); burst(s, 'heart', q.mid, g.y - 165, 12, 210, 1.1, 1.6, -60); } if (T > 2.6 && T < 6.2 && s.rnd() < dt * 5) bit(s, 'heart', q.mid + (s.rnd() - .5) * 120, g.y - 155, (s.rnd() - .5) * 40, -50, 1.6, .5 + s.rnd() * .7, -30);
@@ -887,6 +889,7 @@
     const t = s.t, W = s.W, m = s.me;
     for (const q of W.boxes) if (seen(q.x + q.w / 2, q.y, 330)) put(q.pic || (q.pic = pic(q.w + 40, q.h + (q.skin === 'hedge' ? 220 : 60), g => BOXES[q.skin](g, q.w, q.h), 20, 50)), q.x, q.y);
     for (const q of W.turnips) { const x = (q.x0 + q.x1) / 2, y = q.y + q.h; if (!q.out) { if (!seen(x, y, 260)) continue; const u = m.mode === 'tug' && m.turnip === q ? m.mt % .48 / .48 : 0; put(art.turnip, x, y - 8 - sin(u * PI) * 12 * (1 + (m.tugs || 0) * .4), u ? .12 * sin(u * TAU) : .012 * sin(t * 2), .95 + .02 * sin(t * 2), .78 + .05 * sin(u * PI)); G.setTransform(K, 0, 0, K, (x - V.l) * K, (y - V.t) * K); G.fillStyle = '#9f6845'; G.beginPath(); G.ellipse(0, 3, 42, 11, 0, 0, TAU); G.fill(); } else if (q.flew < 1.7) { const u = q.flew; put(art.turnip, x + q.dir * u * 330, y - 30 - 360 * u + 520 * u * u, u * 7 * q.dir, .8, .8, min(1, (1.7 - u) * 3)); } }
+    for (const q of W.rooms) if (seen(q.x + q.w / 2, q.y + q.h / 2, 600)) { for (const k of [.3, .7]) { const x = q.x + q.w * k, y = q.y + 60; glow(art.glow.lamp, x, y + 30, 3.6, .6 + .05 * sin(t * 3 + k * 9)); put(art.lamp, x, y, .05 * sin(t * 1.3 + k * 5)); } put(art.shroom, q.x + 62 + q.w * .3, q.y + q.h + 2); put(art.shroom, q.x + q.w * .8 - 40, q.y + q.h + 2, 0, -.8, .8); }
     for (const u of W.brollies) if (seen(u.x, u.y, 260)) { const al = u.taken > 0 ? lim(.9 - u.taken, 0, 1) : 1; put(art.brolly, u.x, u.y + 18, .05 * sin(t * 1.6), 1, 1, al); glow(art.glow.pink, u.x, u.y, 1.1, al * (.4 + .2 * sin(t * 3))); }
     for (const h of W.holes) if (seen(h.x, h.y, 160)) { put(art.burrow[h.pair % 5], h.x, h.y + 3); if (s.ring > 0 || abs(h.x - m.x) < 300) put(art.spark, h.x + 30 * sin(t * 2), h.y - 88 + 6 * sin(t * 5), t, .5, .5, .5 + .5 * sin(t * 4)); }
     for (const c of W.carrots) { if (c.gone || !seen(c.x, c.y, 130)) continue; if (c.size > 1) { if (c.gold) glow(art.glow.warm, c.x, c.y - 50, 1.5, .55 + .2 * sin(t * 3)); const chomp = m.food === c && m.mode === 'munch' ? .05 * sin(t * 40) : 0; put(art.big[c.gold ? 1 : 0][min(2, c.bites || 0)], c.x, c.y + 4, .03 * sin(t * 1.8 + c.x) + chomp); } else { glow(art.glow.warm, c.x, c.y, .75, .5); put(art.carrot, c.x, c.y + 5 * sin(t * 2.4 + c.x), .22 + .07 * sin(t * 2 + c.x), .86); } }
@@ -897,7 +900,7 @@
     for (const h of W.bees) if (seen(h.x, h.y, 420)) { const u = beesOut(h, t), nx = h.x + 82, ny = h.y - 190; put(art.hive, nx, ny, .04 * sin(t * (u > .3 ? 20 : 2))); for (let i = 0; i < 9; i++) { const k = lim(u * 1.5 - i * .05, 0, 1); if (k <= 0) continue; const a = t * (2.2 + i % 3 * .5) + i * .9, x = lerp(nx, h.x + cos(a) * 50, k), y = lerp(ny + 20, h.y + 5 + sin(a * 1.3) * 58, k); put(art.bee, x, y, .2 * sin(t * 9 + i), (cos(a * 1 + 1.5) > 0 ? 1 : -1) * .8, .8 + .05 * sin(t * 50)); } }
     for (const f of W.foxes) if (seen(f.x, f.y, 260)) { const a = f.state; if (a === 'nap') { put(art.foxNap[f.peep ? 1 : 0], f.x, f.y + 3, 0, f.face * 1.15, 1.15 * (1 + .022 * sin(t * 2))); if (!f.peep) for (let i = 0; i < 2; i++) { const u = (t / 2.4 + i / 2) % 1; put(art.zed, f.x + f.face * (40 + u * 30), f.y - 70 - u * 60, .2 * sin(u * 5), .5 + u * .6, undefined, sin(u * PI)); } } else { const run = a === 'chase' || a === 'home'; put(art.foxRun[run ? floor(t * (a === 'chase' ? 9 : 6)) % 2 : 0], f.x, f.y + 2 - (run ? 9 * abs(sin(t * (a === 'chase' ? 14 : 9))) : 0), a === 'wake' ? -.1 * sin(f.ft * 3) : 0, f.face * 1.1, 1.1 * (a === 'tired' ? 1 + .04 * sin(t * 12) : 1)); } }
     // butterflies, a bird and a ladybird wherever he goes
-    if (!s.plain) for (let i = 0; i < 4; i++) { const X = ((i * 433 + t * (16 + i * 5)) % (V.w + 200)), x = V.l - 100 + X + 40 * sin(t * .8 + i * 2), y = m.y - 190 - i * 52 + 44 * sin(t * 1.1 + i * 1.7); put(art.fly[i][floor(t * 9 + i) % 2], x, y, .3 * sin(t + i), .8); }
+    if (!s.plain && !W.rooms.some(q => m.x > q.x - 400 && m.x < q.x + q.w + 400 && m.y > q.y)) for (let i = 0; i < 4; i++) { const X = ((i * 433 + t * (16 + i * 5)) % (V.w + 200)), x = V.l - 100 + X + 40 * sin(t * .8 + i * 2), y = m.y - 190 - i * 52 + 44 * sin(t * 1.1 + i * 1.7); put(art.fly[i][floor(t * 9 + i) % 2], x, y, .3 * sin(t + i), .8); }
   }
   function drawPreview(s) {
     const m = s.me; if (m.mode !== 'press' || !s.press || !s.preview.end) return; const j = s.preview, a = j.pts, n = a.length / 2, ok = j.end.what === 'land', dot = ok ? art.dot : art.dotEnd; let far = 0, next = 46, x = a[0], y = a[1], i = 1; const flow = (s.t * 60) % 30;
