@@ -28,6 +28,7 @@ from world_rules import world_building, world_old_save, world_interrupted, world
 from factory_rules import factory_rules
 from robot_rules import robot_rules
 from world_rules import world_building, world_old_save, world_interrupted, world_belts, world_belts_by_touch, world_machines, world_people, world_on_the_menu
+from diver_rules import diver_rules
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -509,6 +510,7 @@ def every_test():
     tests['play world, interrupted'] = (world_interrupted, ())
     tests['play factory, the rules'] = (factory_rules, ())
     tests['play robot, the rules'] = (robot_rules, ())
+    tests['play diver, the rules'] = (diver_rules, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())

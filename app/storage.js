@@ -127,6 +127,11 @@ const DEFAULTS = {
   gameRobot: true,       // Robot Rumble: a robot rolls through the jungle and they build it bigger as it goes
   robotMins: 4,          //   minutes before the big wall of rock at the end
   robotBelt: 'normal',   //   how fast the parts go past: 'slow', 'normal', 'fast'
+  gameDiver: true,       // Lantern Lagoon: dive down a big reef for dinner and treasure, and bring it up to the boat
+  diverLevel: '1',       //   '1' plenty of air, the top half of the reef; '2' deeper; '3' all the way down, where air pockets matter
+  diverMins: 6,          //   minutes before it's dinner time, if the basket isn't full by then
+  diverHint: true,       //   after 20 s with nothing found, a little fish leads the way
+  diverMusic: true,      //   quiet notes as they swim
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
   memPairs: 6,           //   pairs to find (3 to 10)
   gamePuzzle: false,     // jigsaw puzzle of an animal
