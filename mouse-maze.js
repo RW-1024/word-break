@@ -1,6 +1,7 @@
 /* Push and Squeak. A mouse lives in a hole in a little safe room, shut in by a wooden crate. It pushes the crate out of the way,
    runs about a maze for the cheeses and brings them home, while one, two or three cats wander about. It ends when every cheese is home.
-   - Tap the floor: the mouse runs there, finding its own way. Keep the finger down and it follows.
+   - Tap the floor: the mouse runs there, finding its own way. Keep the finger down and it follows. Until it has been out of the
+     safe room, a tap anywhere outside pushes the crate that shuts it in, so the game can't fail to start.
    - A crate next to the mouse lights up with an arrow for each way it can go. Drag it away from the mouse to push, towards the
      mouse to pull; keep holding and it keeps going, a square at a time. A tap pushes it one square. Dragging or tapping a crate
      further off makes the mouse run over to it first.
@@ -715,7 +716,11 @@
     const i = squareAt(s, at(s, f)), w = s.w, home = safe(w, i) && w.mouse.held.length > 0; if (!first && i === f.square) return; f.square = i;
     if (w.crateAt[i] >= 0 && !first) return;
     if (i === w.mouse.i && first && !w.mouse.path.length) { s.hop = s.t; sound(s, 'pop'); return; }
-    const goal = home ? w.map.hole : i, to = goTo(w, goal); s.wish = null; if (to >= 0) s.mark = { i: to, t: s.t }; else s.wish = { i: goal, t: s.t };   // busy pushing, or not out of the hole yet: in a moment
+    const shut = beside(w).filter(b => b.push.ok), stuckHere = to => to === w.mouse.i && to !== i;
+    if (first && !w.out && w.mouse.i === w.map.door && shut.length && !safe(w, i)) { s.poke = { crate: shut[0].crate, t: s.t }; return; }   // the first crate of all: a tap anywhere outside the room pushes it
+    const goal = home ? w.map.hole : i, to = goTo(w, goal); s.wish = null;
+    if (first && stuckHere(to)) shut.forEach(b => s.shakes.set(b.crate.id, { t: s.t, d: b.d }));   // no way there: these are what's in the way
+    if (to >= 0) s.mark = { i: to, t: s.t }; else s.wish = { i: goal, t: s.t };   // busy pushing, or not out of the hole yet: in a moment
   }
   function move(s, e) {
     const f = s.fingers.get(e.pointerId); if (!f || st !== s) return; put(s, f, e); s.touched = s.t; if (s.feast) return;
