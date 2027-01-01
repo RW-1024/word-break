@@ -8,6 +8,10 @@
    Extras, each on or off: valve, a straight pipe with two flaps that lets water through one way only (coming the other way
    it's pushed shut, so it closes an end like a cap); over, two pipes crossing without mixing; two, a second way out that
    has to have water as well; stars, three places off the shortest way that are worth a star if the water gets to them.
+   ball, a ball valve: four pipes meeting at a ball with a channel through it. The piece never turns; a tap turns the ball, so
+   either the up and down pipes are joined or the left and right ones are. The other two are closed by the side of the ball:
+   water that gets there stops, as it does at a one-way valve that's shut, and doesn't leak. It's bolted down or loose, never
+   on a silver disc. The ball always starts the wrong way round, and it's only put where that stops the water getting out.
    Rocks take up a place where nothing can go. A tank (always bolted) takes the water longer to fill.
    Levels: 1 every piece is already in its place, only turned the wrong way; 2 about half of them wait at the side, with a
    few spare, and more rocks; 3 the same with a longer way round, more rocks, bolted Ts and four-ways whose spare ends
@@ -25,7 +29,7 @@
    What the water does is worked out afresh from the board every frame (flow), and after every change water that's been
    cut off from the start goes (rejoin).
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   Pipes.start({ root, level, size, speed, show, hint, valve, over, two, stars, say(text), sfx(kind), burst(el), onDone({ tries, stars }) })
+   Pipes.start({ root, level, size, speed, show, hint, valve, over, ball, two, stars, say(text), sfx(kind), burst(el), onDone({ tries, stars }) })
      size: a key of SIZES; speed 1 to 5; show: the colours       Pipes.stop() */
 (() => {
   const LINES = { start: 'Pipes!', turn: 'Tap to turn!', pick: 'Pick the pipes!', soon: 'Here comes the water!', ready: 'Press go!', leak: 'Oh no! A leak!', fixed: 'You fixed it!', stuck: 'The water is stuck!', flood: 'Too much water leaked out!', again: 'Try again!', star: 'Star!', three: 'Three stars!', done: 'You did it!' };
@@ -33,13 +37,14 @@
   const TURN = 4, FETCH = 9, HEAD = [2.6, 1.8, 1.25, 0.9, 0.6], CELL = [4.5, 3.2, 2.3, 1.6, 1.1], FLOOD = [45, 36, 28, 21, 15], DRAIN = 9;   // seconds
   const TOP = 44, TAP = 14, IDLE = 20000;
   // openings: 1 up, 2 right, 4 down, 8 left. A direction d is 0 to 3 in the same order
-  const TYPES = { cap: 1, straight: 5, corner: 3, tee: 7, cross: 15, valve: 5, over: 15 }, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  const TYPES = { cap: 1, straight: 5, corner: 3, tee: 7, cross: 15, valve: 5, over: 15, ball: 15 }, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
   const turned = (m, n) => { for (n = ((n % 4) + 4) % 4; n; n--) m = (m << 1 | m >> 3) & 15; return m; };
   const maskOf = t => turned(TYPES[t.type], t.rot), PLAIN = ['cap', 'straight', 'corner', 'tee', 'cross'];
   // which of a piece's pipes a side belongs to (only a crossing has two: 0 the one on top, 1 the one underneath), the sides
-  // water leaves by when it comes in at one, and whether a valve stops it. A valve lets water in at side rot
-  const lane = (t, q) => t.type === 'over' ? (q + t.rot) % 2 : 0, shut = (t, from) => t.type === 'valve' && from !== t.rot % 4;
-  const outsOf = (t, from) => shut(t, from) ? [] : t.type === 'over' ? [(from + 2) % 4] : [0, 1, 2, 3].filter(q => q !== from && maskOf(t) & 1 << q);
+  // water leaves by when it comes in at one, and whether a valve stops it. A valve lets water in at side rot; a ball is open
+  // up and down when rot is 0, left and right when it's 1
+  const lane = (t, q) => t.type === 'over' ? (q + t.rot) % 2 : 0, shut = (t, from) => t.type === 'valve' ? from !== t.rot % 4 : t.type === 'ball' && from % 2 !== t.rot;
+  const outsOf = (t, from) => shut(t, from) ? [] : t.type === 'over' || t.type === 'ball' ? [(from + 2) % 4] : [0, 1, 2, 3].filter(q => q !== from && maskOf(t) & 1 << q);
   const plain = t => t.type === 'cross' || t.type === 'over';   // turning it changes nothing
   const count = m => [1, 2, 4, 8].filter(b => m & b).length;
   const rnd = n => Math.floor(Math.random() * n), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -64,6 +69,7 @@
   .pp .ppAgain svg { width: 54px; height: 54px; position: static; }
   .pp .ppT.wetv .flaps { opacity: 0; }
   .pp .flaps path { fill: #fff; stroke: #c62f2f; stroke-width: 3; stroke-linejoin: round; }
+  .pp .ppBall { transform-origin: 50px 50px; transition: transform .28s cubic-bezier(.3,1.2,.5,1); }
   .pp .ppStar { transition: transform .8s cubic-bezier(.4,-.2,.4,1); }
   .pp .ppStar path { fill: #ffd92e; stroke: #b07c00; stroke-width: 5; stroke-linejoin: round; }
   .pp .ppSlot path { fill: rgba(0,0,0,.28); stroke: rgba(255,255,255,.35); stroke-width: 4; stroke-linejoin: round; }
@@ -100,6 +106,7 @@
   const dirTo = (C, a, b) => b === a - C ? 0 : b === a + 1 ? 1 : b === a + C ? 2 : 3;
   // extras can fail to fit; try again, and on a small board that won't take them go without
   function make(size, level, x = {}) {
+    if (x.ball) for (let i = 0; i < 400; i++) { const b = build(size, level, x, true); if (b) return b; }   // the hardest to fit with the others, so it gets more tries
     for (let i = 0; i < 120; i++) { const b = build(size, level, i < 90 ? x : { ...x, over: i < 100 && x.over, two: false }, i < 60); if (b) return b; }
     return build(size, level, {}, false);
   }
@@ -125,12 +132,12 @@
     }
     // a way over unused places from what's laid already to one of them
     const reach = (to, not = -1) => {
-      if (m[to]) return true; const from = Array(n).fill(-1), seen = new Set(), q = []; for (let i = 0; i < n; i++) if (m[i] && i !== not && !over.has(i)) { q.push(i); seen.add(i); }
+      if (m[to]) return true; const from = Array(n).fill(-1), seen = new Set(), q = []; for (let i = 0; i < n; i++) if (m[i] && i !== not && !over.has(i) && !balls.has(i)) { q.push(i); seen.add(i); }
       q.sort(() => Math.random() - 0.5);
       while (q.length) { const i = q.shift(); if (i === to) { for (let k = to; from[k] >= 0; k = from[k]) join(from[k], k); return true; } for (const j of shuffle(next(i))) if (!m[j] && !seen.has(j) && j !== keep) { seen.add(j); from[j] = i; q.push(j); } }
       return false;
     };
-    let keep = -1; const over = new Set(), exits = [R - 1], valves = new Map();
+    let keep = -1; const over = new Set(), exits = [R - 1], valves = new Map(), balls = new Map();
     if (x.two) { const row = rnd(Math.max(1, R - 2)), i = row * C + C - 1; if (!reach(i)) return null; m[i] |= 2; exits.push(row); }
     // a crossing: a straight bit of the way with something going over it to a cap on the far side, or back into the pipes
     if (x.over) {
@@ -143,16 +150,30 @@
       }
       if (!over.size && strict) return null;
     }
+    // ball valves: on a straight bit of the way. Most have a pipe coming to one of the closed sides, some to both, so a ball
+    // that's the wrong way round lets that water through instead
+    if (x.ball) {
+      for (const p of shuffle(path.slice(1, -1))) {
+        if (balls.size > (big > 1 ? 1 : 0)) break;
+        if (over.has(p) || (m[p] !== 5 && m[p] !== 10)) continue;
+        const open = m[p] === 5 ? 0 : 1, sides = shuffle(open ? [p - C, p + C] : [p - 1, p + 1]).filter(a => next(p).includes(a) && !over.has(a) && !balls.has(a));
+        balls.set(p, open);
+        if (sides.length && Math.random() < 0.75 && reach(sides[0])) { join(sides[0], p); if (sides[1] !== undefined && m[sides[1]] && Math.random() < 0.5) join(sides[1], p); }
+      }
+      if (!balls.size) return null;
+    }
     // valves: on the way, pointing along it, and now and then where a cap would have been, held shut by the water
     if (x.valve) {
-      const on = shuffle(path.filter((i, k) => k && k < path.length - 1 && !over.has(i) && (m[i] === 5 || m[i] === 10))).slice(0, big > 1 ? 2 : 1); on.forEach(i => valves.set(i, dirTo(C, i, path[path.indexOf(i) - 1])));
+      const on = shuffle(path.filter((i, k) => k && k < path.length - 1 && !over.has(i) && !balls.has(i) && (m[i] === 5 || m[i] === 10))).slice(0, big > 1 ? 2 : 1); on.forEach(i => valves.set(i, dirTo(C, i, path[path.indexOf(i) - 1])));
       const ends = shuffle([...m.keys()].filter(i => count(m[i]) === 1)); if (ends.length && Math.random() < 0.6) valves.set(ends[0], ([1, 2, 4, 8].indexOf(m[ends[0]]) + 2) % 4);
       if (!valves.size && strict) return null;
     }
     const tiles = [];
-    for (let i = 0; i < n; i++) if (m[i] && (over.has(i) || valves.has(i))) { const v = valves.has(i); tiles.push({ type: v ? 'valve' : 'over', rot: v ? valves.get(i) : rnd(2), right: v ? turned(5, valves.get(i)) : 15, c: i % C, r: Math.floor(i / C), kind: 'turn', order: path.indexOf(i) }); }
+    for (let i = 0; i < n; i++) if (balls.has(i)) tiles.push({ type: 'ball', rot: balls.get(i), right: 15, c: i % C, r: Math.floor(i / C), kind: 'turn', order: path.indexOf(i) });
+      else if (m[i] && (over.has(i) || valves.has(i))) { const v = valves.has(i); tiles.push({ type: v ? 'valve' : 'over', rot: v ? valves.get(i) : rnd(2), right: v ? turned(5, valves.get(i)) : 15, c: i % C, r: Math.floor(i / C), kind: 'turn', order: path.indexOf(i) }); }
       else if (m[i]) { const type = PLAIN.find(t => [0, 1, 2, 3].some(k => turned(TYPES[t], k) === m[i])), rot = [0, 1, 2, 3].find(k => turned(TYPES[type], k) === m[i]); tiles.push({ type, rot, right: m[i], c: i % C, r: Math.floor(i / C), kind: 'turn', order: path.indexOf(i) }); }
     const works = check({ C, R, tiles, exits }); if (!works.solved || works.seen.size !== tiles.length) return null;
+    for (const t of tiles) if (t.type === 'ball') { t.rot = 1 - t.rot; const wrong = check({ C, R, tiles, exits }); t.rot = 1 - t.rot; if (wrong.solved) return null; }   // it has to matter
     let stars = [];
     if (x.stars) {   // off the shortest way first
       const fit = shuffle(tiles.filter(t => !(t.c === 0 && t.r === 0) && !(t.c === C - 1 && exits.includes(t.r)) && !works.held.has(t))).sort((a, b) => (a.order < 0 ? 0 : 1) - (b.order < 0 ? 0 : 1));
@@ -167,7 +188,7 @@
       if (level === 3) tiles.forEach(t => { if (t.type === 'tee' || t.type === 'cross') t.kind = 'bolt'; });
       const loose = shuffle(tiles.filter(t => t.kind !== 'bolt')), half = Math.min(loose.length, Math.round(tiles.length / 2));
       loose.slice(0, half).forEach(t => { t.kind = 'free'; t.side = true; });
-      loose.slice(half).forEach((t, i) => { t.kind = ['turn', 'bolt', 'turn', 'free'][i % 4]; if (t.type === 'over' && t.kind === 'turn') t.kind = 'bolt'; });
+      loose.slice(half).forEach((t, i) => { t.kind = ['turn', 'bolt', 'turn', 'free'][i % 4]; if (t.type === 'over' && t.kind === 'turn') t.kind = 'bolt'; if (t.type === 'ball' && t.kind === 'bolt') t.kind = 'turn'; });
       for (let i = 0; i < 2 + (big > 1); i++) spare.push({ type: ['straight', 'corner', 'corner', 'cap'][rnd(4)], rot: 0, kind: 'free', side: true });
       if (x.valve) spare.push({ type: 'valve', rot: 0, kind: 'free', side: true });
       // bolted decoys that aren't on the way. Every end faces an empty place, so one that's joined up by mistake can still be capped
@@ -186,8 +207,8 @@
         for (const place of taken) left.splice(left.indexOf(place), 1);
       }
     }
-    for (const t of tiles) if (!t.lure) t.home0 = { c: t.c, r: t.r, right: t.right, rot: t.type === 'valve' ? t.rot : -1 };   // one way of doing it (tests use this)
-    for (const t of [...tiles, ...spare]) if (t.kind !== 'bolt') {
+    for (const t of tiles) if (!t.lure) t.home0 = { c: t.c, r: t.r, right: t.right, rot: t.type === 'valve' || t.type === 'ball' ? t.rot : -1 };   // one way of doing it (tests use this)
+    for (const t of [...tiles, ...spare]) if (t.type === 'ball') t.rot = 1 - t.home0.rot; else if (t.kind !== 'bolt') {
       t.rot += rnd(4);
       if (!t.side && !plain(t) && maskOf(t) === t.right && (t.type !== 'valve' || t.rot % 4 === t.home0.rot)) t.rot++;   // all of them need a turn
       t.rot %= 4;
@@ -199,9 +220,11 @@
   const END = [[50, 0], [100, 50], [50, 100], [0, 50]];
   // the line water takes across a piece, from one side to another
   const across = (a, b) => (a + b) % 2 ? `M${END[a]}A50 50 0 0 ${(a + 1) % 4 === b ? 0 : 1} ${END[b]}` : `M${END[a]}L${END[b]}`;
-  const SHAPE = { straight: across(0, 2), corner: across(0, 1), tee: 'M50 0V100M50 50H100', cross: 'M50 0V100M0 50H100', cap: 'M50 0V52', valve: across(0, 2) };
+  const SHAPE = { straight: across(0, 2), corner: across(0, 1), tee: 'M50 0V100M50 50H100', cross: 'M50 0V100M0 50H100', cap: 'M50 0V52', ball: 'M50 0V100M0 50H100', valve: across(0, 2) };
   // a valve's two flaps, water coming from the top: resting (and shut), or pushed open against the sides
   const FLAPS = { shut: '<path d="M31 30V50L50 68Z"/><path d="M69 30V50L50 68Z"/>', open: '<path d="M31 30V50L37 70Z"/><path d="M69 30V50L63 70Z"/>' };
+  // the ball in a ball valve, open up and down: a steel ball, the channel through it and a grip on each side pointing the way it's open
+  const BALL = '<g class="ppBall"><circle cx="50" cy="50" r="34" fill="url(#ppSilver)" stroke="#3a4750" stroke-width="3"/><path d="M34.5 20A34 34 0 0 1 65.5 20V80A34 34 0 0 1 34.5 80Z" fill="var(--pc)"/><path d="M38 16.3A36 36 0 0 1 62 16.3V83.7A36 36 0 0 1 38 83.7Z" fill="#20323f"/>' + [20, 72].map(x => `<rect x="${x}" y="34" width="8" height="32" rx="4" fill="#fff" stroke="#c62f2f" stroke-width="3"/>`).join('') + '</g>';
   const STAR = 'M50 4L64 35L97 39L72 61L79 95L50 78L21 95L28 61L3 39L36 35Z';
   function pipeSVG(t) {
     if (t.type === 'over') {   // the one underneath, then the one on top with a dark edge round it
@@ -212,7 +235,7 @@
     const rims = [0, 1, 2, 3].filter(q => TYPES[t.type] & 1 << q).map(q => `<g transform="rotate(${q * 90} 50 50)"><rect x="23" y="1" width="54" height="11" rx="3" fill="var(--pc)" stroke="var(--pd)" stroke-width="2.5"/></g>`).join('');
     const cap = t.type === 'cap' ? '<circle cx="50" cy="56" r="27" fill="var(--pc)" stroke="var(--pd)" stroke-width="3"/><path d="M50 40V72M34 56H66" stroke="var(--pd)" stroke-width="7" stroke-linecap="round"/>' : '';
     const tank = t.tank ? '<rect x="14" y="20" width="72" height="60" rx="16" fill="var(--pc)" stroke="var(--pd)" stroke-width="3"/><rect x="24" y="29" width="52" height="42" rx="9" fill="#20323f"/>' : '';
-    return `<svg class="ppP" viewBox="0 0 100 100">${line(45, 'var(--pd)')}${line(40, 'var(--pc)')}${line(30, 'var(--ps)', 'opacity=".45"')}${line(24, '#20323f')}${rims}${tank}${cap}${t.type === 'valve' ? `<rect x="21" y="22" width="58" height="56" rx="12" fill="var(--pc)" stroke="var(--pd)" stroke-width="3"/><rect x="31" y="22" width="38" height="56" fill="#20323f"/><g class="flaps">${FLAPS.shut}</g>` : ''}</svg>`;
+    return `<svg class="ppP" viewBox="0 0 100 100">${line(45, 'var(--pd)')}${line(40, 'var(--pc)')}${line(30, 'var(--ps)', 'opacity=".45"')}${line(24, '#20323f')}${t.type === 'ball' ? `<circle cx="50" cy="50" r="40" fill="var(--pc)" stroke="var(--pd)" stroke-width="3"/><path d="M50 12V88M12 50H88" stroke="#20323f" stroke-width="24"/>${BALL}` : ''}${rims}${tank}${cap}${t.type === 'valve' ? `<rect x="21" y="22" width="58" height="56" rx="12" fill="var(--pc)" stroke="var(--pd)" stroke-width="3"/><rect x="31" y="22" width="38" height="56" fill="#20323f"/><g class="flaps">${FLAPS.shut}</g>` : ''}</svg>`;
   }
   const bolt = (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#dfe6ea" stroke="#3a4750" stroke-width="2"/><path d="M${x - 4} ${y - 2.5}L${x + 4} ${y + 2.5}" stroke="#3a4750" stroke-width="2.5"/>`;
   const PLATE = {
@@ -233,7 +256,7 @@
     s.sideSlots = s.tiles.filter(t => t.kind === 'free').length;
     let slot = 0; for (const t of shuffle(s.tiles)) if (t.side) t.slot = slot++;
     for (const t of s.tiles) {
-      t.el = document.createElement('div'); t.el.className = 'ppT'; t.got = new Set(); t.el.innerHTML = PLATE[t.kind] + pipeSVG(t); t.pipe = t.el.querySelector('.ppP'); t.spin = t.rot * 90; wrap.appendChild(t.el);
+      t.el = document.createElement('div'); t.el.className = 'ppT'; t.got = new Set(); t.el.innerHTML = PLATE[t.type === 'ball' && t.kind === 'turn' ? 'bolt' : t.kind] + pipeSVG(t); t.pipe = t.el.querySelector('.ppP'); t.turns = t.el.querySelector('.ppBall') || t.pipe; t.spin = t.rot * 90; wrap.appendChild(t.el);
     }
     layout(s); look(s);
     s.onSize = () => { clearTimeout(s.sizeT); s.sizeT = setTimeout(() => { if (st !== s) return; for (const d of s.drags.values()) if (d.held) back(s, d); s.drags.clear(); layout(s); }, 120); };
@@ -294,7 +317,7 @@
   function middle(s, t) { return t.at || (t.side ? s.slotAt(t.slot) : { x: s.gx + (t.c + 0.5) * s.u, y: s.gy + (t.r + 0.5) * s.u }); }
   function place(s, t) {
     const k = t.at ? 1.08 : t.side ? s.mini : 1, m = middle(s, t);
-    t.el.style.transform = `translate(${m.x - s.u * k / 2}px, ${m.y - s.u * k / 2}px) scale(${k})`; t.pipe.style.transform = `rotate(${t.spin}deg)`;
+    t.el.style.transform = `translate(${m.x - s.u * k / 2}px, ${m.y - s.u * k / 2}px) scale(${k})`; t.turns.style.transform = `rotate(${t.spin}deg)`;
   }
   // a star sits in the corner of its place until the water gets there, then flies up to the row at the side
   function paintStars(s) {
@@ -384,7 +407,7 @@
   }
   function paintFlood(s) { const y = s.H + 12 - s.flood * (s.H + 12 - s.rim); s.floodEl.setAttribute('transform', `translate(${(Math.sin(performance.now() / 700) * 14).toFixed(1)} ${y.toFixed(1)})`); s.floodEl.style.display = s.flood > 0 ? '' : 'none'; }
   function enter(s, t, from) {
-    const no = shut(t, from), key = no ? 'shut' : lane(t, from); if (t.got.has(key)) return;
+    const no = shut(t, from), key = no ? 'shut' + from : lane(t, from); if (t.got.has(key)) return;
     t.got.add(key); if (t.type === 'valve') t.el.classList.add('wetv');
     s.wet.push({ t, from, key, p: 0, shut: no, outs: outsOf(t, from), rot: t.rot, c: t.c, r: t.r }); s.o.sfx('pop');
   }
@@ -407,7 +430,7 @@
     if (!w.els) {
       const g = w.g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); s.wrap.querySelector('.flow').appendChild(g);
       g.setAttribute('transform', `translate(${s.gx + w.t.c * s.u} ${s.gy + w.t.r * s.u}) scale(${s.u / 100})`);
-      const p = d => `<path class="wt" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/>`, a = END[w.from], deep = w.outs.length ? 0.22 : w.shut ? -0.36 : -0.42, past = [50 + (50 - a[0]) * deep, 50 + (50 - a[1]) * deep];
+      const p = d => `<path class="wt" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"/>`, a = END[w.from], deep = w.outs.length ? 0.22 : w.t.type === 'ball' ? -0.69 : w.shut ? -0.36 : -0.42, past = [50 + (50 - a[0]) * deep, 50 + (50 - a[1]) * deep];
       g.innerHTML = w.outs.length === 1 ? p(across(w.from, w.outs[0])) + (w.t.tank ? `<rect x="${24}" y="${29}" width="52" height="42" rx="9" fill="#35b8ff" opacity="0" transform="rotate(${w.t.rot * 90} 50 50)"/>` : '') : p(`M${a}L${past}`) + w.outs.map(q => p(`M50 50L${END[q]}`)).join('');
       if (w.t.type === 'valve') { g.insertAdjacentHTML('beforeend', `<g class="flaps" transform="rotate(${w.t.rot * 90} 50 50)">${w.shut ? FLAPS.shut : FLAPS.open}</g>`); }
       if (w.t.type === 'over' && lane(w.t, w.from)) g.querySelector('path').setAttribute('clip-path', `url(#ppCut${w.from % 2})`);   // the one underneath goes behind the other
@@ -446,7 +469,7 @@
   /* ---------- turning and dragging ---------- */
   const at = (s, e) => { const r = s.wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   function shake(t, c) { t.el.classList.remove('wig', 'no'); void t.el.offsetWidth; t.el.classList.add(c); }
-  function spin(s, t) { t.rot = (t.rot + 1) % 4; t.spin += 90; place(s, t); s.o.sfx('pop'); look(s); }
+  function spin(s, t) { if (t.type === 'ball') t.spin = (t.rot = 1 - t.rot) * 90; else { t.rot = (t.rot + 1) % 4; t.spin += 90; } place(s, t); s.o.sfx('pop'); look(s); }
   function down(s, e) {
     if (st !== s || e.target.closest('.ppGo, .ppAgain')) return;
     s.last = Date.now(); if (s.mode !== 'run') return;
@@ -486,10 +509,10 @@
     if (s.o.hint === false || s.mode !== 'run' || s.fast || s.drags.size || Date.now() - s.last < IDLE) return;
     s.last = Date.now() - IDLE / 2;
     if (s.solved) { s.o.say(LINES.ready); return; }
-    const t = s.level === 1 && s.tiles.filter(t => !plain(t) && maskOf(t) !== t.right).sort((a, b) => (a.order < 0) - (b.order < 0) || a.order - b.order)[0];
+    const t = s.level === 1 && s.tiles.filter(t => t.type === 'ball' ? t.rot !== t.home0.rot : !plain(t) && maskOf(t) !== t.right).sort((a, b) => (a.order < 0) - (b.order < 0) || a.order - b.order)[0];
     if (t) { shake(t, 'wig'); return; }
     const now = check(s), o = now.open[0], x = o && tileAt(s, o.c, o.r);
-    if (!o) { const v = [...now.held, ...[...now.seen.keys()].filter(t => t.type === 'cap')].find(t => t.kind !== 'bolt'); if (v) shake(v, 'wig'); return; }   // no leaks, but closed in
+    if (!o) { const v = [...now.held, ...['ball', 'cap'].flatMap(type => [...now.seen.keys()].filter(t => t.type === type))].find(t => t.kind !== 'bolt'); if (v) shake(v, 'wig'); return; }   // no leaks, but closed in
     if (x && x.kind !== 'bolt') shake(x, 'wig'); else if (o.from && o.from.kind !== 'bolt') shake(o.from, 'wig');
     const c = clamp(o.c, 0, s.C - 1), r = clamp(o.r, 0, s.R - 1), glow = s.wrap.querySelector('.glow');
     glow.innerHTML = `<rect class="ppGlow on" x="${s.gx + c * s.u + 3}" y="${s.gy + r * s.u + 3}" width="${s.u - 6}" height="${s.u - 6}" rx="${s.u * 0.1}"/>`;
