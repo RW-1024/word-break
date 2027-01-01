@@ -207,7 +207,7 @@ GAMES = {
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
-    'wood': ('gameWood', THREE('wood'), play_wood, {'wood'}),
+    'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [dict(level, spotWins=2, spotSecs=2) for level in THREE('spot')], play_spot, {'spot'}),

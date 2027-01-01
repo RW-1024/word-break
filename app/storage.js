@@ -52,7 +52,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 18,                 // settings version, for one-off changes to saved settings
+  v: 19,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -115,9 +115,10 @@ const DEFAULTS = {
   puzTurned: false,      //   the pieces land any way round, and a tap turns one
   puzHint: true,         //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gameWood: false,       // wooden shape puzzle: painted pieces that fit into a hollow
-  woodL1: true, woodL2: false, woodL3: false,   //   levels, taking turns: 1 outlines in colour (4 to 6 pieces), 2 outlines (6 to 9), 3 an empty hollow (7 to 13)
+  woodHints: '3',        //   how much is shown: '1' coloured places, '2' outlines, '3' just a grid
+  woodComplexity: '2',   //   which shapes: '1' 4 to 6 pieces, '2' 6 to 9, '3' 9 to 13 (the big square of blocks is here)
   woodColours: true,     //   says each piece's colour as it goes in
-  woodTurn: true,        //   on the hard level a tap turns a piece
+  woodTurn: true,        //   with just a grid, a tap turns a piece
   woodHint: true,        //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gamePiano: false,      // piano: play short tunes on big keys
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies

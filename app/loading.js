@@ -90,6 +90,11 @@ async function loadAll() {
     if (+S.pianoTunes === 3) S.pianoTunes = 2;
     S.v = 18; await put('kv', S, 'settings');
   }
+  if (S.v < 19) {   // the wooden puzzle's levels are now how much is shown, one of three; which shapes is a setting of its own
+    if (S.woodL1 || S.woodL2 || S.woodL3) S.woodHints = S.woodL3 ? '3' : S.woodL2 ? '2' : '1';
+    for (const k of ['woodL1', 'woodL2', 'woodL3']) delete S[k];
+    S.v = 19; await put('kv', S, 'settings');
+  }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];

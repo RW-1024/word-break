@@ -109,15 +109,21 @@ const puzzleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Le
 const WOOD_FIELDS = [
   ['#', 'Wooden shape puzzle', 'One shape is one game.'],
   ['woodColours', 'Say each piece\'s colour as it goes in', 'check', '"Red!", "Blue!"'],
-  ['woodTurn', 'Hard level: tap a piece to turn it', 'check', 'A quarter turn, or a sixth on a triangle grid. Pieces start the right way up, so it can be done without turning any'],
-  ['woodHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles. If the pieces in so far allow it, a place for it glows too'],
+  ['woodTurn', 'Just a grid: tap a piece to turn it', 'check', 'A quarter turn, or a sixth on a triangle grid. Pieces start the right way up, so it can be done without turning any'],
+  ['woodHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles. If the pieces in so far allow it, a place for it glows too. On the easier shapes, a button to start again comes up if they stay stuck'],
 ];
-const WOOD_LEVELS = [
-  ['woodL1', 1, 'Coloured places', '4 to 6 big pieces. One way to fill it is shown in faint colours: a T, a tree, an ice cream, a house, a boat, a heart.'],
-  ['woodL2', 2, 'Outlines only', '6 to 9 pieces. One way to fill it is shown as outlines: a heart, an egg, a circle, a fish, a rocket, a butterfly, a square.'],
-  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks. The big square is hard, so it starts with one piece\'s place shaded. When there are 3 pieces left to go in, a button offers to start again with one more.'],
+const WOOD_COMPLEXITY = [
+  ['1', 'Easy: 4 to 6 big pieces', 'A T, a tree, an ice cream, a house, a boat, a heart and more.'],
+  ['2', 'Medium: 6 to 9 pieces', 'An egg, a circle, a star, and the same kinds of shapes cut into more pieces.'],
+  ['3', 'Hard: 9 to 13 pieces', 'A big square of blocks, a castle, a train, an elephant, a robot and a big star. They start with one piece\'s place shaded, and with 3 pieces left a button offers to start again with one more.'],
 ];
-const woodLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one shape each.</p>${levelCards(WOOD_LEVELS, 'woodl')}`;
+const WOOD_HINTS = [
+  ['1', 'Coloured places', 'Where each piece goes is shown in faint colours.'],
+  ['2', 'Outlines only', 'The outlines of the pieces, with no colours.'],
+  ['3', 'Just a grid', 'Nothing shows where pieces go. They snap to a grid, and any way that fits is right. (The egg and the butterflies are an empty shape, as they have no grid.)'],
+];
+const woodLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Which shapes</h3><p class="secnote">Pick one. Each picture shows every shape at that level.</p>${pickCards(WOOD_COMPLEXITY, 'woodComplexity', 'woodc')}
+  <h3 class="sec" style="margin-top:16px">How much help the board gives</h3><p class="secnote">Pick one. It works with any of the shapes.</p>${pickCards(WOOD_HINTS, 'woodHints', 'woodl')}`;
 const PIANO_FIELDS = [
   ['#', 'Piano', 'The keys sound even if the app\'s other sounds are off.'],
   ['pianoTunes', 'Tunes in one game', 'number', 'Default 2'],
@@ -232,7 +238,7 @@ const GAMES = [
     engine: 'MemoryGame', score: ([{ mistakes, result: r }]) => ({ stars: mistakes <= r.pairs * 0.75 ? 3 : mistakes <= r.pairs * 1.5 ? 2 : 1, line: `🃏 ${r.pairs} pairs in ${r.pairs + mistakes} goes` }), prepare: prepareMemory, progress: { memory: 'memory game' } },
   { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML,
     engine: 'Puzzle', prepare: preparePuzzle, progress: { puzzle: 'jigsaw puzzle' } },
-  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML,
+  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. With just a grid, a tap turns a piece. It is finished when they are all in. 26 shapes in three sizes of difficulty, and three amounts of help.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML,
     engine: 'WoodPuzzle', prepare: prepareWood, progress: { wood: 'wooden shape puzzle' } },
   { key: 'gameDressUp', img: 'dressup', short: 'Swap heads, middles and legs until every firefighter, doctor and astronaut is back together.', icon: '🧑‍🚒', name: 'Mix and match people', note: 'A row of people at work, each cut into three tiles: head, middle and legs, all mixed up. They drag a tile sideways onto another in the same row and the two swap, or tap one and then the other. When a column matches, it closes up into one card, the person does a little jump and it says who it is: "Firefighter!" Any column can turn into any person, and a finished one stays put. It is done when they all match, and then they all dance. 10 people, different ones each time: firefighter, astronaut, doctor, police officer, chef, builder, farmer, diver, pilot and artist.', fields: () => DRESS_FIELDS, extra: dressLevelsHTML,
     engine: 'DressUp', prepare: prepareDressUp, progress: { dressup: 'mix and match people' } },

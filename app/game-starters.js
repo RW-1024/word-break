@@ -192,8 +192,9 @@ async function preparePuzzle() {
   return { about: () => pic.w.label, options: { picture: pic.canvas, level, faint: S.puzFaint, turned: S.puzTurned, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w) } };
 }
 async function prepareWood() {
-  const level = await turnLevel('wood', [S.woodL1, S.woodL2, S.woodL3]), board = await nextPicture('wood' + level, WoodPuzzle.boards(level));
-  return { about: () => board.name.toLowerCase(), options: { board, level, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay } };
+  const complexity = +S.woodComplexity || 2, board = await nextPicture('woodc' + complexity, WoodPuzzle.boards(complexity));
+  return { about: () => `${board.name.toLowerCase()} (${['easy', 'medium', 'hard'][complexity - 1]})`,
+    options: { board, hints: +S.woodHints || 3, complexity, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay } };
 }
 async function preparePipes() {
   const level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
@@ -358,12 +359,14 @@ const SCENE_LEVELS = [
 const sceneLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one scene each.</p>${levelCards(SCENE_LEVELS, 'scenel')}`;
 const ABC_LEVELS = [['abcL1', 1, 'A to C', 'Three letters to start: A, B and C.'], ['abcL2', 2, 'A to F', 'They break free and D, E and F join them.'], ['abcL3', 3, 'The whole alphabet', 'All 26 homes; 7 letters come out to be carried home and the rest stay in place ("How many letters come out" below).']];
 const levelCards = (list, pic) => `<div class="lvgrid">${list.map(([k, n, t, d, img]) => `<label class="lvcard"><img src="img/games/${img || pic + n}.jpg" alt=""><span><input type="checkbox" data-k="${k}" data-lv="${pic}${n}" ${S[k] ? 'checked' : ''}> <b>${n}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
+// the same cards where only one can be picked; list: [value, title, description], k the setting, pic the start of each picture's name
+const pickCards = (list, k, pic) => `<div class="lvgrid pickOne">${list.map(([v, t, d]) => `<label class="lvcard"><img src="img/games/${pic + v}.jpg" alt=""><span><input type="radio" name="pick_${k}" data-k="${k}" value="${v}" ${String(S[k]) === v ? 'checked' : ''}> <b>${v}. ${t}</b></span><small>${d}</small></label>`).join('')}</div>`;
 const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">One game goes through every ticked level, easiest first.</p>${levelCards(ABC_LEVELS, 'abcl')}`;
 const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each drawing goes through every ticked level, easiest first, and counts as one game. Tick the higher ones to move on from sliding; untick the easier ones to skip them.</p>
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
 function markFirstLevels() {
-  for (const cards of document.querySelectorAll('#gameList .lvgrid')) {
+  for (const cards of document.querySelectorAll('#gameList .lvgrid:not(.pickOne)')) {
     const boxes = [...cards.querySelectorAll('[data-lv]')], none = boxes.every(c => !S[c.dataset.k]);
     boxes[0].classList.toggle('implied', none); if (none) boxes[0].checked = true;
   }
