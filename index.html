@@ -32,6 +32,9 @@
   #playBtn { width: min(46vh, 60vw); height: min(46vh, 60vw); border-radius: 50%; border: 0; background: var(--accent); color: #fff;
     font-size: min(20vh, 26vw); box-shadow: 0 10px 0 rgba(0,0,0,.25); padding-left: 3%; }
   #playBtn:active { transform: translateY(6px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  /* the speed check's readout (app/speed-check.js) */
+  #speedReadout { position: fixed; top: 3px; right: 6px; z-index: 9999; pointer-events: none; padding: 1px 7px; border-radius: 9px; background: rgba(0,0,0,.38); color: rgba(255,255,255,.75); font: 600 14px/1.5 system-ui, sans-serif; }
+  #speedReadout.bad { background: #d32f2f; color: #fff; font-size: 15px; }
   /* folders of games on the menu: small pictures of what's inside, and the folder when it's open */
   .ep.gameFolder .thumb { background: #33476b; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 5%; padding: 5% 9%; place-items: stretch; box-sizing: border-box; }
   .ep.gameFolder .thumb.many { grid-template-columns: 1fr 1fr 1fr; padding: 9% 5%; gap: 4%; }
@@ -500,6 +503,12 @@
   <div class="pane hidden" data-pane="set">
     <h2>Settings</h2>
     <div class="settings" id="settingsForm"></div>
+    <h3 class="sec" style="margin-top:20px">Speed check</h3>
+    <p class="secnote">For finding out why the tablet is slow. The readout in the top right corner shows how many things are running (it should be 1, or 2 in Say the word, which also listens) and how long the last touch took to show on the screen. It goes red when something isn't right: too many things running, two copies of the app open, or a touch slower than 200 ms. Slow moments are noted either way, on this tablet only.</p>
+    <label class="row" style="margin-bottom:10px"><input type="checkbox" id="speedShow" style="width:24px;height:24px;margin:0"><b>Show the readout in the corner</b></label>
+    <div class="row" style="margin-bottom:8px"><button class="btn" id="speedCopy">Copy the report</button><button class="btn light" id="speedClear">Start again</button><span class="small" id="speedCopied"></span></div>
+    <p class="small" id="speedSum"></p>
+    <details><summary style="cursor:pointer">See the report</summary><textarea id="speedText" readonly style="width:100%;height:320px;font:12px/1.5 monospace;box-sizing:border-box"></textarea></details>
   </div>
 
   <div class="pane hidden" data-pane="prog">
@@ -510,6 +519,7 @@
   </div>
 </section>
 
+<div id="speedReadout" class="hidden" aria-hidden="true"></div>
 <input type="file" id="fileVideos" multiple class="hidden">
 <input type="file" id="fileImage" accept="image/*" class="hidden">
 <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden">
@@ -529,63 +539,65 @@ addEventListener('error', e => {
   setTimeout(() => location.replace((tries % 2 ? './?saved' : './') + location.hash), tries > 1 ? 3000 : 0);
 }, true);
 </script>
-<script src="helpers.js?v=101"></script>
-<script src="glyphs.js?v=101"></script>
+<script src="helpers.js?v=102"></script>
+<script src="glyphs.js?v=102"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=101"></script>
-<script src="bugs.js?v=101"></script>
-<script src="draw.js?v=101"></script>
-<script src="pictures.js?v=101"></script>
-<script src="dots.js?v=101"></script>
-<script src="spell.js?v=101"></script>
-<script src="first.js?v=101"></script>
-<script src="freescene.js?v=101"></script>
-<script src="playground.js?v=101"></script>
-<script src="memory.js?v=101"></script>
-<script src="puzzle.js?v=101"></script>
-<script src="wood.js?v=101"></script>
-<script src="piano.js?v=101"></script>
-<script src="spot.js?v=101"></script>
-<script src="pipes.js?v=101"></script>
-<script src="dressup.js?v=101"></script>
-<script src="world.js?v=101"></script>
-<script src="visitors.js?v=101"></script>
-<script src="app/storage.js?v=101"></script>
-<script src="app/words-data.js?v=101"></script>
-<script src="app/pictures-for-words.js?v=101"></script>
-<script src="app/voice-lines.js?v=101"></script>
-<script src="app/loading.js?v=101"></script>
-<script src="app/home-screen.js?v=101"></script>
-<script src="app/player.js?v=101"></script>
-<script src="app/fun-games.js?v=101"></script>
-<script src="app/sound.js?v=101"></script>
-<script src="app/game-flow.js?v=101"></script>
-<script src="app/game-folders.js?v=101"></script>
-<script src="app/score-page.js?v=101"></script>
-<script src="app/pick-the-picture.js?v=101"></script>
-<script src="app/say-the-word.js?v=101"></script>
-<script src="app/game-starters.js?v=101"></script>
-<script src="app/game-list.js?v=101"></script>
-<script src="app/games-tab.js?v=101"></script>
-<script src="app/parent-screen.js?v=101"></script>
-<script src="app/rewards-tab.js?v=101"></script>
-<script src="app/words-tab.js?v=101"></script>
-<script src="app/settings-tab.js?v=101"></script>
-<script src="app/progress-tab.js?v=101"></script>
-<script src="app/word-packs.js?v=101"></script>
+<script src="audio.js?v=102"></script>
+<script src="bugs.js?v=102"></script>
+<script src="draw.js?v=102"></script>
+<script src="pictures.js?v=102"></script>
+<script src="dots.js?v=102"></script>
+<script src="spell.js?v=102"></script>
+<script src="first.js?v=102"></script>
+<script src="freescene.js?v=102"></script>
+<script src="playground.js?v=102"></script>
+<script src="memory.js?v=102"></script>
+<script src="puzzle.js?v=102"></script>
+<script src="wood.js?v=102"></script>
+<script src="piano.js?v=102"></script>
+<script src="spot.js?v=102"></script>
+<script src="pipes.js?v=102"></script>
+<script src="dressup.js?v=102"></script>
+<script src="world.js?v=102"></script>
+<script src="visitors.js?v=102"></script>
+<script src="app/storage.js?v=102"></script>
+<script src="app/words-data.js?v=102"></script>
+<script src="app/pictures-for-words.js?v=102"></script>
+<script src="app/voice-lines.js?v=102"></script>
+<script src="app/loading.js?v=102"></script>
+<script src="app/home-screen.js?v=102"></script>
+<script src="app/player.js?v=102"></script>
+<script src="app/fun-games.js?v=102"></script>
+<script src="app/sound.js?v=102"></script>
+<script src="app/game-flow.js?v=102"></script>
+<script src="app/game-folders.js?v=102"></script>
+<script src="app/score-page.js?v=102"></script>
+<script src="app/pick-the-picture.js?v=102"></script>
+<script src="app/say-the-word.js?v=102"></script>
+<script src="app/game-starters.js?v=102"></script>
+<script src="app/game-list.js?v=102"></script>
+<script src="app/games-tab.js?v=102"></script>
+<script src="app/parent-screen.js?v=102"></script>
+<script src="app/rewards-tab.js?v=102"></script>
+<script src="app/words-tab.js?v=102"></script>
+<script src="app/settings-tab.js?v=102"></script>
+<script src="app/progress-tab.js?v=102"></script>
+<script src="app/word-packs.js?v=102"></script>
+<script src="app/speed-check.js?v=102"></script>
 <script>
 'use strict';
 /* Word Break: pauses your own videos for picture-choice word prompts. Everything is stored on this device (IndexedDB).
    Nothing is uploaded. The app is in app/, one file for each job, in the order they're listed above; every top-level name in
    them is shared by them all. Each game's engine is a file of its own, above those. */
 // tablets look for this line, here, to see if there's an update (tools/new-release.py changes it)
-const APP_VERSION = '1 Jan 2027, 8:51 pm';
+const APP_VERSION = '1 Jan 2027, 9:23 pm';
 addEventListener('resize', () => { if (quiz && quiz.options) renderGrid(); });
 (async () => {
   if (window.openingAgain) return;
   try { sessionStorage.removeItem('openTries'); } catch (e) {}
   db = await openDB();
   await loadAll();
+  speedLog = (await get('kv', 'speedLog')) || [];
   // rebuild miss counts so tricky words come up more
   const log = await getAll('log');
   for (const r of log.slice(-200)) { const w = words.find(x => x.id === r.wordId); if (w && r.wrong) w._misses = (w._misses || 0) + 1; }

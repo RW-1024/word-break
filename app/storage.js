@@ -167,6 +167,7 @@ const DEFAULTS = {
   sayDebug: true,        // show what it hears, live (for grown-ups)
   sayButtons: false,     // ✓ Accept and Skip buttons above the live list (children can tap them)
   sayListenTalk: true,   // keep listening while the tablet talks (test)
+  speedShow: true,       // the speed check's little readout in the top right corner
   sayWorkers: 2,         // copies of the speech model checking side by side
   sayQ: '{targetTileName}',
   sayHint: '{targetTileName}',

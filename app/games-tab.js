@@ -62,6 +62,7 @@ async function setGame(key, on) {
   S[key] = on; await saveSettings();
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
+  if (g && g.kind && !on && LE) LE.unloadModel(g.kind);      // it would stay in memory until the app was closed
 }
 // the tick on a part of the list: all its games on or off
 async function setKind(id, on) {

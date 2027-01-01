@@ -127,6 +127,7 @@ function renderSettings() {
   $('#exportFull').onclick = () => exportBundle(true);
   $('#importBundle').onclick = () => $('#fileBundle').click();
   $('#resetSettings').onclick = async () => { const pin = S.pin; S = { ...DEFAULTS, pin }; await saveSettings(); renderSettings(); };
+  renderSpeed();
 }
 $('#settingsForm').addEventListener('click', e => {
   const b = e.target.closest('[data-prev]'); if (!b) return;
@@ -139,7 +140,7 @@ async function onSettingChange(e) {
   let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (e.target.tagName === 'TEXTAREA') { v = variants(v).join('\n'); if (!v) v = DEFAULTS[k]; }
   if (typeof DEFAULTS[k] === 'number') { v = Math.max(0, Number(v) || 0); if (k === 'interval') v = Math.max(5, v); if (k === 'perBreak') v = Math.min(5, Math.max(1, v)); if (k === 'fadeEvery' || k === 'repeatSlack') v = Math.max(1, v); if (k === 'introHold') v = Math.min(5, v); if (['sayStart', 'sayStep', 'sayFloor', 'wordsStart', 'wordsStep', 'wordsFloor'].includes(k)) v = Math.min(100, v); }
-  if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; if (LE) LE.setWorkers(v); }
+  if (k === 'sayWorkers') { v = Math.max(1, Math.min(3, v | 0 || 1)); e.target.value = v; }
   if (k === 'pin') { v = String(v).replace(/\D/g, ''); if (v.length < 4) { alert('PIN needs 4 digits'); e.target.value = S.pin; return; } }
   S[k] = v; await saveSettings();
   // the same setting can show in two places (the Say the word games share some): keep them in step

@@ -214,6 +214,20 @@ def one_after_another(app):
             assert not wrong, f'{game} is laid out differently after the others: {wrong[:5]}'
 
 
+def speed_check(app):
+    """The speed check: counts what's running, notes a slow touch with what was on, goes red for a second game or a second copy of the app, and the report says so"""
+    app.menu_only(gameObjects=True, gameMemory=True, memPairs=3); app.pause(1200)
+    readout = "document.getElementById('speedReadout').textContent"; assert app.run(readout).startswith('0 on'), app.run(readout)
+    app.choose('memory'); app.wait("document.querySelector('.mm .deck')", 30); app.pause(1200); assert app.run(readout).startswith('1 on'), app.run(readout)
+    app.run("() => document.addEventListener('pointerdown', () => { const until = performance.now() + 350; while (performance.now() < until); }, { once: true, capture: true })")
+    app.tap_on('.mm .deck'); app.wait('speedLog.length > 0', 5)
+    assert app.run("speedLog[0].ms >= 300 && speedLog[0].worked >= 300 && speedLog[0].on[0] === 'memory' && document.getElementById('speedReadout').className === 'bad'"), app.run('JSON.stringify(speedLog[0])')
+    other = app.context.new_page(); other.goto(app.site + 'index.html'); app.run("new BroadcastChannel('wordBreakCopies').postMessage({ ask: true })"); app.wait('speedCopies === 2', 40); other.close()
+    app.pause(3200); app.open(); assert app.run('speedLog.length') > 0, 'the slow moments are lost when the app is closed'
+    app.run("openParent('set')"); app.pause(400); report = app.run("document.getElementById('speedText').value")
+    assert 'on: memory' in report and 'Speech models in memory: none' in report and app.run("document.getElementById('speedReadout').classList.contains('hidden')"), report[:600]
+
+
 def one_at_a_time(app):
     """Starting any engine stops every other"""
     app.menu_only(gameNumbers=True); app.choose('numbers'); app.wait('NumberBugs.state')
@@ -332,6 +346,7 @@ def every_test():
     tests['play from folders'] = (game_folders, ())
     tests['play piano, yellow after a wrong key'] = (lit_after_wrong_key, ())
     tests['play every game in one sitting'] = (one_after_another, ())
+    tests['settings speed check'] = (speed_check, ())
     tests['play again'] = (play_again, ())
     tests['play spot, the sand runs out'] = (sand_runs_out, ())
     tests['play memory, quick taps'] = (quick_cards, ())

@@ -14,8 +14,8 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('../listen-engine.js?v=101');
-  LE.setWorkers(S.sayWorkers);
+  LE = await import('../listen-engine.js?v=102');
+  LE.setWorkers(1);      // one copy of each model while it waits; the rest while Say the word is being played (they're hundreds of MB each)
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
 }
@@ -29,7 +29,7 @@ async function warmSay() {
 }
 let lastHeard = 0;      // when it last heard someone (performance.now)
 async function ensureListener() {
-  const e = await engine();
+  const e = await engine(); e.setWorkers(S.sayWorkers);
   if (!listener) listener = e.createListener({
     onLevel: (rms, on, speaking) => { if (speaking) lastHeard = performance.now(); const m = $('#sayMic'); if (m) m.classList.toggle('hearing', speaking); },
     onPiece: sayPiece,
@@ -198,6 +198,7 @@ function endSay() {
   clearSayTimers();
   $('#say').classList.add('hidden');
   if (listener && listener.on) listener.stop();
+  if (LE) LE.setWorkers(1);
 }
 // for grown-ups: the word, what it needs now, and how the model copies are doing
 function sayHead(msg) {

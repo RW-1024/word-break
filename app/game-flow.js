@@ -136,7 +136,7 @@ function pickGame() {
 }
 const roundSize = () => chosen() ? (gameOfId(choice).quick ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
-  video.pause(); hideScorePage(); closeGameFolder(); roundScores = [];
+  video.pause(); hideScorePage(); closeGameFolder(); roundScores = []; speedGames++;
   leaveGame(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = roundSize();
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;
