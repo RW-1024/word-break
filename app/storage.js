@@ -112,6 +112,9 @@ const DEFAULTS = {
   gameStack: true,       // Sleepyhead Tower: an owl brings sleepy animals to stack, up to a star
   stackLevel: '1',       //   '1' wide and friendly, '2' more shapes, and a tap turns them, '3' small stump, awkward shapes, a breeze
   stackHint: true,       //   after 20 s with nobody touching it, a pale animal shows a good place
+  gameSlime: true,       // Slip and Split: a slime with dots is split and joined to get down through old drains
+  slimeLevel: '2',       //   '1' 4 or 5 dots, '2' ten dots, '3' ten dots, two steps on a floor, and the dots change
+  slimeHint: true,       //   after 20 s with nobody doing anything, a hand shows one good move
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way

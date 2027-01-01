@@ -336,6 +336,28 @@ def play_mouse(app):
         app.pause(60)
 
 
+
+# ----- Slip and Split: does what its own help would do next, by touch. Once, a palm is resting on the glass while a slime is carried
+def play_slime(app, home=True, seen=lambda step: None):
+    app.wait('SlimeDrop._st()'); app.run('() => { SlimeDrop._st().rate = 2; }'); palm = (20, 780); drags = 0
+    for _ in range(4000):
+        step = app.run('SlimeDrop._next()')
+        if not step: break
+        seen(step)
+        if 'hold' in step: app.finger('touchStart', step['hold']); app.wait('!SlimeDrop._st() || SlimeDrop._st().menu', 5); app.finger('touchEnd')
+        elif 'tap' in step: app.tap(*step['tap'])
+        elif 'from' in step:
+            drags += 1; (x0, y0), (x1, y1) = step['from'], step['to']; rest = [palm] if drags == 2 else []; path = [(x0 + (x1 - x0) * i / 7, y0 + (y1 - y0) * i / 7) for i in range(8)]
+            if rest: app.finger('touchStart', *rest); app.finger('touchStart', *rest, path[0])
+            else: app.finger('touchStart', path[0])
+            for at in path[1:]: app.finger('touchMove', *rest, at); app.pause(12)
+            app.finger('touchEnd', *rest)
+            if rest: app.finger('touchEnd')
+        app.pause(60)
+    assert app.run("!SlimeDrop._st() || SlimeDrop._st().mode === 'end'"), 'the slimes never got to the pool'
+    assert app.run('!SlimeDrop._st() || SlimeDrop._st().tries === 0'), 'its own help led to a wrong fit'
+
+
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
 # id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
 GAMES = {
@@ -355,6 +377,7 @@ GAMES = {
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
     'stack': ('gameStack', [{'stackLevel': level} for level in '123'], play_stack, {'stack'}),
+    'slime': ('gameSlime', [{'slimeLevel': level} for level in '123'], play_slime, {'slime'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
