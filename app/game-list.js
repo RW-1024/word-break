@@ -158,6 +158,19 @@ const PIPES_LEVELS = [
   ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
 ];
 const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
+const MOUSE_FIELDS = [
+  ['#', 'Push and Squeak', 'One maze is one game, and every maze is different.'],
+  ['mouseCats', 'How fast the cats run', 'select', 'A mouse with no cheese is always faster', [['slow', 'Slower'], ['normal', 'Normal'], ['fast', 'Faster']]],
+  ['mouseBig', 'Bigger squares', 'check', 'Half as big again, and the view follows the mouse. Easier to touch, but the cats can be out of sight. Off: the whole maze is on the screen'],
+  ['mouseHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, the next crate to move or cheese to get glows'],
+];
+const MOUSE_LEVELS = [
+  ['0', 'No cats', 'Practice: 3 cheeses, and nothing to run from. Just running, pushing and pulling.'],
+  ['1', 'One cat', '4 cheeses. The sleepy cat: slow, and it sits down a lot.'],
+  ['2', 'Two cats', '5 cheeses. A curious one comes too, and goes to see when it hears a crate move.'],
+  ['3', 'Three cats', '6 cheeses. The third is quick, so more than one cheese at a time is a risk.'],
+];
+const mouseLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">How many cats</h3><p class="secnote">Pick one.</p>${pickCards(MOUSE_LEVELS, 'mouseLevel', 'mousel')}`;
 const DRESS_FIELDS = [
   ['#', 'Mix and match people', 'One row of people is one game.'],
   ['dressHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, two tiles that go together wiggle'],
@@ -257,5 +270,7 @@ const GAMES = [
     engine: 'SpotMatch', score: ([{ result: r }]) => ({ stars: r.found === r.goal ? 3 : r.found >= r.goal / 2 ? 2 : 1, line: `🔍 ${r.found} of ${r.goal} matches${r.timeUp ? ' before the sand ran out' : ''}` }), prepare: prepareSpot, progress: { spot: 'spot the match' } },
   { key: 'gamePipes', folder: 'puzzles', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
     engine: 'Pipes', score: ([{ result: r }]) => r.stars === null ? null : { stars: r.stars, line: `⭐ ${r.stars} of 3 stars` }, prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
+  { key: 'gameMouse', folder: 'puzzles', img: 'mouse', short: 'Push crates about a maze and bring the cheeses home, while the cats aren\'t looking.', icon: '🐭', name: 'Push and Squeak', note: 'A mouse pushes a crate out of its doorway and runs about a maze for the cheeses, then brings them home to its hole. Tap the floor and it runs there. A crate next to it lights up with arrows: drag it away from the mouse to push it, or towards the mouse to pull it. A tap pushes too. One crate is easy to push; two in a row, or pulling one, is slower, and three won\'t move. Brick walls never move. The cats wander about and see in a straight line, shown as a pale beam, until a crate or a wall is in the way, so a crate is something to hide behind. A cat shut in with crates curls up and goes to sleep. The more cheese the mouse carries, the slower it runs. If it\'s caught, the cat gulps it down, a mouse pops out of the hole, and the cheese it was carrying is left where it was: nothing that\'s home is lost, and it never ends until all the cheese is in. A new maze every time.', fields: () => MOUSE_FIELDS, extra: mouseLevelsHTML,
+    engine: 'PushAndSqueak', score: ([{ result: r }]) => ({ stars: r.caught <= 2 ? 3 : 2, line: `🧀 ${r.cheeses} cheeses home` }), prepare: prepareMouse, progress: { mouse: 'push and squeak' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }

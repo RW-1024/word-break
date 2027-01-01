@@ -212,6 +212,11 @@ async function prepareDressUp() {
   const level = await turnLevel('dressup', [S.dressL1, S.dressL2, S.dressL3]);
   return { about: () => 'level ' + level, options: { level, hint: S.dressHint, say: clipSay } };
 }
+async function prepareMouse() {
+  const level = clamp(+S.mouseLevel, 0, 3) || 0;
+  return { about: r => `${level ? `${level} cat${level === 1 ? '' : 's'}` : 'no cats'}, ${r.cheeses} cheeses${r.caught ? `, caught ${r.caught} time${r.caught === 1 ? '' : 's'}` : ''}`,
+    options: { level, cats: S.mouseCats, big: S.mouseBig, hint: S.mouseHint, sounds: S.sounds, say: clipSay } };
+}
 async function prepareSpot() {
   const level = +S.spotLevel || 1, items = await spotItems(SpotMatch.need());
   return { about: r => `${r.found} of ${r.goal} matches`, options: { items, level, mins: clamp(+S.spotMins || 3, 0.5, 15), hint: S.spotHint, say: clipSay } };

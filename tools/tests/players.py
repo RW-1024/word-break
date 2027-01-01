@@ -190,6 +190,20 @@ def play_pipes(app):
     app.tap_on('.ppGo')
 
 
+# ----- Push and squeak: does what its own help would point to next, three times as fast
+def play_mouse(app):
+    app.wait('PushAndSqueak._st()'); app.run('() => { PushAndSqueak._st().rate = 3; }')
+    for _ in range(600):
+        app.wait("!PushAndSqueak._st() || PushAndSqueak._st().feast || (PushAndSqueak._st().begun && PushAndSqueak._next() && PushAndSqueak._st().w.mouse.path.length === 0)", 30)
+        step = app.run('PushAndSqueak._next()')
+        if not step:
+            if app.run('!PushAndSqueak._st() || !!PushAndSqueak._st().feast'): return
+        elif 'tap' in step: app.tap(*step['tap'])
+        elif not step['near']: app.tap(*step['stand'])
+        else: app.drag(step['from'], step['to'], 5)
+        app.pause(60)
+
+
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
 # id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
 GAMES = {
@@ -213,4 +227,5 @@ GAMES = {
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
+    'mouse': ('gameMouse', [{'mouseLevel': level} for level in '0123'] + [{'mouseLevel': '1', 'mouseBig': True}], play_mouse, {'mouse'}),
 }
