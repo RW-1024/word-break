@@ -954,7 +954,7 @@
   }
   function square(s, i, j) { const t = document.createElement('canvas'); t.width = t.height = SQ * s.px; const size = SQ * s.u, v = Object.create(s); v.ox = -i * size; v.oy = (j + 1) * size; v.w = v.h = size; const q = { t, c: t.getContext('2d', { alpha: false }), v, i, j }; s.chunks.set(i + ',' + j, q); bake(s, q); return q; }
   function draw(s, dt) {
-    const c = s.c, W = s.W, u = s.u, px = s.px, low = s.cam, high = s.cam + s.vh, x0 = atX(s, s.ending ? 0 : s.trayW), x1 = atX(s, s.w); let left = s.chunks.size ? 1 : 99;
+    const c = s.c, W = s.W, u = s.u, px = s.px, low = s.cam, high = s.cam + s.vh, x0 = atX(s, s.ending ? 0 : s.trayW), x1 = atX(s, s.w); let left = s.planned === undefined ? 99 : s.late < -40 ? 3 : 1;   // all of them at the start, a few a frame just after the sharpness changed
     for (const p of s.popping || []) { const q = p.pop; if (!q) continue; q.t += dt; if (q.land && q.t >= 0.2) { q.land(); q.land = null; } if (q.t > 0.55) { p.pop = null; p.awake = Math.max(p.awake, 0.2); W.version++; } }
     if (s.planned !== W.version || W.ground.some((g, i) => g.lanes.a.ms.length && !g.chosen && !W.used[i] && !s.shown.includes(g))) { plan(s); s.popping = [...W.pieces, ...W.ground].filter(p => p.pop); }
     c.setTransform(1, 0, 0, 1, 0, 0); const OX = Math.round(s.ox * s.dots), OY = Math.round(s.oy * s.dots), bad = [], i0 = Math.floor(x0 / SQ), i1 = Math.floor(x1 / SQ), j0 = Math.floor(low / SQ), j1 = Math.floor(high / SQ);
