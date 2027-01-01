@@ -12536,5 +12536,80 @@
     "speed": "string"
    }
   }
+ },
+ "play slime (slimeLevel 1)": {
+  "progress line": {
+   "about": "slime",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SlimeDrop": {
+    "hint": true,
+    "level": 1,
+    "sounds": true
+   }
+  }
+ },
+ "play slime (slimeLevel 2)": {
+  "progress line": {
+   "about": "slime",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SlimeDrop": {
+    "hint": true,
+    "level": 2,
+    "sounds": true
+   }
+  }
+ },
+ "play slime (slimeLevel 3)": {
+  "progress line": {
+   "about": "slime",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SlimeDrop": {
+    "hint": true,
+    "level": 3,
+    "sounds": true
+   }
+  }
  }
 }
