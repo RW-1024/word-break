@@ -202,7 +202,7 @@
       if (!climber && queue.length) { const k = queue.shift(); climber = k; climb(k); }
       queue.forEach((k, i) => {
         k.state = 'queued'; k.pose = 'stand'; k.rot = 0;
-        const x = Math.max(12, px(-120 - i * 25)), still = job(k);
+        const left = px(-120 - i * 25), x = left < 30 ? px(-58 + i * 27) : left, still = job(k);   // no room beside the ladder: on the other side of the platform
         still(k.y < Y - 1 ? kit.fall(k, Y) : true).then(ok => ok && still(kit.walk(k, x, Y))).then(ok => { if (ok) { k.face = 1; kit.place(k); } });
       });
     }
@@ -266,7 +266,7 @@
       take(k) { if (!jobs.has(k)) return; const waiting = queue.includes(k) || climber === k; off(k); if (waiting) lineUp(); },
       drop(k, p) {
         const b = this.box; if (p.x < b.x0 || p.x > b.x1 || p.y < b.y0 || p.y > b.y1) return false;
-        k.hold = null;
+        k.pose = 'stand'; k.hold = null;
         const onRope = p.x > px(-44) && p.y < py(20);   // near enough to it, for a small child
         if (onRope && !rider) { fly(k, kit.clamp((p.x - FROM) / (TO - FROM), 0, 0.8)); return true; }
         if (!climber && !onRope && p.x > px(-84) && p.x < px(-40) && p.y < py(30)) { onDeck(k); return true; }
@@ -353,10 +353,12 @@
       take(k) { off(k); leaving.delete(k); lineUp(); },
       drop(k, p) {
         const b = this.box; if (p.x < b.x0 || p.x > b.x1 || p.y < b.y0 || p.y > b.y1) return false;
-        k.hold = null; k.rot = 0;
-        const n = Math.round((Y - k.y) / GAP), most = highest(k);   // the rung nearest their feet
-        if (n >= 1 && p.x <= X) climb(k, Math.min(n, most));
-        else if (n >= 1) down(k, Math.min(n, most));
+        k.pose = 'stand'; k.hold = null; k.rot = 0;
+        // the rung nearest their feet, or the first one further down with nobody in the way
+        const rung = Math.min(Math.round((Y - k.y) / GAP), highest(k)), up = p.x <= X;
+        let n = rung; while (n > 0 && [...on.values()].some(o => Math.abs(o.far - (up ? n : 20 - n)) < 6)) n--;
+        if (rung >= 1 && !up) down(k, n || rung);
+        else if (n >= 1) climb(k, n);
         else { k.state = 'queued'; k.pose = 'stand'; line.push(k); lineUp(); }
         return true;
       },
