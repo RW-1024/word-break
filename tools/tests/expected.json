@@ -867,7 +867,6 @@
     "level": 1,
     "octaves": 0,
     "quiet": "function",
-    "safe": false,
     "tunes": 1
    }
   }
@@ -895,7 +894,6 @@
     "level": 2,
     "octaves": 0,
     "quiet": "function",
-    "safe": false,
     "tunes": 1
    }
   }
@@ -923,7 +921,6 @@
     "level": 3,
     "octaves": 0,
     "quiet": "function",
-    "safe": false,
     "tunes": 1
    }
   }
@@ -2430,7 +2427,6 @@
    "pianoL2": false,
    "pianoL3": false,
    "pianoLetters": false,
-   "pianoSound": "now",
    "pianoTunes": 2,
    "picOrder": "random",
    "pickCount": "9",
@@ -2691,7 +2687,6 @@
    "pianoL3": false,
    "pianoTunes": 2,
    "pianoKeys": "0",
-   "pianoSound": "now",
    "pianoLetters": false,
    "gamePipes": false,
    "pipesL1": true,
@@ -9981,14 +9976,6 @@
     "</select>",
     "</label>",
     "<label>",
-    "<span>Sound<small>Only change this if the keys go silent</small>",
-    "</span>",
-    "<select data-k=\"pianoSound\">",
-    "<option value=\"now\" selected=\"\">Instant</option>",
-    "<option value=\"safe\">Backup (a little slower)</option>",
-    "</select>",
-    "</label>",
-    "<label>",
     "<span>Easy level: say each letter as its key lights up<small>Off to start with, so the notes can be heard</small>",
     "</span>",
     "<input type=\"checkbox\" data-k=\"pianoLetters\" style=\"width:28px;height:28px\">",
@@ -9996,12 +9983,6 @@
     "</div>",
     "</section>",
     "</div>",
-    "<p style=\"margin-top:12px\">",
-    "<button class=\"btn\" onclick=\"pianoTest(false)\">🔊 Test instant sound</button>",
-    "<button class=\"btn light\" onclick=\"pianoTest(true)\">🔊 Test backup sound</button>",
-    "<span class=\"small\" id=\"pianoTestSays\">",
-    "</span>",
-    "</p>",
     "<h3 class=\"sec\" style=\"margin-top:12px\">Levels</h3>",
     "<p class=\"secnote\">The ticked levels take turns, one game each.</p>",
     "<div class=\"lvgrid\">",

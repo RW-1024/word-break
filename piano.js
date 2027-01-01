@@ -7,7 +7,7 @@
    A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave.
    The keys are real notes (made here, no sound files), and the tunes (TUNES) only use the white ones.
    LINES are the words it says, the names of the tunes too; each can be recorded on the Words tab (phrases), and the recording is used.
-   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, safe (use the backup sound), quiet() to stop the voice, say(text), sfx(kind), burst(el),
+   Piano.start({ root, level, tunes, octaves (1, 2 or 0 = whatever fits), letters, quiet() to stop the voice, say(text), sfx(kind), burst(el),
      onDone({ tries, tunes: [their names] }) })       Piano.stop() */
 (() => {
   const LEVELS = { 1: {}, 2: { two: true }, 3: { two: true, hard: true } };
@@ -138,11 +138,10 @@
       return v * 0.4 * Math.min(1, t / 0.005);
     };
   }
-  // each press sounds at once and rings on over the others; safe: the slower backup way, for a tablet that keeps the quick one silent
-  let safe = false;
+  // each press sounds at once and rings on over the others
   const sound = m => ['piano' + m, LEN, string(m)];
-  const play = (m, vol = 1, backup = safe) => backup ? playMade(...sound(m), vol) : playNow(...sound(m), vol) ? 'played' : 'The tablet is not letting sound start just now.';   // audio.js. Never the backup by itself: it freezes an iPad
-  const ready = m => (safe ? readyMade : readyNow)(...sound(m));
+  const play = (m, vol = 1) => playNow(...sound(m), vol);   // audio.js
+  const ready = m => readyNow(...sound(m));
 
   /* ---------- choosing tunes ---------- */
   // one tune's notes at this level, as white keys counted from C: [{ k, under (null for none), beats }]
@@ -173,7 +172,7 @@
   }
 
   async function start(o) {
-    stop(); safe = !!o.safe;
+    stop();
     if (!document.getElementById('pnCss')) { const c = document.createElement('style'); c.id = 'pnCss'; c.textContent = CSS; document.head.appendChild(c); }
     const lv = LEVELS[o.level] || LEVELS[1], wrap = document.createElement('div'); wrap.className = 'pn'; o.root.appendChild(wrap);
     wrap.innerHTML = `<div class="strip"></div><div class="case"><div class="keys"></div></div>`;

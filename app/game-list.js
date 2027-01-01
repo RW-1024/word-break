@@ -148,7 +148,6 @@ const PIANO_FIELDS = [
   ['#', 'Piano', 'The keys sound even if the app\'s other sounds are off.'],
   ['pianoTunes', 'Tunes in one game', 'number', 'Default 2'],
   ['pianoKeys', 'Keys on the screen', 'select', '', [['0', 'As many as fit'], ['1', 'One octave (C to C), bigger keys'], ['2', 'Two octaves']]],
-  ['pianoSound', 'Sound', 'select', 'Only change this if the keys go silent', [['now', 'Instant'], ['safe', 'Backup (a little slower)']]],
   ['pianoLetters', 'Easy level: say each letter as its key lights up', 'check', 'Off to start with, so the notes can be heard'],
 ];
 const PIANO_LEVELS = [
@@ -156,8 +155,7 @@ const PIANO_LEVELS = [
   ['pianoL2', 2, 'Medium: some harmonies', 'The same tunes, with two keys to play together on some of the notes.'],
   ['pianoL3', 3, 'Hard: mostly harmonies', 'Two keys on most notes, and some of the tunes are longer.'],
 ];
-const pianoTest = async backup => { const r = await Piano.play(60, 1, backup); $('#pianoTestSays').textContent = (r === 'played' ? 'Played.' : r) + ' Version ' + APP_VERSION; };
-const pianoLevelsHTML = async () => `<p style="margin-top:12px"><button class="btn" onclick="pianoTest(false)">🔊 Test instant sound</button> <button class="btn light" onclick="pianoTest(true)">🔊 Test backup sound</button> <span class="small" id="pianoTestSays"></span></p><h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
+const pianoLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
 const PIPES_FROM = [['0', 'Off'], ['3', 'Level 3 only'], ['2', 'Levels 2 and 3']];
 const PIPES_FIELDS = [
   ['#', 'Connect the pipes', 'One board is one game. The level, the size and the speed are separate, so any of them can be made harder on its own.'],

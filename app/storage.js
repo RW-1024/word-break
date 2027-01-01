@@ -130,7 +130,6 @@ const DEFAULTS = {
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
   pianoTunes: 2,         //   tunes in one game
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
-  pianoSound: 'now',     //   'now' sounds the moment a key is hit; 'safe' is a slightly slower backup
   pianoLetters: false,   //   level 1 says each letter as its key lights up
   gamePipes: false,      // connect the pipes: turn and place pipes so the water gets to the bath
   pipesL1: true, pipesL2: false, pipesL3: false,   //   levels, taking turns: 1 turn only, 2 half the pieces at the side, 3 bolted Ts and four-ways to close off

@@ -216,7 +216,7 @@ async function preparePiano() {
   const level = await turnLevel('piano', [S.pianoL1, S.pianoL2, S.pianoL3]);
   const say = t => /^[A-G]!$/.test(t) && !phraseClips[matchKey(t)] && GLYPHS.sayName ? picSay(GLYPHS.sayName(t[0].toLowerCase())) : clipSay(t);
   return { about: r => `level ${level}: ${r.tunes.join(', ')}`,
-    options: { level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 2)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, safe: S.pianoSound === 'safe', quiet: () => { if (curAudio || speechSynthesis?.speaking || speechSynthesis?.pending) stopSpeech(); }, say } };
+    options: { level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 2)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, quiet: () => { if (curAudio || speechSynthesis?.speaking || speechSynthesis?.pending) stopSpeech(); }, say } };
 }
 async function prepareDressUp() {
   const level = await turnLevel('dressup', [S.dressL1, S.dressL2, S.dressL3]);
