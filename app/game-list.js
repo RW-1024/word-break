@@ -165,7 +165,7 @@ const CONTRAPTION_FIELDS = [
 const CONTRAPTION_LEVELS = [
   ['1', 'Easy: one or two parts missing', 'The machine does a lot by itself and stops near the end. A faint picture shows what goes where.'],
   ['2', 'Medium: three to five missing', 'Empty places with no picture, only their size, and one part too many.'],
-  ['3', 'Hard: six to eight missing', 'Big machines. Parts go anywhere on the board, a tap turns one round, and there are two too many. Any way that gets to the end counts.'],
+  ['3', 'Hard: seven or eight missing', 'Big machines. Parts go anywhere on the board, a tap turns one round, and there are one or two too many. Any way that gets to the end counts.'],
 ];
 const contraptionLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Pick one. There are 8 machines in each.</p>${pickCards(CONTRAPTION_LEVELS, 'contraptionLevel', 'contraptionl')}`;
 const DRESS_FIELDS = [

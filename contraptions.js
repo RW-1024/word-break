@@ -95,7 +95,7 @@
   }
   const wake = (s, a) => { if (!a.awake) { a.awake = s.t; note(s, 'run', { x: a.x - 40, y: a.y - 40 }); } };
   // what happened, for the sounds and words, and where it last got to
-  function note(s, name, p) { s.news.push(name); s.last = { x: p.x + (p.w || 1) * 40, y: p.y + (p.h || 1) * 40 }; s.fresh = s.t; }
+  function note(s, name, p) { s.news.push(name); s.last = { x: p.x + (p.w || 1) * 40, y: p.y + (p.h || 1) * 40 }; p.notes = (p.notes || 0) + 1; if (p.notes < 9) s.fresh = s.t; }   // a ball going round and round has to end some time
   function once(s, p, name) { if (!p.said) { p.said = true; note(s, name, p); } }
   function emit(s, p) { if (!p.k) return; s.sent.push({ k: p.k, t: s.t, p }); }
   function reach(s, p) { if (s.won) return; s.won = s.t; note(s, 'goal', p); }
@@ -149,7 +149,7 @@
     // is anything still going on?
     if (s.t % 30 === 0) for (const a of s.actors) { if (!a.dead && (a.px === undefined || Math.abs(a.x - a.px) + Math.abs(a.y - a.py) > 2.5)) s.busy = true; a.px = a.x; a.py = a.y; }
     s.still = s.busy ? 0 : s.still + 1;
-    s.over = s.still > 70 || s.t - s.fresh > 1100 || s.t > 7200;
+    s.over = s.still > 70 || s.t - s.fresh > 1100 || s.t > 3600;
   }
   const inWind = (f, x, y) => { const d = (x - f.x - 40) * f.d; return y > f.y && y < f.y + U && d > 0 && d < 5.6 * U; };
   function move(s, a, fans) {
@@ -185,7 +185,7 @@
   /* ---------- drawing ----------
      Everything is drawn here, on one canvas, in the scene's own pixels: a place on the grid is 80 by 80. g is the canvas being drawn on */
   let g = null;
-  const INK = '#43302b', WOOD = '#dfa865', DARK = '#b97a3f', CREAM = '#fff3da', STEEL = '#b9c4cc', WIRE = { red: '#e5392b', blue: '#2f7fe0', green: '#2fa04a', '': '#f0a92b' };
+  const INK = '#43302b', WOOD = '#dfa865', DARK = '#b97a3f', CREAM = '#fff3da', STEEL = '#b9c4cc', WIRE = { red: '#e5392b', blue: '#2f7fe0', green: '#2fa04a', yellow: '#f4c61f', '': '#f0a92b' };
   const sin = Math.sin, cos = Math.cos, TAU = Math.PI * 2;
   const paint = (fill, edge = INK, w = 3.5) => { if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = w; g.stroke(); } };
   const box = (x, y, w, h, r, fill, edge, lw) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); paint(fill, edge, lw); };
@@ -201,16 +201,25 @@
   const starAt = (x, y, r, fill, edge, lw, turn = 0) => poly(Array.from({ length: 10 }, (_, i) => { const a = turn - Math.PI / 2 + i * TAU / 10, q = i % 2 ? r * 0.46 : r; return [x + cos(a) * q, y + sin(a) * q]; }), fill, edge, lw);
   const screw = (x, y) => { dot(x, y, 4.5, '#e9ddc4', INK, 1.8); line([[x - 2.4, y - 1.6], [x + 2.4, y + 1.6]], INK, 1.6); };
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), pop = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+  // drawn once, then used as a picture, for the things that turn: half is how far it goes each way from 0, 0;
+  // again: it has changed
+  const pictures = new Map(); let crisp = 1;
+  function sprite(name, half, draw, again) {
+    let c = pictures.get(name);
+    if (!c || again) { if (!c) c = document.createElement('canvas'); c.width = c.height = Math.ceil(half * 2 * crisp); const was = g; g = c.getContext('2d'); g.lineJoin = g.lineCap = 'round'; g.scale(c.width / half / 2, c.width / half / 2); g.translate(half, half); draw(); g = was; pictures.set(name, c); }
+    g.drawImage(c, -half, -half, half * 2, half * 2);
+  }
   // a wooden board whose top edge is at y
   function board(x, y, w, fill = WOOD) { box(x + 1, y, w - 2, 15, 5, fill); line([[x + 8, y + 5], [x + w - 8, y + 5]], 'rgba(255,255,255,.4)', 2.5); }
-  function wheel(r, teeth, fill, hub = CREAM) {
+  const wheel = (r, teeth, fill) => sprite('wheel' + [r, teeth, fill], r + 8, () => cog(r, teeth, fill));
+  function cog(r, teeth, fill, hub = CREAM) {
     g.beginPath(); for (let i = 0; i < teeth; i++) { const a = i * TAU / teeth, q = TAU / teeth; for (const [k, rr] of [[-0.3, r - 7], [-0.17, r + 5], [0.17, r + 5], [0.3, r - 7]]) g.lineTo(cos(a + k * q) * rr, sin(a + k * q) * rr); } g.closePath(); paint(fill);
     dot(0, 0, r * 0.62, null, 'rgba(255,255,255,.55)', 4); for (let i = 0; i < 3; i++) { const a = i * TAU / 3; dot(cos(a) * r * 0.42, sin(a) * r * 0.42, r * 0.14, hub, INK, 2.5); } dot(0, 0, r * 0.2, hub, INK, 3);
   }
   const BALL_FACE = a => { dot(0, 0, a.r, '#f0532d'); egg(-7, -11, 8, 4.5, 'rgba(255,255,255,.55)', null, 0, -0.6); eyes(0, -2, 7, false, 3); smile(0, 3, 7); };
   // the things that move. a.rot: how far it has rolled
   const MOVERS = {
-    ball: a => at(a.x, a.y, a.rot, () => BALL_FACE(a)),
+    ball: a => at(a.x, a.y, a.rot, () => sprite('ball', a.r + 4, () => BALL_FACE(a))),
     toast: a => at(a.x, a.y, a.rot, () => { curve([-19, 19, -19, 19, -18, 0, -17, -4, -27, -12, -18, -23, 0, -20, 18, -23, 27, -12, 17, -4, 18, 0, 19, 19, 19, 19, 19, 19, -19, 19, -19, 19], '#e9b566'); box(-12, -11, 24, 24, 7, '#f8dc9f', null); eyes(0, -2, 5, false, 2.4); smile(0, 1, 5, 2.2); }),
     balloon: (a, now) => at(a.x, a.y, sin(now * 2 + a.p.c) * 0.06, () => { line([[0, 30], [3, 40], [-2, 50]], INK, 2); egg(0, 0, 25, 29, ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3]); poly([[-5, 34], [5, 34], [0, 27]], ['#f2639a', '#4aa8ea', '#8fcc46'][a.p.c % 3], INK, 2.5); egg(-9, -12, 5, 9, 'rgba(255,255,255,.6)', null, 0, 0.5); }),
     pig: (a, now) => at(a.x, a.y + 2, 0, () => {   // a guinea pig
@@ -277,6 +286,12 @@
     toaster(p) { if (!p.done) box(9, 34, 62, 12, 3, '#ef8354', null); eyes(40, 50, 8, false, 3); },
     goal(p, s, now) { if (p.goal.front) p.goal.front(s.won ? (s.t - s.won) * DT : -1, now, p, s); },
   };
+  // how a part looks while it's keeping still (the same answer, the same picture), or null while it's moving. What's still is drawn only when it changes
+  const STILL = {
+    goal: () => null, fan: p => p.run ? null : 0, belt: p => p.run ? null : 0, motor: p => p.spin ? null : 0, gear: p => p.spin ? null : 0, winder: p => p.spin ? null : 0, seesaw: p => p.tip ? null : p.up, button: p => p.down ? 1 : 0, claw: p => p.open ? 1 : 0,
+    dominoes: (p, s) => p.fell.some(t => t && s.t - t < 24) ? null : p.fell.map(t => t ? 1 : 0).join('') + p.way, spring: (p, s) => p.a || s.t - (p.hit || -99) < 32 ? null : 0, cannon: (p, s) => p.a || s.t - (p.shot || -99) < 42 ? null : 0,
+    bucket: p => p.a && p.a.ct < 42 ? null : p.a ? 1 : 0, hatch: (p, s) => p.open && s.t - p.open < 20 ? null : p.open ? 1 : 0, toaster: p => p.lit && !p.done ? null : p.done ? 1 : 0,
+  };
 
   /* ---------- what each machine is for ----------
      line: what it says at the start. What sets it off: hit, something touching its zone (eat: it goes in and stays; hard: it bounces off);
@@ -296,7 +311,7 @@
       else { const b = sin(now * 1.8) * 1.5; egg(116, 50 - b / 2, 37, 19 + b, C); curve([146, 58, 164, 64, 130, 74, 106, 64], null, INK, 12); curve([146, 58, 164, 64, 130, 74, 106, 64], null, C, 6.5); poly([[75, 42], [74, 24], [88, 34]], C); poly([[106, 42], [108, 24], [94, 34]], C); egg(91, 48, 19, 15, C); eyes(91, 48, 8, true, 3.5); egg(91, 54, 2.6, 2, '#f28fb0', null); const q = now * 0.5 % 1; at(118 + q * 12, 18 - q * 20, 0, () => { g.globalAlpha *= 1 - q; line([[-6, -7], [6, -7], [-6, 6], [6, 6]], '#4b6c9e', 4); }); } } },
     pops: { w: 0, h: 0, zone: [0, 0, 0, 0], pops: true, line: 'Pop balloons!', ready: 0.3, draw() {} },
     lamp: { w: 1, h: 2, badge: [40, 66, 130], sig: true, line: 'Light on!', ready: 0.5, draw(t, now) { const on = t >= 0 && !(t > 0.12 && t < 0.22); if (on) { g.save(); g.globalAlpha *= 0.5 + sin(now * 4) * 0.06; const q = g.createRadialGradient(40, 50, 10, 40, 50, 190); q.addColorStop(0, '#fff3a0'); q.addColorStop(1, 'rgba(255,240,140,0)'); g.fillStyle = q; g.fillRect(-160, -150, 400, 400); g.restore(); } box(14, 147, 52, 13, 6, '#6b5a52'); line([[40, 148], [40, 72]], INK, 11); line([[40, 146], [40, 74]], '#c98a4b', 5); dot(40, 72, 13, on ? '#fff6a8' : '#d9d2c4'); poly([[20, 16], [60, 16], [76, 68], [4, 68]], on ? '#ffd84a' : '#a58fb3'); eyes(40, 44, 10, !on, 4); if (on) { smile(40, 48, 9); rays(40, 44, 54, 74, 9, '#f0a92b', now * 0.4); } } },
-    dog: { w: 3, h: 2, badge: [130, 92, 200], hit: true, sig: true, hard: true, zone: [6, 14, 64, 56], line: 'Feed puppy!', ready: 1.6, floor: true, draw(t, now, p) {
+    dog: { w: 3, h: 2, badge: [124, 104, 190], hit: true, sig: true, hard: true, zone: [6, 14, 64, 56], line: 'Feed puppy!', ready: 1.6, floor: true, draw(t, now, p) {
       const C = '#d99a5b', fed = t > 0.9, bob = fed ? Math.abs(sin(now * 9)) * 7 : sin(now * 2) * 1.2;
       box(6, 14, 62, 52, 9, '#3f8fd0'); box(18, 2, 38, 16, 5, '#2f6fa6'); g.save(); g.fillStyle = '#fff'; at(37, 40, 0.5, () => { box(-11, -4, 22, 8, 3, '#fff', null); for (const a of [-11, 11]) for (const b of [-5, 5]) dot(a, b, 5.5, '#fff', null); }); g.restore(); at(68, 40, t < 0 ? -0.5 : 0.5, () => { line([[0, 0], [20, 0]], INK, 6); dot(22, 0, 8, '#e5392b', INK, 3); }); poly([[24, 66], [50, 66], [46, 82], [28, 82]], '#2f6fa6');
       if (t >= 0) for (let i = 0; i < 14; i++) { const q = t * 1.6 - i * 0.09; if (q > 0 && q < 1) dot(38 + sin(i * 5) * 7, 84 + q * q * 58, 5, '#9a5a2c', INK, 2); }
@@ -337,10 +352,10 @@
       const fall = t < 0.15 ? 0 : clampTo((t - 0.15) * 2.6, 0, 1), squash = fall === 1 && t < 0.9 ? 1 + sin((t - 0.53) * 24) * 0.12 * (0.9 - t) * 3 : 1; line([[40, 0], [40, 12]], INK, 7); box(10, 8, 60, 34, 10, '#f28fb0'); at(68, 20, t < 0 ? 0 : 0.7, () => { line([[0, 0], [11, -12]], INK, 5); dot(12, -14, 6, '#e5392b', INK, 2.5); }); poly([[24, 42], [56, 42], [50, 54], [30, 54]], '#c9567c');
       poly([[22, 112], [58, 112], [40, 158]], '#e9b566'); line([[30, 114], [47, 139]], DARK, 2.5); line([[50, 114], [33, 139]], DARK, 2.5); for (const d of [-1, 1]) line([[40 + d * 30, 159], [40 + d * 12, 128]], INK, 5);
       at(40, 60 + fall * fall * 42 + (fall === 1 ? 10 : 0), 0, () => { dot(0, -8, 22, '#fff5e1'); for (const d of [-15, 0, 15]) dot(d, 5, 8.5, '#fff5e1', null); eyes(0, -9, 8, false, 3); smile(0, -6, t < 0 ? 4 : 8); if (fall === 1) { dot(0, -33, 7, '#e5392b', INK, 3); line([[0, -39], [6, -47]], INK, 2.5); for (const [x, y, c] of [[-13, -18, '#3f8fd0'], [12, -19, '#58a845'], [-17, -4, '#e5574a'], [17, -5, '#8e5bd0']]) line([[x, y], [x + 4, y + 3]], c, 3.5); } }, squash, 1 / squash); } },
-    boat: { w: 3, h: 1, badge: [120, 14, 190], windy: true, line: 'Sail, boat!', ready: 0.5, floor: true, draw(t, now) {
+    boat: { w: 3, h: 1, badge: [132, 22, 165], windy: true, line: 'Sail, boat!', ready: 1.5, floor: true, draw(t, now) {
       const go = t < 0 ? 0 : ease(t / 2.4) * 118, puff = t < 0 ? 3 : 17 + sin(now * 9) * 2; at(56 + go, 54 + sin(now * 2.6) * 2.2, sin(now * 2) * 0.05 + (t >= 0 ? 0.09 : 0), () => { line([[0, 0], [0, -66]], INK, 6); curve([4, -64, 10 + puff, -54, 10 + puff, -22, 4, -12, 4, -12, 4, -64, 4, -64], '#fff'); curve([4, -46, 4 + puff * 0.8, -42, 4 + puff * 0.9, -34, 4, -30, 4, -30, 4, -46, 4, -46], '#e5574a', null); curve([-4, -60, -12 + puff * 0.5, -46, -12 + puff * 0.5, -26, -4, -12, -4, -12, -4, -60, -4, -60], '#ffd34d'); poly([[0, -66], [-16, -73], [0, -80]], '#3f8fd0', INK, 2.5); curve([-36, -4, -28, 24, 28, 24, 38, -4, 38, -4, -36, -4, -36, -4], '#c8632a'); eyes(10, 5, 6, false, 2.8); smile(10, 8, 5, 2.4); }); },
       front(t, now) { g.beginPath(); g.moveTo(4, 58); for (let x = 4; x <= 236; x += 8) g.lineTo(x, 60 + sin(x / 15 + now * (t < 0 ? 2 : 5)) * 3.5); g.lineTo(236, 79); g.lineTo(4, 79); g.closePath(); paint('#57c0ee'); line([[24, 70], [60, 70]], 'rgba(255,255,255,.7)', 3.5); line([[140, 72], [190, 72]], 'rgba(255,255,255,.7)', 3.5); } },
-    drum: { w: 2, h: 1, hit: true, hard: true, zone: [14, 26, 82, 50], line: 'Bang drum!', ready: 0.15, draw(t, now) {
+    drum: { w: 2, h: 1, badge: [84, 42, 165], hit: true, hard: true, zone: [14, 26, 82, 50], line: 'Bang drum!', ready: 0.15, draw(t, now) {
       const hop = t < 0 ? 0 : Math.abs(sin(t * 7)) * 11 * Math.max(0.2, 1 - t / 5); line([[30, 0], [30, 40]], INK, 4); line([[78, 0], [78, 40]], INK, 4); box(18, 34, 72, 44, 8, '#e5574a'); for (let x = 22; x < 86; x += 16) line([[x, 40], [x + 8, 72], [x + 16, 40]], '#fff3da', 3.5); box(14, 27, 80, 13, 6, CREAM); box(14, 68, 80, 11, 5, '#f2b632');
       at(128, 56 - hop, 0, () => { for (const d of [-1, 1]) { egg(d * 9, 20, 8, 5, '#f4a340', INK, 2.5); egg(d * 21, 2 - hop, 5, 11, '#4b5870', INK, 3, d * -0.6); } egg(0, 0, 21, 23, '#4b5870'); egg(0, 5, 14, 16, '#fff', null); eyes(0, -8, 7, false, 3.2); poly([[-5, -3], [5, -3], [0, 4]], '#f4a340', INK, 2); }); if (t >= 0 && t < 3) { const q = t * 3 % 1; g.save(); g.globalAlpha *= 1 - q; rays(54, 20, 20 + q * 22, 32 + q * 30, 5, '#f0a92b', Math.PI + 0.3, 5); g.restore(); } } },
     cake: { w: 2, h: 1, badge: [80, 30, 145], windy: true, line: 'Blow candles!', ready: 0.5, floor: true, draw(t, now) {
@@ -354,17 +369,17 @@
       line([[240, 18], [150, 18], [150, 30]], INK, 13); line([[238, 18], [150, 18], [150, 30]], STEEL, 7); poly([[130, 44], [140, 28], [160, 28], [170, 44]], STEEL); const on = t >= 0;
       at(128, on ? Math.abs(sin(now * 6)) * -5 : 0, 0, () => { egg(20, 112, 62, 40, '#a58fc9'); for (const d of [-10, 46]) box(d - 10, 138, 24, 22, 7, '#a58fc9'); at(-36, 96, on ? sin(now * 6) * 0.06 : 0, () => { for (const d of [-1, 1]) dot(d * 20, -35, 8, '#a58fc9'); egg(0, -14, 31, 27, '#a58fc9'); egg(-4, 14, 40, 24, '#b9a5d9'); eyes(0, -17, 12, false, 4); dot(-18, 4, 4, INK, null); dot(8, 4, 4, INK, null); arc(-4, 14, 20, 0.3, Math.PI - 0.3, INK, 3.5); if (!on) for (const [x, y] of [[20, -22], [-28, 22], [26, 18]]) egg(x, y, 8, 5, '#8a5a35', null); }); if (!on) for (const [x, y] of [[10, 92], [46, 104], [30, 126], [64, 120]]) egg(x, y, 11, 7, '#8a5a35', null); });
       if (on) { for (let i = 0; i < 18; i++) { const q = (t * 1.9 + i / 18) % 1; egg(134 + (i * 7) % 33 + (i % 5 - 2) * q * 12, 46 + q * 66, 3, 7, '#57b9ee', INK, 1.3); } for (let i = 0; i < 9; i++) { const k = Math.min(1, t * 1.4); dot(70 + (i * 37) % 130, 78 + (i * 23) % 60 + sin(now * 2 + i) * 4, (7 + i % 4 * 4) * k, 'rgba(255,255,255,.85)', '#9fd0e6', 2); } } } },
-    gift: { w: 1, h: 1, badge: [40, 24, 105], hit: true, hard: true, line: 'Open present!', ready: 0.7, draw(t, now) {
+    gift: { w: 1, h: 1, badge: [40, 24, 105], sig: true, line: 'Open present!', ready: 0.7, draw(t, now) {
       const up = t < 0.1 ? 0 : pop((t - 0.1) * 1.8); if (up) at(40, 38 - 40 * up - Math.abs(sin(now * 7)) * 5, 0, () => { for (const d of [-1, 1]) dot(d * 17, -17, 9, '#b9773f'); dot(0, 0, 23, '#b9773f'); egg(0, 7, 11, 8, '#f0cfa2', null); eyes(0, -4, 8, false, 3.3); egg(0, 3, 4, 3, INK, null); smile(0, 6, 6, 2.5); for (const d of [-1, 1]) egg(d * 22, 17, 6, 10, '#b9773f', INK, 3, d * -0.9); });
       const w = t < 0 && sin(now * 0.8) > 0.75 ? sin(now * 30) * 1.5 : 0; box(10 + w, 36, 60, 43, 4, '#8e5bd0'); box(33 + w, 36, 14, 43, 0, '#ffd34d', null); line([[33 + w, 37], [33 + w, 78]], INK, 2); line([[47 + w, 37], [47 + w, 78]], INK, 2);
       at(40 + w - up * 32, 30 - 30 * sin(Math.min(1, up) * 2.6) + up * 20, -up * 1.9, () => { box(-35, -6, 70, 15, 4, '#a779e6'); box(-7, -6, 14, 15, 0, '#ffd34d', null); for (const d of [-1, 1]) egg(d * 12, -13, 12, 7, '#ffd34d', INK, 3, d * -0.4); dot(0, -10, 5, '#ffd34d', INK, 2.5); }); } },
-    sparks: { w: 2, h: 1, badge: [80, -40, 260], sig: true, line: 'Fireworks!', ready: 1.05, floor: true, draw(t, now) {
+    sparks: { w: 2, h: 1, badge: [74, -150, 300], sig: true, line: 'Fireworks!', ready: 1.3, floor: true, draw(t, now) {
       if (t >= 0) [[30, -150, '#ff5f8f', 0], [80, -230, '#ffd34d', 0.35], [132, -140, '#4fc3f7', 0.7], [-20, -260, '#8bd450', 1.1], [170, -270, '#c58bff', 1.5]].forEach(([x, y, c, d]) => { const q = (t - d) % 2.4; if (q < 0) return; if (q < 0.5) { const k = ease(q * 2); line([[80 + (x - 80) * k, 30 + (y - 30) * k], [80 + (x - 80) * k, 46 + (y - 30) * k]], c, 6); } else { const k = (q - 0.5) / 1.3; if (k < 1) { g.save(); g.globalAlpha *= 1 - k * k; const r = 78 * (1 - (1 - k) ** 3); for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + d; line([[x + cos(a) * r * 0.55, y + sin(a) * r * 0.55 + k * 18], [x + cos(a) * r, y + sin(a) * r + k * 24]], c, 6); dot(x + cos(a) * r, y + sin(a) * r + k * 24, 5, '#fff', null); } g.restore(); } } });
       box(12, 60, 136, 19, 5, WOOD); [['#ff5f8f', 32, 0], ['#ffd34d', 80, 0.35], ['#4fc3f7', 128, 0.7]].forEach(([c, x, d]) => { box(x - 14, 30, 28, 33, 4, c); line([[x - 13, 46], [x + 13, 46]], '#fff', 5); if (t < d) { poly([[x - 17, 31], [x + 17, 31], [x, 6]], '#e5392b'); } }); } },
     robot: { w: 2, h: 2, badge: [108, 74, 150], gear: [0, 1], sig: true, line: 'Wake up, robot!', ready: 0.8, floor: true, draw(t, now, p) {
       const on = t >= 0, j = on ? Math.abs(sin(now * 7)) * 9 : 0, a = on ? sin(now * 7) : 0; at(100, 158 - j, on ? a * 0.05 : 0.04, () => { for (const d of [-1, 1]) { box(d * 16 - 9, -22, 18, 22 + (on ? j * (d > 0 ? 1 : 0) : 0), 4, '#8a98a5'); at(d * 32, -68, d * (on ? -1.9 - a * 0.6 : -0.1), () => { line([[0, 0], [0, 32]], INK, 13); line([[0, 0], [0, 32]], '#8a98a5', 7); dot(0, 35, 8, '#f2b632', INK, 3); }); } box(-32, -80, 64, 60, 10, '#5fb7c9'); starAt(0, -50, 15, on ? '#ffe14a' : '#7d8c95', INK, 3); line([[0, -126], [0, -140]], INK, 4); dot(0, -144, 7, on && sin(now * 14) > 0 ? '#ff6a4d' : '#b9655a', INK, 3); box(-37, -128, 74, 44, 12, '#8fd4e0'); box(-27, -119, 54, 26, 8, '#2c3b46'); if (on) { for (const d of [-1, 1]) dot(d * 13, -107, 6.5, '#8dff8a', null); arc(0, -106, 7, 0.3, Math.PI - 0.3, '#8dff8a', 3); } else for (const d of [-1, 1]) line([[d * 13 - 6, -106], [d * 13 + 6, -106]], '#6f8794', 4); });
       at(40, 120, p.ang + (p.c + p.r + 1) % 2 * TAU / 20, () => wheel(35, 10, '#8e5bd0')); } },
-    chest: { w: 2, h: 1, badge: [80, 18, 150], sig: true, gear: [0, 0], line: 'Open treasure!', ready: 0.8, floor: true, draw(t, now) {
+    chest: { w: 2, h: 1, badge: [80, 18, 150], sig: true, line: 'Open treasure!', ready: 0.8, floor: true, draw(t, now) {
       const up = t < 0 ? 0 : pop(t * 2); if (up) { g.save(); g.globalAlpha *= 0.55; rays(80, 30, 30, 120, 9, '#ffe98a', Math.PI + 0.35 + sin(now) * 0.05, 12); g.restore(); for (let i = 0; i < 9; i++) { const q = (t * 0.9 + i / 9) % 1; if (t < 4) { const x = 80 + (i - 4) * 20 * q * 1.3, y = 30 - 320 * q * (1 - q); if (i % 2) starAt(x, y, 10, '#ffd34d', INK, 2.5, now * 3 + i); else dot(x, y, 8, ['#ff5f8f', '#4fc3f7', '#8bd450'][i % 3], INK, 2.5); } } }
       at(80, 38, 0, () => { if (up) egg(0, 0, 50, 12, '#ffd34d', INK, 3); }); at(18, 38, -up * 0.9, () => { curve([0, 0, 2, -38, 122, -38, 124, 0, 124, 0, 0, 0, 0, 0], '#b9673a'); line([[24, -25], [24, -1]], '#f2b632', 7); line([[100, -25], [100, -1]], '#f2b632', 7); }); box(18, 38, 124, 41, 6, '#c97a45'); line([[42, 40], [42, 78]], '#f2b632', 7); line([[118, 40], [118, 78]], '#f2b632', 7); box(68, 32, 24, 26, 5, '#f2b632'); dot(80, 43, 4, INK, null); line([[80, 43], [80, 51]], INK, 3.5); } },
     tree: { w: 2, h: 2, sig: true, line: 'Light tree!', ready: 1, floor: true, draw(t, now) {
@@ -386,7 +401,7 @@
     ['flower', 1, 'goal:flower 10 5, claw 8 0, button:red 8 1, claw:red 1 2, seesaw< 1 6, ball 3 5, plank*3 5 3', 'ramp 8 4'],
 
     ['egg', 2, 'goal:egg 8 5, plank 8 5, claw 0 0, dominoes 2 1, ball 6 1, plank 6 1', 'ramp 0 1, dominoes 4 1, tube 8 1, spring< 11 5', 'plank'],
-    ['jack', 2, 'goal:jack 6 6, claw 2 0, ramp 2 1, dominoes 4 1, button:blue 6 1, claw:blue 9 1, ramp< 8 2, motor:red 1 4, gear 2 4, gear 3 5, gear 4 6', 'bucket:red 6 4, gear 3 4, gear 3 6, gear 5 6', 'spring'],
+    ['jack', 2, 'goal:jack 6 7, claw 2 0, ramp 2 1, dominoes 4 1, button:blue 6 1, claw:blue 9 1, ramp< 8 2, motor:red 1 4, gear 2 4, gear 3 5, gear 3 6, gear 4 7', 'bucket:red 6 4, gear 3 4, gear 3 7, gear 5 7', 'spring'],
     ['carousel', 2, 'goal:carousel 0 6, claw 0 0, fan:blue 1 3, ball 3 3, plank 2 3, motor:red 6 7, gear 4 7', 'button:blue 0 2, ramp 4 4, bucket:red 7 6, gear 5 7, gear 3 7', 'cactus'],
     ['train', 2, 'goal:train 8 7, claw 0 0, plank 2 1, pig 2 1', 'ramp 0 1, plank 4 1, dominoes 7 3, button:red 9 3', 'spring', 'red'],
     ['cone', 2, 'goal:cone 8 5, claw 0 0', 'ramp 0 1, cannon 3 3, belt< 10 3', 'dominoes'],
@@ -394,12 +409,12 @@
     ['drum', 2, 'goal:drum 9 2, claw 0 0, ramp 0 1', 'spring 4 4, plank 6 1, toaster 9 5', 'ramp'],
     ['cake', 2, 'goal:cake 8 7, claw 0 0, dominoes 2 1, hatch:red 5 3, ball 5 3', 'ramp 0 1, button:red 4 1, button:blue 5 6, fan:blue 4 7', 'gear'],
 
-    ['disco', 3, 'goal:disco 10 7, claw 0 0, dominoes 2 1, claw:red 8 1, ball 2 4, plank*4 1 4', 'ramp 0 1, button:red 4 1, seesaw< 8 5, ball 10 4, button:blue 12 2, fan:blue 0 4, bucket:green 6 6', 'spring, plank', 'green'],
-    ['hippo', 3, 'goal:hippo 9 7, claw 0 1, pig 3 3, plank*3 2 3, motor:blue 10 2, gear 11 2, winder:green 12 4, claw:green 1 5, ramp 1 6', 'tube 0 2, ramp 5 4, dominoes 7 4, button:blue 9 4, gear 12 2, gear 12 3, belt 3 6, bucket:red 5 7', 'cactus, plank', 'red'],
-    ['gift', 3, 'goal:gift 11 5, claw 12 0, hatch:blue 6 4, ball 6 4, motor:red 1 6, gear 2 7, winder:blue 3 7', 'ramp< 11 1, cannon< 9 3, ramp 0 4, button:red 2 4, gear 1 7, belt 6 5, spring 9 7', 'plank, cactus'],
+    ['disco', 3, 'goal:disco 10 7, claw 0 0, dominoes 2 1, claw:red 8 1, ball 2 4, plank*4 1 4, button:blue 12 2, motor:green 1 7, winder:yellow 4 7', 'ramp 0 1, button:red 4 1, seesaw< 8 5, ball 10 4, fan:blue 0 4, bucket:green 6 6, gear 2 7, gear 3 7', 'spring', 'yellow'],
+    ['hippo', 3, 'goal:hippo 9 7, claw 0 1, pig 3 3, plank*3 2 3, motor:blue 10 2, gear 11 2, winder:green 12 4, claw:green 1 5, ramp 1 6, bucket:red 5 7', 'tube 0 2, ramp 5 4, dominoes 7 4, button:blue 9 4, gear 12 2, gear 12 3, belt 3 6', 'cactus', 'red'],
+    ['gift', 3, 'goal:gift 10 8, claw 12 0, ramp< 11 1, hatch:blue 6 4, ball 6 4, motor:red 1 6, winder:blue 3 7, button:green 11 5, motor:green 13 5, winder:yellow 13 7', 'cannon< 9 3, ramp 0 4, button:red 2 4, gear 1 7, gear 2 7, belt 6 5, spring 9 7, gear 13 6', 'plank', 'yellow'],
     ['fireworks', 3, 'goal:sparks 4 8, claw 1 1, ball 3 4, motor:red 12 6, winder:blue 9 6', 'seesaw< 1 5, belt 5 2, spring 8 5, plank 10 2, bucket:red 12 4, gear 11 6, gear 10 6', 'ramp, cactus', 'blue'],
     ['robot', 3, 'goal:robot 12 7, claw 11 0, dominoes 8 1, pig< 7 1, plank 6 1, fan:red 5 6, ball 6 6, plank*1 6 6, motor:blue 11 5, gear 11 8', 'ramp< 10 1, dominoes 3 3, button:red 2 3, ramp 7 7, bucket:blue 9 8, gear 11 6, gear 11 7', 'spring, plank'],
-    ['treasure', 3, 'goal:chest 10 8, claw 6 0, claw:red 12 1', 'seesaw 4 4, ball 4 3, belt< 1 1, tube 0 3, cannon 3 6, button:red 9 4, button:blue 12 5', 'plank, gear', 'blue'],
+    ['treasure', 3, 'goal:chest 10 8, claw 6 0, claw:red 12 1, motor:blue 7 6, winder:yellow 7 8', 'seesaw 4 4, ball 4 3, belt< 1 1, tube 0 3, cannon 3 6, button:red 9 4, button:blue 12 5, gear 7 7', 'plank', 'yellow'],
     ['tree', 3, 'goal:tree 10 7, claw 0 4, motor:blue 11 1, winder:red 11 4', 'spring 0 8, spring 2 5, spring 4 2, belt 5 2, dominoes 7 3, button:blue 9 3, gear 11 2, gear 11 3', 'ramp, seesaw', 'red'],
     ['party', 3, 'goal:pops 0 0, claw 0 0, pig 4 1, plank 4 1, fan:red 0 6, plank*5 1 5, balloon 2 7, balloon 4 7, claw:red 9 0, fan:blue 8 5, plank*5 9 4, balloon 10 7', 'ramp 0 1, dominoes 2 1, button:red 7 3, cactus 6 6, ramp 9 1, bucket:blue 11 2, cactus 13 5', 'spring, tube'],
   ];
@@ -436,11 +451,11 @@
   @keyframes contraptionReady { 50% { transform: scale(1.13); } }
   .contraptionGame .contraptionSpot { position: absolute; width: 2px; height: 2px; pointer-events: none; }`;
   let st = null;
-  const inTray = q => q.c === null, flat = p => layer(p) === 'floor', tall = p => flat(p) ? 34 : p.h * U;   // a plank or a belt is only as tall as its board
+  const inTray = q => q.c === null, flat = p => layer(p) === 'floor', tall = p => flat(p) ? 34 : size(p).h * U, midway = p => flat(p) ? size(p).h * U + 8 : size(p).h * U / 2;   // a plank or a belt is only as tall as its board, and its middle is the board's
   function layout(s) {
     const W = s.wrap.clientWidth, H = s.wrap.clientHeight; if (!W || !H) return;
     const wide = W >= H, sharp = Math.min(window.devicePixelRatio || 1, 1.5), { C, R } = s.m, n = s.pieces.length, top = clampTo(H * 0.125, 62, 104), goSize = clampTo(Math.min(W, H) * 0.17, 84, 132);
-    Object.assign(s, { W, H, sharp, wide }); for (const c of [s.canvas, s.back]) { c.width = Math.round(W * sharp); c.height = Math.round(H * sharp); } s.canvas.style.width = W + 'px'; s.canvas.style.height = H + 'px';
+    Object.assign(s, { W, H, sharp, wide }); for (const c of [s.canvas, s.back, s.calm]) { c.width = Math.round(W * sharp); c.height = Math.round(H * sharp); } s.canvas.style.width = W + 'px'; s.canvas.style.height = H + 'px';
     const tw = wide ? clampTo(W * 0.185, 150, 270) : W - goSize - 40, th = wide ? H - goSize - 46 : clampTo(H * 0.2, 120, 260); s.tray = { x: 10, y: wide ? 10 : H - th - 10, w: tw, h: th };
     const x0 = wide ? tw + 26 : 14, k = s.k = Math.min((W - x0 - 20) / (C * U), (H - top - (wide ? 24 : th + 34)) / (R * U)); s.x = Math.round(x0 + (W - x0 - 20 - C * U * k) / 2); s.y = Math.round(top + Math.max(0, H - top - (wide ? 24 : th + 34) - R * U * k) * 0.5);
     s.badge = { x: Math.max(s.x + C * U * k / 2, W / 2 + 170), y: Math.max(top, s.y - 6) / 2, r: Math.min(top, s.y) / 2 - 5 }; if (!wide) s.badge.x = W / 2 + 150;
@@ -450,7 +465,7 @@
     const cw = (tw - 20) / best.c, rh = Math.min((th - 20) / best.r, 190), y0 = s.tray.y + 10 + (th - 20 - rh * best.r) / 2;
     s.pieces.forEach(p => { p.home = { x: s.tray.x + 10 + (p.slot % best.c + 0.5) * cw, y: y0 + (Math.floor(p.slot / best.c) + 0.5) * rh, w: cw, h: rh, k: fit(p, cw, rh) }; if (inTray(p) && !p.held) p.now = { ...p.home }; });
     Object.assign(s.go.style, { width: goSize + 'px', height: goSize + 'px', left: (wide ? s.tray.x + tw / 2 - goSize / 2 : W - goSize - 14) + 'px', top: (wide ? H - goSize - 18 : H - 10 - th / 2 - goSize / 2) + 'px' });
-    backdrop(s);
+    crisp = Math.max(k, 1) * sharp * 1.1; pictures.clear(); s.stillKey = null; backdrop(s);
   }
   // what never changes: the workshop wall, the pegboard and the tray
   function backdrop(s) {
@@ -462,7 +477,7 @@
     line([[s.x, s.y + h + 1], [s.x + w, s.y + h + 1]], INK, 3); line([[s.x - 2, s.y + h + 7], [s.x + w + 2, s.y + h + 7]], 'rgba(255,255,255,.3)', 3);
     box(tray.x, tray.y, tray.w, tray.h, 18, '#c98d52', INK, 4); box(tray.x + 8, tray.y + 8, tray.w - 16, tray.h - 16, 12, '#f1d6a6', null);
   }
-  const middle = (s, p) => [s.x + (p.c + p.w / 2) * U * s.k, s.y + (p.r + p.h / 2) * U * s.k];
+  const middle = (s, p) => [s.x + (p.c + p.w / 2) * U * s.k, s.y + (p.r * U + midway(p)) * s.k];
 
   /* ---------- putting parts in ---------- */
   const same = (p, q) => p.type === q.type && p.k === q.k && (p.f === q.f || !TYPES[p.type].turns);
@@ -475,12 +490,12 @@
     const cx = (x - s.x) / s.k / U, cy = (y - s.y) / s.k / U; let best = null, far = s.m.level === 1 ? 2.3 : 1.5;
     if (s.m.level < 3) {
       for (const q of s.m.gaps) {
-        const z = size(q), d = Math.hypot(cx - q.c - z.w / 2, cy - q.r - z.h / 2), fits = s.m.level === 1 ? same(p, q) : p.w <= z.w && p.h <= z.h && (!flat(q) || flat(p)); if (!fits || d >= far) continue;
+        const z = size(q), d = Math.hypot(cx - q.c - z.w / 2, cy - q.r - midway(q) / U), fits = s.m.level === 1 ? same(p, q) : p.w <= z.w && p.h <= z.h && (!flat(q) || flat(p)); if (!fits || d >= far) continue;
         far = d; best = { c: q.c, r: q.r + z.h - p.h, out: others(s, p).find(o => !(o.c >= q.c + z.w || q.c >= o.c + o.w || o.r >= q.r + z.h || q.r >= o.r + o.h)) };
       }
       return best;
     }
-    const c0 = Math.round(cx - p.w / 2), r0 = Math.round(cy - p.h / 2); for (let c = c0 - 1; c <= c0 + 1; c++) for (let r = r0 - 1; r <= r0 + 1; r++) { const d = Math.hypot(cx - c - p.w / 2, cy - r - p.h / 2); if (d < 1.3 && d < far && room(s, p, c, r)) { far = d; best = { c, r }; } }
+    const c0 = Math.round(cx - p.w / 2), r0 = Math.round(cy - midway(p) / U); for (let c = c0 - 1; c <= c0 + 1; c++) for (let r = r0 - 1; r <= r0 + 1; r++) { const d = Math.hypot(cx - c - p.w / 2, cy - r - midway(p) / U); if (d < 1.3 && d < far && room(s, p, c, r)) { far = d; best = { c, r }; } }
     return best;
   }
   // is there a part in this empty place?
@@ -497,14 +512,14 @@
     for (const p of s.pieces) {
       if (p.held) continue; let dx, dy, d;
       if (inTray(p)) { dx = Math.abs(x - p.home.x) - p.home.w / 2; dy = Math.abs(y - p.home.y) - p.home.h / 2; if (dx > 0 || dy > 0) continue; d = 0; }
-      else { const [mx, my] = middle(s, p); dx = Math.max(0, Math.abs(x - mx) - p.w * U * s.k / 2); dy = Math.max(0, Math.abs(y - my) - p.h * U * s.k / 2 - (layer(p) === 'floor' ? 6 : 0)); d = Math.hypot(dx, dy); if (d > 16) continue; if (layer(p) === 'floor') d += 1; }
+      else { const [mx, my] = middle(s, p); dx = Math.max(0, Math.abs(x - mx) - p.w * U * s.k / 2); dy = Math.max(0, Math.abs(y - my) - tall(p) * s.k / 2); d = Math.hypot(dx, dy); if (d > 16) continue; if (layer(p) === 'floor') d += 1; }
       if (d < far) { far = d; best = p; }
     }
     return best;
   }
   const LIFT = 0.45;     // held this many places above the finger, so it can be seen
   function takeHold(s, e) {
-    if (st !== s || e.target.closest('.contraptionGo')) return; e.preventDefault();
+    if (st !== s || !s.W || e.target.closest('.contraptionGo')) return; e.preventDefault();
     const q = point(s, e); s.last = Date.now(); s.demo = null;
     if (Math.hypot(q.x - s.badge.x, q.y - s.badge.y) < s.badge.r + 12) { s.ring = performance.now(); if (s.mode === 'edit') s.o.say(s.goal.line); return; }
     if (s.mode !== 'edit') return;
@@ -526,7 +541,7 @@
     const to = aim(s, p, p.now.x, p.now.y);
     if (!to) { p.c = p.r = null; play(s, 'drop'); rebuild(s); return; }
     if (to.out && to.out !== p) { const o = to.out, [x, y] = middle(s, o); o.c = o.r = null; o.now = { x, y, k: s.k }; }
-    p.c = to.c; p.r = to.r; p.wiggle = performance.now(); play(s, 'place'); rebuild(s); const [x, y] = middle(s, p); puff(s, x, y + p.h * U * s.k / 2);
+    p.c = to.c; p.r = to.r; p.wiggle = performance.now(); play(s, 'place'); rebuild(s); const [x, y] = middle(s, p); puff(s, x, y + tall(p) * s.k / 2);
     if (s.full && s.m.level === 1) { s.told.delete('press'); tell(s, 'press', 300); }
   }
   // back where it was picked up, or in the tray if that's taken
@@ -572,6 +587,7 @@
   function tick(s) {
     if (st !== s) return; s.raf = requestAnimationFrame(() => tick(s));
     const now = performance.now(), dt = Math.min(0.05, (now - s.t) / 1000); if (!s.wrap.offsetParent) { s.t = now; s.last = Date.now(); return; }
+    if (!s.W) layout(s);   // it was started out of sight
     if (s.mode === 'edit' && !s.drags.size && !s.demo && now - s.t < 30) return;   // nothing much to see: about half as often
     s.t = now; s.clock += dt;
     if (s.mode === 'run' || s.mode === 'done') {
@@ -588,26 +604,36 @@
   }
   const placed = (p, draw) => { g.save(); g.translate(p.x + (p.f ? p.w * U : 0), p.y); if (p.f) g.scale(-1, 1); draw(); g.restore(); };
   function paintParts(sim, clock, parts = sim.parts) {
-    for (const p of parts) if (DRAW[p.type]) placed(p, () => DRAW[p.type](p, sim, clock));
+    for (const p of parts) placed(p, () => DRAW[p.type](p, sim, clock));
     for (const a of sim.actors) if (!a.dead && !a.hide && !(a.kind === 'toast' && a.cap && a.p.lit)) MOVERS[a.kind](a, clock);
-    for (const p of parts) if (FRONT[p.type]) placed(p, () => FRONT[p.type](p, sim, clock));
+    for (const p of sim.parts) if (FRONT[p.type]) placed(p, () => FRONT[p.type](p, sim, clock));
   }
   // one part on its own, with its middle at x, y
-  function paintPiece(s, p, x, y, k) { const age = (performance.now() - (p.wiggle || -9e3)) / 1000; at(x, y, age < 0.45 ? sin(age * 28) * 0.12 * (1 - age / 0.45) : 0, () => { g.translate(-p.w * U / 2, flat(p) && (inTray(p) && !p.held) ? -p.h * U - 8 : -p.h * U / 2); paintParts(p.sim, s.clock); }, k); }
+  function paintPiece(s, p, x, y, k) { const age = (performance.now() - (p.wiggle || -9e3)) / 1000; at(x, y, age < 0.45 ? sin(age * 28) * 0.12 * (1 - age / 0.45) : 0, () => { g.translate(-p.w * U / 2, -midway(p)); paintParts(p.sim, s.clock); }, k); }
   function turnSign(x, y, k) { at(x, y, 0, () => { dot(0, 0, 15, '#fff', INK, 2.5); line([[-8, 0], [8, 0]], INK, 3.5); for (const d of [-1, 1]) line([[d * 4, -5], [d * 9, 0], [d * 4, 5]], INK, 3.5); }, k); }
   const ENDS = { button: [40, 70], bucket: [40, 60], winder: [40, 40], fan: [40, 68], motor: [40, 40], hatch: [40, 84], belt: [80, 92], toaster: [23, 64], claw: [40, 14] };
-  function wires(sim) {
+  // sparks: only what's running along them
+  function wires(sim, sparks) {
     for (const a of sim.parts) if (a.k && !a.goal && ['button', 'bucket', 'winder'].includes(a.type)) for (const b of sim.parts) if (b.k === a.k && (b.goal ? b.goal.sig : b.def.on)) {
       const e = b.goal ? [b.w * 40, b.h * 40] : ENDS[b.type], x1 = px(a, ENDS[a.type][0]), y1 = a.y + ENDS[a.type][1], x2 = px(b, e[0]), y2 = b.y + e[1], mx = (x1 + x2) / 2, my = Math.min(Math.max(y1, y2) + 46, sim.H - 10);
-      for (const [c, w] of [[INK, 8], [WIRE[a.k], 4]]) { g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(mx, my, x2, y2); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+      if (!sparks) { for (const [c, w] of [[INK, 8], [WIRE[a.k], 4]]) { g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(mx, my, x2, y2); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } continue; }
       const sent = sim.sent.find(q => q.p === a), t = sent ? (sim.t - sent.t) / LATE : 2; if (t >= 0 && t <= 1.15) { const q = Math.min(1, t), i = 1 - q; starAt(i * i * x1 + 2 * i * q * mx + q * q * x2, i * i * y1 + 2 * i * q * my + q * q * y2, 17, '#fff38a', WIRE[a.k], 4, t * 5); }
     }
+  }
+  // the wall with everything on it that's keeping still
+  function calmed(s) {
+    const { sim } = s, looks = sim.parts.map(p => STILL[p.type] ? STILL[p.type](p, sim) : 0), key = looks.join() + (s.changed ? s.changes = (s.changes || 0) + 1 : s.changes); s.changed = false;
+    if (key !== s.stillKey) {
+      s.stillKey = key; s.moving = sim.parts.filter((p, i) => looks[i] === null); g = s.calm.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.back, 0, 0); g.setTransform(s.sharp * s.k, 0, 0, s.sharp * s.k, s.sharp * s.x, s.sharp * s.y); g.lineJoin = g.lineCap = 'round';
+      wires(sim); sim.parts.forEach((p, i) => { if (looks[i] !== null) placed(p, () => DRAW[p.type](p, sim, 0)); });
+    }
+    return s.calm;
   }
   const dashes = (x, y, w, h, r, edge, lw, fill) => { g.save(); g.setLineDash([13, 11]); box(x, y, w, h, r, fill, edge, lw); g.restore(); };
   function ringAt(x, y, r, t) { g.save(); g.globalAlpha *= 0.5 + sin(t * 6) * 0.35; dot(x, y, r + sin(t * 6) * 5, 'rgba(255,214,60,.35)', '#ffb300', 6); g.restore(); }
   function hand(x, y, k, press) { at(x, y, -0.25, () => { curve([-8, 0, -9, -12, 9, -12, 8, 0, 8, 10, 8, 14, 8, 20, 22, 20, 34, 24, 33, 38, 33, 52, 26, 62, 12, 64, -4, 66, -14, 56, -22, 42, -28, 32, -18, 26, -8, 34, -8, 34, -8, 10, -8, 0], '#fff', INK, 4); }, k * (press ? 0.92 : 1)); }
   function draw(s, now) {
-    g = s.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s.back, 0, 0); g.setTransform(s.sharp, 0, 0, s.sharp, 0, 0); g.lineJoin = g.lineCap = 'round'; const c = s.clock, { sim, k } = s, edit = s.mode === 'edit';
+    const calm = calmed(s); g = s.ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(calm, 0, 0); g.setTransform(s.sharp, 0, 0, s.sharp, 0, 0); g.lineJoin = g.lineCap = 'round'; const c = s.clock, { sim, k } = s, edit = s.mode === 'edit';
     // the machine
     g.save(); g.beginPath(); g.rect(0, 0, s.W, s.H); g.clip(); g.translate(s.x, s.y); g.scale(k, k);
     if (s.m.level < 3) for (const q of s.ghosts) if (!filled(s, q.q)) {
@@ -616,28 +642,28 @@
       dashes(x + 2, slim ? y + U - 14 : y + 2, z.w * U - 4, slim ? 44 : z.h * U + (s.m.level === 1 ? 14 : 0), 14, aimed ? '#2fa04a' : '#8a6a45', aimed ? 7 : 4, aimed ? 'rgba(90,200,110,.35)' : `rgba(255,255,255,${0.35 + beat * 0.3})`);
       if (s.m.level === 1) { g.save(); g.globalAlpha = 0.3 + beat * 0.12; g.translate(x, y); paintParts(q.sim, 0); g.restore(); } else { g.save(); g.globalAlpha = 0.5; line([[x + z.w * 40 - 13, my], [x + z.w * 40 + 13, my]], '#8a6a45', 7); line([[x + z.w * 40, my - 13], [x + z.w * 40, my + 13]], '#8a6a45', 7); g.restore(); }
     }
-    for (const d of s.drags.values()) if (s.m.level === 3 && d.to) box(d.to.c * U + 2, d.to.r * U + 2, d.p.w * U - 4, d.p.h * U, 12, 'rgba(90,200,110,.4)', '#2fa04a', 5);
+    for (const d of s.drags.values()) if (s.m.level === 3 && d.to) box(d.to.c * U + 2, d.to.r * U + midway(d.p) - tall(d.p) / 2, d.p.w * U - 4, tall(d.p), 12, 'rgba(90,200,110,.4)', '#2fa04a', 5);
     const goal = sim.parts.find(p => p.goal); if (edit && c < 5.5 && goal.w) ringAt(goal.x + goal.w * 40, goal.y + goal.h * 40, Math.max(goal.w, goal.h) * 40 + 12, c);
     if (edit && c < 5.5 && !goal.w) for (const a of sim.actors) if (a.kind === 'balloon') ringAt(a.x, a.y, 42, c);
     if (edit && s.glow && now - s.glowAt < 2600) ringAt(s.glow.x, s.glow.y, 46, (now - s.glowAt) / 1000);
-    wires(sim);
-    if (s.mode === 'back' && s.was) { const t = ease((now - s.since) / 600), home = sim.actors.map(a => [a.x, a.y]); sim.actors.forEach((a, i) => { const w = s.was.actors.find(b => b.p.from === a.p.from && b.kind === a.kind); if (w && !w.dead) { a.x = w.x + (home[i][0] - w.x) * t; a.y = w.y + (home[i][1] - w.y) * t - sin(t * Math.PI) * 40; } }); paintParts(sim, c); sim.actors.forEach((a, i) => { [a.x, a.y] = home[i]; }); }
-    else paintParts(sim, c);
-    if (edit && s.m.level === 3) for (const p of s.pieces) if (!inTray(p) && !p.held && TYPES[p.type].turns) turnSign((p.c + p.w) * U - 8, p.r * U + 8, 0.85);
+    wires(sim, true);
+    if (s.mode === 'back' && s.was) { const t = ease((now - s.since) / 600), home = sim.actors.map(a => [a.x, a.y]); sim.actors.forEach((a, i) => { const w = s.was.actors.find(b => b.p.from === a.p.from && b.kind === a.kind); if (w && !w.dead) { a.x = w.x + (home[i][0] - w.x) * t; a.y = w.y + (home[i][1] - w.y) * t - sin(t * Math.PI) * 40; } }); paintParts(sim, c, s.moving); sim.actors.forEach((a, i) => { [a.x, a.y] = home[i]; }); }
+    else paintParts(sim, c, s.moving);
+    if (edit && s.m.level === 3) for (const p of s.pieces) if (!inTray(p) && !p.held && TYPES[p.type].turns) turnSign((p.c + p.w) * U - 8, p.r * U + midway(p) - tall(p) / 2 + 8, 0.85);
     if (s.mode === 'oops' && s.glow) { const t = (now - s.since) / 1000; for (let i = 0; i < 4; i++) { const a = t * 5 + i * TAU / 4; starAt(s.glow.x + cos(a) * 44, s.glow.y - 26 + sin(a) * 15, 11, '#ffd34d', INK, 2.5, a); } }
     g.restore();
     // the goal, at the top: how it looks when it's done
-    const b = s.badge, bump = 1 + Math.max(0, 0.16 - (now - (s.ring || -9e3)) / 2500); at(b.x, b.y, 0, () => { dot(0, 3, b.r, '#5a3820', null); dot(0, 0, b.r, '#fffaf0', '#f2b632', b.r * 0.13); g.save(); g.beginPath(); g.arc(0, 0, b.r * 0.9, 0, TAU); g.clip(); s.goalPicture(b.r, c); g.restore(); dot(0, 0, b.r, null, INK, 2.5); starAt(b.r * 0.78, b.r * 0.66, b.r * 0.34, '#ffd34d', INK, 3, sin(c * 2) * 0.15); }, bump);
+    const b = s.badge, bump = 1 + Math.max(0, 0.16 - (now - (s.ring || -9e3)) / 2500); at(b.x, b.y, 0, () => { dot(0, 3, b.r, '#5a3820', null); dot(0, 0, b.r, '#fffaf0', '#f2b632', b.r * 0.13); g.save(); g.beginPath(); g.arc(0, 0, b.r * 0.9, 0, TAU); g.clip(); const fresh = now - (s.badgeAt || 0) > 110; if (fresh) s.badgeAt = now; sprite('badge', b.r, () => s.goalPicture(b.r, c), fresh); g.restore(); dot(0, 0, b.r, null, INK, 2.5); starAt(b.r * 0.78, b.r * 0.66, b.r * 0.34, '#ffd34d', INK, 3, sin(c * 2) * 0.15); }, bump);
     // the tray and whatever's being carried
-    const dull = edit ? 1 : 0.55; g.save(); g.globalAlpha = dull; for (const p of s.pieces) if (inTray(p) && !p.held && !(s.demo && s.demo.p === p && (now - s.demo.t) % 2600 > 500)) { paintPiece(s, p, p.now.x, p.now.y, p.now.k); if (s.m.level === 3 && TYPES[p.type].turns) turnSign(p.home.x + p.home.w / 2 - 15, p.home.y - p.home.h / 2 + 16, 0.8); } g.restore();
+    const dull = edit ? 1 : 0.55; g.save(); g.globalAlpha = dull; for (const p of s.pieces) if (inTray(p) && !p.held && !(s.demo && s.demo.p === p && (now - s.demo.t) % 2600 > 500)) { paintPiece(s, p, p.now.x, p.now.y, p.now.k); if (s.m.level === 3 && TYPES[p.type].turns) turnSign(Math.min(p.home.x + p.w * U * p.home.k / 2 + 6, p.home.x + p.home.w / 2 - 11), Math.max(p.home.y - tall(p) * p.home.k / 2 - 4, p.home.y - p.home.h / 2 + 12), 0.72); } g.restore();
     if (s.demo) showHow(s, now);
-    for (const p of s.pieces) if (p.held) { g.save(); g.globalAlpha = 0.25; egg(p.now.x, p.now.y + p.h * U * k * 0.62, p.w * U * k * 0.45, 9, '#000', null); g.restore(); paintPiece(s, p, p.now.x, p.now.y, p.now.k); }
+    for (const p of s.pieces) if (p.held) { g.save(); g.globalAlpha = 0.25; egg(p.now.x, p.now.y + tall(p) * k * 0.62, p.w * U * k * 0.45, 9, '#000', null); g.restore(); paintPiece(s, p, p.now.x, p.now.y, p.now.k); }
     for (const q of s.bits) { g.save(); g.globalAlpha = Math.min(1, q.t / q.max * 2); if (q.spin === undefined) dot(q.x, q.y, q.r * (1.6 - q.t / q.max), q.col, null); else at(q.x, q.y, q.spin + q.t * 4, () => { g.fillStyle = q.col; g.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); }); g.restore(); }
   }
   // help: its place glows, and a hand carries a faint copy there, twice
   function showHow(s, now) {
-    const { p, q } = s.demo, t = ((now - s.demo.t) % 2600) / 1000, go = ease((t - 0.5) / 1.2), z = size(q), from = inTray(p) ? [p.home.x, p.home.y, p.home.k] : [...middle(s, p), s.k], to = [s.x + (q.c + z.w / 2) * U * s.k, s.y + (q.r + z.h / 2) * U * s.k];
-    const x = from[0] + (to[0] - from[0]) * go, y = from[1] + (to[1] - from[1]) * go, k = from[2] + (s.k - from[2]) * go; ringAt(to[0], to[1], Math.max(z.w, z.h) * 40 * s.k + 8, now / 1000); if (t < 0.5) ringAt(from[0], from[1], p.home.h * 0.42, now / 1000);
+    const { p, q } = s.demo, t = ((now - s.demo.t) % 2600) / 1000, go = ease((t - 0.5) / 1.2), z = size(q), from = inTray(p) ? [p.home.x, p.home.y, p.home.k] : [...middle(s, p), s.k], to = [s.x + (q.c + z.w / 2) * U * s.k, s.y + (q.r * U + midway(q)) * s.k];
+    const x = from[0] + (to[0] - from[0]) * go, y = from[1] + (to[1] - from[1]) * go, k = from[2] + (s.k - from[2]) * go; ringAt(to[0], to[1], Math.max(z.w * U, tall(q)) / 2 * s.k + 8, now / 1000); if (t < 0.5) ringAt(from[0], from[1], p.home.h * 0.42, now / 1000);
     if (!s.demo.sim) s.demo.sim = alone({ ...p, f: q.f }); g.save(); g.globalAlpha = t > 2.2 ? Math.max(0, (2.6 - t) / 0.4) : 0.85; paintPiece(s, { ...p, sim: s.demo.sim, wiggle: 0 }, x, y, k); hand(x + 8, y + 12, clampTo(s.k, 0.8, 1.2), t > 0.3 && t < 2); g.restore();
   }
 
@@ -648,7 +674,7 @@
     const m = ALL.find(x => x.id === o.machine) || ALL[0], wrap = document.createElement('div'); wrap.className = 'contraptionGame'; o.root.appendChild(wrap);
     wrap.innerHTML = '<canvas></canvas><button class="contraptionGo" aria-label="Go"><svg class="contraptionStart" viewBox="0 0 48 48"><path d="M14 7L41 24L14 41Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg><svg class="contraptionHalt" viewBox="0 0 48 48"><rect x="9" y="9" width="30" height="30" rx="5" fill="#fff"/></svg></button><i class="contraptionSpot"></i>';
     const pieces = [...m.gaps, ...m.spare].map(q => ({ type: q.type, k: q.k, f: m.level < 3 && q.f, n: 0, w: size(q).w, h: size(q).h, c: null, r: null })); shuffled(pieces.map((_, i) => i)).forEach((slot, i) => { pieces[i].slot = slot; pieces[i].sim = alone(pieces[i]); });
-    const s = st = { o, m, wrap, pieces, goal: GOALS[m.goal], canvas: wrap.querySelector('canvas'), back: document.createElement('canvas'), go: wrap.querySelector('button'), spot: wrap.querySelector('.contraptionSpot'), drags: new Map(), bits: [], mode: 'edit', clock: 0, t: performance.now(), last: Date.now(), pressed: 0, runs: 0, fails: 0, sinceHelp: 0, told: new Set(), spoke: 0, heard: {} };
+    const s = st = { o, m, wrap, pieces, goal: GOALS[m.goal], canvas: wrap.querySelector('canvas'), back: document.createElement('canvas'), calm: document.createElement('canvas'), go: wrap.querySelector('button'), spot: wrap.querySelector('.contraptionSpot'), drags: new Map(), bits: [], mode: 'edit', clock: 0, t: performance.now(), last: Date.now(), pressed: 0, runs: 0, fails: 0, sinceHelp: 0, told: new Set(), spoke: 0, heard: {} };
     s.ctx = s.canvas.getContext('2d'); s.ghosts = m.gaps.map(q => ({ q, sim: alone({ ...q, ...size(q) }) })); s.goalPicture = pictureOf(m);
     rebuild(s); layout(s);
     s.onSize = () => { clearTimeout(s.sizing); s.sizing = setTimeout(() => { if (st !== s) return; dropAll(s); layout(s); }, 120); }; addEventListener('resize', s.onSize);
@@ -663,14 +689,14 @@
     return (r, now) => { const k = r * 1.72 / w; p.ang = now; at(0, 0, 0, () => { g.translate(-x, -y); goal.draw(goal.ready, now, p, {}); if (goal.front) goal.front(goal.ready, now, p, {}); }, k); };
   }
   const shuffled = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  function stop() { const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); clearTimeout(s.sizing); removeEventListener('resize', s.onSize); s.drags.clear(); s.wrap.remove(); g = null; }
+  function stop() { const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); clearTimeout(s.sizing); removeEventListener('resize', s.onSize); s.drags.clear(); s.wrap.remove(); g = null; pictures.clear(); }
 
   const ALL = MACHINES.map(([id, level, fixed, gaps, spare = '', wire = '']) => { const all = readAll(fixed); return { id, level, wire, C: level === 3 ? 14 : 12, R: level === 3 ? 9 : 8, goal: all.find(p => p.type === 'goal').k, fixed: all, gaps: readAll(gaps), spare: readAll(spare.split(',').filter(x => x.trim()).map(x => x + ' 0 0').join(',')) }; });
   /* For the tests. _next: the next thing to do to build the stored answer, as places on the screen: { from, to } to drag, or { tap }; null when
      it's built. _run: a machine with only these of its parts in (their numbers in its answer), or these parts, as text: has it got there? */
   function next() {
     const s = st, b = s.wrap.getBoundingClientRect(), h = helpWith(s); if (!h) return null; const { p, q } = h, z = size(q), from = inTray(p) ? [p.home.x, p.home.y] : middle(s, p), on = ([x, y]) => [b.x + x, b.y + y];
-    return same(p, q) ? { from: on(from), to: on([s.x + (q.c + p.w / 2) * U * s.k, s.y + (q.r + z.h - p.h / 2 + LIFT) * U * s.k]) } : { tap: on(from) };
+    return same(p, q) ? { from: on(from), to: on([s.x + (q.c + p.w / 2) * U * s.k, s.y + ((q.r + z.h - p.h + LIFT) * U + midway(p)) * s.k]) } : { tap: on(from) };
   }
   function run(id, parts) { const m = ALL.find(x => x.id === id), q = runThrough(m, typeof parts === 'string' ? readAll(parts) : parts.map(i => m.gaps[i])); return { won: !!q.won, secs: q.t / 120, ends: q.actors.map(a => [a.x, a.y]) }; }
   window.Contraptions = { start, stop, LINES, list: level => ALL.filter(m => m.level === level).map(m => m.id), _st: () => st, _all: ALL, _next: next, _run: run };
