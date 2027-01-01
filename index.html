@@ -501,55 +501,55 @@
 if (location.search.includes('saved')) history.replaceState(null, '', './' + location.hash);   // the next reload looks for the newest again
 else addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') location.replace('./?saved' + location.hash); }, true);
 </script>
-<script src="helpers.js?v=97"></script>
-<script src="glyphs.js?v=97"></script>
+<script src="helpers.js?v=98"></script>
+<script src="glyphs.js?v=98"></script>
 <!-- ?v= is the number in sw.js (CACHE): change both on every release, so new files are never mixed with old ones -->
-<script src="audio.js?v=97"></script>
-<script src="bugs.js?v=97"></script>
-<script src="draw.js?v=97"></script>
-<script src="pictures.js?v=97"></script>
-<script src="dots.js?v=97"></script>
-<script src="spell.js?v=97"></script>
-<script src="first.js?v=97"></script>
-<script src="freescene.js?v=97"></script>
-<script src="playground.js?v=97"></script>
-<script src="memory.js?v=97"></script>
-<script src="puzzle.js?v=97"></script>
-<script src="wood.js?v=97"></script>
-<script src="piano.js?v=97"></script>
-<script src="spot.js?v=97"></script>
-<script src="pipes.js?v=97"></script>
-<script src="dressup.js?v=97"></script>
-<script src="world.js?v=97"></script>
-<script src="app/storage.js?v=97"></script>
-<script src="app/words-data.js?v=97"></script>
-<script src="app/pictures-for-words.js?v=97"></script>
-<script src="app/voice-lines.js?v=97"></script>
-<script src="app/loading.js?v=97"></script>
-<script src="app/home-screen.js?v=97"></script>
-<script src="app/player.js?v=97"></script>
-<script src="app/fun-games.js?v=97"></script>
-<script src="app/sound.js?v=97"></script>
-<script src="app/game-flow.js?v=97"></script>
-<script src="app/score-page.js?v=97"></script>
-<script src="app/pick-the-picture.js?v=97"></script>
-<script src="app/say-the-word.js?v=97"></script>
-<script src="app/game-starters.js?v=97"></script>
-<script src="app/game-list.js?v=97"></script>
-<script src="app/games-tab.js?v=97"></script>
-<script src="app/parent-screen.js?v=97"></script>
-<script src="app/rewards-tab.js?v=97"></script>
-<script src="app/words-tab.js?v=97"></script>
-<script src="app/settings-tab.js?v=97"></script>
-<script src="app/progress-tab.js?v=97"></script>
-<script src="app/word-packs.js?v=97"></script>
+<script src="audio.js?v=98"></script>
+<script src="bugs.js?v=98"></script>
+<script src="draw.js?v=98"></script>
+<script src="pictures.js?v=98"></script>
+<script src="dots.js?v=98"></script>
+<script src="spell.js?v=98"></script>
+<script src="first.js?v=98"></script>
+<script src="freescene.js?v=98"></script>
+<script src="playground.js?v=98"></script>
+<script src="memory.js?v=98"></script>
+<script src="puzzle.js?v=98"></script>
+<script src="wood.js?v=98"></script>
+<script src="piano.js?v=98"></script>
+<script src="spot.js?v=98"></script>
+<script src="pipes.js?v=98"></script>
+<script src="dressup.js?v=98"></script>
+<script src="world.js?v=98"></script>
+<script src="app/storage.js?v=98"></script>
+<script src="app/words-data.js?v=98"></script>
+<script src="app/pictures-for-words.js?v=98"></script>
+<script src="app/voice-lines.js?v=98"></script>
+<script src="app/loading.js?v=98"></script>
+<script src="app/home-screen.js?v=98"></script>
+<script src="app/player.js?v=98"></script>
+<script src="app/fun-games.js?v=98"></script>
+<script src="app/sound.js?v=98"></script>
+<script src="app/game-flow.js?v=98"></script>
+<script src="app/score-page.js?v=98"></script>
+<script src="app/pick-the-picture.js?v=98"></script>
+<script src="app/say-the-word.js?v=98"></script>
+<script src="app/game-starters.js?v=98"></script>
+<script src="app/game-list.js?v=98"></script>
+<script src="app/games-tab.js?v=98"></script>
+<script src="app/parent-screen.js?v=98"></script>
+<script src="app/rewards-tab.js?v=98"></script>
+<script src="app/words-tab.js?v=98"></script>
+<script src="app/settings-tab.js?v=98"></script>
+<script src="app/progress-tab.js?v=98"></script>
+<script src="app/word-packs.js?v=98"></script>
 <script>
 'use strict';
 /* Word Break: pauses your own videos for picture-choice word prompts. Everything is stored on this device (IndexedDB).
    Nothing is uploaded. The app is in app/, one file for each job, in the order they're listed above; every top-level name in
    them is shared by them all. Each game's engine is a file of its own, above those. */
 // tablets look for this line, here, to see if there's an update (tools/new-release.py changes it)
-const APP_VERSION = '1 Jan 2027, 2:24 pm';
+const APP_VERSION = '1 Jan 2027, 2:48 pm';
 addEventListener('resize', () => { if (quiz && quiz.options) renderGrid(); });
 (async () => {
   db = await openDB();
