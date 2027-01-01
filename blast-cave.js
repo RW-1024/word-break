@@ -35,9 +35,9 @@
   const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], STEP = [1, C, -1, -C];   // a direction d: 0 right, 1 down (back towards the daylight), 2 left, 3 up
   const GEMS = 10, MOST_REACH = 4, LONG = 9;             // LONG: how far a crystal's beam goes
   const LEVELS = {
-    1: { fuse: 3.2, reach: 1, mids: 2, high: 8, plugs: 2, fires: 2, goblins: ['grub', 'sack'], pace: 0.8, maxBombs: 2 },
-    2: { fuse: 2.7, reach: 2, mids: 3, high: 7, plugs: 2, fires: 3, goblins: ['grub', 'snap', 'sack', 'snap', 'grub', 'boss'], pace: 1, maxBombs: 3, hearts: true },
-    3: { fuse: 2.3, reach: 2, mids: 3, high: 8, plugs: 3, fires: 3, goblins: ['snap', 'grub', 'drip', 'sack', 'snap', 'drip', 'snap', 'grub', 'boss'], pace: 1.2, maxBombs: 3, hearts: true, key: true, back: 28 },
+    1: { fuse: 3.2, reach: 1, mids: 2, high: 8, plugs: 3, fires: 2, goblins: ['grub', 'sack'], pace: 0.8, maxBombs: 2 },
+    2: { fuse: 2.7, reach: 2, mids: 3, high: 7, plugs: 3, fires: 3, goblins: ['grub', 'snap', 'sack', 'snap', 'grub', 'boss'], pace: 1, maxBombs: 3, hearts: true },
+    3: { fuse: 2.3, reach: 2, mids: 3, high: 8, plugs: 4, fires: 3, goblins: ['snap', 'grub', 'drip', 'sack', 'snap', 'drip', 'snap', 'grub', 'boss'], pace: 1.2, maxBombs: 3, hearts: true, key: true, back: 28 },
   };
   const WALK = 3.8, BOOTS = 0.8, CHAIN = 0.16, HOT = 0.28;   // squares a second; seconds
   /* speed: squares a second. grub wanders. snap sees her within 5 squares, runs at her, and gives up puffed out. sack carries a gem and runs
@@ -709,7 +709,14 @@
     const { m } = s, { cell, R } = m;
     for (const k of m.camps) if (k.top > a - 3 && k.top < b + 1) { const xs = k.cells.map(xOf), x0 = min(...xs), w = max(...xs) - x0 + 1; const X = x0 + 1.1, Y = k.top + 0.66, W = w - 1.3; box(c, X, Y, W, 1.02, 0.25, '#a83c52', 0.03); box(c, X + 0.12, Y + 0.12, W - 0.24, 0.78, 0.17, '#dd6b74'); for (let q = 0; q < 3; q++) star(c, X + W * (q + 0.5) / 3, Y + 0.51, 0.17, '#ffd98a', 4, 0.42);
       c.save(); c.translate(x0 + 0.56, k.top + 1.5); c.rotate(-0.12); box(c, -0.2, -0.3, 0.42, 0.66, 0.12, '#3c8f88', 0.03); box(c, -0.2, -0.3, 0.42, 0.22, 0.09, '#fff3dc', 0.026); line(c, '#8fd0c6', 0.035, -0.14, 0.06, 0.16, 0.06); line(c, '#8fd0c6', 0.035, -0.14, 0.2, 0.16, 0.2); c.restore(); }
-    if (m.rails && s.rails !== false) { const P = m.rails; for (let k = 0; k < P.length; k++) { const x = xOf(P[k]) + 0.5, y = yOf(P[k]) + 0.56; for (const q of [P[k - 1], P[k + 1]]) { if (q === undefined) continue; const dx = (xOf(q) + 0.5 - x) / 2, dy = (yOf(q) + 0.56 - y) / 2, n = dx ? [0, 1] : [1, 0]; for (const t of [0.15, 0.7]) line(c, '#7a4d2c', 0.1, x + dx * t - n[0] * 0.3, y + dy * t - n[1] * 0.27, x + dx * t + n[0] * 0.3, y + dy * t + n[1] * 0.27); for (const o of [-0.19, 0.19]) line(c, '#5c6672', 0.055, x + n[0] * o - dx * 0.35, y + n[1] * o - dy * 0.35, x + dx + n[0] * o, y + dy + n[1] * o); } } }
+    if (m.rails) {   // rails: square by square, round the corners
+      const P = m.rails, at = i => [xOf(i) + 0.5, yOf(i) + 0.56];
+      for (let pass = 0; pass < 2; pass++) P.forEach((i, k) => {
+        const [x, y] = at(i), [ax, ay] = k ? at(P[k - 1]).map((v, n) => (v + (n ? y : x)) / 2) : [x, y], [bx, by] = k < P.length - 1 ? at(P[k + 1]).map((v, n) => (v + (n ? y : x)) / 2) : [x, y];
+        const along = (t, o) => { const X = (1 - t) * (1 - t) * ax + 2 * t * (1 - t) * x + t * t * bx, Y = (1 - t) * (1 - t) * ay + 2 * t * (1 - t) * y + t * t * by, dx = (1 - t) * (x - ax) + t * (bx - x), dy = (1 - t) * (y - ay) + t * (by - y), l = Math.hypot(dx, dy) || 1; return [X - dy / l * o, Y + dx / l * o]; };
+        if (!pass) for (const t of [0.12, 0.37, 0.63, 0.88]) line(c, '#7a4d2c', 0.1, ...along(t, -0.3), ...along(t, 0.3)); else for (const o of [-0.19, 0.19]) line(c, '#5c6672', 0.055, ...[0.001, 0.2, 0.4, 0.6, 0.8, 0.999].flatMap(t => along(t, o)), ...along(0.999, o));
+      });
+    }
     for (const g of m.burrows) if (yOf(g.i) > a - 2 && yOf(g.i) < b + 1 && g.kind !== 'boss') { c.save(); c.translate(xOf(g.i) + 0.5, yOf(g.i) + 0.5); drawBurrow(c, false); c.restore(); }
     for (let y = max(0, a); y < min(R, b); y++) for (let x = 0; x < C; x++) { if (cell[y * C + x] === HARD || m.camp[y * C + x]) continue; const h = hash(x, y, 12), look = zoneOf(m, y).look; if (h > 0.22) continue;
       if (look === 'mouth') for (const q of [-0.1, 0, 0.1]) line(c, '#7f9a4a', 0.035, x + 0.2 + q * 0.5, y + 0.85, x + 0.2 + q, y + 0.7); if (look === 'glow') { oval(c, x + 0.78, y + 0.8, 0.07, 0.05, '#5cf0d2', 0.018); } if (look === 'crystal') shape(c, [x + 0.2, y + 0.9, x + 0.25, y + 0.72, x + 0.32, y + 0.9], '#d9fbff', 0.018); if (look === 'vault') { oval(c, x + 0.25, y + 0.84, 0.08, 0.055, '#ffcf3f', 0.02); oval(c, x + 0.36, y + 0.88, 0.08, 0.055, '#ffdf7a', 0.02); } }
@@ -777,7 +784,7 @@
     const s = st; st = null; if (!s) return;
     cancelAnimationFrame(s.raf); clearTimeout(s.talkTimer); removeEventListener('resize', s.onSize); document.removeEventListener('visibilitychange', s.onHide); s.wrap.remove(); s.jobs = []; empty(s); for (const q of [s.cv, s.shelf, s.panel, s.face]) q.width = q.height = 0;   // gives the memory back at once
   }
-  const empty = s => { for (const q of [...s.art.values(), ...s.strips]) if (q) q.cv.width = q.cv.height = 0; s.art.clear(); s.strips = []; };
+  const empty = s => { for (const q of [...s.art.values(), ...s.strips]) if (q) q.cv.width = q.cv.height = 0; s.art.clear(); s.strips = []; s.things = []; };
   function pause() { const s = st; if (!s || s.paused) return; s.paused = true; s.fingers.clear(); s.steer = null; cancelAnimationFrame(s.raf); }
   function resume() { const s = st; if (!s || !s.paused) return; s.paused = false; s.last = 0; s.touched = s.t; s.onSize(); s.raf = requestAnimationFrame(now => loop(s, now)); }
   // K: dots to a square. Everything is painted at that size once; the screen's own canvas can be coarser (s.coarse) without painting it again
@@ -819,7 +826,7 @@
     if (document.hidden) { s.last = 0; return; } const gap = s.last ? now - s.last : 16; s.last = now;
     if (++s.frames % 30 === 0 && !s.wrap.offsetParent) { s.covered = true; return; } if (s.covered) { if (!s.wrap.offsetParent) return; s.covered = false; }   // covered up: nothing moves
     if (!s.manual) for (let left = min(gap, 200); left > 0 && st === s; left -= 40) for (let n = 0; n < s.rate && st === s; n++) tick(s, min(left, 40) / 1000);
-    if (st !== s) return; const from = performance.now(); let worked = s.jobs.length; while (s.jobs.length && performance.now() - from < (s.mode === 'intro' ? 9 : 2)) s.jobs.shift()(); if (st !== s) return;
+    if (st !== s) return; const from = performance.now(); let worked = s.jobs.length; while (s.jobs.length && performance.now() - from < (s.mode === 'intro' ? max(9, min(40, gap * 0.5)) : 2)) s.jobs.shift()(); if (st !== s) return;
     draw(s); if (!worked && s.mode === 'play') tooSlow(s, gap);
   }
   // most frames late for two seconds: a coarser picture from now on, then fewer bits flying about, then coarser still
@@ -858,7 +865,7 @@
     if (what === 'pot') { sound(s, 'drop'); sound(s, 'fizz'); s.pulse = 0.5; s.help = null; s.helpAt = s.t; if (s.pots = (s.pots || 0) + 1, s.pots <= 3) say(s, 'bomb', 0, true); else say(s, 'bomb', 14); const pot = n.pot; later(s, s.pots <= 3 ? 0.85 : 1.1, () => { if (w.pots.includes(pot) && w.when[h.path.length ? h.path[h.path.length - 1] : h.to] < Infinity) say(s, 'run', s.level === 1 ? 2 : 6, true); }); }
     else if (what === 'cant') { s.buttonShake = s.t; if (s.t - (s.nopeAt || 0) > 0.4) { s.nopeAt = s.t; sound(s, 'nope'); } }
     else if (what === 'boom') {
-      const cold = n.kind === 'crystal'; s.booms.push({ t: s.t, cells: n.cells, i: n.i, cold }); s.shake = min(1, s.shake + 0.55); sound(s, n.kind === 'crack' ? 'crumble' : cold ? 'zing' : n.chain > 1 || n.reach > 2 ? 'bigBoom' : 'boom'); if (cold) sound(s, 'boom');
+      const cold = n.kind === CRYSTAL; s.booms.push({ t: s.t, cells: n.cells, i: n.i, cold }); s.shake = min(1, s.shake + 0.55); sound(s, n.kind === 'crack' ? 'crumble' : cold ? 'zing' : n.chain > 1 || n.reach > 2 ? 'bigBoom' : 'boom'); if (cold) sound(s, 'boom');
       spray(s, x, y, 8, 'spark', cold ? '#d9fbff' : '#ffe27a', 4.5, 3); for (let k = 0; k < (s.plain ? 1 : 3); k++) bit(s, x + (Math.random() - 0.5) * 0.6, y, (Math.random() - 0.5) * 0.6, -0.9 - Math.random() * 0.5, 0, 1, 'smoke', '', 1.3);
       if (n.chain >= 3) say(s, 'big', 4, true); else if (n.kind === 'pot') { s.boomsSeen++; later(s, 0.28, () => { if (w.chain < 3 && s.t - (s.saidAt.ouch ?? -9) > 1) say(s, 'boom', s.boomsSeen <= 3 ? 0 : 9); }); } if (n.broke) gained(s);
     } else if (what === 'crumble') { if (s.t - (s.crumbled || 0) > 0.08) { s.crumbled = s.t; sound(s, 'crumble'); } spray(s, x, y, 8, 'chip', CHIPS[zoneOf(s.m, yOf(n.i)).look], 3.2); }
@@ -924,7 +931,7 @@
     if (at(0.5)) { f.open = true; sound(s, 'door'); say(s, 'treasure', 0, true); spray(s, x, y, 14, 'spark', '#ffe27a', 4, 2); } if (at(1)) { sound(s, 'pour'); sound(s, 'win'); }
     if (f.t > 1 && f.t < 3.2 && s.t - (f.pour || 0) > 0.05) { f.pour = s.t; bit(s, x + (Math.random() - 0.5) * 0.6, y - 0.1, (Math.random() - 0.5) * 7, -3.5 - Math.random() * 3.5, 9, 1.3, 'gem', floor(Math.random() * 6), 0.8); }
     if (at(2.4)) f.row = s.w.gems.slice(0, GEMS); if (!f.row) return;
-    if (f.row.length < GEMS && f.t > 2.6 + 0.16 * (f.added || 0)) { f.added = (f.added || 0) + 1; f.row.push((f.row.length * 5 + s.seed) % 6); sound(s, 'gem'); }   // the chest's gems fill up the row
+    if (f.row.length < GEMS && f.t > 2.6 + 0.16 * (f.added || 0)) { f.added = (f.added || 0) + 1; const col = (f.row.length * 5 + s.seed) % 6; f.row.push(col); s.onShelf.push(col); hud(s); sound(s, 'gem'); }   // the chest's gems fill up the row
     if (f.t < 4.1 || f.row.length < GEMS || (s.talking && f.t - f.at < 2.4)) return;
     if (f.n < GEMS) { if (f.t - f.at < 0.62) return; f.at = f.t; const q = rowAt(s, f.n); sound(s, 'count' + f.n); f.n++; say(s, 'n' + f.n); spray(s, q.x, q.y, 6, 'spark', '#fff3b0', 2.4, 0); return; }
     if (!f.end) { if (f.t - f.at < 0.8) return; f.end = f.at = f.t; say(s, 'all', 0, true); sound(s, 'win'); for (let k = 0; k < GEMS; k++) { const q = rowAt(s, k); spray(s, q.x, q.y, 4, 'spark', '#ffe27a', 3, 1); } return; }
@@ -947,12 +954,12 @@
     const inView = y => y > y0 - 1 && y < y1;
     // the squares a blast will reach, and when she's in it, the nearest place it won't
     if (w.pots.length || w.due.length) {
-      const k = 0.5 + 0.5 * sin(s.pulse * TAU - PI / 2), a = art(s, 'mark', 1, 1, 0.5, 0.5, c => { box(c, -0.45, -0.43, 0.9, 0.86, 0.17, '#ff4a2a'); box(c, -0.34, -0.32, 0.68, 0.64, 0.12, '#ffb13c'); blob(c, [-0.14, 0.18, -0.2, -0.02, -0.05, 0, 0, -0.24, 0.13, -0.05, 0.19, 0.06, 0.12, 0.19], '#ff4a2a'); });
-      G.globalAlpha = 0.42 + 0.45 * k; for (let i = y0 * C; i < y1 * C; i++) if (w.when[i] < Infinity && cell[i] === FLOOR) show(a, xOf(i) + 0.5, yOf(i) + 0.56, 0.93 + 0.07 * k); G.globalAlpha = 1;
+      const k = 0.5 + 0.5 * sin(s.pulse * TAU - PI / 2), a = art(s, 'mark', 1, 1, 0.5, 0.5, c => { box(c, -0.47, -0.45, 0.94, 0.9, 0.17, '#a81f1a'); box(c, -0.43, -0.41, 0.86, 0.82, 0.14, '#ff4a2a'); box(c, -0.31, -0.29, 0.62, 0.58, 0.1, '#ffcf5a'); blob(c, [-0.14, 0.18, -0.2, -0.02, -0.05, 0, 0, -0.24, 0.13, -0.05, 0.19, 0.06, 0.12, 0.19], '#ff4a2a'); });
+      G.globalAlpha = 0.5 + 0.45 * k; for (let i = y0 * C; i < y1 * C; i++) if (w.when[i] < Infinity && cell[i] === FLOOR) show(a, xOf(i) + 0.5, yOf(i) + 0.56, 0.93 + 0.07 * k); G.globalAlpha = 1;
       if (h.state === 'on' && w.when[h.to] < Infinity && (s.level === 1 || w.count.booms < 3)) { if (s.refugeFor !== h.to || s.refugeIs === undefined) { s.refugeFor = h.to; s.refugeIs = refuge(w); } if (s.refugeIs >= 0) { const q = art(s, 'refuge', 1.1, 1.1, 0.55, 0.55, c => { oval(c, 0, 0, 0.44, 0.4, 'rgba(120,235,110,.55)'); c.strokeStyle = '#2e9b3c'; c.lineWidth = 0.06; c.beginPath(); c.ellipse(0, 0, 0.44, 0.4, 0, 0, TAU); c.stroke(); for (const [x, y] of [[-0.13, 0.06], [0.13, -0.06]]) { oval(c, x, y, 0.085, 0.13, '#fff', 0.025); oval(c, x, y - 0.18, 0.06, 0.045, '#fff', 0.025); } }); show(q, xOf(s.refugeIs) + 0.5, yOf(s.refugeIs) + 0.55, 1 + 0.1 * sin(t * 9)); } } else s.refugeIs = undefined;
     }
     if (s.mark && t - s.mark.t < 0.45) { const k = (t - s.mark.t) / 0.45; faded(1 - k, () => show(art(s, 'ring', 1.2, 1.2, 0.6, 0.6, c => { c.strokeStyle = '#fff'; c.lineWidth = 0.07; c.beginPath(); c.ellipse(0, 0, 0.42, 0.36, 0, 0, TAU); c.stroke(); }), xOf(s.mark.i) + 0.5, yOf(s.mark.i) + 0.6, 0.5 + k * 0.5)); }
-    for (const q of w.hats) if (inView(q.py)) show(art(s, 'hat' + q.kind, 1.3, 0.9, 0.65, 0.65, c => drawHat(c, q.kind, 0, GOBLIN[q.kind].w)), q.px + 0.5, q.py + 0.72, 0.85, false, 0.25);
+    for (const q of w.hats) if (inView(q.py)) show(art(s, 'hat' + q.kind, 1.3, 0.9, 0.65, 0.65, c => drawHat(c, q.kind, 0, GOBLIN[q.kind].w)), q.px + 0.5, q.py + 0.74, 1, false, 0.3);
     for (const c of w.camps) if (c.lit && !s.plain && inView(c.top)) show(glowArt(s, '255,214,120'), xOf(c.lamp) + 0.7, yOf(c.lamp) + 0.25, 1.35 + 0.05 * sin(t * 5)); if (!s.plain) for (const i of w.lit) show(glowArt(s, '255,160,70'), xOf(i) + 0.5, yOf(i) + 0.3, 1.15 + 0.07 * sin(t * 7 + i));
     for (const g of w.goblins) if (g.state === 'warn' && inView(g.py)) show(art(s, 'eyes', 1.1, 1, 0.55, 0.45, c => drawBurrow(c, true)), g.px + 0.5 + sin(t * 45) * 0.025, g.py + 0.5, 1 + 0.06 * sin(t * 20));
     for (const q of w.items) if (inView(yOf(q.i))) { const age = w.t - q.t, hop = age < 0.45 ? sin(age / 0.45 * PI) * 0.45 : 0, x = xOf(q.i) + 0.5, y = yOf(q.i) + 0.5; if (age < 0.12) continue; show(art(s, 'shade', 0.8, 0.4, 0.4, 0.2, c => oval(c, 0, 0, 0.26, 0.09, 'rgba(25,12,20,.3)')), x, y + 0.36); if (q.kind !== 'gem' && !s.plain) show(glowArt(s, '255,240,150'), x, y, 0.55); show(q.kind === 'gem' ? gemArt(s, q.col) : giftArt(s, q.kind), x, y - hop + sin(t * 3 + q.i) * 0.05); }
@@ -960,7 +967,7 @@
     for (let y = y0; y < y1; y++) {
       for (let x = 0; x < C; x++) {
         const i = y * C + x, k = cell[i]; if (k < SOFT) continue;
-        if (breakable(k) || k === GATE) { const look = k === SOFT ? zoneOf(m, y).look : '', wob = s.tapped && s.tapped.i === i && t - s.tapped.t < 0.4 ? sin((t - s.tapped.t) * 40) * 0.05 : 0, hot = w.when[i] < Infinity ? sin(t * 38 + i) * 0.014 : 0; show(thingArt(s, k, look, k === SOFT ? floor(hash(x, y, 6) * 3) : 0), x + 0.5 + wob + hot, y + 0.5); }
+        if (breakable(k) || k === GATE) { const look = s.things[i] ? '' : zoneOf(m, y).look, wob = s.tapped && s.tapped.i === i && t - s.tapped.t < 0.4 ? sin((t - s.tapped.t) * 40) * 0.05 : 0, hot = w.when[i] < Infinity ? sin(t * 38 + i) * 0.014 : 0; show(s.things[i] || (s.things[i] = thingArt(s, k, look, k === SOFT ? floor(hash(x, y, 6) * 3) : 0)), x + 0.5 + wob + hot, y + 0.5); }
         else if (k === FIRE) { const lit = w.lit.has(i), f = lit ? floor(t * 8 + x) % 3 : 0; show(art(s, 'b' + lit + f, 1, 1.35, 0.5, 0.85, c => drawBrazier(c, lit, f)), x + 0.5, y + 0.45); } else if (k === CHEST) { const open = s.feast && s.feast.open; show(art(s, 'chest' + !!open, 1.4, 1.3, 0.7, 0.8, c => drawChest(c, open)), x + 0.5, y + 0.45, open ? 1.12 : 1 + 0.02 * sin(t * 3)); }
         else if (k === DOOR) show(doorArt(s), x + 0.5, y + 0.48);
       }
@@ -986,7 +993,7 @@
     const { w, t } = s, h = w.hero, party = !!s.feast && s.feast.t > 0.5, cheer = party || (s.cheer !== undefined && t - s.cheer < 1), going = h.state === 'on' && (h.to !== h.i), boots = h.boots ? 1 : 0;
     let view = party ? 0 : h.dir === 1 ? 0 : h.dir === 3 ? 1 : 2, face = h.sooty > 0 ? 'sooty' : cheer ? 'happy' : h.state === 'faint' ? 'dizzy' : s.hurt !== undefined && t - s.hurt < 0.7 ? 'scared' : h.state === 'wake' ? 'blink' : t % 3.4 < 0.12 ? 'blink' : 'ok'; if (!going && (cheer || h.sooty > 0 || h.state === 'faint' || (h.state === 'on' && view === 1 && t - s.touched > 3))) view = 0;
     const ph = going ? floor(h.far * 7.5) % 6 : 0, hop = party ? abs(sin(t * 8)) * 0.16 : cheer ? abs(sin(t * 10)) * 0.13 : 0, x = h.px + 0.5, y = h.py + 0.84;
-    if (h.safe > 0 && h.state === 'on' && !h.sooty && floor(t * 11) % 2 && w.L.hearts) G.globalAlpha = 0.45;
+    if (h.safe > 0 && h.state === 'on' && !w.done && !h.sooty && floor(t * 11) % 2 && w.L.hearts) G.globalAlpha = 0.45;
     if (h.state === 'faint') { const k = min(1, h.t * 2.5); show(heroArt(s, 0, 0, 0, h.sooty ? 'sooty' : 'dizzy', boots), x, y - sin(k * PI) * 0.4, 1, false, k * 1.35); for (let q = 0; q < 3; q++) show(sparkArt(s, '#ffe27a'), x + cos(t * 5 + q * 2.1) * 0.35, y - 0.55 + sin(t * 5 + q * 2.1) * 0.12); return; }
     if (h.state === 'ride') { const bump = abs(sin(t * 22)) * 0.03; show(heroArt(s, h.dir === 2 || h.dir === 0 ? 2 : h.dir === 3 ? 1 : 0, 0, 0, 'happy', boots), x, y - 0.2 - bump, 0.95, h.dir === 2); show(cartArt(s), x, y - 0.32 - bump); return; }
     show(heroArt(s, view, ph, going ? 1 : 0, face, boots), x, y - hop, 1, view === 2 && h.dir === 2); G.globalAlpha = 1;
@@ -1030,7 +1037,7 @@
   }
   // hearts, what she's picked up, and a picture of the mountain with her on it
   function panel(s, row) {
-    const c = s.panel.getContext('2d'), { w, m, K } = s, h = w.hero, W = s.right / s.u; c.setTransform(K, 0, 0, K, 0, 0); c.lineCap = c.lineJoin = 'round'; rockWall(c, W + 0.05, s.rows, false); let y = 0.5;
+    const c = s.panel.getContext('2d'), { w, m, K } = s, h = w.hero, W = s.right / s.u; c.setTransform(K, 0, 0, K, 0, 0); c.lineCap = c.lineJoin = 'round'; rockWall(c, W + 0.05, s.rows, false); let y = 0.72;
     if (w.L.hearts) { for (let k = 0; k < 3; k++) heart(c, W / 2 + (k - 1) * 0.56, y, 0.25, k < w.hearts); y += 0.62; }
     const got = []; for (let k = w.L.reach; k < h.reach; k++) got.push('reach'); for (let k = 0; k < h.boots; k++) got.push('boots'); if (h.power > 1) got.push('power'); if (h.roll) got.push('roll'); if (h.bubble) got.push('bubble'); if (w.key) got.push('key');
     const foot = s.rows - s.size / s.u - 0.85, tall = foot - y - 0.1, mx = W * 0.33, mw = 0.42, at = r => y + 0.35 + (tall - 0.5) * r / m.R;
