@@ -7,12 +7,12 @@
    The equipment (EQUIPMENT), always in this order, starting on the slide:
    - Slide: the ladder climbs up and slides down; the top slides straight away; partway down slides from there.
      One kid on the ladder at a time, the rest line up beside it.
-   - Swings: two swings; a kid on one swings higher and higher.
-   - Seesaw: one kid on and that side goes down; two on and it goes up and down.
+   - Swings: two baby swings (bucket seats) and two bigger ones. Any kid can go on any of them, and swings higher and higher.
+   - Seesaw: two seats a side. Kids on one side only and that side goes down; someone on both sides and it goes up and down.
    - Fort: ladder up to a fort, monkey bars across to the other fort, then down the fireman's pole. Put on any
      part, they carry on from there.
    - Roundabout: kids on it go round and round.
-   - Bouncy ducks: two ducks on springs; a kid on one bounces.
+   - Bouncy ducks: three ducks on springs; a kid on one bounces.
    - Tunnel: in one end, out the other.
    - Sandpit: they sit and dig, and a little pile grows.
    Anywhere else in the sky or on the grass they hop down; on the path they walk home.
@@ -91,7 +91,7 @@
         <path d="M-3 4.5 Q0 7 3 4.5" stroke="#263238" stroke-width="1.3" fill="none" stroke-linecap="round"/></g>`;
   }
   // poses sitting down: k.x, k.y is then where their bottom goes (standing, it's where their feet go)
-  const SEATED = new Set(['sit', 'swing', 'seesaw', 'duck', 'dig', 'stroller']);
+  const SEATED = new Set(['sit', 'swing', 'babySwing', 'seesaw', 'duck', 'dig', 'stroller']);
   const sitDrop = c => c.bottom - 1;   // how far down the whole kid moves for that
   const poleGap = c => c.half + 2.5;   // how far beside the fireman's pole they slide down
   // where both hands are (left then right, as [x, y, elbow x, elbow y]), measured from k.x, k.y. Forwards is +x
@@ -105,6 +105,7 @@
     }
     if (k.pose === 'pole') return [[poleGap(c), sh + 9, 1, sh + 9], [poleGap(c), sh + 2, c.half + 1, sh + 6]];
     if (k.pose === 'swing') return both(SWING_ROPE, sh - 3, c.half + 4, sh + 5);
+    if (k.pose === 'babySwing') return both(c.half + 1, -11, c.half + 4, (sh - 11) / 2);   // on the edge of the bucket
     if (k.pose === 'seesaw') return [[11, -12, 2, sh + 7], [14, -12, c.half + 1, sh + 6]];
     if (k.pose === 'duck') return [[11, -9, 2, sh + 8], [14, -9, c.half + 1, sh + 7]];
     if (k.pose === 'dig') { const reach = c.half + c.arm * 0.7; return [[reach - 7, -3 + 3 * s, 0, sh + 8], [reach, -2 - 3 * s, c.half + 2, sh + 6]]; }
@@ -115,7 +116,7 @@
   function place(k) {
     const c = k.c, drop = SEATED.has(k.pose) ? sitDrop(c) : 0, sc = k.held ? 1.12 : 1, n = v => v.toFixed(1);
     k.g.setAttribute('transform', `translate(${n(k.x)} ${n(k.y)}) rotate(${n(k.rot)}) translate(0 ${drop}) scale(${k.face * sc} ${sc})`);
-    const turn = k.pose === 'duck' ? -40 : drop ? -75 : k.pose === 'pole' ? -20 : k.pose === 'hang' ? Math.sin(k.x / 9) * 14 : 0;
+    const turn = k.pose === 'duck' ? -40 : k.pose === 'babySwing' ? 0 : drop ? -75 : k.pose === 'pole' ? -20 : k.pose === 'hang' ? Math.sin(k.x / 9) * 14 : 0;
     k.legs.setAttribute('transform', turn ? `rotate(${n(turn)} 0 ${-c.hip})` : '');
     k.legs.style.display = k.pose === 'stroller' ? 'none' : '';   // down inside it, out of sight
     let arms = '', sleeves = '';
@@ -234,79 +235,95 @@
     return eq;
   }
 
-  // the swings: two, on an A-frame
+  // the swings, on one long frame: two baby swings with bucket seats, then two bigger ones
   function swingsEq() {
-    const PY = 50, LEN = 110;
-    const sw = [{ px: 165 }, { px: 235 }];
-    const seat = s => { const r = s.a * Math.PI / 180; return { x: s.px + LEN * Math.sin(r), y: PY + LEN * Math.cos(r) }; };
+    const PY = 50;
+    // px: where it hangs from; len: how long its ropes are; most: how high it goes. They all keep time, so neighbours don't bump
+    const sw = [{ px: 92, baby: true, col: '#fb8c00' }, { px: 146, baby: true, col: '#8e24aa' }, { px: 222, col: '#43a047' }, { px: 290, col: '#1e88e5' }];
+    for (const s of sw) Object.assign(s, s.baby ? { len: 88, most: 17 } : { len: 110, most: 24 });
+    const seat = s => { const r = s.a * Math.PI / 180; return { x: s.px + s.len * Math.sin(r), y: PY + s.len * Math.cos(r) }; };
+    const ropes = s => `<path d="M${s.px - SWING_ROPE} ${PY} V${PY + s.len - (s.baby ? 12 : 0)} M${s.px + SWING_ROPE} ${PY} V${PY + s.len - (s.baby ? 12 : 0)}" stroke="#90a4ae" stroke-width="2" stroke-dasharray="3 1.5"/>`;
+    const bucket = s => { const y = PY + s.len; return `<path d="M${s.px - 15} ${y - 13} H${s.px + 15} L${s.px + 12} ${y + 1} Q${s.px} ${y + 6} ${s.px - 12} ${y + 1} Z" fill="${s.col}"/><path d="M${s.px - 15} ${y - 12} H${s.px + 15}" stroke="#ffffff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>`; };
+    const clear = () => { for (const s of sw) { Object.assign(s, { a: 0, amp: 0, ph: 0, kid: null, wees: 0, last: 0 }); if (s.front) s.front.style.display = 'none'; } };
+    const aFrame = x => `<line x1="${x}" y1="${PY}" x2="${x - 16}" y2="208"/><line x1="${x}" y1="${PY}" x2="${x + 16}" y2="208"/>`;
     return {
       name: LINES.swings,
       draw(g) {
-        g.innerHTML = `<g stroke="#546e7a" stroke-width="5" stroke-linecap="round"><line x1="112" y1="${PY}" x2="88" y2="208"/><line x1="112" y1="${PY}" x2="136" y2="208"/>
-          <line x1="288" y1="${PY}" x2="264" y2="208"/><line x1="288" y1="${PY}" x2="312" y2="208"/><line x1="104" y1="${PY}" x2="296" y2="${PY}" stroke="#e53935" stroke-width="7"/></g>`
-          + sw.map((s, i) => `<g class="sw${i}"><path d="M${s.px - SWING_ROPE} ${PY} V${PY + LEN} M${s.px + SWING_ROPE} ${PY} V${PY + LEN}" stroke="#90a4ae" stroke-width="2" stroke-dasharray="3 1.5"/>
-            <rect x="${s.px - 16}" y="${PY + LEN - 2}" width="32" height="6" rx="2" fill="${i ? '#1e88e5' : '#43a047'}"/></g>`).join('');
-        sw.forEach((s, i) => { s.g = g.querySelector('.sw' + i); });
-        this.reset();
+        g.innerHTML = `<g stroke="#546e7a" stroke-width="5" stroke-linecap="round">${aFrame(62)}${aFrame(184)}${aFrame(330)}<line x1="54" y1="${PY}" x2="338" y2="${PY}" stroke="#e53935" stroke-width="7"/></g>`
+          + sw.map((s, i) => `<g class="sw${i}">${ropes(s)}${s.baby ? bucket(s) : `<rect x="${s.px - 16}" y="${PY + s.len - 2}" width="32" height="6" rx="2" fill="${s.col}"/>`}</g>`).join('');
+        sw.forEach((s, i) => {
+          s.g = g.querySelector('.sw' + i);
+          if (!s.baby || s.front) return;
+          // the bucket again, in front of whoever is sitting in it
+          s.front = el('g', { 'pointer-events': 'none' }, bucket(s)); st.svg.querySelector('.famFront').before(s.front);
+        });
+        clear();
       },
-      reset() { for (const s of sw) Object.assign(s, { a: 0, amp: 0, ph: 0, kid: null, wees: 0, last: 0 }); },
+      reset: clear,
       take(k) { for (const s of sw) if (s.kid === k) s.kid = null; },
       drop(k, p) {
-        let best = null; for (const s of sw) { const q = seat(s); if (!s.kid && Math.abs(p.x - q.x) < 38 && p.y > PY + 20 && p.y < 214 && (!best || Math.abs(p.x - q.x) < Math.abs(p.x - seat(best).x))) best = s; }
-        if (!best) { if (p.x > 120 && p.x < 280 && p.y > PY && p.y < 214) best = sw.find(s => !s.kid); }
-        if (!best) return false;
-        const s = best; s.kid = k; s.wees = 0;
-        getOn(k, () => { const q = seat(s); return { x: q.x, y: q.y - 3, rot: -s.a, face: 1 }; }, 'swing').then(ok => { if (ok) say(LINES.swing); });
+        if (p.x < 54 || p.x > 346 || p.y < PY + 20 || p.y > 214) return false;
+        const away = s => Math.abs(p.x - seat(s).x), s = sw.filter(s => !s.kid).sort((a, b) => away(a) - away(b))[0];   // the nearest free one
+        if (!s) return false;
+        s.kid = k; s.wees = 0;
+        getOn(k, () => { const q = seat(s); return { x: q.x, y: q.y - 3, rot: -s.a, face: 1 }; }, s.baby ? 'babySwing' : 'swing').then(ok => { if (ok) say(LINES.swing); });
         return true;
       },
       tick(t, dt) {
         for (const s of sw) {
           if (!s.g) continue;
           const on = s.kid && s.kid.state === 'ride' && s.kid.ride;
-          s.amp += ((on ? 26 : 0) - s.amp) * Math.min(1, dt / (on ? 2500 : 1200));
+          s.amp += ((on ? s.most : 0) - s.amp) * Math.min(1, dt / (on ? 2500 : 1200));
           s.ph += dt / 1000 * Math.PI * 2 / 2.6;
           s.a = s.amp * Math.sin(s.ph);
           const c = Math.sign(Math.cos(s.ph));
-          if (on && c < 0 && s.last > 0 && s.amp > 12 && s.wees < 3) { s.wees++; say(LINES.wee); }
+          if (on && c < 0 && s.last > 0 && s.amp > s.most * 0.46 && s.wees < 3) { s.wees++; say(LINES.wee); }
           s.last = c;
-          s.g.setAttribute('transform', `rotate(${(-s.a).toFixed(2)} ${s.px} ${PY})`);
+          const turn = `rotate(${(-s.a).toFixed(2)} ${s.px} ${PY})`;
+          s.g.setAttribute('transform', turn);
+          if (s.front) { s.front.setAttribute('transform', turn); s.front.style.display = s.kid && s.kid.state === 'ride' ? '' : 'none'; }
         }
       },
     };
   }
 
-  // the seesaw
+  // the seesaw: two seats a side
   function seesawEq() {
-    const P = { x: 200, y: 182 }, HALF = 108, SEAT = 92, MAX = 11.5;
-    let plank, angle = 0, seats = { L: null, R: null }, rockT = 0, rocks = 0, lastSign = 0, rocking = false;
-    const seatPos = side => { const s = side === 'L' ? -1 : 1; return rot(0, 0, s * SEAT, -4, angle); };
+    const P = { x: 200, y: 182 }, HALF = 126, MAX = 11;
+    const seats = [-108, -66, 66, 108].map(x => ({ x, side: x < 0 ? 'L' : 'R', kid: null }));
+    let plank, angle = 0, rockT = 0, rocks = 0, lastSign = 0, rocking = false;
+    const count = side => seats.filter(s => s.side === side && s.kid).length;
     return {
       name: LINES.seesaw,
       draw(g) {
+        // each seat has a handle in front of it, towards the middle
         g.innerHTML = `<path d="M184 208 L200 180 L216 208 Z" fill="#8d6e63" stroke="#5d4037" stroke-width="2" stroke-linejoin="round"/>
           <g class="plank"><rect x="${-HALF}" y="-4" width="${HALF * 2}" height="8" rx="3" fill="#1e88e5"/>
-          <path d="M-74 -4 v-12 h-8 M74 -4 v-12 h8" stroke="#546e7a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+          ${seats.map(s => `<rect x="${s.x - 10}" y="-6" width="20" height="4" rx="2" fill="#fdd835"/>`).join('')}
+          <path d="${seats.map(s => { const d = Math.sign(s.x); return `M${s.x - d * 18} -4 v-12 h${d * 8}`; }).join(' ')}" stroke="#546e7a" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
           <circle cx="200" cy="182" r="4" fill="#37474f"/>`;
         plank = g.querySelector('.plank');
       },
       take(k) {
-        for (const s of ['L', 'R']) if (seats[s] === k) seats[s] = null;
-        if (!seats.L !== !seats.R) setTimeout(() => say(LINES.down), 300);
+        const s = seats.find(s => s.kid === k); if (!s) return;
+        const both = count('L') && count('R'); s.kid = null;
+        if (both && !count(s.side)) setTimeout(() => say(LINES.down), 300);   // the other side comes down
       },
-      reset() { seats = { L: null, R: null }; angle = 0; rocks = 0; rocking = false; },
+      reset() { for (const s of seats) s.kid = null; angle = 0; rocks = 0; rocking = false; },
       drop(k, p) {
-        if (p.x < 70 || p.x > 330 || p.y < 110 || p.y > 216) return false;
-        let side = p.x < 180 ? 'L' : p.x > 220 ? 'R' : (seats.L ? 'R' : 'L');
-        if (seats[side]) side = side === 'L' ? 'R' : 'L';
-        if (seats[side]) return false;
-        seats[side] = k;
-        getOn(k, () => { const q = seatPos(side); return { x: P.x + q.x, y: P.y + q.y, rot: angle, face: side === 'L' ? 1 : -1 }; }, 'seesaw')
-          .then(ok => { if (ok && seats[side] === k) say(seats.L && seats.R ? LINES.up : LINES.down); });
+        if (p.x < 60 || p.x > 340 || p.y < 110 || p.y > 216) return false;
+        // the nearest free seat on the side they were put; in the middle, the side with fewer on it
+        const side = p.x < 180 ? 'L' : p.x > 220 ? 'R' : count('L') > count('R') ? 'R' : 'L', away = s => Math.abs(P.x + s.x - p.x) + (s.side === side ? 0 : 1000);
+        const s = seats.filter(s => !s.kid).sort((a, b) => away(a) - away(b))[0];
+        if (!s) return false;
+        s.kid = k;
+        getOn(k, () => { const q = rot(0, 0, s.x, -5, angle); return { x: P.x + q.x, y: P.y + q.y, rot: angle, face: s.side === 'L' ? 1 : -1 }; }, 'seesaw')
+          .then(ok => { if (ok && s.kid === k) say(count('L') && count('R') ? LINES.up : LINES.down); });
         return true;
       },
       tick(t, dt) {
         if (!plank) return;
-        const on = s => seats[s] && seats[s].state === 'ride' && seats[s].ride;
+        const on = side => seats.some(s => s.side === side && s.kid && s.kid.state === 'ride' && s.kid.ride);
         const seated = on('L') && on('R');
         if (seated && !rocking) {   // start rocking from where the plank is now
           rocking = true; rocks = 0; lastSign = 0;
@@ -318,7 +335,7 @@
           target = -MAX * Math.sin(w);
           const sign = Math.sign(Math.cos(w));   // turns at the top and bottom
           if (sign !== lastSign) { if (lastSign && rocks < 6) say(rocks % 2 ? LINES.up : LINES.down); if (lastSign) rocks++; lastSign = sign; }
-        } else target = seats.L && seats.R ? angle : seats.L ? -MAX : seats.R ? MAX : 0;
+        } else target = count('L') && count('R') ? angle : count('L') ? -MAX : count('R') ? MAX : 0;
         angle += (target - angle) * (rocking ? 1 : Math.min(1, dt / 120));
         plank.setAttribute('transform', `translate(${P.x} ${P.y}) rotate(${angle.toFixed(2)})`);
       },
@@ -428,9 +445,9 @@
     };
   }
 
-  // two bouncy ducks on springs
+  // three bouncy ducks on springs
   function ducksEq() {
-    const BASE = 207, ducks = [{ x: 140, col: '#fdd835' }, { x: 262, col: '#4fc3f7' }];
+    const BASE = 207, ducks = [{ x: 88, col: '#fdd835' }, { x: 196, col: '#f48fb1' }, { x: 304, col: '#4fc3f7' }];
     const seat = d => rot(d.x, BASE, d.x - 4, 158, d.a);
     return {
       name: LINES.ducks,
@@ -446,7 +463,7 @@
       reset() { for (const d of ducks) Object.assign(d, { a: 0, amp: 0, ph: 0, kid: null, boings: 0, last: 0 }); },
       take(k) { for (const d of ducks) if (d.kid === k) d.kid = null; },
       drop(k, p) {
-        const d = ducks.filter(d => !d.kid && Math.abs(p.x - d.x) < 46 && p.y > 110 && p.y < 214).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
+        const d = ducks.filter(d => !d.kid && Math.abs(p.x - d.x) < 56 && p.y > 110 && p.y < 214).sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
         if (!d) return false;
         d.kid = k; d.boings = 0;
         getOn(k, () => { const q = seat(d); return { x: q.x, y: q.y, rot: d.a, face: 1 }; }, 'duck').then(ok => { if (ok) say(LINES.boing); });
@@ -590,6 +607,7 @@
         b.g.setAttribute('transform', `translate(${b.x.toFixed(1)} ${(b.y + Math.sin(b.x / 18) * 4).toFixed(1)}) scale(${b.vx > 0 ? 1.4 : -1.4} 1.4)`);
         if (b.x < -80 || b.x > 480 || b.y < -80) { b.g.remove(); s.birds.splice(s.birds.indexOf(b), 1); }
       }
+      for (const k of s.kids) if (k.held) follow(k);
       const eq = s.eqs[s.eqI]; if (eq.tick) eq.tick(t, dt);
       rideTick(t); if (s.pan) panTick(t); if (s.fam) famTick(t);
       if (!s.ending && o.playMs && t - s.startT > o.playMs && !s.pan && !s.kids.some(k => k.held)) goHome();
@@ -633,7 +651,6 @@
       move(k, k.home[0], k.home[1], d * 7, Math.round(d / 25)).then(ok => { if (ok) { k.state = 'idle'; k.face = 1; place(k); } });
     });
   }
-  function pt(e) { const p = st.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(st.svg.getScreenCTM().inverse()); }
   function down(e) {
     const s = st; if (!s || s.ending) return;
     const arrow = e.target.closest('.arrow');
@@ -650,11 +667,14 @@
     kg.parentNode.appendChild(kg);   // on top of the others
     sfx('pop');
     try { s.svg.setPointerCapture(e.pointerId); } catch (err) {}
-    const mv = ev => { if (ev.pointerId !== e.pointerId) return; const p = pt(ev); k.x = p.x; k.y = p.y + 26; place(k); };
+    // the page is measured once, and the finger followed once a frame (by the loop in start), however often it reports
+    const m = s.svg.getScreenCTM().inverse();
+    k.follow = null;
+    const mv = ev => { if (ev.pointerId === e.pointerId) k.follow = { x: m.a * ev.clientX + m.c * ev.clientY + m.e, y: m.b * ev.clientX + m.d * ev.clientY + m.f + 26 }; };
     const up = ev => {
       if (ev.pointerId !== e.pointerId) return;
       s.svg.removeEventListener('pointermove', mv); s.svg.removeEventListener('pointerup', up); s.svg.removeEventListener('pointercancel', up);
-      k.held = false; if (st !== s) return;
+      follow(k); k.held = false; if (st !== s) return;
       const p = { x: k.x, y: k.y - 26 };
       if (s.ending || !s.eqs[s.eqI].drop(k, p)) {
         if (p.y < G - 20 && !s.ending) {   // let go in the sky or on the grass: hop down and stand there
@@ -665,8 +685,9 @@
       }
     };
     s.svg.addEventListener('pointermove', mv); s.svg.addEventListener('pointerup', up); s.svg.addEventListener('pointercancel', up);
-    mv(e);
+    mv(e); follow(k);
   }
+  function follow(k) { if (!k.follow) return; k.x = k.follow.x; k.y = k.follow.y; k.follow = null; place(k); }
 
   /* ---------- time to go home ---------- */
   function adultSVG(c, waving) {

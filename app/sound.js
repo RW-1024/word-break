@@ -4,7 +4,8 @@
 function tone(freqs, dur = 0.16, type = 'sine', vol = 0.25) {
   if (document.hidden) return;
   const fs = freqs.map(f => Math.round(f / 10) * 10), gap = dur * 0.8;
-  playMade(['tone', type, dur, vol, ...fs].join(), gap * (fs.length - 1) + dur, t => fs.reduce((sum, f, i) => {
+  // at once, or not at all: as a sound file (playMade), each one froze an iPad for 0.8 s just as something was picked up
+  playNow(['tone', type, dur, vol, ...fs].join(), gap * (fs.length - 1) + dur, t => fs.reduce((sum, f, i) => {
     const u = t - i * gap; if (u < 0 || u > dur) return sum;
     const p = (f * u) % 1, w = type === 'square' ? (p < 0.5 ? 0.7 : -0.7) : type === 'triangle' ? 1 - 4 * Math.abs(p - 0.5) : Math.sin(2 * Math.PI * p);
     return sum + w * vol * Math.pow(0.001 / vol, u / dur);

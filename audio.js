@@ -3,8 +3,8 @@
      included (Web Audio, from a buffer made once for each key). For the piano. Returns false if the tablet isn't
      letting this kind of sound run just then, so the caller can use playMade. The output is kept alive: a paused one is
      started again, and a dead one (closed, stuck, or its clock stopped) is swapped for a new one.
-   playMade(same): as a little sound file in an <audio> element, the way the songs play. Starts a touch later. For the
-     app's beeps, and the backup for the piano. Resolves to 'played' or what went wrong.
+   playMade(same): as a little sound file in an <audio> element, the way the songs play. Only the backup for the piano:
+     starting one holds up the whole screen on an iPad, for about 0.8 s (speed report, 2 Jan 2027). Resolves to 'played' or what went wrong.
    readyNow, readyMade(key, secs, wave): make it now so it starts at once later. */
 (() => {
   const RATE = 24000, KEEP = 30, made = new Map();   // key -> { a: Audio, url }

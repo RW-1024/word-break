@@ -92,13 +92,28 @@ def one_first_letter(app):
 
 
 # ----- Playground
-def play_playground(app):
+def play_playground(app, seen=lambda step: None):
     app.wait('Playground._st()'); app.pause(400)
     at = lambda x, y: app.run("([x, y]) => { const s = Playground._st().svg, p = s.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }", [x, y])
     app.drag(at(150, 216), at(123, 150)); app.pause(1200)
     assert app.run("Playground._st().kids[0].state") == 'climb', "the kid isn't climbing"
     app.tap(*at(376, 128)); app.pause(900)
     assert app.run("Playground._st().eqI") == 1, "the arrow didn't change the equipment"
+    kids = lambda: app.run("Playground._st().kids.map(k => ({ x: k.x, y: k.y, pose: k.pose, state: k.state, rot: k.rot }))")
+    def put(which, x, y): k = kids()[which]; app.drag(at(k['x'], k['y'] - 20), at(x, y)); app.pause(600)
+    all_in = "Playground._st().kids.every(k => k.state === 'idle')"
+    app.wait(all_in); put(0, 222, 150); put(1, 92, 130); put(2, 92, 130)   # the smallest on a big swing, and two for the same baby swing
+    assert [k['pose'] for k in kids()] == ['swing', 'babySwing', 'babySwing'], f'on the swings: {kids()}'
+    seen(1)
+    app.tap(*at(376, 128)); app.pause(900); app.wait(all_in); put(0, 92, 170); put(1, 130, 170)   # two on one side of the seesaw
+    assert all(k['pose'] == 'seesaw' and k['rot'] < -5 for k in kids()[:2]), f"that side isn't down: {kids()}"
+    put(2, 300, 170); app.pause(1500); assert kids()[2]['pose'] == 'seesaw', f'on the seesaw: {kids()}'
+    seen(2)
+    for _ in range(3): app.tap(*at(376, 128)); app.pause(900)
+    app.wait(all_in)   # a duck each
+    for which, x in enumerate((88, 196, 304)): put(which, x, 150)
+    assert [k['pose'] for k in kids()] == ['duck'] * 3, f'on the ducks: {kids()}'
+    seen(3)
     app.tap(*at(322, 228))   # time to go home
 
 
