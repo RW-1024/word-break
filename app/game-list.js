@@ -152,6 +152,16 @@ const PIPES_LEVELS = [
   ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
 ];
 const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
+const DRESS_FIELDS = [
+  ['#', 'Mix and match people', 'One row of people is one game.'],
+  ['dressHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, two tiles that go together wiggle'],
+];
+const DRESS_LEVELS = [
+  ['dressL1', 1, '3 people, with colours', 'Every person has a background colour of their own, so matching the colours is enough.'],
+  ['dressL2', 2, '4 people, with colours', 'The same with one more person.'],
+  ['dressL3', 3, '5 people, no colours', 'All the backgrounds are the same, so it\'s the uniforms that have to match.'],
+];
+const dressLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one row of people each.</p>${levelCards(DRESS_LEVELS, 'dressupl')}`;
 const SPOT_FIELDS = [
   ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
   ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
@@ -224,6 +234,8 @@ const GAMES = [
     engine: 'Puzzle', prepare: preparePuzzle, progress: { puzzle: 'jigsaw puzzle' } },
   { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML,
     engine: 'WoodPuzzle', prepare: prepareWood, progress: { wood: 'wooden shape puzzle' } },
+  { key: 'gameDressUp', img: 'dressup', short: 'Swap heads, middles and legs until every firefighter, doctor and astronaut is back together.', icon: '🧑‍🚒', name: 'Mix and match people', note: 'A row of people at work, each cut into three tiles: head, middle and legs, all mixed up. They drag a tile sideways onto another in the same row and the two swap, or tap one and then the other. When a column matches, it closes up into one card, the person does a little jump and it says who it is: "Firefighter!" Any column can turn into any person, and a finished one stays put. It is done when they all match, and then they all dance. 10 people, different ones each time: firefighter, astronaut, doctor, police officer, chef, builder, farmer, diver, pilot and artist.', fields: () => DRESS_FIELDS, extra: dressLevelsHTML,
+    engine: 'DressUp', prepare: prepareDressUp, progress: { dressup: 'mix and match people' } },
   { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML,
     engine: 'Piano', prepare: preparePiano, progress: { piano: 'piano' } },
   { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML,

@@ -138,6 +138,9 @@ const DEFAULTS = {
   spotWins: 5,           //   matches to win
   spotEase: true,        //   more time after 3 missed matches in a row
   spotHint: true,        //   after STOP, the match wiggles if nobody taps for 9 s
+  gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
+  dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
+  dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

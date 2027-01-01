@@ -146,6 +146,21 @@ def play_wood(app):
           return [[w.x + p.x + dx * s.mini, w.y + p.y + dy * s.mini], [w.x + s.bx + p.cx * s.k + dx, w.y + s.by + p.cy * s.k + dy + 14]]; }""", index)); app.pause(200)
 
 
+# ----- Mix and match people
+def play_dress_up(app):
+    app.wait('DressUp._st() && DressUp._st().ready', 30)
+    for turn in range(30):
+        # the next tile that isn't with its middle, and the one in its way
+        swap = app.run("""() => { const s = DressUp._st(); if (!s || !s.ready) return null; const at = (row, col) => s.tiles.find(t => t.row === row && t.col === col), w = s.wrap.getBoundingClientRect();
+          const mid = t => [w.x + s.x[t.col] + s.w / 2, w.y + s.y[t.row] + s.h / 2];
+          for (let col = 0; col < s.cols.length; col++) for (const row of [0, 2]) { const person = at(1, col).person; if (at(row, col).person !== person) return [mid(s.tiles.find(t => t.row === row && t.person === person)), mid(at(row, col))]; }
+          return null; }""")
+        if not swap: return
+        if turn % 2: app.tap(*swap[0]); app.pause(60); app.tap(*swap[1])
+        else: app.drag(*swap)
+        app.pause(330)
+
+
 # ----- Piano, pipes
 def play_piano(app):
     app.wait('Piano._st()')
@@ -193,6 +208,7 @@ GAMES = {
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', THREE('wood'), play_wood, {'wood'}),
+    'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [dict(level, spotWins=2, spotSecs=2) for level in THREE('spot')], play_spot, {'spot'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),

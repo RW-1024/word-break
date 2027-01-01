@@ -348,11 +348,6 @@
   @keyframes duFlap { 0%, 100% { transform: none; } 50% { transform: rotate(-20deg); } }
   `;
   let st = null, waiting = [];   // waiting: who hasn't had a turn lately, so games in a row have different people
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // say something, waiting for it to finish, but between lo and hi ms whatever the voice does
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
   const orders = list => list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map(rest => [x, ...rest]));
 
   function choosePeople(n, plain) {

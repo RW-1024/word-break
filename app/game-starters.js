@@ -207,6 +207,10 @@ async function preparePiano() {
   return { about: () => ['3 notes', '3 harmonies', '5 harmonies'][level - 1],
     options: { level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, safe: S.pianoSound === 'safe', quiet: () => { if (curAudio || speechSynthesis?.speaking || speechSynthesis?.pending) stopSpeech(); }, say } };
 }
+async function prepareDressUp() {
+  const level = await turnLevel('dressup', [S.dressL1, S.dressL2, S.dressL3]);
+  return { about: () => 'level ' + level, options: { level, hint: S.dressHint, say: clipSay } };
+}
 async function prepareSpot() {
   const level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
   return { about: () => 'level ' + level, options: { items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay } };

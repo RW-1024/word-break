@@ -1009,192 +1009,6 @@
    }
   }
  },
- "play pipes (pipesL1 True, pipesSize s, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 1,
-    "over": false,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": false,
-    "two": false,
-    "valve": false
-   }
-  }
- },
- "play pipes (pipesL1 True, pipesSize l, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 1,
-    "over": false,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": false,
-    "two": false,
-    "valve": false
-   }
-  }
- },
- "play pipes (pipesL2 True, pipesSize s, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 2,
-    "over": false,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": true,
-    "two": false,
-    "valve": true
-   }
-  }
- },
- "play pipes (pipesL2 True, pipesSize l, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 2,
-    "over": false,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": true,
-    "two": false,
-    "valve": true
-   }
-  }
- },
- "play pipes (pipesL3 True, pipesSize s, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 3,
-    "over": true,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": true,
-    "two": true,
-    "valve": true
-   }
-  }
- },
- "play pipes (pipesL3 True, pipesSize l, pipesSpeed 1)": {
-  "progress line": {
-   "about": "pipes",
-   "has": [
-    "episode",
-    "game",
-    "groupId",
-    "id",
-    "ms",
-    "picks",
-    "sessionId",
-    "t",
-    "word",
-    "wordId",
-    "wrong"
-   ]
-  },
-  "told": {
-   "Pipes": {
-    "hint": true,
-    "level": 3,
-    "over": true,
-    "show": true,
-    "size": "string",
-    "speed": 1,
-    "stars": true,
-    "two": true,
-    "valve": true
-   }
-  }
- },
  "play writing (writeSmall True, drawOrder random)": {
   "progress line": {
    "about": "drawsmall",
@@ -2845,6 +2659,7 @@
    "pipesStars": "2",
    "pipesValve": "2",
    "pipesOver": "3",
+   "pipesBall": "2",
    "pipesTwo": "3",
    "pipesHint": true,
    "gameSpot": false,
@@ -2855,6 +2670,11 @@
    "spotWins": 5,
    "spotEase": true,
    "spotHint": true,
+   "gameDressUp": false,
+   "dressL1": true,
+   "dressL2": false,
+   "dressL3": false,
+   "dressHint": true,
    "rewardMedia": true,
    "rewardGames": true,
    "funWorld": true,
@@ -3074,6 +2894,16 @@
     "kind": null
    },
    {
+    "key": "gameDressUp",
+    "id": "dressup",
+    "img": "dressup",
+    "name": "Mix and match people",
+    "icon": "🧑‍🚒",
+    "short": "Swap heads, middles and legs until every firefighter, doctor and astronaut is back together.",
+    "note": "A row of people at work, each cut into three tiles: head, middle and legs, all mixed up. They drag a tile sideways onto another in the same row and the two swap, or tap one and then the other. When a column matches, it closes up into one card, the person does a little jump and it says who it is: \"Firefighter!\" Any column can turn into any person, and a finished one stays put. It is done when they all match, and then they all dance. 10 people, different ones each time: firefighter, astronaut, doctor, police officer, chef, builder, farmer, diver, pilot and artist.",
+    "kind": null
+   },
+   {
     "key": "gamePiano",
     "id": "piano",
     "img": "piano",
@@ -3121,6 +2951,7 @@
    "memory",
    "puzzle",
    "wood",
+   "dressup",
    "piano",
    "spot",
    "pipes"
@@ -3214,6 +3045,18 @@
    "Wooden shape puzzle: Square!",
    "Wooden shape puzzle: Star!",
    "Wooden shape puzzle: Big square!",
+   "Mix and match people: Mix and match!",
+   "Mix and match people: Put the people back together!",
+   "Mix and match people: Firefighter!",
+   "Mix and match people: Astronaut!",
+   "Mix and match people: Doctor!",
+   "Mix and match people: Police officer!",
+   "Mix and match people: Chef!",
+   "Mix and match people: Builder!",
+   "Mix and match people: Farmer!",
+   "Mix and match people: Diver!",
+   "Mix and match people: Pilot!",
+   "Mix and match people: Artist!",
    "Piano: Piano!",
    "Piano: C!",
    "Piano: D!",
@@ -3234,6 +3077,7 @@
    "Connect the pipes: The water is stuck!",
    "Connect the pipes: Too much water leaked out!",
    "Connect the pipes: Three stars!",
+   "After a game: Play again, or pick a new game?",
    "Little World: Chop!",
    "Little World: Timber!",
    "Little World: Rock!",
@@ -3401,10 +3245,10 @@
     "<div class=\"groups\" id=\"groupList\">",
     "<div class=\"gcard \" data-gid=\"animals-photos\">",
     "<div class=\"gpics\">",
-    "<img class=\"cover\" src=\"img/horse.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/cow.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/pig.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/sheep.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Horse_-_Pferd_-_Bad_Orb_-_Deutschland_-_02.jpg/500px-Horse_-_Pferd_-_Bad_Orb_-_Deutschland_-_02.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/horse.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Cow_and_standing_stones_-_geograph.org.uk_-_1147306.jpg/500px-Cow_and_standing_stones_-_geograph.org.uk_-_1147306.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/cow.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Cochon_domestique_%28Sus_scrofa_domesticus%29_%282%29.jpg/500px-Cochon_domestique_%28Sus_scrofa_domesticus%29_%282%29.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/pig.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Sheep_portrait_-_Flickr_-_stanzebla.jpg/500px-Sheep_portrait_-_Flickr_-_stanzebla.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/sheep.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "</div>",
     "<div class=\"gname\">Animals (photos)</div>",
     "<div class=\"small\">12 of 12 words in use</div>",
@@ -3422,10 +3266,10 @@
     "</div>",
     "<div class=\"gcard \" data-gid=\"foods-photos\">",
     "<div class=\"gpics\">",
-    "<img class=\"cover\" src=\"img/apple.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/banana.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<span class=\"emoji\" style=\"font-size:26px\">🟤</span>",
-    "<img class=\"cover\" src=\"img/fb/rice_cracker.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Red_Apple.jpg/500px-Red_Apple.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/apple.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/HK_food_%E6%B5%B7%E5%8D%97%E6%9C%AC%E5%9C%B0%E9%A6%99%E8%95%89_Hainan_local_yellow_banana_fruit_October_2026_N13P_01.jpg/500px-HK_food_%E6%B5%B7%E5%8D%97%E6%9C%AC%E5%9C%B0%E9%A6%99%E8%95%89_Hainan_local_yellow_banana_fruit_October_2026_N13P_01.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/banana.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Coconut_Balls_National_Bakery_Ooty_Aug25_A7CR_07120.jpg/500px-Coconut_Balls_National_Bakery_Ooty_Aug25_A7CR_07120.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Senbei_005.jpg/500px-Senbei_005.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/rice_cracker.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "</div>",
     "<div class=\"gname\">Foods (photos)</div>",
     "<div class=\"small\">11 of 11 words in use</div>",
@@ -3522,10 +3366,10 @@
     "</div>",
     "<div class=\"gcard \" data-gid=\"clothing\">",
     "<div class=\"gpics\">",
-    "<img class=\"cover\" src=\"img/fb/shoes.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/fb/hat.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<span class=\"wordpic\" style=\"font-size:16px\">jumper</span>",
-    "<img class=\"cover\" src=\"img/fb/socks.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://img.ltwebstatic.com/v4/j/spmp/2026/11/23/d4/1795445209221df854a79ef8b4bd8aa79189811c61_thumbnail_900x.webp\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/shoes.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://i5.walmartimages.com/seo/Kcolen-Adjustable-Kids-Sun-Hat-Breathable-Fisherman-Cap-for-Boys-Girls-Outdoor-Summer-Beach-Playground-Lightweight-Daily-Casual-Wear_(id).6e210cd754ecc7b5734e56b25d471440.jpeg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/hat.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://i5.walmartimages.com/seo/LangJing-Girls-Turtleneck-Cable-Knit-Sweaters-Kids-Jumper-Long-Sleeve-Pullover-Tops-Soft-Warm-Knitwear-1-10Years_(id).b09cbd1d984d76cab84cad2fc03f0003.jpeg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://i5.walmartimages.com/seo/ClothesFuns-Kids-Socks-for-Toddlers-Boys-Girls-Warm-Winter-Thick-Hiking-Cozy-Crew-Boot-Socks-5-Pairs_(id).f669b27750545c50efe808abc50c21e3.jpeg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/socks.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "</div>",
     "<div class=\"gname\">Clothing</div>",
     "<div class=\"small\">8 of 8 words in use</div>",
@@ -3534,7 +3378,7 @@
     "<div class=\"gpics\">",
     "<img class=\"cover\" src=\"img/fb/cup.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "<img class=\"cover\" src=\"img/fb/spoon.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/fb/plate.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://cdn.create.vista.com/api/media/small/271907430/stock-photo-top-view-white-empty-plate\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/plate.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "<img class=\"cover\" src=\"img/fb/bowl.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "</div>",
     "<div class=\"gname\">Household items</div>",
@@ -3543,9 +3387,9 @@
     "<div class=\"gcard \" data-gid=\"describing\">",
     "<div class=\"gpics\">",
     "<img class=\"cover\" src=\"img/fb/hot.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
-    "<img class=\"cover\" src=\"img/fb/cold.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://wallpapers.com/images/hd/cold-blue-ice-cubes-mbzqvh9hvokld09f.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/cold.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "<span class=\"wordpic\" style=\"font-size:16px\">open</span>",
-    "<img class=\"cover\" src=\"img/fb/closed.png\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
+    "<img class=\"cover\" src=\"https://wallpaperaccess.com/full/11270912.jpg\" alt=\"\" referrerpolicy=\"no-referrer\" data-rest=\"[&quot;img/fb/closed.png&quot;]\" data-wid=\"(id)\" data-px=\"26\" onerror=\"picFailed(this)\" onload=\"fitPic(this)\">",
     "</div>",
     "<div class=\"gname\">Describing words</div>",
     "<div class=\"small\">9 of 9 words in use</div>",
@@ -4725,6 +4569,126 @@
     "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
     "<button class=\"btn light pup\">⬆</button>",
     "</div>",
+    "<div class=\"row\" data-pk=\"mix and match\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Mix and match!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"put the people back together\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Put the people back together!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"firefighter\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Firefighter!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"astronaut\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Astronaut!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"doctor\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Doctor!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"police officer\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Police officer!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"chef\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Chef!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"builder\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Builder!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"farmer\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Farmer!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"diver\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Diver!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"pilot\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Pilot!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"artist\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Artist!</b>",
+    "<span class=\"small\">Mix and match people</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
     "<div class=\"row\" data-pk=\"piano\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
     "<span style=\"margin-right:auto\">",
     "<b>Piano!</b>",
@@ -4919,6 +4883,16 @@
     "<span style=\"margin-right:auto\">",
     "<b>Three stars!</b>",
     "<span class=\"small\">Connect the pipes</span>",
+    "</span>",
+    "<span class=\"small\">🔈 Not yet</span>",
+    "<button class=\"btn rec prec\">●</button>",
+    "<button class=\"btn light pplay\" disabled=\"\">▶</button>",
+    "<button class=\"btn light pup\">⬆</button>",
+    "</div>",
+    "<div class=\"row\" data-pk=\"play again or pick a new game\" style=\"padding:6px 0;border-bottom:1px solid #eee\">",
+    "<span style=\"margin-right:auto\">",
+    "<b>Play again, or pick a new game?</b>",
+    "<span class=\"small\">After a game</span>",
     "</span>",
     "<span class=\"small\">🔈 Not yet</span>",
     "<button class=\"btn rec prec\">●</button>",
@@ -6648,6 +6622,63 @@
     "</div>",
     "<div class=\"card gcard\">",
     "<div class=\"gtop\">",
+    "<img src=\"img/games/dressup.jpg\" alt=\"\" loading=\"lazy\">",
+    "<div>",
+    "<label class=\"row\" style=\"align-items:flex-start;flex-wrap:nowrap;cursor:pointer\">",
+    "<input type=\"checkbox\" data-game=\"gameDressUp\" checked=\"\" style=\"width:28px;height:28px;flex:none;margin:0\">",
+    "<h3 style=\"margin:2px 0 0\">🧑‍🚒 Mix and match people</h3>",
+    "</label>",
+    "<p class=\"note\" style=\"margin:6px 0 0\">Swap heads, middles and legs until every firefighter, doctor and astronaut is back together.</p>",
+    "</div>",
+    "</div>",
+    "<details class=\"gset\">",
+    "<summary>More about it, and ⚙ settings</summary>",
+    "<p class=\"note\">A row of people at work, each cut into three tiles: head, middle and legs, all mixed up. They drag a tile sideways onto another in the same row and the two swap, or tap one and then the other. When a column matches, it closes up into one card, the person does a little jump and it says who it is: \"Firefighter!\" Any column can turn into any person, and a finished one stays put. It is done when they all match, and then they all dance. 10 people, different ones each time: firefighter, astronaut, doctor, police officer, chef, builder, farmer, diver, pilot and artist.</p>",
+    "<div class=\"settings\">",
+    "<section class=\"setsec\">",
+    "<h3 class=\"sec\">Mix and match people</h3>",
+    "<p class=\"secnote\">One row of people is one game.</p>",
+    "<div class=\"setgrid\">",
+    "<label>",
+    "<span>Help when they're stuck<small>After 12 seconds with nobody touching it, two tiles that go together wiggle</small>",
+    "</span>",
+    "<input type=\"checkbox\" data-k=\"dressHint\" checked=\"\" style=\"width:28px;height:28px\">",
+    "</label>",
+    "</div>",
+    "</section>",
+    "</div>",
+    "<h3 class=\"sec\" style=\"margin-top:12px\">Levels</h3>",
+    "<p class=\"secnote\">The ticked levels take turns, one row of people each.</p>",
+    "<div class=\"lvgrid\">",
+    "<label class=\"lvcard\">",
+    "<img src=\"img/games/dressupl1.jpg\" alt=\"\">",
+    "<span>",
+    "<input type=\"checkbox\" data-k=\"dressL1\" data-lv=\"dressupl1\" checked=\"\">",
+    "<b>1. 3 people, with colours</b>",
+    "</span>",
+    "<small>Every person has a background colour of their own, so matching the colours is enough.</small>",
+    "</label>",
+    "<label class=\"lvcard\">",
+    "<img src=\"img/games/dressupl2.jpg\" alt=\"\">",
+    "<span>",
+    "<input type=\"checkbox\" data-k=\"dressL2\" data-lv=\"dressupl2\">",
+    "<b>2. 4 people, with colours</b>",
+    "</span>",
+    "<small>The same with one more person.</small>",
+    "</label>",
+    "<label class=\"lvcard\">",
+    "<img src=\"img/games/dressupl3.jpg\" alt=\"\">",
+    "<span>",
+    "<input type=\"checkbox\" data-k=\"dressL3\" data-lv=\"dressupl3\">",
+    "<b>3. 5 people, no colours</b>",
+    "</span>",
+    "<small>All the backgrounds are the same, so it's the uniforms that have to match.</small>",
+    "</label>",
+    "</div>",
+    "</details>",
+    "</div>",
+    "<div class=\"card gcard\">",
+    "<div class=\"gtop\">",
     "<img src=\"img/games/piano.jpg\" alt=\"\" loading=\"lazy\">",
     "<div>",
     "<label class=\"row\" style=\"align-items:flex-start;flex-wrap:nowrap;cursor:pointer\">",
@@ -6886,6 +6917,15 @@
     "</select>",
     "</label>",
     "<label>",
+    "<span>Ball valves<small>Four pipes that meet at a ball. A tap turns the ball, not the pipe: it joins the two side pipes or the up and down ones, and blocks the other two</small>",
+    "</span>",
+    "<select data-k=\"pipesBall\">",
+    "<option value=\"0\">Off</option>",
+    "<option value=\"3\">Level 3 only</option>",
+    "<option value=\"2\" selected=\"\">Levels 2 and 3</option>",
+    "</select>",
+    "</label>",
+    "<label>",
     "<span>Two ways out<small>The water has to reach both</small>",
     "</span>",
     "<select data-k=\"pipesTwo\">",
@@ -7092,7 +7132,7 @@
     "</td>",
     "<td>Mon, Jun 15, 9:45 PM</td>",
     "<td>15 min</td>",
-    "<td>24</td>",
+    "<td>25</td>",
     "<td>100%</td>",
     "<td>1.0</td>",
     "</tr>",
@@ -7102,7 +7142,7 @@
     "<h3 class=\"sec\">Ticked sessions (1)</h3>",
     "<div class=\"stats\">",
     "<div>",
-    "<b>24</b>",
+    "<b>25</b>",
     "<span>questions</span>",
     "</div>",
     "<div>",
@@ -7212,6 +7252,17 @@
     "<tr>",
     "<td>1 (piano)</td>",
     "<td class=\"small\">Piano</td>",
+    "<td>1</td>",
+    "<td>100%</td>",
+    "<td>1.0</td>",
+    "<td>4.0</td>",
+    "<td>",
+    "</td>",
+    "<td class=\"ticks\">✓</td>",
+    "</tr>",
+    "<tr>",
+    "<td>1 (mix and match people)</td>",
+    "<td class=\"small\">Mix and match people</td>",
     "<td>1</td>",
     "<td>100%</td>",
     "<td>1.0</td>",
@@ -7509,6 +7560,11 @@
     "</div>",
     "<div class=\"name\">🔶 Wooden shape puzzle</div>",
     "</button>",
+    "<button class=\"ep lgame \" data-game-id=\"dressup\">",
+    "<div class=\"thumb\" style=\"background-image:url(img/games/dressup.jpg)\">",
+    "</div>",
+    "<div class=\"name\">🧑‍🚒 Mix and match people</div>",
+    "</button>",
     "<button class=\"ep lgame \" data-game-id=\"piano\">",
     "<div class=\"thumb\" style=\"background-image:url(img/games/piano.jpg)\">",
     "</div>",
@@ -7572,6 +7628,8 @@
     "<br>or",
     "    <br>",
     "<button id=\"setupBtn\">Set up</button>",
+    "</div>",
+    "<div id=\"scorePage\" class=\"hidden\">",
     "</div>"
    ],
    "games only": [
@@ -7629,6 +7687,8 @@
     "<br>or",
     "    <br>",
     "<button id=\"setupBtn\">Set up</button>",
+    "</div>",
+    "<div id=\"scorePage\" class=\"hidden\">",
     "</div>"
    ],
    "games first": [
@@ -7690,8 +7750,274 @@
     "<br>or",
     "    <br>",
     "<button id=\"setupBtn\">Set up</button>",
+    "</div>",
+    "<div id=\"scorePage\" class=\"hidden\">",
     "</div>"
    ]
+  }
+ },
+ "play dressup (dressL1 True)": {
+  "progress line": {
+   "about": "dressup",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "DressUp": {
+    "hint": true,
+    "level": 1
+   }
+  }
+ },
+ "play dressup (dressL2 True)": {
+  "progress line": {
+   "about": "dressup",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "DressUp": {
+    "hint": true,
+    "level": 2
+   }
+  }
+ },
+ "play dressup (dressL3 True)": {
+  "progress line": {
+   "about": "dressup",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "DressUp": {
+    "hint": true,
+    "level": 3
+   }
+  }
+ },
+ "play pipes (pipesL1 True, pipesSize s, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": false,
+    "hint": true,
+    "level": 1,
+    "over": false,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": false,
+    "two": false,
+    "valve": false
+   }
+  }
+ },
+ "play pipes (pipesL1 True, pipesSize l, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": false,
+    "hint": true,
+    "level": 1,
+    "over": false,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": false,
+    "two": false,
+    "valve": false
+   }
+  }
+ },
+ "play pipes (pipesL2 True, pipesSize s, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": true,
+    "hint": true,
+    "level": 2,
+    "over": false,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": true,
+    "two": false,
+    "valve": true
+   }
+  }
+ },
+ "play pipes (pipesL2 True, pipesSize l, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": true,
+    "hint": true,
+    "level": 2,
+    "over": false,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": true,
+    "two": false,
+    "valve": true
+   }
+  }
+ },
+ "play pipes (pipesL3 True, pipesSize s, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": true,
+    "hint": true,
+    "level": 3,
+    "over": true,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": true,
+    "two": true,
+    "valve": true
+   }
+  }
+ },
+ "play pipes (pipesL3 True, pipesSize l, pipesSpeed 1, pipesBall 2)": {
+  "progress line": {
+   "about": "pipes",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Pipes": {
+    "ball": true,
+    "hint": true,
+    "level": 3,
+    "over": true,
+    "show": true,
+    "size": "string",
+    "speed": 1,
+    "stars": true,
+    "two": true,
+    "valve": true
+   }
   }
  }
 }
