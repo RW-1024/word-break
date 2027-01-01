@@ -394,7 +394,6 @@
     const from = screenOf(s, x, y);
     if (!wants(s, k)) { s.sack.push(k); fly(s, k, from, sackSpot(s)); return; }
     const i = s.have[k]++; fly(s, k, from, slotSpot(s, k, i));
-    if (total(s) === needed(s) && s.mode === 'play') { s.mode = 'won'; s.aim = null; s.steer = null; s.script = [{ after: 1.1, run: () => { say(s, 'all', 0, true); play(s, 'hooray'); } }, { after: 0.6, quiet: true, run: () => ride(s, true) }]; }
   }
   // something flies across the screen and lands on the shelf (or from it, to a goblin)
   function fly(s, what, from, to, back) {
@@ -572,6 +571,8 @@
     for (const q of (s.timers || []).slice()) if (s.t >= q.at) { s.timers.splice(s.timers.indexOf(q), 1); q.run(); if (st !== s) return; }
     if (s.script.length) { const q = s.script[0]; if (q.quiet && s.talking) s.scriptT = 0; else if ((s.scriptT += dt) >= q.after) { s.script.shift(); s.scriptT = 0; q.run(); if (st !== s) return; } }
     if (s.steer != null) { const now = performance.now(); for (const [id, f] of s.fingers) if (f.takeAt && now > f.takeAt) { f.takeAt = 0; if (id !== s.steer) { s.steer = id; s.aim = null; } } }
+    // looked at every time, as the last gem can also come while he's riding the cart
+    if (total(s) === needed(s) && s.mode === 'play') { s.mode = 'won'; s.aim = null; s.steer = null; s.script = [{ after: 1.1, run: () => { say(s, 'all', 0, true); play(s, 'hooray'); } }, { after: 0.6, quiet: true, run: () => ride(s, true) }]; }
     walk(s, dt); cart(s, dt); rocks(s, dt); goblins(s, dt); loose(s);
     s.charge = Math.min(1, s.charge + dt / FLASH_FULL); s.flash = Math.max(0, s.flash - dt * 1.6); s.shake = Math.max(0, s.shake - dt);
     if (s.o.hint !== false && s.mode === 'play' && s.t - Math.max(s.foundAt, s.guideAt + 12 - FIND_HELP) > FIND_HELP) lead(s);

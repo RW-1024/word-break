@@ -16,7 +16,7 @@ mines, played = (int(sys.argv[1]) if len(sys.argv) > 1 else 3000), (int(sys.argv
 CHECK = """([level, from, to]) => { const bad = []; for (let seed = from; seed < to; seed++) { let wrong; try { wrong = GemDigger._check(GemDigger._make(level, seed)); } catch (error) { wrong = [error.message]; } if (wrong.length) bad.push(seed + ': ' + wrong.join()); } return bad; }"""
 PLAY = """([level, seed, unlucky]) => {
   const root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0'; document.body.append(root); let ended = 0;
-  GemDigger.start({ root, level, seed, sounds: false, say: () => Promise.resolve(), onDone: () => ended++ }); const s = GemDigger._st(); cancelAnimationFrame(s.raf); s.silent = true; s.talking = false; if (unlucky) s.L = { ...s.L, sense: 40, chase: 60, roam: true, speed: 4, steal: { most: 40, gap: 2, speed: 4.5 } };   // thieves all the time, who nearly always get away
+  GemDigger.start({ root, level, seed, sounds: false, say: () => Promise.resolve(), onDone: () => ended++ }); const s = GemDigger._st(); cancelAnimationFrame(s.raf); s.silent = true; s.talking = false; if (unlucky) s.L = { ...s.L, sense: 40, chase: 60, roam: true, speed: 4, steal: { most: 40, gap: 2, speed: 4.5, rest: 0.1 } };   // thieves all the time, who nearly always get away
   let n = seed * 31 + level; const random = () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648, bad = new Set(), at = (x, y) => ({ x, y, x0: x, y0: y, at: -1e9, movedAt: -1e9, size: 1 });
   const right = () => {
     const resting = s.rocks.filter(r => r.state !== 'fall').length; if (GemDigger._reach(s, s.p.cx, s.p.cy).count !== s.cols * (s.rows + 1) - resting) bad.add('a place is shut in');
