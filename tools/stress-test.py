@@ -21,8 +21,7 @@ class QuietServer(http.server.SimpleHTTPRequestHandler):
 SETUP = """() => {
   window.trail = []; window.found = []; window.lastGame = null;
   window.note = text => { trail.push(text); if (trail.length > 40) trail.shift(); };
-  // every engine on the one-game-at-a-time list, so a new game is covered without changing this file
-  const list = [...document.scripts].map(s => s.textContent).join().match(/const all = \\[([^\\]]+)\\]\\.map\\(n => window\\[n\\]\\)/)[1].match(/\\w+/g);
+  const list = [...new Set(Object.values(PLAYED).map(game => game.engine))];   // every engine, so a new game is covered without changing this file
   for (const name of list) { const engine = window[name], begin = engine.start; engine.start = function (options) { note('start ' + name); lastGame = { name, engine, options }; return begin.call(this, options); }; }
   // storage as slow as a busy tablet's
   const stored = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');

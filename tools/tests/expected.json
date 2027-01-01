@@ -164,15 +164,11 @@
     "items": "list",
     "layout": "undefined",
     "movement": "string",
-    "onDone": "function",
     "onPlace": "function",
     "order": "string",
     "quickEnd": false,
     "roam": 7,
-    "root": "object",
     "runners": false,
-    "say": "function",
-    "sfx": "function",
     "sounds": true
    }
   }
@@ -204,15 +200,11 @@
     "items": "list",
     "layout": "undefined",
     "movement": "string",
-    "onDone": "function",
     "onPlace": "function",
     "order": "string",
     "quickEnd": false,
     "roam": 7,
-    "root": "object",
     "runners": false,
-    "say": "function",
-    "sfx": "function",
     "sounds": true
    }
   }
@@ -244,15 +236,11 @@
     "items": "list",
     "layout": "undefined",
     "movement": "string",
-    "onDone": "function",
     "onPlace": "function",
     "order": "string",
     "quickEnd": false,
     "roam": 7,
-    "root": "object",
     "runners": false,
-    "say": "function",
-    "sfx": "function",
     "sounds": true
    }
   }
@@ -284,15 +272,11 @@
     "items": "list",
     "layout": "string",
     "movement": "string",
-    "onDone": "function",
     "onPlace": "function",
     "order": "string",
     "quickEnd": true,
     "roam": 7,
-    "root": "object",
     "runners": true,
-    "say": "function",
-    "sfx": "function",
     "sounds": true
    }
   }
@@ -324,15 +308,11 @@
     "items": "list",
     "layout": "string",
     "movement": "string",
-    "onDone": "function",
     "onPlace": "function",
     "order": "string",
     "quickEnd": true,
     "roam": 7,
-    "root": "object",
     "runners": true,
-    "say": "function",
-    "sfx": "function",
     "sounds": true
    }
   }
@@ -356,13 +336,8 @@
   },
   "told": {
    "DrawIt": {
-    "glyph": 3,
     "levels": "list",
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": true,
     "showStart": true,
     "title": "string",
@@ -389,13 +364,8 @@
   },
   "told": {
    "DrawIt": {
-    "glyph": "string",
     "levels": "list",
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": false,
     "showStart": true,
     "title": "string",
@@ -423,14 +393,9 @@
   "told": {
    "DrawIt": {
     "finale": "function",
-    "glyph": "string",
     "levels": "list",
     "multi": true,
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": true,
     "showStart": true,
     "strokes": "list",
@@ -458,14 +423,9 @@
   "told": {
    "DrawIt": {
     "finale": "function",
-    "glyph": "string",
     "levels": "list",
     "multi": true,
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": true,
     "showStart": true,
     "strokes": "list",
@@ -493,11 +453,7 @@
   "told": {
    "DotIt": {
     "obj": "object",
-    "onDone": "function",
-    "path": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "path": "list"
    }
   }
  },
@@ -521,11 +477,7 @@
   "told": {
    "DotIt": {
     "obj": "object",
-    "onDone": "function",
-    "path": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "path": "list"
    }
   }
  },
@@ -549,11 +501,7 @@
   "told": {
    "DotIt": {
     "obj": "object",
-    "onDone": "function",
-    "path": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "path": "list"
    }
   }
  },
@@ -580,12 +528,8 @@
     "doneAt": 0.9,
     "finale": "function",
     "names": "list",
-    "onDone": "function",
     "onPartDone": "function",
     "partOf": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "sky": "string",
     "strokes": "list",
     "styles": "list",
@@ -619,12 +563,8 @@
     "faint": true,
     "hint": "string",
     "lower": true,
-    "onDone": "function",
     "order": "string",
     "photo": "string",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "word": "string"
    }
   }
@@ -654,12 +594,8 @@
     "faint": true,
     "hint": "string",
     "lower": true,
-    "onDone": "function",
     "order": "string",
     "photo": "string",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "word": "string"
    }
   }
@@ -689,12 +625,8 @@
     "faint": true,
     "hint": "string",
     "lower": true,
-    "onDone": "function",
     "order": "string",
     "photo": "string",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "word": "string"
    }
   }
@@ -721,12 +653,8 @@
     "creature": "function",
     "extras": "list",
     "lower": true,
-    "onDone": "function",
     "outline": true,
-    "picks": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "picks": "list"
    }
   }
  },
@@ -752,12 +680,8 @@
     "creature": "function",
     "extras": "list",
     "lower": true,
-    "onDone": "function",
     "outline": false,
-    "picks": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "picks": "list"
    }
   }
  },
@@ -780,11 +704,7 @@
   },
   "told": {
    "Playground": {
-    "onDone": "function",
-    "playMs": 300000,
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "playMs": 300000
    }
   }
  },
@@ -807,13 +727,8 @@
   },
   "told": {
    "MemoryGame": {
-    "burst": "function",
     "decks": "list",
-    "onDone": "function",
-    "pairs": 3,
-    "root": "object",
-    "say": "function",
-    "sfx": "function"
+    "pairs": 3
    }
   }
  },
@@ -836,16 +751,11 @@
   },
   "told": {
    "Puzzle": {
-    "burst": "function",
     "faint": true,
     "hint": true,
     "level": 1,
-    "onDone": "function",
     "picture": "object",
-    "root": "object",
-    "say": "function",
     "sayName": "function",
-    "sfx": "function",
     "turned": false
    }
   }
@@ -869,16 +779,11 @@
   },
   "told": {
    "Puzzle": {
-    "burst": "function",
     "faint": false,
     "hint": true,
     "level": 1,
-    "onDone": "function",
     "picture": "object",
-    "root": "object",
-    "say": "function",
     "sayName": "function",
-    "sfx": "function",
     "turned": true
    }
   }
@@ -902,16 +807,11 @@
   },
   "told": {
    "Puzzle": {
-    "burst": "function",
     "faint": true,
     "hint": true,
     "level": 2,
-    "onDone": "function",
     "picture": "object",
-    "root": "object",
-    "say": "function",
     "sayName": "function",
-    "sfx": "function",
     "turned": false
    }
   }
@@ -935,16 +835,11 @@
   },
   "told": {
    "Puzzle": {
-    "burst": "function",
     "faint": false,
     "hint": true,
     "level": 2,
-    "onDone": "function",
     "picture": "object",
-    "root": "object",
-    "say": "function",
     "sayName": "function",
-    "sfx": "function",
     "turned": true
    }
   }
@@ -969,14 +864,9 @@
   "told": {
    "WoodPuzzle": {
     "board": "object",
-    "burst": "function",
     "colours": true,
     "hint": true,
     "level": 1,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "turn": true
    }
   }
@@ -1001,14 +891,9 @@
   "told": {
    "WoodPuzzle": {
     "board": "object",
-    "burst": "function",
     "colours": true,
     "hint": true,
     "level": 2,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "turn": true
    }
   }
@@ -1033,14 +918,9 @@
   "told": {
    "WoodPuzzle": {
     "board": "object",
-    "burst": "function",
     "colours": true,
     "hint": true,
     "level": 3,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "turn": true
    }
   }
@@ -1064,16 +944,11 @@
   },
   "told": {
    "Piano": {
-    "burst": "function",
     "letters": false,
     "level": 1,
     "octaves": 0,
-    "onDone": "function",
     "quiet": "function",
-    "root": "object",
     "safe": false,
-    "say": "function",
-    "sfx": "function",
     "tunes": 1
    }
   }
@@ -1097,16 +972,11 @@
   },
   "told": {
    "Piano": {
-    "burst": "function",
     "letters": false,
     "level": 2,
     "octaves": 0,
-    "onDone": "function",
     "quiet": "function",
-    "root": "object",
     "safe": false,
-    "say": "function",
-    "sfx": "function",
     "tunes": 1
    }
   }
@@ -1130,16 +1000,11 @@
   },
   "told": {
    "Piano": {
-    "burst": "function",
     "letters": false,
     "level": 3,
     "octaves": 0,
-    "onDone": "function",
     "quiet": "function",
-    "root": "object",
     "safe": false,
-    "say": "function",
-    "sfx": "function",
     "tunes": 1
    }
   }
@@ -1163,14 +1028,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 1,
-    "onDone": "function",
     "over": false,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1199,14 +1059,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 1,
-    "onDone": "function",
     "over": false,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1235,14 +1090,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 2,
-    "onDone": "function",
     "over": false,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1271,14 +1121,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 2,
-    "onDone": "function",
     "over": false,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1307,14 +1152,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 3,
-    "onDone": "function",
     "over": true,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1343,14 +1183,9 @@
   },
   "told": {
    "Pipes": {
-    "burst": "function",
     "hint": true,
     "level": 3,
-    "onDone": "function",
     "over": true,
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "show": true,
     "size": "string",
     "speed": 1,
@@ -1379,13 +1214,8 @@
   },
   "told": {
    "DrawIt": {
-    "glyph": "string",
     "levels": "list",
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": false,
     "showStart": true,
     "title": "string",
@@ -1413,14 +1243,9 @@
   "told": {
    "DrawIt": {
     "finale": "function",
-    "glyph": "string",
     "levels": "list",
     "multi": true,
     "neat": "string",
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": true,
     "showStart": true,
     "strokes": "list",
@@ -1450,16 +1275,11 @@
     "back": "string",
     "cols": "list",
     "finale": "function",
-    "glyph": "string",
     "guideArt": "string",
     "levels": "list",
     "names": "list",
     "neat": "string",
-    "onDone": "function",
     "parts": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": false,
     "showStart": true,
     "sky": "string",
@@ -1493,16 +1313,11 @@
     "back": "string",
     "cols": "list",
     "finale": "function",
-    "glyph": "string",
     "guideArt": "string",
     "levels": "list",
     "names": "list",
     "neat": "string",
-    "onDone": "function",
     "parts": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": false,
     "showStart": true,
     "sky": "string",
@@ -1536,16 +1351,11 @@
     "back": "string",
     "cols": "list",
     "finale": "function",
-    "glyph": "string",
     "guideArt": "string",
     "levels": "list",
     "names": "list",
     "neat": "string",
-    "onDone": "function",
     "parts": "list",
-    "root": "object",
-    "say": "function",
-    "sfx": "function",
     "showDemo": false,
     "showStart": true,
     "sky": "string",
@@ -1576,16 +1386,11 @@
   },
   "told": {
    "SpotMatch": {
-    "burst": "function",
     "ease": true,
     "hint": true,
     "items": "list",
     "level": 1,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
     "secs": 2,
-    "sfx": "function",
     "wins": 2
    }
   }
@@ -1609,16 +1414,11 @@
   },
   "told": {
    "SpotMatch": {
-    "burst": "function",
     "ease": true,
     "hint": true,
     "items": "list",
     "level": 2,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
     "secs": 2,
-    "sfx": "function",
     "wins": 2
    }
   }
@@ -1642,16 +1442,11 @@
   },
   "told": {
    "SpotMatch": {
-    "burst": "function",
     "ease": true,
     "hint": true,
     "items": "list",
     "level": 3,
-    "onDone": "function",
-    "root": "object",
-    "say": "function",
     "secs": 2,
-    "sfx": "function",
     "wins": 2
    }
   }

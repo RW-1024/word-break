@@ -1607,19 +1607,14 @@ async function saySentences(line, w) {
 /* ---------------- quiz ---------------- */
 let quiz = null;          // { target, options, wrong, locked, start }
 let breakLeft = 0, lastTargetId = null, idleTimer = null, lockTimer = null;
-/* Only one game at a time. gameGen goes up whenever a game starts or everything stops; a game still loading
-   (its waits for saved progress) checks it and gives up if another has started since. */
-let gameGen = 0;
+/* quiz is the game being played now, and only one is played at a time. nextQuestion makes a new one before anything is
+   loaded, so whatever is still loading or finishing for an earlier one checks it's still the same and gives up if not. */
 // extra games from Pick the picture when it wasn't right first time (pickMissExtra): this round of games, and (games first) added to the dots
 let extraGames = 0, unlockExtra = 0;
 // stop any game, wherever it was (a break during a song, the games-first run): used when a grown-up comes in
-/* Whichever way a game is started, every other one is stopped first, and so is the listening from Say the word. */
-{ const all = ['NumberBugs', 'DrawIt', 'DotIt', 'FreeDraw', 'SpellIt', 'FirstIt', 'Playground', 'MemoryGame', 'Puzzle', 'WoodPuzzle', 'Piano', 'SpotMatch', 'Pipes'].map(n => window[n]).filter(Boolean);
-  for (const g of all) { const begin = g.start; g.start = function (...a) { for (const x of all) if (x !== g) x.stop(); if (listener && listener.on) listener.stop(); return begin.apply(this, a); }; } }
 function stopGames() {
-  gameGen++;
   clearTimeout(idleTimer); clearTimeout(lockTimer);
-  endBugs(); endDraw(); endSpell(); endFirst(); endSay(); stopSpeech();
+  leaveGame(); endSay(); stopSpeech();
   quiz = null; breakLeft = 0; playOnly = false; unlockRun = false; quizGroupOverride = null;
   ['#quiz', '#intro', '#say', '#unlockDots'].forEach(k => { const e = $(k); if (e) e.classList.add('hidden'); });
   $('#quiz').classList.remove('standdown');
@@ -1734,7 +1729,7 @@ function gameItemDone() {
 }
 async function finishUnlock() {
   playOnly = false; unlockRun = false; unlocked = true; sinceGames = 0; run.since = 0; saveRun(); await put('kv', true, 'unlocked');
-  endSay(); endBugs(); endDraw(); endSpell(); endFirst(); quiz = null;
+  endSay(); leaveGame(); quiz = null;
   $('#quiz').classList.add('hidden'); $('#unlockDots').classList.add('hidden');
   if (S.sounds) chime();
   renderHome(); show('home');
@@ -1757,7 +1752,7 @@ function pickGame() {
 const roundSize = () => chosen() ? (QUESTION_GAMES.includes(choice) ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
   video.pause();
-  endBugs(); endDraw(); endSpell(); endFirst(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
+  leaveGame(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = roundSize();
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;
   breakGame = pickGame();
@@ -1774,23 +1769,19 @@ function pickTarget(pool) {
 }
 function nextQuestion() {
   if (current === 'pin') { pinWaiting = true; return; }   // a grown-up is in the corner: it comes after ✕
-  gameGen++;
+  const round = quiz = { game: breakGame, locked: true, ready: false, start: Date.now() };   // ready once it can be seen and played
   $('#quiz').classList.remove('standdown');
   if (trainOverride) { quizGroupOverride = null; trainOverride = false; }   // building up can use a group of its own, for its own questions only
-  if (breakGame === 'pick' && S.pickCount === 'learn') { startBuildUp(); return; }
-  if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds'); return; }
-  if (LINEUPS[breakGame]) { startBugs(breakGame); return; }
-  if (breakGame === 'writing') { startWriting(); return; }
-  if (PIC_GAMES[breakGame]) { PIC_GAMES[breakGame](); return; }
-  if (breakGame === 'spell') { startSpell(); return; }
-  if (breakGame === 'first') { startFirst(); return; }
+  if (breakGame === 'pick' && S.pickCount === 'learn') { startBuildUp(round); return; }
+  if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds', round); return; }
+  if (PLAYED[breakGame]) { playGame(breakGame, round); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min(+S.pickCount || 9, pool.length);
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const options = shuffle([target, ...shuffle(pool.filter(w => w.id !== target.id)).slice(0, n - 1)]);
-  quiz = { game: 'pick', target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: questionLine(target), intro: !!S.introShow };
+  quiz = { game: 'pick', ready: true, target, options, wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0, qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
   $('#quiz').classList.remove('hidden');
   if (quiz.intro) showIntro(quiz);
@@ -1809,18 +1800,19 @@ function trainOtherId(target) {
   const ok = id => id !== target && groupWords(id).length >= 2;
   return prefer.find(ok) || (wordGroups.find(g => ok(g.id)) || {}).id || null;
 }
-async function startBuildUp() {
+async function startBuildUp(round) {
   const gid = trainGroupId(), pool = groupWords(gid);
   if (!pool.length) { endBreak(); return; }
   const otherId = trainOtherId(gid), others = otherId ? groupWords(otherId) : [];
   let step = Math.min(4, Math.max(1, (await get('kv', 'trainStep')) || 1));
+  if (quiz !== round) return;
   if (step === 4 && pool.length < 3) step = 3;
   if ((step === 2 || step === 3) && others.length < step - 1) step = pool.length >= 3 ? 4 : 1;
   const target = pickTarget(pool);
   lastTargetId = target.id;
   const rest = step === 1 ? [] : step === 4 ? shuffle(pool.filter(w => w.id !== target.id)).slice(0, 2) : shuffle(others).slice(0, step - 1);
   quizGroupOverride = gid; trainOverride = true;   // its own group's question lines
-  quiz = { game: 'pick', step, target,   // only building up has a step
+  quiz = { game: 'pick', ready: true, step, target,   // only building up has a step
     options: shuffle([target, ...rest]), wrong: 0, picks: [], locked: false, start: Date.now(), shownAt: Date.now(), idle: 0,
     qline: questionLine(target), intro: !!S.introShow };
   renderGrid();
@@ -2029,12 +2021,11 @@ async function logAnswer() {
   await put('kv', ss, 'sessions');
 }
 function endBreak() {
-  gameGen++;   // a game still loading doesn't start after this
   clearTimeout(idleTimer); clearTimeout(lockTimer);
   $('#quiz').classList.remove('standdown');
   if (trainOverride) { quizGroupOverride = null; trainOverride = false; }
   $('#intro').classList.add('hidden');
-  endBugs(); endDraw(); endSpell(); endFirst();
+  leaveGame();
   if (unlockRun && unlockLeft <= 0) { finishUnlock(); return; }
   if (playOnly && chosen() && current === 'home') {   // finished: back to the menu to pick the next one
     setChoice(null); playOnly = false; endSay(); quizGroupOverride = null; quiz = null; $('#quiz').classList.add('hidden'); renderHome(); scrollTo(0, 0); return;
@@ -2043,7 +2034,7 @@ function endBreak() {
     $('#say').classList.add('hidden');
     breakLeft = curCfg().perBreak; if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); breakGame = pickGame();
     if (breakGame === 'pick') endSay();
-    const gen = gameGen; setTimeout(() => { if (playOnly && gen === gameGen) nextQuestion(); }, 600);
+    const last = quiz; setTimeout(() => { if (playOnly && quiz === last) nextQuestion(); }, 600);
     return;
   }
   playOnly = false;
@@ -2140,15 +2131,15 @@ function closestFor(q, text) {
   return LE.closest(text, closestEntries());
 }
 let sayTimer = null;
-async function nextSay(kind = 'sounds') {
+async function nextSay(kind, round) {
   const all = quizWords();
   if (!all.length) { endBreak(); return; }
   const target = pickTarget(all);
   lastTargetId = target.id;
-  const gen = gameGen, refs = kind === 'words' ? [target.label] : await sayRefs(target);
-  if (gen !== gameGen) return;
+  const refs = kind === 'words' ? [target.label] : await sayRefs(target);
+  if (quiz !== round) return;
   if (!refs.length) { breakGame = 'pick'; nextQuestion(); return; }   // nothing to compare with: pick the picture instead
-  const q = quiz = { game: 'say', kind, target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
+  const q = quiz = { game: 'say', ready: true, kind, target, refs, wrong: 0, misses: 0, picks: [], heard: [], locked: true, start: Date.now(), caught: false, done: false, helps: 0 };
   $('#grid').innerHTML = '';
   $('#quiz').classList.remove('hidden'); $('#say').classList.remove('hidden');
   $('#say').classList.toggle('live', !!S.sayDebug);
@@ -2318,221 +2309,184 @@ const bugSfx = k => {
   else if (k === 'home') chime();
   else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
 };
-async function startBugs(kind = 'numbers') {
-  const gen = gameGen, level = kind === 'numbers' ? await turnLevel('num', [S.numL1, S.numL2, S.numL3]) : 0;   // the number levels take turns
-  if (level > 1) kind = 'hundred';
-  const L = LINEUPS[kind], p = L.p;
-  await loadRounds(kind);
-  // the alphabet: each game is all capitals or all lower case (taking turns by default)
-  let lc = false;
-  if (kind === 'letters') {
-    const c = S.abcCase, n = (await get('kv', 'abcCaseNext')) || 0;
-    lc = c === 'lower' || (c === 'random' && Math.random() < 0.5) || (c === 'alternate' && n % 2 === 1);
-    if (c === 'alternate') await put('kv', n + 1, 'abcCaseNext');
-  }
-  const phases = L.phases ? L.phases(lc) : [await L.items(level)];       // a game can grow in levels (the alphabet)
-  if (gen !== gameGen) return;      // another game started (or a grown-up came in) while this one loaded
-  endDraw(); endSpell(); endFirst();
-  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
-  $('#quiz').classList.remove('hidden'); $('#bugs').classList.remove('hidden');
-  quiz = { game: kind, locked: true, start: Date.now() };
-  const q = quiz;
-  const run = i => NumberBugs.start({
-    root: $('#bugs'), items: phases[i], roam: S[p + 'Roam'], avoid: i ? phases[i - 1] : [], homes: L.homes && L.homes(lc), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
-    order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', runners: kind === 'letters' && S.abcRunners, hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
-    say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
-    onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
-    onDone: async () => {
-      if (quiz !== q) return;
-      if (i + 1 < phases.length) { run(i + 1); return; }            // next level: they break free and more join
-      if (playing || playOnly) { lineupRounds[kind] = (lineupRounds[kind] || 0) + 1; await put('kv', lineupRounds[kind], kind + 'Rounds'); }
-      breakLeft = 0; gameItemDone(); $('#bugs').classList.add('hidden'); endBreak();
-    },
-  });
-  run(0);
+/* ---------- the games with an engine of their own (all but Pick the picture and Say the word) ----------
+   PLAYED has one entry each: its engine, where on the screen it goes, and prepare(), which picks the level and the picture
+   and returns what the engine needs:
+     options   what the engine's start() is given (say, sfx, burst and onDone are added here)
+     savedAs   what it's called in Progress, if that isn't the game's id
+     about     r => what was played, for Progress; leave it out if it saves its own progress as it goes along
+     ending    r => something extra at the end (not waited for)
+     next      () => the options for another go straight after, or nothing
+     endsBreak one of these is the whole break, however many games a break has */
+async function playGame(id, round) {
+  const game = PLAYED[id];
+  $('#grid').innerHTML = ''; $('#say').classList.add('hidden'); $('#quiz').classList.remove('hidden');
+  const plan = await game.prepare();
+  if (quiz !== round) return;      // another game started (or a grown-up came in) while this one loaded
+  leaveGame(); if (listener && listener.on) listener.stop();
+  const place = $(game.place); place.classList.remove('hidden');
+  const begin = options => window[game.engine].start({ root: place, say: picSay, sfx: bugSfx, burst: el => burst(el), ...options, onDone: (result = {}) => {
+    if (quiz !== round) return;
+    const more = plan.next && plan.next();
+    if (more) begin(more); else gameFinished(round, plan, result);
+  } });
+  Object.assign(round, { game: plan.savedAs || id, ready: true, start: Date.now() });
+  begin(plan.options);
 }
-function endBugs() { if (window.NumberBugs) NumberBugs.stop(); const b = $('#bugs'); if (b) b.classList.add('hidden'); }
-/* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
-const WRITING_SETS = [['drawnum', () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], ['drawlet', () => GLYPHS.letters], ['drawsmall', () => GLYPHS.lower]];   // each keeps its own place and progress
-async function startWriting() {
-  const gen = gameGen, [kind, listOf] = WRITING_SETS[await turnLevel('writing', [S.writeNumbers, S.writeCapitals, S.writeSmall]) - 1], set = listOf();
-  let i = (await get('kv', kind + 'Next')) || 0;
-  if (S.drawOrder === 'random') i = Math.floor(Math.random() * set.length);
-  const glyph = set[i % set.length];
-  await put('kv', (i + 1) % set.length, kind + 'Next');
-  if (gen !== gameGen) return;
-  endBugs(); endSpell(); endFirst();
-  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
-  $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
-  quiz = { game: kind, locked: true, start: Date.now() };
-  const q = quiz;
-  DrawIt.start({
-    root: $('#draw'), glyph, title: GLYPHS.sayName(glyph), viewBox: kind === 'drawsmall' ? '0 0 100 160' : undefined, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: drawLevels(),
-    say: t => { stopSpeech(); return speakRaw(t); }, sfx: bugSfx,
-    onDone: r => {
-      if (quiz !== q) return;
-      logItem(kind, glyph, r.tries - 1, [], Date.now() - q.start);
-      burst($('#draw svg'));
-      breakLeft--; gameItemDone();
-      if (breakLeft > 0) nextQuestion(); else { endDraw(); endBreak(); }
-    },
-  });
+// an engine counts its goes (tries) or its mistakes (wrong), and may have timed itself (ms)
+function gameFinished(round, plan, result) {
+  if (plan.about) logItem(round.game, plan.about(result), result.wrong ?? Math.max(0, result.tries - 1), [], result.ms ?? Date.now() - round.start);
+  if (plan.ending) plan.ending(result);
+  if (plan.endsBreak) breakLeft = 0; else breakLeft--;
+  gameItemDone();
+  if (breakLeft > 0) nextQuestion(); else endBreak();
 }
-/* Draw shapes, Draw objects (dot to dot) and Draw a scene. Each finished picture is one game. */
-async function nextPicture(kind, list) {
-  let i = (await get('kv', kind + 'Next')) || 0;
-  const last = (await get('kv', kind + 'Last')) ?? -1;
-  if (S.picOrder === 'random') { i = Math.floor(Math.random() * list.length); if (i === last && list.length > 1) i = (i + 1) % list.length; }
-  i = i % list.length;
-  await put('kv', (i + 1) % list.length, kind + 'Next'); await put('kv', i, kind + 'Last');
-  return list[i];
+// whatever is being played stops: every engine, whichever one it was
+function leaveGame() {
+  for (const { engine, place } of Object.values(PLAYED)) { if (window[engine]) window[engine].stop(); $(place).classList.add('hidden'); }
 }
-function picGameSetup(kind) {
-  endBugs(); endSpell(); endFirst();
-  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
-  $('#quiz').classList.remove('hidden'); $('#draw').classList.remove('hidden');
-  quiz = { game: kind, locked: true, start: Date.now() };
-  return quiz;
-}
-// put away (another app, another copy of this one, the screen off): nothing it says or plays comes through
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeech(); });
-const picSay = t => { stopSpeech(); return speakRaw(t); };
-function picDone(kind, q, name, tries) {
-  if (quiz !== q) return;
-  logItem(kind, name, Math.max(0, tries - 1), [], Date.now() - q.start);
-  breakLeft--; gameItemDone();
-  if (breakLeft > 0) nextQuestion(); else { endDraw(); endBreak(); }
-}
-const shapeLevels = () => { const l = [S.shapeL1 && 1, S.shapeL2 && 2, S.shapeL3 && 3].filter(Boolean); return l.length ? l : [1]; };
 // the ticked levels take turns (none ticked: level 1)
 async function turnLevel(kind, on) {
   const l = on.map((x, i) => x && i + 1).filter(Boolean), turn = (await get('kv', kind + 'Turn')) || 0; await put('kv', turn + 1, kind + 'Turn');
   return l.length ? l[turn % l.length] : 1;
 }
-const PIC_GAMES = {
-  async shapes() {
-    const gen = gameGen, sh = await nextPicture('shapes', PICTURES.SHAPES); if (gen !== gameGen) return;
-    const q = picGameSetup('shapes');
-    DrawIt.start({ root: $('#draw'), strokes: sh.strokes, glyph: sh.name, title: sh.name, multi: true, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: shapeLevels(), say: picSay, sfx: bugSfx,
-      finale: async svg => {      // it fills in with its colour and does its little move
-        DotIt.ensureCss(); svg.classList.add('shapefin');
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce'));
-        g.innerHTML = DrawIt.ownPicture(sh.strokes.map((_, i) => sh.open ? { col: sh.col, w: sh.w || 12 } : { col: sh.col, w: 6, fill: (sh.fills && sh.fills[i]) || sh.col }));   // their own shape, coloured in
-        svg.querySelector('.arts').appendChild(g);
-        picSay(sh.name + '!'); await sleep(2600);
-      },
-      onDone: r => picDone('shapes', q, sh.name, r.tries) });
-  },
-  async objects() {
-    // each picture has the dots its shape needs, and that puts it in a level; the ticked levels take turns
-    const gen = gameGen, lvls = [S.objL1 && 1, S.objL2 && 2, S.objL3 && 3].filter(Boolean), turn = (await get('kv', 'objTurn')) || 0;
-    const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'objTurn');
-    const obj = await nextPicture('objects' + lv, PICTURES.OBJECTS.filter(o => o.level === lv));
-    if (gen !== gameGen) return;
-    const q = picGameSetup('objects');
-    DotIt.start({ root: $('#draw'), obj, path: obj.dots, say: picSay, sfx: bugSfx, onDone: r => picDone('objects', q, obj.name.replace(/^(a|an|the) /i, ''), r.tries) });
-  },
-  async scenes() {
-    const list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
-    const gen = gameGen, sc = await nextPicture('scenes', list);
-    // the ticked levels take turns: 1 just the main shapes, 2 every line, 3 every line without the boundary
-    const lvls = [S.sceneL1 && 1, S.sceneL2 && 2, S.sceneL3 && 3].filter(Boolean), turn = (await get('kv', 'sceneTurn')) || 0;
-    const lv = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'sceneTurn');
-    if (gen !== gameGen) return;
-    const q = picGameSetup('scenes'), { fg, sky, back } = sceneLayers(sc);
-    const lines = p => [...p.strokes.map((d, i) => [d, p.styles[i].col, i ? p.styles[i].say || null : p.name, p.styles[i]]), ...(lv >= 2 ? p.more : [])];
-    const all = fg.map(lines);
-    DrawIt.start({ sky, back, root: $('#draw'), strokes: all.flat().map(l => l[0]), cols: all.flat().map(l => l[3].col || l[1]), names: all.flat().map(l => l[2] || null),
-      styles: all.flat().map(l => l[3]), guideArt: fg.map(p => p.art).join(''),
-      parts: fg.map((p, k) => ({ n: all[k].length, name: p.name, art: p.art })), viewBox: '0 0 240 150', wide: true,
-      glyph: sc.name, title: `Let's draw ${sc.name}!`, showStart: S.drawStart, showDemo: false, neat: S.drawNeat, levels: [lv === 3 ? 3 : 2], say: picSay, sfx: bugSfx,
-      finale: (svg, root) => sceneFinale(sc, svg, root),
-      onDone: r => picDone('scenes', q, sc.name, r.tries) });
-  },
-  // the same scenes with a palette: any part, any colour, any order; parts fill with the colour drawn on them.
-  // (Kept the old key: this replaced "thing by thing" on 9 Dec.)
-  async scenethings() {
-    const gen = gameGen, list = PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
-    const sc = await nextPicture('scenethings', list);
-    if (gen !== gameGen) return;
-    const q = picGameSetup('scenethings'), { fg, sky, back } = sceneLayers(sc);
-    // every line of every part (the door and the window too): its path, style, part and what it's called
-    // (a rainbow is its six bands, each its own dotted line, close together so a little stricter)
-    const lines = (p, k) => p.bands ? p.bands.map(([d, c], i) => [d, { col: c, w: 6.5, tol: 3.2, band: true }, k, i ? null : p.name])
-      : [...p.strokes.map((d, i) => [d, p.styles[i], k, i ? p.styles[i].say || null : p.name]), ...p.more.map(m => [m[0], m[3] || {}, k, m[2]])];
-    const all = fg.flatMap(lines);
-    // the letters of the animals that live there, on the ground among the rest (in free spots); drawing one brings
-    // its animal out to wander about the picture
-    const letters = S.sceneAnimals && window.GLYPHS ? sc.animals.slice(0, 4) : [], spots = letterSpots(letters.length, all.map(l => l[0]), sc);
-    letters.forEach((k, i) => { const [x, y] = spots[i]; for (const d of GLYPHS.write[k]) all.push([movePath(d, LETTER_K, x - 20 * LETTER_K, y - 20 * LETTER_K), { col: '#4e342e', w: 2.5 }, 100 + i, null]); });
-    let m = null;
-    FreeDraw.start({ sky, back, root: $('#draw'), strokes: all.map(l => l[0]), styles: all.map(l => l[1]), partOf: all.map(l => l[2]), names: all.map(l => l[3]),
-      viewBox: '0 0 240 150', title: `Let's draw ${sc.name}!`, doneAt: Math.min(1, Math.max(0.3, (+S.freeDone || 90) / 100)), say: picSay, sfx: bugSfx,
-      onPartDone: (part, svg, fd) => {
-        if (part < 100 || !window.NumberBugs) return;
-        const k = letters[part - 100], [x, y] = spots[part - 100], mm = svg.getScreenCTM(), r = fd.getBoundingClientRect(), a = NumberBugs.animalOf(k);
-        NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
-        const px = v => mm.e - r.left + v * mm.a, py = v => mm.f - r.top + v * mm.d;
-        setTimeout(() => FreeDraw.clearPart(part), 500);   // the letter fades off the picture as its animal comes out
-        NumberBugs.roam({ root: fd, letter: k, x: px(x + 30 * LETTER_K), y: py(y + 108 * LETTER_K), minX: px(4), maxX: px(236), size: Math.round(26 * mm.a), sounds: S.sounds, alive: FreeDraw.alive() });
-        picSay(`${GLYPHS.sayName ? GLYPHS.sayName(k) : k}! ${a ? a.name.charAt(0).toUpperCase() + a.name.slice(1) : ''}!`);
-      },
-      finale: async () => { bugSfx('home'); picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`); await sleep(1600); },
-      onDone: r => picDone('scenethings', q, sc.name, r.tries) });
-  },
-  // play at the playground: free play, no goal; hands back after the minutes set
-  slide() {
-    const q = picGameSetup('slide');
-    // each line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
-    const say = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
-    Playground.start({ root: $('#draw'), say, sfx: bugSfx, playMs: Math.max(0.5, +S.slideMins || 2) * 60000,
-      onDone: () => picDone('slide', q, 'playground', 1) });
-  },
-  // memory game: they pick a deck, then find the pairs
-  async memory() {
-    const q = picGameSetup('memory'), decks = await memoryDecks();
-    if (quiz !== q) return;
-    MemoryGame.start({ root: $('#draw'), pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks, say: clipSay, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('memory', q, r.deck.toLowerCase(), r.tries) });
-  },
-  // jigsaw: the ticked levels take turns, one picture each
-  async puzzle() {
-    const q = picGameSetup('puzzle'), lvls = [S.puzL1 && 1, S.puzL2 && 2, S.puzL3 && 3].filter(Boolean), turn = (await get('kv', 'puzTurn')) || 0;
-    const level = lvls.length ? lvls[turn % lvls.length] : 1; await put('kv', turn + 1, 'puzTurn');
-    const pic = await puzzlePicture();
-    if (quiz !== q) return;
-    Puzzle.start({ root: $('#draw'), picture: pic.canvas, level, faint: S.puzFaint, turned: S.puzTurned, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w), sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('puzzle', q, pic.w.label, r.tries) });
-  },
-  // wooden shape puzzle: the ticked levels take turns, one board each
-  async wood() {
-    const q = picGameSetup('wood'), level = await turnLevel('wood', [S.woodL1, S.woodL2, S.woodL3]), board = await nextPicture('wood' + level, WoodPuzzle.boards(level));
-    if (quiz !== q) return;
-    WoodPuzzle.start({ root: $('#draw'), board, level, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('wood', q, board.name.toLowerCase(), r.tries) });
-  },
-  // connect the pipes: the ticked levels take turns, one board each
-  async pipes() {
-    const q = picGameSetup('pipes'), level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
-    if (quiz !== q) return;
-    Pipes.start({ root: $('#draw'), level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, ...Object.fromEntries(['Stars', 'Valve', 'Over', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]])), say: clipSay, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('pipes', q, `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}${r.stars === null ? '' : `, ${r.stars} star${r.stars === 1 ? '' : 's'}`}`, r.tries) });
-  },
-  // piano: the ticked levels take turns, a few tunes each
-  async piano() {
-    const q = picGameSetup('piano'), level = await turnLevel('piano', [S.pianoL1, S.pianoL2, S.pianoL3]);
-    if (quiz !== q) return;
-    const say = t => /^[A-G]!$/.test(t) && !phraseClips[matchKey(t)] && GLYPHS.sayName ? picSay(GLYPHS.sayName(t[0].toLowerCase())) : clipSay(t);
-    Piano.start({ root: $('#draw'), level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, safe: S.pianoSound === 'safe', quiet: () => { if (curAudio || speechSynthesis?.speaking || speechSynthesis?.pending) stopSpeech(); }, say, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('piano', q, ['3 notes', '3 harmonies', '5 harmonies'][level - 1], r.tries) });
-  },
-  // spot the match: the ticked levels take turns, one game each
-  async spot() {
-    const q = picGameSetup('spot'), level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
-    if (quiz !== q) return;
-    SpotMatch.start({ root: $('#draw'), items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay, sfx: bugSfx, burst: el => burst(el),
-      onDone: r => picDone('spot', q, 'level ' + level, r.tries) });
-  },
+// capitals or lower case, taking turns if that's the setting
+async function turnLower(setting, kind, lowerFirst) {
+  if (setting === 'random') return Math.random() < 0.5;
+  if (setting !== 'alternate') return setting === 'lower';
+  const n = (await get('kv', kind + 'CaseNext')) || 0; await put('kv', n + 1, kind + 'CaseNext');
+  return n % 2 === (lowerFirst ? 0 : 1);
+}
+async function prepareLineup(id) {
+  const level = id === 'numbers' ? await turnLevel('num', [S.numL1, S.numL2, S.numL3]) : 0, kind = level > 1 ? 'hundred' : id;   // the number levels take turns
+  const L = LINEUPS[kind], p = L.p;
+  await loadRounds(kind);
+  const lower = kind === 'letters' && await turnLower(S.abcCase, 'abc');       // the alphabet: each game is all capitals or all lower case
+  const phases = L.phases ? L.phases(lower) : [await L.items(level)];            // a game can grow in levels (the alphabet)
+  const options = i => ({
+    items: phases[i], roam: S[p + 'Roam'], avoid: i ? phases[i - 1] : [], homes: L.homes && L.homes(lower), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
+    order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', runners: kind === 'letters' && S.abcRunners, hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
+    onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
+  });
+  let at = 0;
+  return { savedAs: kind, options: options(0), endsBreak: true,
+    next: () => ++at < phases.length && options(at),                             // next level: they break free and more join
+    ending: () => { if (playing || playOnly) { lineupRounds[kind] = (lineupRounds[kind] || 0) + 1; put('kv', lineupRounds[kind], kind + 'Rounds'); } } };
+}
+/* Drawing games: one number or letter at a time (one game each). In order, it carries on from where it got to. */
+const WRITING_SETS = [['drawnum', () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], ['drawlet', () => GLYPHS.letters], ['drawsmall', () => GLYPHS.lower]];   // each keeps its own place and progress
+async function prepareWriting() {
+  const [kind, listOf] = WRITING_SETS[await turnLevel('writing', [S.writeNumbers, S.writeCapitals, S.writeSmall]) - 1], set = listOf();
+  let i = (await get('kv', kind + 'Next')) || 0;
+  if (S.drawOrder === 'random') i = Math.floor(Math.random() * set.length);
+  const glyph = set[i % set.length];
+  await put('kv', (i + 1) % set.length, kind + 'Next');
+  return { savedAs: kind, about: () => glyph, ending: () => burst($('#draw svg')),
+    options: { glyph, title: GLYPHS.sayName(glyph), viewBox: kind === 'drawsmall' ? '0 0 100 160' : undefined, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: drawLevels() } };
+}
+/* Draw shapes, Draw objects (dot to dot) and Draw a scene. Each finished picture is one game. */
+async function nextPicture(kind, list, order = S.picOrder) {
+  let i = (await get('kv', kind + 'Next')) || 0;
+  const last = (await get('kv', kind + 'Last')) ?? -1;
+  if (order === 'random') { i = Math.floor(Math.random() * list.length); if (i === last && list.length > 1) i = (i + 1) % list.length; }
+  i = i % list.length;
+  await put('kv', (i + 1) % list.length, kind + 'Next'); await put('kv', i, kind + 'Last');
+  return list[i];
+}
+// put away (another app, another copy of this one, the screen off): nothing it says or plays comes through
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeech(); });
+const picSay = t => { stopSpeech(); return speakRaw(t); };
+const shapeLevels = () => { const l = [S.shapeL1 && 1, S.shapeL2 && 2, S.shapeL3 && 3].filter(Boolean); return l.length ? l : [1]; };
+async function prepareShapes() {
+  const sh = await nextPicture('shapes', PICTURES.SHAPES);
+  return { about: () => sh.name, options: { strokes: sh.strokes, glyph: sh.name, title: sh.name, multi: true, showStart: S.drawStart, showDemo: S.drawDemo, neat: S.drawNeat, levels: shapeLevels(),
+    finale: async svg => {      // it fills in with its colour and does its little move
+      DotIt.ensureCss(); svg.classList.add('shapefin');
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'act act-' + (sh.action || 'bounce'));
+      g.innerHTML = DrawIt.ownPicture(sh.strokes.map((_, i) => sh.open ? { col: sh.col, w: sh.w || 12 } : { col: sh.col, w: 6, fill: (sh.fills && sh.fills[i]) || sh.col }));   // their own shape, coloured in
+      svg.querySelector('.arts').appendChild(g);
+      picSay(sh.name + '!'); await sleep(2600);
+    } } };
+}
+async function prepareObjects() {
+  // each picture has the dots its shape needs, and that puts it in a level; the ticked levels take turns
+  const level = await turnLevel('obj', [S.objL1, S.objL2, S.objL3]), obj = await nextPicture('objects' + level, PICTURES.OBJECTS.filter(o => o.level === level));
+  return { about: () => obj.name.replace(/^(a|an|the) /i, ''), options: { obj, path: obj.dots } };
+}
+async function prepareScenes() {
+  const sc = await nextPicture('scenes', scenesOn());
+  // 1 just the main shapes, 2 every line, 3 every line without the boundary
+  const lv = await turnLevel('scene', [S.sceneL1, S.sceneL2, S.sceneL3]), { fg, sky, back } = sceneLayers(sc);
+  const lines = p => [...p.strokes.map((d, i) => [d, p.styles[i].col, i ? p.styles[i].say || null : p.name, p.styles[i]]), ...(lv >= 2 ? p.more : [])];
+  const all = fg.map(lines);
+  return { about: () => sc.name, options: { sky, back, strokes: all.flat().map(l => l[0]), cols: all.flat().map(l => l[3].col || l[1]), names: all.flat().map(l => l[2] || null),
+    styles: all.flat().map(l => l[3]), guideArt: fg.map(p => p.art).join(''),
+    parts: fg.map((p, k) => ({ n: all[k].length, name: p.name, art: p.art })), viewBox: '0 0 240 150', wide: true,
+    glyph: sc.name, title: `Let's draw ${sc.name}!`, showStart: S.drawStart, showDemo: false, neat: S.drawNeat, levels: [lv === 3 ? 3 : 2],
+    finale: (svg, root) => sceneFinale(sc, svg, root) } };
+}
+// the same scenes with a palette: any part, any colour, any order; parts fill with the colour drawn on them.
+// (Kept the old key: this replaced "thing by thing" on 9 Dec.)
+async function prepareSceneThings() {
+  const sc = await nextPicture('scenethings', scenesOn()), { fg, sky, back } = sceneLayers(sc);
+  // every line of every part (the door and the window too): its path, style, part and what it's called
+  // (a rainbow is its six bands, each its own dotted line, close together so a little stricter)
+  const lines = (p, k) => p.bands ? p.bands.map(([d, c], i) => [d, { col: c, w: 6.5, tol: 3.2, band: true }, k, i ? null : p.name])
+    : [...p.strokes.map((d, i) => [d, p.styles[i], k, i ? p.styles[i].say || null : p.name]), ...p.more.map(m => [m[0], m[3] || {}, k, m[2]])];
+  const all = fg.flatMap(lines);
+  // the letters of the animals that live there, on the ground among the rest (in free spots); drawing one brings
+  // its animal out to wander about the picture
+  const letters = S.sceneAnimals && window.GLYPHS ? sc.animals.slice(0, 4) : [], spots = letterSpots(letters.length, all.map(l => l[0]), sc);
+  letters.forEach((k, i) => { const [x, y] = spots[i]; for (const d of GLYPHS.write[k]) all.push([movePath(d, LETTER_K, x - 20 * LETTER_K, y - 20 * LETTER_K), { col: '#4e342e', w: 2.5 }, 100 + i, null]); });
+  return { about: () => sc.name, options: { sky, back, strokes: all.map(l => l[0]), styles: all.map(l => l[1]), partOf: all.map(l => l[2]), names: all.map(l => l[3]),
+    viewBox: '0 0 240 150', title: `Let's draw ${sc.name}!`, doneAt: Math.min(1, Math.max(0.3, (+S.freeDone || 90) / 100)),
+    onPartDone: (part, svg, fd) => {
+      if (part < 100 || !window.NumberBugs) return;
+      const k = letters[part - 100], [x, y] = spots[part - 100], mm = svg.getScreenCTM(), r = fd.getBoundingClientRect(), a = NumberBugs.animalOf(k);
+      NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
+      const px = v => mm.e - r.left + v * mm.a, py = v => mm.f - r.top + v * mm.d;
+      setTimeout(() => FreeDraw.clearPart(part), 500);   // the letter fades off the picture as its animal comes out
+      NumberBugs.roam({ root: fd, letter: k, x: px(x + 30 * LETTER_K), y: py(y + 108 * LETTER_K), minX: px(4), maxX: px(236), size: Math.round(26 * mm.a), sounds: S.sounds, alive: FreeDraw.alive() });
+      picSay(`${GLYPHS.sayName ? GLYPHS.sayName(k) : k}! ${a ? a.name.charAt(0).toUpperCase() + a.name.slice(1) : ''}!`);
+    },
+    finale: async () => { bugSfx('home'); picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`); await sleep(1600); } } };
+}
+// play at the playground: free play, no goal; hands back after the minutes set
+const preparePlayground = () => ({ about: () => 'playground', options: { say: clipSay, playMs: Math.max(0.5, +S.slideMins || 2) * 60000 } });
+// memory game: they pick a deck, then find the pairs
+const prepareMemory = async () => ({ about: r => r.deck.toLowerCase(), options: { pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks: await memoryDecks(), say: clipSay } });
+// the rest: the ticked levels take turns, one picture, board or game each
+async function preparePuzzle() {
+  const level = await turnLevel('puz', [S.puzL1, S.puzL2, S.puzL3]), pic = await puzzlePicture();
+  return { about: () => pic.w.label, options: { picture: pic.canvas, level, faint: S.puzFaint, turned: S.puzTurned, hint: S.puzHint, say: clipSay, sayName: () => sayLine('{targetTileName}', pic.w) } };
+}
+async function prepareWood() {
+  const level = await turnLevel('wood', [S.woodL1, S.woodL2, S.woodL3]), board = await nextPicture('wood' + level, WoodPuzzle.boards(level));
+  return { about: () => board.name.toLowerCase(), options: { board, level, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay } };
+}
+async function preparePipes() {
+  const level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
+  const extras = Object.fromEntries(['Stars', 'Valve', 'Over', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]]));   // each from the level set for it
+  return { about: r => `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}${r.stars === null ? '' : `, ${r.stars} star${r.stars === 1 ? '' : 's'}`}`,
+    options: { level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, ...extras, say: clipSay } };
+}
+async function preparePiano() {
+  const level = await turnLevel('piano', [S.pianoL1, S.pianoL2, S.pianoL3]);
+  const say = t => /^[A-G]!$/.test(t) && !phraseClips[matchKey(t)] && GLYPHS.sayName ? picSay(GLYPHS.sayName(t[0].toLowerCase())) : clipSay(t);
+  return { about: () => ['3 notes', '3 harmonies', '5 harmonies'][level - 1],
+    options: { level, tunes: Math.min(10, Math.max(1, +S.pianoTunes || 3)), octaves: +S.pianoKeys || 0, letters: S.pianoLetters, safe: S.pianoSound === 'safe', quiet: () => { if (curAudio || speechSynthesis?.speaking || speechSynthesis?.pending) stopSpeech(); }, say } };
+}
+async function prepareSpot() {
+  const level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
+  return { about: () => 'level ' + level, options: { items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay } };
+}
+const PLAYED = {
+  numbers: { engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('numbers') }, letters: { engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('letters') },
+  writing: { engine: 'DrawIt', place: '#draw', prepare: prepareWriting }, shapes: { engine: 'DrawIt', place: '#draw', prepare: prepareShapes }, objects: { engine: 'DotIt', place: '#draw', prepare: prepareObjects },
+  scenes: { engine: 'DrawIt', place: '#draw', prepare: prepareScenes }, scenethings: { engine: 'FreeDraw', place: '#draw', prepare: prepareSceneThings },
+  spell: { engine: 'SpellIt', place: '#spell', prepare: prepareSpell }, first: { engine: 'FirstIt', place: '#first', prepare: prepareFirst },
+  slide: { engine: 'Playground', place: '#draw', prepare: preparePlayground }, memory: { engine: 'MemoryGame', place: '#draw', prepare: prepareMemory }, puzzle: { engine: 'Puzzle', place: '#draw', prepare: preparePuzzle },
+  wood: { engine: 'WoodPuzzle', place: '#draw', prepare: prepareWood }, piano: { engine: 'Piano', place: '#draw', prepare: preparePiano }, spot: { engine: 'SpotMatch', place: '#draw', prepare: prepareSpot }, pipes: { engine: 'Pipes', place: '#draw', prepare: preparePipes },
 };
 // a line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
 const clipSay = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
@@ -2628,6 +2582,7 @@ function letterSpots(n, paths, sc) {
 }
 // the sky and the big background parts (hills, ground, water, sand, mountains, fence rails) come already drawn;
 // the child draws the rest
+const scenesOn = () => PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
 const sceneLayers = sc => ({ fg: sc.parts.filter(p => !p.bg), back: sc.parts.filter(p => p.bg).map(p => p.art).join(''),
   sky: `<rect x="-200" y="-200" width="640" height="550" fill="${sc.sky}"/>` });
 // the finished scene: the sky fills in, then a few animals that suit the place come out to enjoy it
@@ -2685,68 +2640,25 @@ function markDrawLevels() {
   }
 }
 /* Spell the word: one animal's name. The ticked levels take turns; within a level, any word or in order. */
-const spellLevels = () => { const l = [S.spellL1 && 1, S.spellL2 && 2, S.spellL3 && 3].filter(Boolean); return l.length ? l : [1]; };
-async function startSpell() {
-  const gen = gameGen, lvls = spellLevels(), turn = (await get('kv', 'spellTurn')) || 0, lv = lvls[turn % lvls.length];
-  await put('kv', turn + 1, 'spellTurn');
-  const list = SpellIt.WORDS.filter(w => w[1] === lv).map(w => w[0]).map(w => w === 'unicorn' && S.abcUrchin ? 'sea urchin' : w);
-  const key = 'spell' + lv;
-  let i = (await get('kv', key + 'Next')) || 0;
-  const last = (await get('kv', key + 'Last')) ?? -1;
-  if (S.spellWhich !== 'order') { i = Math.floor(Math.random() * list.length); if (i === last && list.length > 1) i = (i + 1) % list.length; }
-  i %= list.length;
-  await put('kv', (i + 1) % list.length, key + 'Next'); await put('kv', i, key + 'Last');
-  let lower = S.spellCase !== 'upper';
-  if (S.spellCase === 'alternate') { const n = (await get('kv', 'spellCaseNext')) || 0; lower = n % 2 === 0; await put('kv', n + 1, 'spellCaseNext'); }
-  if (gen !== gameGen) return;
-  endBugs(); endDraw(); endFirst();
-  const word = list[i], first = word === 'sea urchin' ? 'u' : word[0];   // the sea urchin is U's animal
-  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
-  $('#quiz').classList.remove('hidden'); $('#spell').classList.remove('hidden');
-  quiz = { game: 'spell', locked: true, start: Date.now() };
-  const q = quiz;
+async function prepareSpell() {
+  const level = await turnLevel('spell', [S.spellL1, S.spellL2, S.spellL3]);
+  const list = SpellIt.WORDS.filter(w => w[1] === level).map(w => w[0]).map(w => w === 'unicorn' && S.abcUrchin ? 'sea urchin' : w);
+  const word = await nextPicture('spell' + level, list, S.spellWhich === 'order' ? 'order' : 'random'), lower = await turnLower(S.spellCase, 'spell', true);
+  const first = word === 'sea urchin' ? 'u' : word[0], { photo, emoji } = window.FirstIt ? FirstIt.animal(first.toUpperCase(), S.abcUrchin) : {};   // the sea urchin is U's animal; a photo of it goes on the left
   NumberBugs.ensureCss(); NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
-  SpellIt.start({ root: $('#spell'), word, display: word, lower, order: S.spellOrder, extra: S.spellExtra, faint: !!S.spellFaint,
-    ...(() => { const a = window.FirstIt ? FirstIt.animal(first.toUpperCase(), S.abcUrchin) : {}; return { photo: a.photo, emoji: a.emoji }; })(),   // a photo of the animal on the left
-    hint: NumberBugs.creatureSVG(lower ? word[0].toLowerCase() : word[0].toUpperCase()),   // the first letter's tile is its animal
-    say: picSay, sfx: bugSfx,
-    onDone: r => {
-      if (quiz !== q) return;
-      logItem('spell', word, r.wrong, [], r.ms);
-      breakLeft--; gameItemDone();
-      if (breakLeft > 0) nextQuestion(); else { endSpell(); endFirst(); endBreak(); }
-    } });
+  return { about: () => word, options: { word, display: word, lower, order: S.spellOrder, extra: S.spellExtra, faint: !!S.spellFaint, photo, emoji,
+    hint: NumberBugs.creatureSVG(lower ? word[0].toLowerCase() : word[0].toUpperCase()) } };   // the first letter's tile is its animal
 }
 /* Match the first letter: three animals at a time, not the same ones as last time. */
-async function startFirst() {
-  const gen = gameGen, last = (await get('kv', 'firstLast')) || [];
-  const all = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), fresh = all.filter(L => !last.includes(L));
-  const picks = [...fresh].sort(() => Math.random() - 0.5).slice(0, 3);
+async function prepareFirst() {
+  const last = (await get('kv', 'firstLast')) || [], all = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const picks = shuffle(all.filter(L => !last.includes(L))).slice(0, 3);
   await put('kv', picks, 'firstLast');
-  const lvls = [S.firstL1 && 1, S.firstL2 && 2].filter(Boolean), turn = (await get('kv', 'firstTurn')) || 0, lv = lvls.length ? lvls[turn % lvls.length] : 1;
-  await put('kv', turn + 1, 'firstTurn');
-  const extras = all.filter(L => !picks.includes(L)).sort(() => Math.random() - 0.5).slice(0, lv === 1 ? 3 : 9);
-  let lower = S.firstCase !== 'upper';
-  if (S.firstCase === 'alternate') { const n = (await get('kv', 'firstCaseNext')) || 0; lower = n % 2 === 0; await put('kv', n + 1, 'firstCaseNext'); }
-  if (gen !== gameGen) return;
-  endBugs(); endDraw(); endSpell();
-  $('#grid').innerHTML = ''; $('#say').classList.add('hidden');
-  $('#quiz').classList.remove('hidden'); $('#first').classList.remove('hidden');
-  quiz = { game: 'first', locked: true, start: Date.now() };
-  const q = quiz;
+  const level = await turnLevel('first', [S.firstL1, S.firstL2]), lower = await turnLower(S.firstCase, 'first', true);
+  const extras = shuffle(all.filter(L => !picks.includes(L))).slice(0, level === 1 ? 3 : 9), animals = picks.map(L => FirstIt.animal(L, S.abcUrchin));
   NumberBugs.ensureCss(); NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
-  const animals = picks.map(L => FirstIt.animal(L, S.abcUrchin));
-  FirstIt.start({ root: $('#first'), picks: animals, extras, lower, outline: lv === 1, creature: L => NumberBugs.creatureSVG(L), say: picSay, sfx: bugSfx,
-    onDone: r => {
-      if (quiz !== q) return;
-      logItem('first', animals.map(a => a.word).join(', '), r.wrong, [], r.ms);
-      breakLeft--; gameItemDone();
-      if (breakLeft > 0) nextQuestion(); else { endFirst(); endBreak(); }
-    } });
+  return { about: () => animals.map(a => a.word).join(', '), options: { picks: animals, extras, lower, outline: level === 1, creature: L => NumberBugs.creatureSVG(L) } };
 }
-function endFirst() { if (window.FirstIt) FirstIt.stop(); const d = $('#first'); if (d) d.classList.add('hidden'); }
-function endSpell() { if (window.SpellIt) SpellIt.stop(); const d = $('#spell'); if (d) d.classList.add('hidden'); }
-function endDraw() { if (window.Playground) Playground.stop(); if (window.MemoryGame) MemoryGame.stop(); if (window.Puzzle) Puzzle.stop(); if (window.WoodPuzzle) WoodPuzzle.stop(); if (window.Piano) Piano.stop(); if (window.SpotMatch) SpotMatch.stop(); if (window.Pipes) Pipes.stop(); if (window.FreeDraw) FreeDraw.stop(); if (window.DrawIt) DrawIt.stop(); if (window.DotIt) DotIt.stop(); const d = $('#draw'); if (d) d.classList.add('hidden'); }
 async function logItem(game, n, wrong, picks, ms) {
   if (!playing && !playOnly && !funPlaying) return;
   if (!session) beginSession();
@@ -3066,9 +2978,9 @@ function openPin(from) {
   if (from === 'player') video.pause();
   if (playOnly) stopPlayOnly();
   // a break whose game was still loading, or only just started (it can't measure the screen while it's hidden): started again after ✕, not under the PIN
-  const justStarted = quiz && quiz.game !== 'pick' && quiz.game !== 'say' && Date.now() - quiz.start < 4000;
-  pinWaiting = (!quiz || justStarted) && breakLeft > 0 && (from === 'player' || from === 'game');
-  if (pinWaiting) { gameGen++; if (justStarted) { endBugs(); endDraw(); endSpell(); endFirst(); quiz = null; $('#quiz').classList.add('hidden'); } }
+  const fresh = !quiz || !quiz.ready || (PLAYED[breakGame] && Date.now() - quiz.start < 4000);
+  pinWaiting = fresh && breakLeft > 0 && (from === 'player' || from === 'game');
+  if (pinWaiting) { leaveGame(); quiz = null; $('#quiz').classList.add('hidden'); }
   if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
   pinEntry = ''; drawPin(); show('pin');
 }

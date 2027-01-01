@@ -62,17 +62,15 @@ for file, text in {'index.html': page, **engines}.items():
 problems += [f'the {kind} "{name}" is in {" and ".join(files)}' for (kind, name), files in owners.items() if len(files) > 1]
 problems += [f'"{name}" is both a window global and a top-level name in index.html' for name in sorted(names['window global'] & names['top-level name'])]
 
-# release number, files saved for offline, and the one-game-at-a-time list
+# release number, files saved for offline, and every engine belonging to a game
 worker = engines['sw.js']; release = re.search(r'const V = (\d+)', worker)[1]; marked = set(re.findall(r'\.js\?v=(\d+)', page))
 if marked != {release}: problems.append(f'release {release} in sw.js, but {", ".join(sorted(marked))} in index.html')
 for file in re.findall(r'<script src="([\w.-]+)\?', page):
     if f"'{file}'" not in worker: problems.append(f"{file} isn't in the list of files sw.js saves for offline")
 for path in re.findall(r"'([\w./-]+\.(?:js|jpg|png|svg|html))'", worker[worker.index('const SHELL'):worker.index('];', worker.index('const SHELL'))]):
     if not os.path.exists(path): problems.append(f"sw.js saves {path}, which doesn't exist (the whole offline copy fails)")
-one_at_a_time = re.search(r"const all = \[([^\]]+)\]\.map\(n => window\[n\]\)", page)
-if not one_at_a_time: problems.append("can't find the one-game-at-a-time list above stopGames() in index.html")
-else:
-    for name in sorted(names['window global'] - NOT_GAMES - set(re.findall(r"'(\w+)'", one_at_a_time[1]))): problems.append(f"{name} isn't in the one-game-at-a-time list above stopGames() in index.html")
+engines_listed = set(re.findall(r"engine: '(\w+)'", page))
+for name in sorted(names['window global'] - NOT_GAMES - engines_listed): problems.append(f"{name} isn't the engine of any game listed in index.html, so nothing stops it when a game is left")
 
 print(f'Release {release}. {len(problems)} problem(s), {len(known)} already known.')
 for line in problems: print('  PROBLEM', line)

@@ -47,7 +47,8 @@ class App:
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
         self.page.on('dialog', lambda dialog: (self.errors.append('message box: ' + dialog.message), dialog.dismiss()))
         self.fingers = self.context.new_cdp_session(self.page)
-        self.open()
+        try: self.open()
+        except Exception as error: self.__exit__(); raise RuntimeError("the app didn't open: " + (' | '.join(self.errors[:3]) or str(error).splitlines()[0])) from None
         return self
 
     def __exit__(self, *problem):

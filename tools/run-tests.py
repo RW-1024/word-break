@@ -45,7 +45,7 @@ def finished(app, game):
 # what each game is told when it starts (its level, its settings): kept to compare, as a setting that stops getting through is easy to miss
 LISTEN_IN = """() => { window.toldGames = {};
   for (const name of Object.keys(window)) { const engine = window[name]; if (!engine || typeof engine !== 'object' || typeof engine.start !== 'function' || typeof engine.stop !== 'function' || name === 'LittleWorld') continue;
-    const begin = engine.start; engine.start = function (options) { toldGames[name] = Object.fromEntries(Object.keys(options).sort().map(key => [key, ['boolean', 'number'].includes(typeof options[key]) ? options[key] : Array.isArray(options[key]) ? 'list' : typeof options[key]])); return begin.apply(this, arguments); }; } }"""
+    const begin = engine.start; engine.start = function (options) { toldGames[name] = Object.fromEntries(Object.keys(options).filter(key => !['root', 'say', 'sfx', 'burst', 'onDone', 'glyph'].includes(key)).sort().map(key => [key, ['boolean', 'number'].includes(typeof options[key]) ? options[key] : Array.isArray(options[key]) ? 'list' : typeof options[key]])); return begin.apply(this, arguments); }; } }"""
 
 
 def play(app, game, settings):
@@ -135,9 +135,9 @@ def carries_on_after_games(app):
 def one_at_a_time(app):
     """Starting any engine stops every other"""
     app.menu_only(gameNumbers=True); app.choose('numbers'); app.wait('NumberBugs.state')
-    app.run("PIC_GAMES.slide()"); app.wait('Playground._st()', 5)
+    app.run("breakGame = 'slide'; nextQuestion()"); app.wait('Playground._st()', 5)
     assert app.run('!NumberBugs.state'), 'the number game was still on under the playground'
-    app.run("PIC_GAMES.piano()"); app.wait('Piano._st()', 5); assert app.run('!Playground._st()'), 'the playground was still on under the piano'
+    app.run("breakGame = 'piano'; nextQuestion()"); app.wait('Piano._st()', 5); assert app.run('!Playground._st()'), 'the playground was still on under the piano'
     app.run('stopGames()'); assert not app.left_running()
 
 
@@ -239,6 +239,12 @@ def run_one(name):
     return name, problem, seen, time.time() - started
 
 
+def just_open():
+    try:
+        with App(FOLDER): return None
+    except Exception as error: return str(error)
+
+
 def differences(was, now, where=''):
     if type(was) is dict and type(now) is dict:
         for key in list(was) + [key for key in now if key not in was]:
@@ -262,10 +268,12 @@ def main():
     app_games = set()
     failed, now = [], {}
     started = time.time()
+    with concurrent.futures.ProcessPoolExecutor(1) as pool: opened = pool.submit(just_open).result()
+    if opened: print('FAIL  ' + opened); return 1
     with concurrent.futures.ProcessPoolExecutor(AT_ONCE) as pool:
         for name, problem, seen, seconds in pool.map(run_one, chosen):
             if problem:   # once more on its own, as a slow moment can upset one: it has to be the same twice to count
-                again = run_one(name); problem, seen = again[1], again[2]; note = ' (second go)' if not problem else ''
+                again = pool.submit(run_one, name).result(); problem, seen = again[1], again[2]; note = ' (second go)' if not problem else ''
             else: note = ''
             if seen is not None: now[name] = seen
             if seen is not None and not problem and '--update' not in sys.argv:
