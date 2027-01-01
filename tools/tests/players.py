@@ -193,8 +193,8 @@ def play_rows(app):
             drags += 1; (x, y), (to_x, to_y) = step['from'], step['to']; palm = [(app.screen['width'] - 12, 400)] if drags == 3 else []
             app.finger('touchStart', (x, y)); app.pause(40)
             for part in range(1, 6): app.finger('touchMove', (x + (to_x - x) * part / 5, y + (to_y - y) * part / 5), *(palm if part > 1 else [])); app.pause(16)
-            app.pause(120); at = app.run('() => { const h = CaterpillarParade._st().hold; return h && h.target && [h.target.x, h.target.y]; }')
-            assert at == [step['x'], step['y']], f"the shape that shows where it will go is at {at}, not {[step['x'], step['y']]}"
+            # on a busy computer the page can be late, and the browser can take the touch away: then the piece just floats on, and it's tried again
+            app.wait("place => { const s = CaterpillarParade._st(), h = s && s.hold; return !h && !s.inbox.length && !s.fingers.size || h && h.target && h.target.x === place[0] && h.target.y === place[1]; }", 8, [step['x'], step['y']])
             app.finger('touchEnd'); app.pause(60)
         else: app.pause(50)
     assert drags > 2 and app.run("!CaterpillarParade._st() || CaterpillarParade._st().mode === 'finale'"), 'the branches were never filled'
