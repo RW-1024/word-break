@@ -158,6 +158,16 @@ const PIPES_LEVELS = [
   ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
 ];
 const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
+const CONTRAPTION_FIELDS = [
+  ['#', 'Crazy contraptions', 'One machine is one game.'],
+  ['contraptionHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, or three goes that didn\'t get there, a hand shows where one part goes. On Easy it shows them once at the start too'],
+];
+const CONTRAPTION_LEVELS = [
+  ['1', 'Easy: one or two parts missing', 'The machine does a lot by itself and stops near the end. A faint picture shows what goes where.'],
+  ['2', 'Medium: three to five missing', 'Empty places with no picture, only their size, and one part too many.'],
+  ['3', 'Hard: six to eight missing', 'Big machines. Parts go anywhere on the board, a tap turns one round, and there are two too many. Any way that gets to the end counts.'],
+];
+const contraptionLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Pick one. There are 8 machines in each.</p>${pickCards(CONTRAPTION_LEVELS, 'contraptionLevel', 'contraptionl')}`;
 const DRESS_FIELDS = [
   ['#', 'Mix and match people', 'One row of people is one game.'],
   ['dressHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, two tiles that go together wiggle'],
@@ -246,5 +256,7 @@ const GAMES = [
     engine: 'SpotMatch', score: ([{ result: r }]) => ({ stars: r.found === r.goal ? 3 : r.found >= r.goal / 2 ? 2 : 1, line: `🔍 ${r.found} of ${r.goal} matches${r.timeUp ? ' before the sand ran out' : ''}` }), prepare: prepareSpot, progress: { spot: 'spot the match' } },
   { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
     engine: 'Pipes', score: ([{ result: r }]) => r.stars === null ? null : { stars: r.stars, line: `⭐ ${r.stars} of 3 stars` }, prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
+  { key: 'gameContraptions', img: 'contraptions', short: 'Put the missing parts into a crazy machine, press GO and watch it run.', icon: '⚙️', name: 'Crazy contraptions', note: 'A machine where one thing sets off the next: a ball rolls down a ramp, dominoes fall, a fan blows, a cannon goes off, a guinea pig runs. At the end something good happens, and the picture at the top shows what: a bell rings, a puppy gets its dinner, the cat wakes up, a rocket goes up. Some parts are missing and wait in the tray. They drag them in and press GO. If it doesn\'t get to the end, everything goes back to the start, the parts they put in stay, and the place it got to glows. They can have as many goes as they like, and can press GO any time just to watch. 24 machines: 8 easy, 8 medium and 8 hard. Starts count as mistakes only once every place is filled, and the first one is free.', fields: () => CONTRAPTION_FIELDS, extra: contraptionLevelsHTML,
+    engine: 'Contraptions', score: ([{ result: r }]) => ({ stars: !(r.fails > 1) ? 3 : r.fails <= 5 ? 2 : 1, line: r.tries > 1 ? `🔧 It worked on go number ${r.tries}` : '🔧 It worked first go' }), prepare: prepareContraptions, progress: { contraptions: 'crazy contraptions' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }

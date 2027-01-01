@@ -140,6 +140,9 @@ const DEFAULTS = {
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
+  gameContraptions: false,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
+  contraptionLevel: '1', //   parts missing: '1' one or two near the end, '2' more, '3' most of them
+  contraptionHint: true, //   after 20 s with nobody touching it, or 3 goes that didn't get there, a hand shows where a part goes
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

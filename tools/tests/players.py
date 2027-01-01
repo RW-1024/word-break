@@ -190,6 +190,19 @@ def play_pipes(app):
     app.tap_on('.ppGo')
 
 
+# ----- Crazy contraptions: the stored answer, a part at a time
+def play_contraptions(app, go=True):
+    app.wait("Contraptions._st() && Contraptions._st().mode === 'edit'")
+    for _ in range(30):
+        todo = app.run('Contraptions._next()')
+        if not todo: break
+        if 'tap' in todo: app.tap(*todo['tap'])
+        else: app.drag(todo['from'], todo['to'], 6)
+        app.pause(60)
+    assert not app.run('Contraptions._next()'), "a part wouldn't go in"
+    if go: app.tap_on('.contraptionGo'); app.wait("!Contraptions._st() || Contraptions._st().mode === 'done'", 30)
+
+
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
 # id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
 GAMES = {
@@ -211,6 +224,7 @@ GAMES = {
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
+    'contraptions': ('gameContraptions', [{'contraptionLevel': level} for level in '123'], play_contraptions, {'contraptions'}),
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }
