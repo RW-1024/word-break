@@ -11206,5 +11206,155 @@
     "sounds": true
    }
   }
+ },
+ "play contraptions (contraptionLevel 1)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
+ },
+ "play contraptions (contraptionLevel 2)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
+ },
+ "play contraptions (contraptionLevel 3)": {
+  "progress line": {
+   "about": "contraptions",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "Contraptions": {
+    "hint": true,
+    "machine": "string",
+    "sounds": true
+   }
+  }
+ },
+ "play marbles (marbleLevel 1, marbleMins 0.5)": {
+  "progress line": {
+   "about": "marbles",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "MarbleTower": {
+    "level": 1,
+    "playMs": 30000,
+    "sounds": true
+   }
+  }
+ },
+ "play marbles (marbleLevel 2, marbleMins 0.5)": {
+  "progress line": {
+   "about": "marbles",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "MarbleTower": {
+    "level": 2,
+    "playMs": 30000,
+    "sounds": true
+   }
+  }
+ },
+ "play marbles (marbleLevel 3, marbleMins 0.5)": {
+  "progress line": {
+   "about": "marbles",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "MarbleTower": {
+    "level": 3,
+    "playMs": 30000,
+    "sounds": true
+   }
+  }
  }
 }

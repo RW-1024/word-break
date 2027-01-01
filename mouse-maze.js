@@ -587,7 +587,7 @@
     burp: [0.34, t => { const p = (t * (92 - 40 * t)) % 1; return ((p * 2 - 1) * 0.6 + noise(t, 500) * 0.35) * fade(t, 0.34, 0.03); }, 0.26], pop: [0.12, t => glide(t, 380, 980, 0.12) * fade(t, 0.12, 0.006), 0.35],
     crunch: [0.3, t => noise(t, 1500) * (Math.exp(-t * 30) + 0.8 * Math.exp(-Math.abs(t - 0.13) * 45)), 0.35], snore: [0.8, t => noise(t, 420) * Math.sin(Math.PI * t / 0.8) * (0.6 + 0.4 * Math.sin(t * 130)), 0.1], crack: [0.4, t => noise(t, 3200) * (Math.exp(-t * 20) + 0.6 * Math.exp(-Math.abs(t - 0.12) * 40) + 0.4 * Math.exp(-Math.abs(t - 0.22) * 50)), 0.4],
   };
-  function sound(s, name) { if (!s.o.sounds || document.hidden) return; const [secs, wave, loud] = SOUNDS[name], key = 'pushSqueak ' + name; if (window.playNow && !playNow(key, secs, wave, loud)) playMade(key, secs, wave, loud); }
+  function sound(s, name) { if (!s.o.sounds || document.hidden) return; const [secs, wave, loud] = SOUNDS[name], key = 'pushSqueak ' + name; if (window.playNow) playNow(key, secs, wave, loud); }
   /* One thing is said at a time, and nothing is cut off: while it's talking other lines are dropped, or the newest one that matters
      (must) waits its turn. gap: seconds before the same line again. */
   function say(s, line, gap = 0, must = false) {
