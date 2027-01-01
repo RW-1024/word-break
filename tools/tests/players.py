@@ -213,6 +213,19 @@ def play_stack(app, home=True):
     assert app.run("!SleepyTower._st() || SleepyTower._st().mode === 'end'"), 'the star was never lit'
 
 
+# ----- Robot Rumble: drags some parts on, taps some, jumps, then the time is up
+def play_robot(app):
+    app.wait('RobotRumble._st() && RobotRumble._st().opened')
+    for turn in range(6):
+        before = app.run('RobotRumble._st().added'); part = app.run("() => { const all = RobotRumble._belt(), s = RobotRumble._st(); return all.sort((a, b) => Math.abs(a.x - s.w / 2) - Math.abs(b.x - s.w / 2))[0]; }")
+        if turn % 2: app.tap(part['x'], part['y'])
+        else: app.drag((part['x'], part['y']), app.run('RobotRumble._robot()'))
+        app.wait('before => RobotRumble._st().added === before + 1', 5, before)
+    app.tap(640, 120); assert app.run('RobotRumble._st().vy > 0'), "a tap above the belt didn't make it jump"
+    app.wait('RobotRumble._st().up === 0'); app.run('() => { RobotRumble._st().left = .1; }')
+    app.wait("!RobotRumble._st() || RobotRumble._st().state === 'party'", 40)
+
+
 # ----- Memory, spot the match, puzzles
 def play_memory(app):
     app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
@@ -431,6 +444,7 @@ GAMES = {
     'stack': ('gameStack', [{'stackLevel': level} for level in '123'], play_stack, {'stack'}),
     'slime': ('gameSlime', [{'slimeLevel': level} for level in '123'], play_slime, {'slime'}),
     'crew': ('gameCrew', [{'crewLevel': level} for level in '123'], play_crew, {'crew'}),
+    'robot': ('gameRobot', [{'robotMins': 1, 'robotBelt': belt} for belt in ('slow', 'normal', 'fast')], play_robot, {'robot'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
