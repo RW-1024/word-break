@@ -199,6 +199,17 @@ const MARBLE_LEVELS = [
   ['3', 'Magnets and machines too', 'A magnet arm, a magnet wheel, a hammer, a tipping bucket, dominoes, a spring, and a magnet that holds a ball until the next one knocks it free.'],
 ];
 const marbleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Which pieces</h3><p class="secnote">Pick one. Each has all the pieces of the ones before it, and the same tower is used for them all.</p>${pickCards(MARBLE_LEVELS, 'marbleLevel', 'marblel')}`;
+const DIGGER_FIELDS = [
+  ['#', 'Glimmer Mine', 'One shelf of gems is one game.'],
+  ['diggerGoblins', 'Goblins', 'check', 'They come out of their caves and after him. One that catches him runs off with a gem and drops it a moment later. A flash of the lantern sends them home, and they never come up into the daylight'],
+  ['diggerHint', 'Help when they\'re stuck', 'check', 'After 20 seconds without finding a gem, sparks lead to the nearest one the shelf needs'],
+];
+const DIGGER_LEVELS = [
+  ['1', '6 gems', 'Three colours. A few boulders, and one sleepy goblin that hardly chases.'],
+  ['2', '9 gems', 'It says which three colours to find, and there are others about. More boulders, and two goblins.'],
+  ['3', '12 gems', 'An order to fetch, such as 2 red and 3 blue, in a bigger and deeper mine. Hard stone that\'s slow to dig, and three goblins that go looking for him.'],
+];
+const diggerLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Pick one. Every mine is a new one.</p>${pickCards(DIGGER_LEVELS, 'diggerLevel', 'diggerl')}`;
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -281,5 +292,7 @@ const GAMES = [
     engine: 'Pipes', score: ([{ result: r }]) => r.stars === null ? null : { stars: r.stars, line: `⭐ ${r.stars} of 3 stars` }, prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
   { key: 'gameMarbles', folder: 'pretend', img: 'marbles', short: 'Build a marble run, higher and higher, and send steel balls down it.', icon: '🔵', name: 'Marble tower', note: 'They build a marble run from the ground up, out of chunky blocks that are cut open so the ball can always be seen. Drag a piece over from the side and a glowing place shows where it goes (or just tap it, and it goes on top). There is no way to build one that doesn\'t work: gaps are filled with a clear tube. The big red button drops a steel ball in at the top, as many as they like, and the screen follows it down. Swipe the sky to look up and down. A tap turns a piece round, dragging it away takes it off, the blue arrow undoes, and the grey one starts again if it is held down. In the ground there can be a tray, a big bell, a xylophone or a spinning bowl, where the balls line up.', fields: () => MARBLE_FIELDS, extra: marbleLevelsHTML,
     engine: 'MarbleTower', score: () => ({ stars: 0, line: '' }), prepare: prepareMarbles, progress: { marbles: 'marble tower' } },
+  { key: 'gameDigger', folder: 'pretend', img: 'digger', short: 'Dig down into the mountain for gems, and mind the boulders and the goblins.', icon: '💎', name: 'Glimmer Mine', note: 'A dwarf with a lantern digs tunnels down through the mountain: soft earth, clay, blue stone, glowing mushroom caves and the warm deep. Hold a finger down and he digs towards it, or tap a place to send him there. He can climb back up any tunnel. Each gem he digs out goes on the shelf, in a row with the others of its colour. Dig under a boulder and it wobbles and creaks for a moment before it falls. Little goblins in pyjamas come along the tunnels after him; the lantern button scares them off. The cart button takes him home. There is nothing to lose: a bump only makes him see stars, and a gem that is dropped or pinched can be picked up again. When the shelf is full he rides home and the gems are counted.', fields: () => DIGGER_FIELDS, extra: diggerLevelsHTML,
+    engine: 'GemDigger', score: ([{ result: r }]) => ({ stars: 3, line: `💎 ${r.gems || 0} gems on the shelf${r.extra ? `, and ${r.extra} more in the sack` : ''}` }), prepare: prepareDigger, progress: { digger: 'glimmer mine' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }

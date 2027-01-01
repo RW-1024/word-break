@@ -146,6 +146,10 @@ const DEFAULTS = {
   gameMarbles: false,    // marble tower: build a marble run upwards, block by block; free play
   marbleLevel: '1',      //   which pieces: '1' gentle, '2' lively ones and a magnet shooter too, '3' magnets and machines too
   marbleMins: 4,         //   minutes of play before the marble shower at the end
+  gameDigger: false,     // Glimmer Mine: dig down for gems and line them up on the shelf
+  diggerLevel: '1',      //   '1' 6 gems, '2' 9, '3' 12 in a bigger mine, with an order to fetch
+  diggerGoblins: true,   //   goblins that come after him and pinch a gem
+  diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World
