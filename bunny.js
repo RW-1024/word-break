@@ -12,7 +12,7 @@
    are slow the picture gets a little coarser (tooSlow). Time is the game's own: nothing uses setTimeout, so stop() stops everything.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    BunnyHop.start({ root, say(text), sounds, level, world, hint, seed, onDone({ tries, carrots, of, falls, world }) })   .pause()   .resume()   .stop()
-   .worlds(level) the names of its worlds.   For tests: ._st()  ._step(ms)  ._next() what to do next  ._rules */
+   .worlds(level) the names of its worlds (world: a name or a number).   For tests: ._st()  ._step(ms)  ._next() what to do next  ._rules */
 (() => {
   'use strict';
   const NUMBERS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
@@ -501,7 +501,7 @@
   /* ================= starting and stopping ================= */
   const VIEW = 800;                          // units down the screen
   const FULL_PRESS = 1.2, TINY = .12;        // seconds to grow to the biggest jump; shorter than TINY is a tiny hop
-  const WALK = 250, RUN = 340, HELP = 20;
+  const WALK = 220, RUN = 300, HELP = 20;
   const CSS = `
   .bunnyLand { position: absolute; inset: 0; overflow: hidden; background: #bfe6f2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   .bunnyLand canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -513,7 +513,7 @@
     if (!document.getElementById('bunnyCss')) { const c = document.createElement('style'); c.id = 'bunnyCss'; c.textContent = CSS; document.head.appendChild(c); }
     const wrap = document.createElement('div'); wrap.className = 'bunnyLand'; wrap.innerHTML = '<canvas></canvas><canvas class="bunnyLine"></canvas><div class="bunnyVeil"></div>'; o.root.appendChild(wrap);
     art = art || makeArt();
-    const level = lim(round(+o.level || 1), 1, 3), rnd = random(o.seed ?? floor(Math.random() * 1e9)), n = o.world === undefined ? floor(rnd() * LAYOUTS[level].length) : o.world % LAYOUTS[level].length, W = makeWorld(level, n), cv = wrap.querySelector('canvas');
+    const level = lim(round(+o.level || 1), 1, 3), rnd = random(o.seed ?? floor(Math.random() * 1e9)), named = LAYOUTS[level].findIndex(l => l[0] === o.world), n = named >= 0 ? named : o.world >= 0 ? o.world % LAYOUTS[level].length : floor(rnd() * LAYOUTS[level].length), W = makeWorld(level, n), cv = wrap.querySelector('canvas');
     W.shape = outline(W);
     const s = st = { o, wrap, cv, g: cv.getContext('2d', { alpha: false }), line: wrap.querySelector('.bunnyLine'), veil: wrap.querySelector('.bunnyVeil'), W, level, rnd, t: 0, state: 'play', quality: o.quality || min(1.25, max(1, devicePixelRatio || 1)), fixed: !!o.quality, frames: 0, slow: 0, w: 0, hgt: 0,
       me: { x: W.start.x, y: W.start.y, p: null, dir: 1, mode: 'stand', mt: 0, hop: 0, lift: 0, sq: 0, sv: 0, ear: 0, earV: 0, tilt: 0, chew: 0, shake: 0, slide: 0, wobble: 0, blink: 2, look: 0, air: null, airT: 0 }, safeAt: { x: W.start.x, y: W.start.y }, safe: 0, falls: 0, eaten: 0, row: [],
@@ -610,7 +610,7 @@
   }
   function onUp(e) {
     const s = st; if (!s) return; s.others.delete(e.pointerId);
-    if (s.press && s.press.id === e.pointerId) { const p = s.press; s.press = null; if (e.type === 'pointerup') s.leap = { c: p.c }; else s.me.mode === 'press' && setMode(s, 'stand'); }
+    if (s.press && s.press.id === e.pointerId) { const p = s.press; s.press = null; if (e.type === 'pointerup') s.leap = { c: p.c, x: s.view.l + p.x / s.view.k }; else s.me.mode === 'press' && setMode(s, 'stand'); }
     else if (s.steer && s.steer.id === e.pointerId) { const f = s.steer, v = s.view; s.steer = null; if (e.type === 'pointerup' && performance.now() - f.at < 400) s.goal = { x: v.l + f.x / v.k, y: v.t + f.y / v.k }; }
   }
   const letGo = s => { s.press = s.steer = s.goal = s.leap = null; s.others.clear(); if (s.me.mode === 'press') setMode(s, 'stand'); };
@@ -655,7 +655,9 @@
   function pressing(s, dt) {
     const m = s.me, W = s.W, f = s.press;
     if (s.leap) {
-      let j = s.preview; const c = s.leap.c; s.leap = null; if (c === undefined || m.mode !== 'press' || !j.end) jump(W, m.x, m.y, { dir: m.dir, c: 0 }, s.t, j);
+      let j = s.preview; const { c, x } = s.leap; s.leap = null;
+      // a quick tap on a burrow or a turnip right beside it is for that, though the finger was on the bunny too
+      const by = !c && x && (W.holes.find(h => h !== m.cameOut && abs(h.x - x) < 50 && abs(h.x - m.x) < 110 && abs(h.y - m.y) < 4) || W.turnips.find(q => !q.out && x > q.x0 - 10 && x < q.x1 + 10 && abs(q.x0 + 60 - m.x) < 170 && abs(q.y + q.h - m.y) < 5)); if (by) { setMode(s, 'stand'); s.goal = { x: by.x || (by.x0 + by.x1) / 2, y: m.y - 50 }; return; } if (c === undefined || m.mode !== 'press' || !j.end) jump(W, m.x, m.y, { dir: m.dir, c: 0 }, s.t, j);
       s.preview = s.spare; s.preview.end = null; s.spare = j; s.pressed++; s.ring = 0; takeOff(s, j); sound('leap', .6 + .5 * (c || 0)); dust(s, 4); m.sq = -.16; if ((c || 0) > .72) word('big'); else word(c > .15 ? 'jump' : 'hop'); return;
     }
     if (!f) { setMode(s, 'stand'); return; }

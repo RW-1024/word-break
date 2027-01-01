@@ -119,7 +119,7 @@ def play_swimmer(app):
 # ----- Carrots and Cuddles: goes where its own search says to go next. Real presses: held on the bunny until the path that's showing is a good one
 def play_bunny(app, home=True, seen=lambda step: None):
     app.wait('BunnyHop._st()'); app.pause(300); last = None
-    for turn in range(500):
+    for turn in range(3000):
         step = app.run('BunnyHop._next()')
         if not step: break
         seen(step)
