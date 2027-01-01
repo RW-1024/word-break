@@ -974,9 +974,9 @@
       if (y === 2 && s.doorAt !== undefined && t - s.doorAt < 1.2) { const k = (t - s.doorAt) / 1.2; G.save(); G.beginPath(); G.rect(0, 0, 99 * KK, (2.98 - CAM) * KK); G.clip(); show(doorArt(s), 6.5 + sin(t * 50) * 0.02, 2.48 + k * 1.6); G.restore(); }
       for (const c of w.camps) if (yOf(c.lamp) === y) show(art(s, 'lamp' + c.lit, 0.9, 1.2, 0.35, 0.75, q => drawLamp(q, c.lit)), xOf(c.lamp) + 0.5, y + 0.35);
       const cart = w.cart; if (cart && h.state !== 'ride') { const i = cart.rails[cart.end ? cart.rails.length - 1 : 0]; if (yOf(i) === y) show(cartArt(s), xOf(i) + 0.5, y + 0.5); }
-      for (const q of w.pots) if (round(q.py) === y) { const left = max(0, q.at - w.t) / q.fuse, k = 1 + (0.03 + 0.07 * (1 - left)) * sin(s.pulse * TAU); show(potArt(s, min(4, floor((1 - left) * 5)), q.power > 1), q.px + 0.5, q.py + 0.86, k, false, q.roll >= 0 ? sin(q.p * TAU) * 0.35 : 0, 2 - k); }
+      for (const q of w.pots) if (round(q.py) === y && !under(q, h)) potNow(s, q);
       for (const g of w.goblins) if (round(g.py) === y && g.py > y0 - 1) goblinNow(s, g);
-      if (round(h.py) === y) heroNow(s);
+      if (round(h.py) === y) { heroNow(s); for (const q of w.pots) if (under(q, h)) potNow(s, q); }   // one at her feet is in front of her
     }
     for (const q of s.shows) showNow(s, q);
     for (const b of s.booms) { const k = t - b.t, f = k < 0.07 ? 0 : k < 0.24 ? 1 : k < 0.38 ? 2 : 3; G.globalAlpha = f === 3 ? max(0, (0.62 - k) / 0.24) : 1; for (const i of b.cells) { if (!inView(yOf(i))) continue; const far = apart(i, b.i); if (k < far * 0.018) continue; show(flameArt(s, f, b.cold ? 1 : 0), xOf(i) + 0.5, yOf(i) + 0.45, i === b.i ? 1.15 : 1, false, hash(i, 1) * 3 + k); } G.globalAlpha = 1; }
@@ -987,6 +987,8 @@
     if (s.feast && s.feast.row) { const f = s.feast, q = rowAt(s, 0); faded(0.6, () => { G.fillStyle = '#2b1a22'; G.fillRect(0, (q.y - 1 - CAM) * KK, 99 * KK, 2 * KK); }); f.row.forEach((col, k) => { const p = rowAt(s, k), on = k < f.n, now = k === f.n - 1 ? max(0, 1 - (f.t - f.at) * 2.5) : 0, dance = f.end ? sin(t * 8 + k * 0.7) * 0.14 : 0; show(gemArt(s, col), p.x, p.y - now * 0.35 + dance, (on ? 1.75 : 1.35) + now * 0.5); }); }
     if (h.state === 'faint' && h.t > 0.8) iris(s, 1 - min(1, (h.t - 0.8) * 1.3)); else if (h.state === 'wake') iris(s, min(1, h.t * 1.6)); else if (s.iris < 1) iris(s, s.iris);
   }
+  const under = (q, h) => Math.hypot(q.px - h.px, q.py - h.py) < 0.5;
+  function potNow(s, q) { const left = max(0, q.at - s.w.t) / q.fuse, k = 1 + (0.03 + 0.07 * (1 - left)) * sin(s.pulse * TAU), low = under(q, s.w.hero) ? 0.17 : 0; show(potArt(s, min(4, floor((1 - left) * 5)), q.power > 1), q.px + 0.5, q.py + 0.86 + low, k, false, q.roll >= 0 ? sin(q.p * TAU) * 0.35 : 0, 2 - k); }
   const doorArt = s => { const n = s.m.fires.length, lit = s.w.lit.size; return art(s, 'door' + lit, 1.9, 1.75, 0.95, 1.15, c => drawDoor(c, n, lit)); }, cartArt = s => art(s, 'cart', 1.2, 0.9, 0.6, 0.4, c => drawCart(c, true));
   function iris(s, k) { const W = s.viewW * s.q, H = s.H * s.q, h = s.w.hero; G.fillStyle = '#1a0f16'; G.beginPath(); G.rect(0, 0, W + 2, H + 2); G.arc((h.px + 0.5 + MARGIN) * KK, (h.py + 0.4 - CAM) * KK, max(0, k * k) * Math.hypot(W, H), 0, TAU, true); G.fill(); }
   function heroNow(s) {
