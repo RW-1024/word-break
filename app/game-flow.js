@@ -28,14 +28,6 @@ const pickMode = () => S.noMedia && S.pickGames;
 const chosen = () => pickMode() && choice;
 const setChoice = c => { choice = c; return put('kv', c, 'choice'); };
 const gameOfId = id => GAMES.find(g => g.id === id);
-function gameMenu() {
-  const on = gamesOn(); if (choice && !on.includes(choice)) setChoice(null);
-  return on.map(gameOfId).filter(Boolean).map(g => `
-    <button class="ep lgame ${choice && choice !== g.id ? 'locked' : ''}" data-game-id="${g.id}">
-      <div class="thumb" style="background-image:url(img/games/${g.img}.jpg)"></div>
-      <div class="name">${g.icon} ${esc(g.name)}</div>
-    </button>`).join('');
-}
 async function startChoice(id) {
   if (choice && choice !== id) { tone([330, 262], 0.14, 'sine', 0.15); return; }   // finish that one first
   setChoice(id); startPlayOnly();
@@ -144,7 +136,7 @@ function pickGame() {
 }
 const roundSize = () => chosen() ? (gameOfId(choice).quick ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
-  video.pause(); hideScorePage(); roundScores = [];
+  video.pause(); hideScorePage(); closeGameFolder(); roundScores = [];
   leaveGame(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = roundSize();
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;

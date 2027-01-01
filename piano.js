@@ -116,7 +116,7 @@
   .pn .key.down { transform: translateY(5px); }
   .pn .w.down { background: linear-gradient(#e9e9ee, #fff 10%, var(--c) 140%); box-shadow: 0 2px 0 #b9b9c6; }
   .pn .w.got { background: #a5d6a7; }
-  .pn .w.lit { animation: pnLit .9s ease-in-out infinite; }
+  .pn .w.lit { background: #ffee58; animation: pnLit .9s ease-in-out infinite; }
   @keyframes pnLit { 0%, 100% { background: #fffde7; box-shadow: 0 7px 0 #b9b9c6, 0 0 0 4px #ffeb3b inset; } 50% { background: #ffee58; box-shadow: 0 7px 0 #b9b9c6, 0 0 0 9px #ffc107 inset; } }
   .pn .w.lit span { animation: pnHop .9s ease-in-out infinite; }
   @keyframes pnHop { 50% { transform: translateY(-14px) scale(1.12); } }
@@ -237,7 +237,7 @@
   /* ---------- playing ---------- */
   // the keys still to play in this step light up; one of the two already played stays green
   function light(s) {
-    s.keys.querySelectorAll('.lit, .got').forEach(k => k.classList.remove('lit', 'got'));
+    s.keys.querySelectorAll('.lit, .got, .no').forEach(k => k.classList.remove('lit', 'got', 'no'));   // a key's wobble from a wrong press would hide its yellow
     if (s.turn) for (const i of s.steps[s.at]) { const k = key(s, i); if (k) k.classList.add(s.got.includes(i % 7) ? 'got' : 'lit'); }
   }
   const letter = s => { if (!s.lv.two && s.o.letters) s.o.say(LINES[WHITE[s.steps[s.at][0] % 7]]); };

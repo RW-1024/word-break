@@ -43,6 +43,7 @@ ACT = """action => {
     if (current !== 'home' || !document.getElementById('quiz').classList.contains('hidden')) return;
     if (!S.noMedia) { if (gatedGame() && !unlocked) startUnlock(funFolder()); else { unlocked = !gatedGame(); startFun('world'); } return; }
     if (!pickMode()) { startPlayOnly(); return; }
+    const folders = [...document.querySelectorAll('#episodes .gameFolder')], folder = folders[Math.floor(Math.random() * folders.length)]; if (folder) openGameFolder(folder.dataset.folderId);
     const open = [...document.querySelectorAll('.lgame:not(.locked)')], tapped = open[Math.floor(Math.random() * open.length)]; if (tapped) startChoice(tapped.dataset.gameId);
   };
   if (action === 'tap' || action === 'double tap') { begin(); if (action === 'double tap') setTimeout(begin, 120); }
@@ -51,7 +52,7 @@ ACT = """action => {
   }
   if (action === 'finish' && lastGame && quiz) {   // the way each engine ends: most stop themselves first
     const { name, engine, options } = lastGame; lastGame = null; if (!['NumberBugs', 'DrawIt', 'DotIt', 'FreeDraw', 'SpellIt', 'FirstIt'].includes(name)) engine.stop();
-    try { options.onDone && options.onDone({ tries: 1, deck: 'Animals', stars: null }); } catch (error) { note('error ' + error.message); }
+    try { options.onDone && options.onDone({ tries: 1, deck: 'Animals', pairs: 6, stars: null, tunes: [], found: 1, goal: 3 }); } catch (error) { note('error ' + error.message); }
   }
   if (action === 'PIN' && ['home', 'game'].includes(current)) openPin(current);
   if (action === 'back') { if (current === 'pin') [...document.querySelectorAll('#pinPad button')].find(key => key.textContent === '✕').click(); else if (current === 'game' && !funBreak) document.getElementById('gHome').click(); }

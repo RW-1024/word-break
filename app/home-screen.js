@@ -25,7 +25,7 @@ document.addEventListener('contextmenu', e => { if (current !== 'parent') e.prev
 
 /* ---------------- child home ---------------- */
 function renderHome() {
-  hideScorePage();
+  hideScorePage(); closeGameFolder();
   // just the games: one big play button, no shows
   const menu = pickMode() ? gameMenu() : '';
   $('#playOnly').classList.toggle('hidden', !S.noMedia || !!menu);
@@ -73,6 +73,7 @@ function renderHome() {
 onTap($('#unlockBtn'), () => startUnlock($('#unlockBtn').dataset.folder || null));
 onTap($('#episodes'), async target => {
   const lg = target.closest('.ep.lgame'); if (lg) { startChoice(lg.dataset.gameId); return; }
+  const folder = target.closest('.ep.gameFolder'); if (folder) { openGameFolder(folder.dataset.folderId); return; }
   const fg = target.closest('.ep.game');
   if (fg) {   // a fun game
     if (fg.classList.contains('locked')) { startUnlock(funFolder()); return; }

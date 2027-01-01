@@ -63,6 +63,9 @@ for file, text in {'index.html': page, **engines}.items():
     for name in set(re.findall(r'@keyframes\s+([\w-]+)', text)): owners.setdefault(('animation', name), []).append(file)
     if file != 'index.html':
         for name in set(re.findall(r'window\.(\w+)\s*=[^=]', text)): owners.setdefault(('window global', name), []).append(file)
+        # a game puts its styles in once, under an id: a second game with the same id gets none, and one with the same outer class gets both
+        for name in set(re.findall(r"\.id = '(\w+Css)'", text)): owners.setdefault(('id for styles', name), []).append(file)
+        for name in set(re.findall(r'^\s+\.([\w-]+)[^{}\n]*\{[^}\n]*:', text, re.M)): owners.setdefault(('outer class', name), []).append(file)
 problems += [f'the {kind} "{name}" is in {" and ".join(files)}' for (kind, name), files in owners.items() if len(files) > 1]
 problems += [f'"{name}" is both a window global and a top-level name in the app' for name in sorted(names['window global'] & names['top-level name'])]
 

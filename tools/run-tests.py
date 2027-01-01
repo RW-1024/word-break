@@ -162,6 +162,58 @@ def quick_cards(app):
     assert app.run("MemoryGame._st().open.length === 1 && document.querySelectorAll('.mcard.up').length === 1"), 'the last two are still up'
 
 
+def game_folders(app):
+    """The menu with every game on is folders; they open, close and play; a few games are shown without folders"""
+    players.before_say(app); every = {switch: True for switch, *_ in players.GAMES.values()}
+    app.menu_only(**{**every, 'gamePiano': True}, objL1=True, objL2=False, objL3=False)
+    seen = app.run("""() => { const all = [...document.querySelectorAll('#episodes .ep')], out = []; for (const tile of all) { if (tile.dataset.folderId) { openGameFolder(tile.dataset.folderId); out.push(...[...document.querySelectorAll('#folderOpen .lgame')].map(g => g.dataset.gameId)); closeGameFolder(); } else out.push(tile.dataset.gameId); } return [all.length, out.sort()]; }""")
+    assert seen == [7, sorted(players.GAMES)], f'not every game can be reached from the menu: {seen}'
+    hidden = "document.getElementById('folderOpen').classList.contains('hidden')"
+    app.tap_on('[data-folder-id="drawing"]'); app.pause(500); assert not app.run(hidden), "the folder didn't open"
+    app.tap(8, 400); app.pause(200); assert app.run(hidden), "a tap outside didn't close it"
+    app.tap_on('[data-folder-id="drawing"]'); app.pause(400); app.tap_on('.folderShut'); app.pause(200); assert app.run(hidden), "the ✕ didn't close it"
+    app.tap_on('[data-folder-id="drawing"]'); app.pause(400); app.run("openPin('home')"); app.pause(200); app.cancel_pin(); app.pause(200); assert app.run(hidden), 'still open after the PIN screen'
+    app.choose('objects'); app.wait('DotIt.state && !DotIt.state.busy')
+    app.run("openPin('home')"); app.pause(200); app.cancel_pin(); app.pause(200)
+    assert app.run("[...document.querySelectorAll('#episodes .ep')].map(tile => tile.dataset.gameId)") == ['objects'], 'it has to be only the game to finish'
+    app.choose('objects'); players.play_dots(app); app.back_at_menu(); assert app.run("document.querySelectorAll('#episodes .ep').length") == 7
+    app.choose('piano'); app.wait('Piano._st()')   # the only one of its kind: no folder
+    app.menu_only(gameObjects=True, gameShapes=True, gamePiano=True); assert app.run("document.querySelectorAll('#episodes .lgame').length") == 3
+    # the grown-ups' list: a kind's tick turns all its games on or off
+    app.run("openParent('games')"); app.wait("document.querySelectorAll('.gcard').length === GAMES.length")
+    box = "document.querySelector('[data-allof=drawing]')"; assert app.run(f'{box}.indeterminate'), 'two of four on should show as some'
+    app.run(f'{box}.click()'); app.pause(400); assert app.run("GAMES.filter(game => game.folder === 'drawing').every(game => S[game.key]) && !S.gamePuzzle")
+    app.run(f'{box}.click()'); app.pause(400); assert app.run("GAMES.filter(game => game.folder === 'drawing').every(game => !S[game.key]) && S.gamePiano")
+
+
+def lit_after_wrong_key(app):
+    """Piano: a key they pressed by mistake still goes yellow when it's the one to play"""
+    app.menu_only(gamePiano=True, pianoTunes=1); app.choose('piano'); app.wait('Piano._st() && Piano._st().turn')
+    for _ in range(4):
+        later = app.run("() => { const s = Piano._st(), now = s.steps[s.at][0] % 7, i = s.steps.findIndex((step, n) => n > s.at && step[0] % 7 !== now); return i < 0 ? null : [i, s.steps[i][0]]; }")
+        if not later: break
+        app.tap_on(f'.pn .key[data-i="{later[1]}"]'); app.pause(80)   # a mistake now, and the right one in a moment
+        while app.run('Piano._st().at') < later[0]: app.tap_on('.pn .key.lit'); app.pause(60)
+        plain = app.run("[...document.querySelectorAll('.pn .w.lit')].filter(key => getComputedStyle(key).animationName !== 'pnLit').length")
+        assert app.run("document.querySelectorAll('.pn .w.lit').length") > 0 and not plain, 'the next key is not yellow'
+
+
+def one_after_another(app):
+    """Every game with an engine, one after another in one sitting: each is laid out as it is when it's the only one played"""
+    ids = [game for game in players.GAMES if game not in ('pick', 'say', 'words')]; every = {players.GAMES[game][0]: True for game in ids}
+    laid_out = """() => { const seen = {}; for (const e of document.querySelector(gameOfId(choice).place).querySelectorAll('*')) { const name = String(e.className.baseVal ?? e.className).split(' ')[0]; if (name && !(name in seen)) { const c = getComputedStyle(e); seen[name] = [c.position, c.borderRadius].join(' '); } } return seen; }"""
+    def look(game):
+        app.menu_only(**every); app.run('id => startChoice(id)', game); app.wait('quiz && quiz.ready', 20); app.pause(250)
+        seen = app.run(laid_out); app.run('stopGames()'); return seen
+    alone = {}
+    for game in ids: app.open(); alone[game] = look(game)
+    for order in (ids, ids[::-1]):
+        app.open()
+        for game in order:
+            now = look(game); wrong = [name for name in now if name in alone[game] and now[name] != alone[game][name]]
+            assert not wrong, f'{game} is laid out differently after the others: {wrong[:5]}'
+
+
 def one_at_a_time(app):
     """Starting any engine stops every other"""
     app.menu_only(gameNumbers=True); app.choose('numbers'); app.wait('NumberBugs.state')
@@ -277,6 +329,9 @@ def every_test():
     tests['places games during a show'] = (show_with_games, ())
     tests['places taking turns'] = (carries_on_after_games, ())
     tests['places an update, half an update and no internet'] = (new_release, ())
+    tests['play from folders'] = (game_folders, ())
+    tests['play piano, yellow after a wrong key'] = (lit_after_wrong_key, ())
+    tests['play every game in one sitting'] = (one_after_another, ())
     tests['play again'] = (play_again, ())
     tests['play spot, the sand runs out'] = (sand_runs_out, ())
     tests['play memory, quick taps'] = (quick_cards, ())

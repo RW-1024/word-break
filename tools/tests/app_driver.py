@@ -103,7 +103,10 @@ class App:
 
     def menu_only(self, **settings): self.hand_over(noMedia=True, pickGames=True, **settings)
 
-    def choose(self, game): self.tap_on(f'[data-game-id="{game}"]')
+    def choose(self, game):
+        folder = self.run("""id => { const shown = document.querySelector(`#episodes [data-game-id="${id}"]`); return shown ? null : gameOfId(id).folder; }""", game)
+        if folder: self.tap_on(f'[data-folder-id="{folder}"]'); self.pause(450)
+        self.tap_on(f'[data-game-id="{game}"]')
 
     def back_at_menu(self, seconds=40):
         """The page that says how it went, then the menu"""

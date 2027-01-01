@@ -17,43 +17,43 @@
   const DIFF = 1.45;       // the shared picture is at least this much bigger on one card than on the other
   const TOP = 44, IDLE = 12000, HURRY = 15000;   // HURRY: the sand changes colour for the last of it
   const CSS = `
-  .sp { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, #5b4aa8, #2a2160); touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
-  .sp .won { position: absolute; border-radius: 50%; background: rgba(0,0,0,.2); border: 3px dashed rgba(255,255,255,.35); box-sizing: border-box; }
-  .sp .won .pic1 { animation: spPop .5s cubic-bezier(.3,1.6,.5,1); }
+  .spotGame { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, #5b4aa8, #2a2160); touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
+  .spotGame .won { position: absolute; border-radius: 50%; background: rgba(0,0,0,.2); border: 3px dashed rgba(255,255,255,.35); box-sizing: border-box; }
+  .spotGame .won .pic1 { animation: spPop .5s cubic-bezier(.3,1.6,.5,1); }
   @keyframes spPop { from { transform: scale(0); } }
-  .sp .base { position: absolute; border-radius: 50%; background: #cfcbe6; box-shadow: 0 5px 0 #aaa4cd, 0 10px 0 #cfcbe6, 0 15px 0 #aaa4cd, 0 24px 22px rgba(0,0,0,.4); }
-  .sp .base.low { opacity: .25; }
-  .sp .disc { position: absolute; left: 0; top: 0; transition: transform .42s cubic-bezier(.4,0,.3,1), opacity .42s; perspective: 1600px; }
-  .sp .disc.fly { transition: transform .6s cubic-bezier(.5,-.1,.6,1), opacity .6s; }
-  .sp .disc .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .4s; }
-  .sp .disc.shut .flip { transform: rotateY(180deg); }
-  .sp .face, .sp .back { position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .sp .face { background: #fff; border: 5px solid #ffca28; box-shadow: 0 3px 8px rgba(0,0,0,.25); }
-  .sp .back { background: repeating-radial-gradient(circle, #ffca28 0 9%, #ffb300 9% 18%); border: 5px solid #fff; transform: rotateY(180deg); }
-  .sp .disc.no .flip { animation: spNo .4s; }
+  .spotGame .base { position: absolute; border-radius: 50%; background: #cfcbe6; box-shadow: 0 5px 0 #aaa4cd, 0 10px 0 #cfcbe6, 0 15px 0 #aaa4cd, 0 24px 22px rgba(0,0,0,.4); }
+  .spotGame .base.low { opacity: .25; }
+  .spotGame .disc { position: absolute; left: 0; top: 0; transition: transform .42s cubic-bezier(.4,0,.3,1), opacity .42s; perspective: 1600px; }
+  .spotGame .disc.fly { transition: transform .6s cubic-bezier(.5,-.1,.6,1), opacity .6s; }
+  .spotGame .disc .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .4s; }
+  .spotGame .disc.shut .flip { transform: rotateY(180deg); }
+  .spotGame .face, .spotGame .back { position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .spotGame .face { background: #fff; border: 5px solid #ffca28; box-shadow: 0 3px 8px rgba(0,0,0,.25); }
+  .spotGame .back { background: repeating-radial-gradient(circle, #ffca28 0 9%, #ffb300 9% 18%); border: 5px solid #fff; transform: rotateY(180deg); }
+  .spotGame .disc.no .flip { animation: spNo .4s; }
   @keyframes spNo { 25% { transform: translateX(-9px); } 50% { transform: translateX(9px); } 75% { transform: translateX(-6px); } }
-  .sp .bit { position: absolute; border-radius: 50%; cursor: pointer; }
-  .sp .bit.picked { box-shadow: 0 0 0 7px #29b6f6; background: #e1f5fe; z-index: 2; }
-  .sp .bit.yes { box-shadow: 0 0 0 8px #43a047; z-index: 3; }
-  .sp .bit.yes .pic1 { animation: spYes .5s ease-in-out infinite; }
+  .spotGame .bit { position: absolute; border-radius: 50%; cursor: pointer; }
+  .spotGame .bit.picked { box-shadow: 0 0 0 7px #29b6f6; background: #e1f5fe; z-index: 2; }
+  .spotGame .bit.yes { box-shadow: 0 0 0 8px #43a047; z-index: 3; }
+  .spotGame .bit.yes .pic1 { animation: spYes .5s ease-in-out infinite; }
   @keyframes spYes { 50% { transform: scale(1.18); } }
-  .sp .bit.bad { box-shadow: 0 0 0 7px #e53935; }
-  .sp .pic1 { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; pointer-events: none; }
-  .sp .pic1 img { width: 100%; height: 100%; object-fit: cover; }
-  .sp .pic1 img.pic { object-fit: contain; padding: 3%; box-sizing: border-box; }
-  .sp .pic1 svg { width: 78%; height: 78%; }
-  .sp .pic1 .emoji { line-height: 1; }
-  .sp .sand { position: absolute; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
-  .sp .sand svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .sp .sand .grains { fill: #ffca28; transition: fill 1s; }
-  .sp .sand .stream { stroke: #ffca28; stroke-width: 2.6; stroke-dasharray: 5 2; animation: spPour .25s linear infinite; transition: stroke 1s; }
+  .spotGame .bit.bad { box-shadow: 0 0 0 7px #e53935; }
+  .spotGame .pic1 { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; display: grid; place-items: center; pointer-events: none; }
+  .spotGame .pic1 img { width: 100%; height: 100%; object-fit: cover; }
+  .spotGame .pic1 img.pic { object-fit: contain; padding: 3%; box-sizing: border-box; }
+  .spotGame .pic1 svg { width: 78%; height: 78%; }
+  .spotGame .pic1 .emoji { line-height: 1; }
+  .spotGame .sand { position: absolute; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+  .spotGame .sand svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .spotGame .sand .grains { fill: #ffca28; transition: fill 1s; }
+  .spotGame .sand .stream { stroke: #ffca28; stroke-width: 2.6; stroke-dasharray: 5 2; animation: spPour .25s linear infinite; transition: stroke 1s; }
   @keyframes spPour { to { stroke-dashoffset: -7; } }
-  .sp .sand.still .stream { opacity: 0; }
-  .sp .sand.hurry .grains { fill: #ff7043; } .sp .sand.hurry .stream { stroke: #ff7043; }
-  .sp .sand.hurry:not(.still) svg { animation: spotSandShake .5s ease-in-out infinite; }
+  .spotGame .sand.still .stream { opacity: 0; }
+  .spotGame .sand.hurry .grains { fill: #ff7043; } .spotGame .sand.hurry .stream { stroke: #ff7043; }
+  .spotGame .sand.hurry:not(.still) svg { animation: spotSandShake .5s ease-in-out infinite; }
   @keyframes spotSandShake { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-  .sp.over .disc, .sp.over .base { opacity: .25; }
-  .sp .won.hop { animation: spotWonHop .6s calc(var(--i) * .12s) 3; }
+  .spotGame.over .disc, .spotGame.over .base { opacity: .25; }
+  .spotGame .won.hop { animation: spotWonHop .6s calc(var(--i) * .12s) 3; }
   @keyframes spotWonHop { 50% { transform: translateY(16px) scale(1.15); } }
   `;
   // the sand timer: the glass is two bulbs meeting in the middle, from y 14 to 146, and the sand in each is cut off at a level
@@ -75,8 +75,8 @@
 
   async function start(o) {
     stop();
-    if (!document.getElementById('spCss')) { const c = document.createElement('style'); c.id = 'spCss'; c.textContent = CSS; document.head.appendChild(c); }
-    const wrap = document.createElement('div'); wrap.className = 'sp'; o.root.appendChild(wrap);
+    if (!document.getElementById('spotCss')) { const c = document.createElement('style'); c.id = 'spotCss'; c.textContent = CSS; document.head.appendChild(c); }
+    const wrap = document.createElement('div'); wrap.className = 'spotGame'; o.root.appendChild(wrap);
     const wins = (LEVELS[o.level] || LEVELS[1]).goal, total = Math.max(0.05, +o.mins || 3) * 60000;
     wrap.innerHTML = Array.from({ length: wins }, (_, i) => `<div class="won" style="--i:${i}"></div>`).join('') + `<div class="base low"></div><div class="base"></div><div class="sand still">${SAND}</div>`;
     const s = st = { o, wrap, wins, total, left: total, score: 0, tries: 1, cards: [], pile: null, deck: null, z: 10, state: 'busy', last: Date.now(), now: Date.now(), lastItem: null,

@@ -45,6 +45,7 @@ function phrasesInUse() {
   for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['qSimple', 'Question (simple)'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   for (const { engine, name } of GAMES) for (const t of Object.values((window[engine] || {}).LINES || {})) add(t, name);
+  for (const f of GAME_FOLDERS) add(f.name + '!', 'Game folders');
   for (const t of Object.values(SCORE_LINES)) add(t, 'After a game');
   if (window.SceneVisitors) for (const t of Object.values(SceneVisitors.LINES)) add(t, 'Draw a scene');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');

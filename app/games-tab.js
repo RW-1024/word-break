@@ -16,15 +16,29 @@ function renderSayState() {
   }
   if (quiz && quiz.game === 'say') sayHead();
 }
-async function renderGames() {
-  renderGamePick();
-  try { await engine(); } catch (err) {}
-  $('#gameList').innerHTML = (await Promise.all(GAMES.map(async g => `<div class="card gcard"><div class="gtop"><img src="img/games/${g.img}.jpg" alt="" loading="lazy">
+const openKinds = new Set();      // which parts of the list are open, so they stay open when it's drawn again
+const gameCard = async g => `<div class="card gcard"><div class="gtop"><img src="img/games/${g.img}.jpg" alt="" loading="lazy">
       <div><label class="row" style="align-items:flex-start;flex-wrap:nowrap;cursor:pointer">
       <input type="checkbox" data-game="${g.key}" ${S[g.key] ? 'checked' : ''} style="width:28px;height:28px;flex:none;margin:0">
       <h3 style="margin:2px 0 0">${g.icon} ${esc(g.name)}</h3></label>
       <p class="note" style="margin:6px 0 0">${esc(g.short)}</p>${g.kind ? `<div class="small" data-model="${g.kind}" style="margin-top:6px"></div>` : ''}</div></div>
-      <details class="gset"><summary>More about it, and ⚙ settings</summary><p class="note">${esc(g.note)}</p><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`))).join('');
+      <details class="gset"><summary>More about it, and ⚙ settings</summary><p class="note">${esc(g.note)}</p><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`;
+// each part's tick: all of its games on, some (a dash), or none
+function countKinds() {
+  for (const f of GAME_FOLDERS) {
+    const games = GAMES.filter(g => g.folder === f.id), on = games.filter(g => S[g.key]).length, all = $(`#gameList [data-allof="${f.id}"]`); if (!all) continue;
+    all.checked = on === games.length; all.indeterminate = on > 0 && on < games.length;
+    $(`#gameList [data-countof="${f.id}"]`).textContent = on === games.length ? (on === 1 ? 'On' : `All ${on} on`) : on ? `${on} of ${games.length} on` : 'Off';
+  }
+}
+async function renderGames() {
+  renderGamePick();
+  try { await engine(); } catch (err) {}
+  const parts = await Promise.all(GAME_FOLDERS.map(async f => `<details class="gameKind" data-kind="${f.id}" ${openKinds.has(f.id) ? 'open' : ''}>
+      <summary><input type="checkbox" data-allof="${f.id}" aria-label="All of ${esc(f.name)}"><b>${f.icon} ${esc(f.name)}</b><span class="small" data-countof="${f.id}"></span></summary>
+      <div class="kindGames">${(await Promise.all(GAMES.filter(g => g.folder === f.id).map(gameCard))).join('')}</div></details>`));
+  $('#gameList').innerHTML = parts.join('');
+  countKinds();
   $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
   renderSayState();
   markFirstLevels();
@@ -40,7 +54,7 @@ async function renderGames() {
 // the button at the top: games only, from a menu. The same settings are under "What they can pick" on the Rewards tab
 function renderGamePick() {
   $('#gpPick').checked = pickMode();
-  $('#gpNote').textContent = pickMode() ? 'On: just the games, with no shows, songs or fun games. The home screen is a menu of the games ticked below. They finish the one they picked, then pick again. Each game uses the settings it has here.'
+  $('#gpNote').textContent = pickMode() ? 'On: just the games, with no shows, songs or fun games. The home screen is a menu of the games ticked below, in folders when there are more than 6. They finish the one they picked, then pick again. Each game uses the settings it has here.'
     : S.noMedia ? 'Off: just the games, one after another, in the order set at the bottom.' : 'Off. Turning it on hides the shows, songs and fun games, and the home screen becomes a menu of the games ticked below. To bring them back, untick "No rewards" on the Rewards tab.';
 }
 $('#gpPick').addEventListener('change', async e => { S.pickGames = e.target.checked; if (e.target.checked) S.noMedia = true; await saveSettings(); renderGamePick(); renderRewardPick(); });
@@ -49,7 +63,13 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (e.target.dataset.lv) markFirstLevels(); }); });
+// the tick on a part of the list: all its games on or off
+async function setKind(id, on) {
+  for (const g of GAMES) if (g.folder === id) { const box = $(`#gameList [data-game="${g.key}"]`); if (box) box.checked = on; await setGame(g.key, on); }
+  countKinds();
+}
+$('#gameList').addEventListener('toggle', e => { const k = e.target.dataset.kind; if (k) openKinds[e.target.open ? 'add' : 'delete'](k); }, true);
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (e.target.dataset.allof) setKind(e.target.dataset.allof, e.target.checked); else if (c) { setGame(c.dataset.game, c.checked); countKinds(); } else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (e.target.dataset.lv) markFirstLevels(); }); });
 $('#gameList').addEventListener('click', async e => {
   const pv = e.target.closest('[data-prev]');
   if (pv) { e.preventDefault(); const [a, c] = sampleNames(activeGroup); sayLine(pickLine('preview', pv.closest('label').querySelector('[data-k]').value) || '', a, c); return; }
