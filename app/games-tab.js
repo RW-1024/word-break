@@ -54,8 +54,8 @@ async function renderGames() {
 // the button at the top: games only, from a menu. The same settings are under "What they can pick" on the Rewards tab
 function renderGamePick() {
   $('#gpPick').checked = pickMode();
-  $('#gpNote').textContent = pickMode() ? 'On: just the games, with no shows, songs or fun games. The home screen is a menu of the games ticked below, in folders when there are more than 6. They finish the one they picked, then pick again. Each game uses the settings it has here.'
-    : S.noMedia ? 'Off: just the games, one after another, in the order set at the bottom.' : 'Off. Turning it on hides the shows, songs and fun games, and the home screen becomes a menu of the games ticked below. To bring them back, untick "No rewards" on the Rewards tab.';
+  $('#gpNote').textContent = pickMode() ? 'On: just the games, with no shows or songs. The home screen is a menu of the games ticked below, in folders when there are more than 6, and Little World if it\'s ticked (Rewards tab, Fun games). They finish the one they picked, then pick again. Each game uses the settings it has here.'
+    : S.noMedia ? 'Off: just the games, one after another, in the order set at the bottom.' : 'Off. Turning it on hides the shows and songs, and the home screen becomes a menu of the games ticked below. To bring them back, untick "No rewards" on the Rewards tab.';
 }
 $('#gpPick').addEventListener('change', async e => { S.pickGames = e.target.checked; if (e.target.checked) S.noMedia = true; await saveSettings(); renderGamePick(); renderRewardPick(); });
 async function setGame(key, on) {

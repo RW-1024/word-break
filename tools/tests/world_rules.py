@@ -5,14 +5,15 @@ import json
 OLD_SAVE = {'v': 1, 'seed': 4242, 't': 777, 'objs': [['build', 25 + n, 20, 0, n, 700, 0] for n in range(8)] + [['tree', 20, 30, 2, 1, 0, 0], ['rock', 22, 30, 1, 0, 0, 0],
     ['stump', 24, 30, 0, 0, 650.5, 0], ['sapling', 26, 30, 0, 0, 760.3, 0], ['grass', 28, 30, 0, 0, 700.1, 1200], ['flower', 30, 30, 0, 4, -9, 0]],
     'drops': [['log', 31.25, 25.5]], 'inv': {'log': 9, 'stone': 8, 'fiber': 7, 'flower': 6, 'sapling': 5, 'pelt': 4}, 'player': [32.5, 24.5]}
-PLENTY = {'log': 20, 'stone': 20, 'fiber': 20, 'flower': 20, 'sapling': 2, 'pelt': 20, 'wheat': 0, 'loaf': 0}
+PLENTY = {'log': 20, 'stone': 20, 'fiber': 20, 'flower': 20, 'sapling': 20, 'pelt': 20, 'wheat': 0, 'loaf': 0, 'apple': 0, 'pie': 0}
+EVERYTHING = ['firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well', 'tent', 'house', 'sawmill', 'quarry', 'storehouse', 'farm', 'bakery', 'combiner', 'splitter', 'taker', 'orchard', 'pies']
 WORLD = 'LittleWorld._st().w'
 
 
 def begin(app, still=False, **save):
     """Little World on the whole screen with this saved world: a clear patch round the man unless it says otherwise, no wolves and no troll.
     still: its time only goes on when step says so"""
-    saved = {'v': 1, 'seed': 7, 't': 100, 'objs': [], 'drops': [], 'inv': PLENTY, 'player': [32.5, 24.5], 'tableSeen': True, **save}
+    saved = {'v': 1, 'seed': 7, 't': 100, 'objs': [], 'drops': [], 'inv': PLENTY, 'player': [32.5, 24.5], 'tableSeen': True, 'open': EVERYTHING, **save}
     app.run("""saved => { LittleWorld.stop(); document.getElementById('worldTest')?.remove(); localStorage.setItem('littleWorld1', JSON.stringify(saved)); window.openAgain = () => {
         document.getElementById('worldTest')?.remove(); const root = document.createElement('div'); root.id = 'worldTest'; root.style.cssText = 'position:fixed;inset:0;z-index:99'; document.body.append(root);
         LittleWorld.start({ root, sounds: false, narrate: true, wolves: false, troll: false, say: t => saidLines.push(t) }); Object.assign(LittleWorld._st().timers, { grass: 1e9, flower: 1e9, rock: 1e9, tree: 1e9 }); }; openAgain(); }""", saved)
@@ -66,19 +67,23 @@ def grown_well(app, old):
     assert len(taken) == len(set(taken)), 'two things on one square'; assert len(builds) == len(was)
     for o in was: assert [b for b in builds if b[4] == o[4] and (o[1], o[2]) in over(b)], f'the building at {o[1:3]} is gone'
     rest = lambda save: sorted(json.dumps([round(value, 1) if isinstance(value, float) else value for value in thing]) for thing in save['objs'] if thing[0] not in ('build', 'grass', 'flower')); assert rest(now) == rest(old), 'the trees and rocks in an old world changed'
-    assert now['seed'] == old['seed'] and now['inv'] == {**old['inv'], 'wheat': 0, 'loaf': 0}, 'the bag changed in an old world'
+    assert now['seed'] == old['seed'] and now['inv'] == {**old['inv'], 'wheat': 0, 'loaf': 0, 'apple': 0, 'pie': 0}, 'the bag changed in an old world'
+    assert now['open'][:11] == EVERYTHING[:11], 'something has gone from the build menu of an old world'
     assert [round(v, 2) for v in now['player']] == old['player'] and now['waiting'] == old.get('waiting', []); again = app.run("() => { openAgain(); cancelAnimationFrame(LittleWorld._st().raf); LittleWorld._save(); return JSON.parse(localStorage.getItem('littleWorld1')); }"); assert again['objs'] == now['objs'] and again['belts'] == now['belts'], 'it changes again every time it is opened'
     return builds
 
 
 def world_old_save(app):
-    begin(app, True, **OLD_SAVE); builds = grown_well(app, OLD_SAVE); assert [o for o in builds if o[4] == 7][0][7]['w'] == 2, 'there was room for the house to grow'; assert app.run("JSON.parse(localStorage.getItem('littleWorld1')).drops") == OLD_SAVE['drops']
+    begin(app, True, open=None, **OLD_SAVE); builds = grown_well(app, OLD_SAVE); assert [o for o in builds if o[4] == 7][0][7]['w'] == 2, 'there was room for the house to grow'; assert app.run("JSON.parse(localStorage.getItem('littleWorld1')).drops") == OLD_SAVE['drops']
     names = app.run('LittleWorld._lists.BUILDS.map(b => b.id)')[:11]; assert names == ['firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well', 'tent', 'house', 'sawmill', 'quarry', 'storehouse'], 'the order of the buildings changed: old worlds would turn into other buildings'
     # smashing one of them gives back all of it
     before = all_of(app); app.tap_on('.smash'); app.tap(*spot(app, 32, 20)); step(app, 12)
     assert app.run(f'{WORLD}.cells[20 * 64 + 32]') is None and bag(app)['log'] == 9 + 6 and bag(app)['stone'] == 8 + 4 and bag(app)['fiber'] >= 7 + 2 and all_of(app) == before, 'smashing a house did not give it all back'
     # mills, belts and a storehouse from before they had more than one square: shut in or not, all still working
-    begin(app, True, **OLD_TOWN); builds = grown_well(app, OLD_TOWN); size = {(o[4], o[7]['w']) for o in builds}; assert {(9, 2), (10, 2), (8, 1)} <= size, size
+    # the two releases after those: one stub for each building, and no amounts on the belts; then bundles, and everything in the menu
+    begin(app, True, open=None, objs=[build(27, 23, 8, port=[28, 24, 0], on=[['log', 0.5, 0]], got={}, done=2, busy=True), build(36, 23, 10)], belts=[[x, 24, 0, None, [['stone', 0.5, 0]] if x == 30 else []] for x in range(29, 36)]); assert app.run(f'LittleWorld._belts.inside({WORLD}.makers[0])') == ['log']; step(app, 30); assert bag(app)['stone'] == 21 and bag(app)['log'] >= 23 and 'taker' not in app.run(f'{WORLD}.open')
+    begin(app, True, open=None, all=True); assert app.run(f'{WORLD}.open') == EVERYTHING[:16]
+    begin(app, True, open=None, **OLD_TOWN); builds = grown_well(app, OLD_TOWN); size = {(o[4], o[7]['w']) for o in builds}; assert {(9, 2), (10, 2), (8, 1)} <= size, size
     step(app, 60); got = bag(app); assert got['log'] >= 3 + 4 and got['stone'] >= 2 + 4, f'an old factory has stopped: {got}'
     end(app)
 
@@ -160,7 +165,7 @@ def world_interrupted(app):
 
 # ---------------------------------------------------------------- belts, mills and the storehouse
 SAWMILL, QUARRY, STOREHOUSE = 8, 9, 10
-FEET = {7: [2, 2], 8: [2, 2], 9: [2, 2], 10: [2, 2], 11: [3, 2], 12: [2, 2], 13: [2, 2], 14: [2, 2], 15: [2, 2]}
+FEET = {7: [2, 2], 8: [2, 2], 9: [2, 2], 10: [2, 2], 11: [3, 2], 12: [2, 2], 13: [2, 2], 14: [2, 2], 15: [2, 2], 16: [2, 2], 17: [2, 2]}
 
 
 def build(x, y, n, **more):
@@ -177,7 +182,7 @@ def world_belts(app):
     # a mill, a belt and a storehouse fill the bag, in view and out of it
     for man in ([32.5, 27.5], [12.5, 40.5]):
         begin(app, True, objs=[mill, store], belts=belts(*row), player=man); before = bag(app); step(app, 60); got = bag(app)['log'] - before['log']
-        assert 4 <= got <= 6, f'{got} logs in a minute'; assert {**bag(app), 'log': 0} == {**before, 'log': 0}
+        assert 7 <= got <= 10, f'{got} logs in a minute'; assert {**bag(app), 'log': 0} == {**before, 'log': 0}
     # nowhere to go: the belt fills up, two to a square, and the mill stops; make room and it goes on
     begin(app, True, objs=[build(27, 23, QUARRY)], belts=belts((29, 24, 0), (30, 24, 0), (31, 24, 0))); step(app, 130); full = all_of(app); load = app.run(f'{WORLD}.belts.map(o => o.on.length)')
     assert sum(load) == 6 and min(load) and app.run(f"{WORLD}.makers[0].full"), f'a full belt: {load}'; step(app, 60); assert all_of(app) == full, 'a mill with nowhere to put things went on'
@@ -189,7 +194,7 @@ def world_belts(app):
     assert app.run(f'{WORLD}.cells[24 * 64 + 32]') is None and all_of(app) == total, 'things on a belt were lost with it'; step(app, 30); assert all_of(app) == total and bag(app)['log'] == PLENTY['log'] + 1 + 3, bag(app)
     assert app.run(f'{WORLD}.belts.filter(o => o.x < 32).reduce((n, o) => n + o.on.length, 0)') == 6
     # a mill smashed with one on its own belt gives back what it cost, and that one
-    begin(app, True, objs=[build(34, 24, SAWMILL)]); step(app, 15); total = all_of(app); app.tap_on('.smash'); app.tap(*spot(app, 34, 24)); step(app, 10); assert bag(app) == total and total['log'] == PLENTY['log'] + 4
+    begin(app, True, objs=[build(34, 24, SAWMILL)]); step(app, 6.5); total = all_of(app); app.tap_on('.smash'); app.tap(*spot(app, 34, 24)); step(app, 5); assert bag(app) == total and total['log'] == PLENTY['log'] + 4
     # a crossing: each goes straight on. A join: both arrive. Head on: neither gets by, and nothing's lost
     begin(app, True, objs=[store], belts=[[30, 24, 0, None, [['log', 0, 0]]], [31, 24, 0, 1, []], [32, 24, 0, None, []], [31, 23, 1, None, [['stone', 0, 1]]], [31, 25, 1, None, []], [31, 26, 1, None, []]]); step(app, 6)
     assert app.run(f'{WORLD}.belts.flatMap(o => o.on.map(q => [q.item, o.x, o.y]))') == [['log', 32, 24], ['stone', 31, 26]]
@@ -299,3 +304,62 @@ def world_machines(app):
     still = "JSON.stringify([LittleWorld._st().w.belts.map(o => [o.x, o.y, o.v, o.on.map(q => [q.item, q.n, Math.round(q.at * 20)])]), LittleWorld._st().w.makers.map(o => [o.got, o.held, o.load, o.give, o.busy, Math.round(o.done * 2)])])"
     total = all_of(app); was = app.run(still); app.run('() => { LittleWorld.stop(); openAgain(); cancelAnimationFrame(LittleWorld._st().raf); }'); assert all_of(app) == total and app.run(still) == was, 'it came back different'; step(app, 30); assert bag(app)['loaf'] >= total['loaf'] + 2
     end(app)
+
+
+# ---------------------------------------------------------------- the people
+HOUSE, ORCHARD, PIES = 7, 16, 17
+def home(app, what, n=0): return app.run(f'{WORLD}.homes[{n}].home.{what}')
+def family(**more): return {'home': {'phase': 'want', 'since': -1, 'want': {'loaf': 2}, 'have': {}, 'fed': 1, 'nice': 1, **more}}
+
+
+def world_people(app):
+    """Families move in, would like something, are fed by belt or from the bag, and bring new things; nothing is ever lost or wanted in vain"""
+    loaves = {**PLENTY, 'loaf': 6}; bread = lambda: all_of(app)['loaf']
+    begin(app, True, objs=[build(34, 23, HOUSE)], inv=loaves); assert home(app, 'phase') == 'none'; step(app, 3); assert home(app, 'phase') == 'walk'; step(app, 4); assert home(app, 'phase') == 'want' and home(app, 'want') == {'loaf': 1} and 'Hello!' in app.run('saidLines') and 'One loaf, please!' in app.run('saidLines')
+    # out of the bag and over the house: straight in. They eat, and are content, and the house gets something nice; another family comes
+    def drag_to_house(item): app.drag(app.middle(f'.slot[data-item="{item}"]'), spot(app, 34.5, 23.5), 5); app.pause(30)
+    drag_to_house('log'); assert bag(app)['log'] == 20 and home(app, 'phase') == 'want'; drag_to_house('loaf'); assert bag(app)['loaf'] == 5; step(app, 0.1); assert home(app, 'phase') == 'eat'; drag_to_house('loaf'); assert bag(app)['loaf'] == 5, 'a house that is eating took another'
+    step(app, 6); assert home(app, 'phase') == 'happy' and home(app, 'nice') == 1 and app.run(f'{WORLD}.fed') == 1 and app.run(f'!!{WORLD}.guest'); step(app, 15); assert home(app, 'want') == {'loaf': 2}
+    # two by two: it adds up what comes. Waiting as long as you like changes nothing
+    step(app, 200); assert home(app, 'want') == {'loaf': 2} and home(app, 'phase') == 'want'; drag_to_house('loaf'); assert home(app, 'have') == {'loaf': 1} and bread() == 5; drag_to_house('loaf'); step(app, 7); assert home(app, 'fed') == 2
+    # the next house is for the family that's waiting
+    at = app.run(f'[{WORLD}.guest.x, {WORLD}.guest.y]'); begin(app, True, objs=[build(34, 23, HOUSE, **family()), build(28, 23, HOUSE)], guest={'x': at[0], 'y': at[1], 'since': 0}); step(app, 2); assert app.run(f'!{WORLD}.guest'); assert app.run(f'{WORLD}.homes.find(o => o.x === 28).home.from') == at
+    # by belt: a two and a one make three. A bundle with too many waits at the door, and a tap gets it back
+    begin(app, True, objs=[build(34, 23, HOUSE, **family(want={'loaf': 3}))], belts=[[32, 24, 0, None, [['loaf', 0.1, 0, 1]]], [33, 24, 0, None, [['loaf', 0.1, 0, 2]]]]); step(app, 1); assert home(app, 'have') == {'loaf': 2}; step(app, 2); assert home(app, 'phase') == 'eat'
+    begin(app, True, objs=[build(34, 23, HOUSE, **family(want={'loaf': 1}))], belts=[[33, 24, 0, None, [['loaf', 0.1, 0, 3]]]]); step(app, 3); assert home(app, 'have') == {} and app.run(f'{WORLD}.homes[0].no.why') == 'much' and bread() == 3; app.tap(*spot(app, 33.2, 24)); assert bag(app)['loaf'] == 3
+    # smashed while it waits, what has come comes back; what they're eating is eaten
+    begin(app, True, objs=[build(34, 23, HOUSE, **family(want={'loaf': 3}, have={'loaf': 2}))]); total = all_of(app); assert total['loaf'] == 2; app.tap_on('.smash'); app.tap(*spot(app, 34, 24)); step(app, 10); assert all_of(app) == total and bag(app)['loaf'] == 2
+    # closed in the middle of anything and opened again: the same
+    for state in (family(have={'loaf': 1}), family(phase='walk', want=None), family(phase='eat', have={'loaf': 2}), family(phase='happy', want=None)):
+        begin(app, True, objs=[build(34, 23, HOUSE, **state)]); step(app, 0.5); look = f"JSON.stringify([{WORLD}.homes.map(o => [o.home.phase, o.home.want, o.home.have, o.home.fed, o.home.nice, Math.round({WORLD}.t - o.home.since)]), {WORLD}.fed])"; was = app.run(look); app.run('() => { LittleWorld.stop(); openAgain(); cancelAnimationFrame(LittleWorld._st().raf); }'); assert app.run(look) == was, f'{was} came back as {app.run(look)}'
+    # three farms, a combiner and a bakery feed a house all by themselves
+    begin(app, True, player=[36.5, 27.5], objs=[build(24, 18, FARM), build(24, 21, FARM), build(24, 24, FARM), build(31, 21, COMBINER), build(35, 21, BAKERY), build(39, 21, HOUSE)],
+        belts=[[x, 19, 0, None, []] for x in range(27, 31)] + [[31, 19, 1, None, []], [31, 20, 1, None, []]] + [[x, 22, 0, None, []] for x in (27, 28, 29, 30, 33, 34, 37, 38)] + [[x, 25, 0, None, []] for x in range(27, 31)] + [[31, 25, 3, None, []], [31, 24, 3, None, []], [31, 23, 3, None, []]])
+    step(app, 150); assert home(app, 'fed') >= 3 and home(app, 'nice') >= 3, f"three farms fed the house {home(app, 'fed')} times"
+    # pies: a bundle of two apples and a loaf
+    begin(app, True, objs=[build(34, 23, PIES), build(38, 23, HOUSE, **family(want={'pie': 1, 'loaf': 1}, have={'loaf': 1}))], belts=[[33, 23, 0, None, [['apple', 0, 0, 2]]], [33, 24, 0, None, [['loaf', 0, 0, 1]]], [36, 24, 0, None, []], [37, 24, 0, None, []]]); step(app, 10); assert home(app, 'phase') == 'eat'
+    # a new world's menu starts small and grows a little at a time, and there's nearly always something worth doing
+    app.run("() => { LittleWorld.stop(); localStorage.removeItem('littleWorld1'); openAgain(); cancelAnimationFrame(LittleWorld._st().raf); }"); shown = lambda: app.run("() => { LittleWorld._step(1.2); const s = LittleWorld._st(); return [...s.w.open]; }"); goal = lambda: app.run('LittleWorld._st().goal && LittleWorld._st().goal.build')
+    assert shown() == ['house', 'sawmill', 'quarry', 'farm'] and goal() == 'sawmill'; app.tap_on('.bld'); app.pause(50); assert app.run("[...document.querySelectorAll('.groupTab')].filter(e => e.offsetWidth).length") == 2; app.tap_on('.bld')
+    def add(n, x, y): app.run("([n, x, y]) => { const s = LittleWorld._st(), w = s.w, [a, b] = LittleWorld._lists.BUILDS[n].foot, o = { k: 'build', x, y, w: a, h: b, v: n, born: w.t }; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) w.cells[(y + j) * 64 + x + i] = i || j ? { k: 'part', x: x + i, y: y + j, of: o } : o; LittleWorld._belts.lookOver(); }", [n, x, y])
+    add(SAWMILL, 26, 20); assert shown() and goal() == 'house'; add(HOUSE, 34, 20); shown(); assert goal() == 'farm'; add(FARM, 26, 24); step(app, 8); now = shown(); assert now[4:] == ['bakery', 'combiner'] and 'Something new!' in app.run('saidLines') and goal() == 'farm', now
+    for fed, more in ((1, ['splitter', 'taker']), (2, ['storehouse', 'bench']), (3, ['orchard', 'pies']), (4, ['flowerbox', 'fence']), (5, ['firepit', 'well']), (6, ['scarecrow', 'tent'])): app.run(f'() => {{ {WORLD}.fed = {fed}; }}'); now = shown(); assert now[-2:] == more, now; assert len(shown()) == len(now), 'more than one step at a time'
+    assert sorted(shown()) == sorted(EVERYTHING)
+    # a tap on the little picture opens the menu at that card
+    app.pause(3300); app.run("() => { LittleWorld._step(1); }"); app.tap_on('.goalPic'); app.pause(60); assert app.run("document.querySelector('.bmenu').classList.contains('on')") or app.run('!!LittleWorld._st().goal.feed')
+    end(app)
+
+
+def world_on_the_menu(app):
+    """Games only, picked from the menu: Little World is there when it's ticked, and can be left whenever they like, with nothing in between"""
+    app.menu_only(gameObjects=True, gameShapes=True, objL1=True, objL2=False, objL3=False, funWorld=True, worldPlaySecs=10); tile = '#episodes [data-fun="world"]'
+    assert app.run("document.querySelectorAll('#episodes .ep').length") == 3; app.run("localStorage.removeItem('littleWorld1')"); app.tap_on(tile); app.wait("current === 'game' && LittleWorld.running", 5)
+    app.run('() => { LittleWorld._st().w.inv.log = 7; funSecs = 60; run.secs = 1e6; }'); app.pause(1500); assert app.run("!quiz && !funBreak && current === 'game' && !LittleWorld.paused"), 'a learning game came in between'
+    app.tap_on('#gPause'); app.pause(100); assert app.run('LittleWorld.paused'); app.tap_on('#gPlay'); app.wait('!LittleWorld.paused', 5)
+    app.tap_on('#gHome'); app.pause(300); assert app.run("current === 'home' && !LittleWorld.running && !choice && document.getElementById('scorePage').classList.contains('hidden') && document.querySelectorAll('#episodes .ep:not(.locked)').length") == 3, 'not simply back at the menu'
+    app.tap_on(tile); app.wait('LittleWorld.running', 5); assert bag(app)['log'] == 7, "it didn't carry on from where it was"; app.run("openPin('game')"); app.pause(200); app.cancel_pin(); app.pause(300); assert app.run("current === 'game'"); app.tap_on('#gHome'); app.pause(300)
+    # a learning game they've picked still has to be finished first
+    import players
+    app.choose('objects'); app.wait('DotIt.state && !DotIt.state.busy'); app.run("openPin('home')"); app.pause(200); app.cancel_pin(); app.pause(200); assert app.run(f"document.querySelector('{tile}').classList.contains('locked')"); app.tap_on(tile); app.pause(300); assert app.run("!LittleWorld.running && !playOnly && current === 'home'")
+    app.choose('objects'); players.play_dots(app); app.back_at_menu(); assert app.run(f"!document.querySelector('{tile}').classList.contains('locked')")
+    app.menu_only(gameObjects=True, funWorld=False); assert not app.run(f"!!document.querySelector('{tile}')")

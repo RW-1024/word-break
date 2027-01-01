@@ -101,7 +101,7 @@ class App:
         }""", settings)
         self.pause(250)
 
-    def menu_only(self, **settings): self.hand_over(noMedia=True, pickGames=True, **settings)
+    def menu_only(self, **settings): self.hand_over(**{'noMedia': True, 'pickGames': True, 'funWorld': False, **settings})   # just the learning games, unless it's asked for
 
     def choose(self, game):
         folder = self.run("""id => { const shown = document.querySelector(`#episodes [data-game-id="${id}"]`); return shown ? null : gameOfId(id).folder; }""", game)

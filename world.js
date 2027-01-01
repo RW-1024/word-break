@@ -27,12 +27,18 @@
    - The smash button (a sledgehammer) lets him take one down: tap it (the buildings wobble), then tap a building; he
      walks over and smashes it, and it bursts into the things it was built from, which fly back into the bag. So he
      can always get out if he builds himself in.
-   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 10 seconds of play. What they make
+   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 6 seconds of play. What they make
      comes out on the building's own bit of belt. At the end of a belt is an arrow: drag it, and belt appears along the way
      the finger goes, square by square (free, as many as he likes). Dragging back along the belt makes it shorter. Straight
      over another belt makes a crossing, ending on one joins it. The smash button takes pieces up. Belts can be walked on.
    - What reaches a storehouse by belt goes into the bag. At the end of a belt that goes nowhere things wait, and the belt
      backs up to the mill, which stops. A tap takes something off a belt, and dropping something from the bag puts it on.
+   - Farms grow wheat, a combiner ties bundles together, a splitter halves them, a taker takes one off, and the bakery turns
+     a bundle of exactly three wheat into a loaf. Later an orchard, and a kitchen: two apples and a loaf make a pie.
+   - A family moves into each house and would like some loaves: a place for each shows over the roof, and fills as they come by
+     belt or are dragged from the bag. When it's full they come out and eat, the house gets something nice, another family
+     comes along looking for a house, and something new comes into the build menu. They never go hungry or get sad.
+   - A small picture at the side shows something worth doing next. A tap on it opens the menu there.
    - Walking is on a finer grid than the tiles (3 x 3 steps a tile): a tree or stump only blocks its trunk, so he
      (and the wolves) can slip between trees and walk behind them. Rocks, buildings and mountains block their tile.
    - Stay by the mountains too long (a random 6 to 12 s; each hit on a mountain takes 2 s off) and a troll comes
@@ -47,7 +53,8 @@
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
     build: 'Build!', boom: 'Boom!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
-    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', farm: 'Farm!', bakery: 'Bakery!', combiner: 'Combiner!', splitter: 'Splitter!', taker: 'Taker!', please1: 'One, please!', please2: 'Two, please!', please3: 'Three, please!', belt: 'Belt!',
+    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', farm: 'Farm!', bakery: 'Bakery!', combiner: 'Combiner!', splitter: 'Splitter!', taker: 'Taker!', please1: 'One, please!', please2: 'Two, please!', please3: 'Three, please!',
+    orchard: 'Orchard!', pies: 'Pies!', hello: 'Hello!', yum: 'Yum yum!', fresh: 'Something new!', guest: 'A house, please!', wish1: 'One loaf, please!', wish2: 'Two loaves, please!', wish3: 'Three loaves, please!', wish4: 'Four loaves, please!', wishPie: 'And a pie, please!', belt: 'Belt!',
     wayTree: 'A tree is in the way!', waySapling: 'A little tree is in the way!', wayStump: 'A stump is in the way!', wayRock: 'A rock is in the way!', wayMount: 'The mountain is in the way!', wayBelt: 'A belt is in the way!', wayBuild: 'A building is in the way!', tooMany: 'Too many!', made: 'Ta-da!',
   };
   /* things to build. A saved world keeps each building as its place in this list, so new ones only go at the end.
@@ -59,7 +66,7 @@
        three), output (what it makes), amount (how many in a bundle, 1 if it isn't there) and seconds (how long it takes). To add
        one that turns things into other things, this line and a picture in ART are all it needs
      works: for a machine that changes the amounts in bundles: 'combine', 'split' or 'take'
-     stores: what comes to it by belt goes into the bag */
+     stores: what comes to it by belt goes into the bag. home: a family lives there */
   const BUILDS = [
     { id: 'firepit', name: 'Fire pit', line: 'fire', cost: { stone: 3, log: 1 }, size: [0.95, 0.62], spots: { stone: [[0.2, 0.82], [0.5, 0.9], [0.8, 0.82]], log: [[0.5, 0.5]] } },
     { id: 'bench', name: 'Bench', line: 'bench', cost: { log: 2 }, size: [0.98, 0.72], spots: { log: [[0.5, 0.25], [0.5, 0.62]] } },
@@ -68,22 +75,25 @@
     { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 }, size: [1, 0.66], spots: { flower: [[0.2, 0.25], [0.5, 0.25], [0.8, 0.25]], log: [[0.28, 0.8], [0.72, 0.8]] } },
     { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 }, size: [1.05, 1.35], spots: { log: [[0.5, 0.18]], stone: [[0.32, 0.74], [0.68, 0.74], [0.32, 0.92], [0.68, 0.92]] } },
     { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 }, size: [1.16, 1.1], spots: { pelt: [[0.38, 0.45], [0.62, 0.45]], log: [[0.24, 0.88], [0.76, 0.88]] } },
-    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, foot: [2, 2], size: [2.1, 2.28], spots: { fiber: [[0.38, 0.32], [0.64, 0.32]], log: [[0.2, 0.6], [0.5, 0.6], [0.8, 0.6], [0.2, 0.74], [0.5, 0.74], [0.8, 0.74]], stone: [[0.17, 0.92], [0.39, 0.92], [0.61, 0.92], [0.83, 0.92]] } },
-    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.86], spots: { log: [[0.5, 0.3], [0.2, 0.55], [0.8, 0.55]], stone: [[0.32, 0.86], [0.68, 0.86]] }, makes: { output: 'log', seconds: 10 } },
-    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, foot: [2, 2], size: [2.05, 1.98], spots: { log: [[0.26, 0.5], [0.74, 0.5]], stone: [[0.2, 0.84], [0.5, 0.84], [0.8, 0.84]] }, makes: { output: 'stone', seconds: 10 } },
+    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, home: true, foot: [2, 2], size: [2.1, 2.28], spots: { fiber: [[0.38, 0.32], [0.64, 0.32]], log: [[0.2, 0.6], [0.5, 0.6], [0.8, 0.6], [0.2, 0.74], [0.5, 0.74], [0.8, 0.74]], stone: [[0.17, 0.92], [0.39, 0.92], [0.61, 0.92], [0.83, 0.92]] } },
+    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.86], spots: { log: [[0.5, 0.3], [0.2, 0.55], [0.8, 0.55]], stone: [[0.32, 0.86], [0.68, 0.86]] }, makes: { output: 'log', seconds: 6 } },
+    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, foot: [2, 2], size: [2.05, 1.98], spots: { log: [[0.26, 0.5], [0.74, 0.5]], stone: [[0.2, 0.84], [0.5, 0.84], [0.8, 0.84]] }, makes: { output: 'stone', seconds: 6 } },
     { id: 'storehouse', name: 'Storehouse', line: 'storehouse', cost: { log: 4, fiber: 2 }, foot: [2, 2], size: [2.06, 1.9], spots: { fiber: [[0.34, 0.24], [0.66, 0.24]], log: [[0.24, 0.62], [0.76, 0.62], [0.24, 0.84], [0.76, 0.84]] }, stores: true },
     { id: 'farm', name: 'Farm', line: 'farm', cost: { log: 2, fiber: 3 }, foot: [3, 2], size: [3, 2.44], spots: { log: [[0.2, 0.2], [0.8, 0.2]], fiber: [[0.2, 0.75], [0.5, 0.75], [0.8, 0.75]] }, makes: { output: 'wheat', seconds: 6 } },
     { id: 'bakery', name: 'Bakery', line: 'bakery', cost: { log: 2, stone: 4 }, foot: [2, 2], size: [2.05, 2.12], spots: { log: [[0.3, 0.44], [0.7, 0.44]], stone: [[0.2, 0.72], [0.6, 0.72], [0.2, 0.9], [0.6, 0.9]] }, makes: { inputs: { wheat: 3 }, output: 'loaf', seconds: 3 } },
     { id: 'combiner', name: 'Combiner', line: 'combiner', cost: { log: 1, stone: 2 }, foot: [2, 2], size: [2.05, 1.88], spots: { log: [[0.5, 0.2]], stone: [[0.26, 0.75], [0.74, 0.75]] }, works: 'combine' },
     { id: 'splitter', name: 'Splitter', line: 'splitter', cost: { log: 2, stone: 2 }, foot: [2, 2], size: [2.05, 2.16], spots: { stone: [[0.38, 0.2], [0.62, 0.2]], log: [[0.26, 0.72], [0.74, 0.72]] }, works: 'split' },
     { id: 'taker', name: 'Taker', line: 'taker', cost: { log: 1, stone: 2 }, foot: [2, 2], size: [1.96, 2.34], spots: { log: [[0.62, 0.24]], stone: [[0.28, 0.76], [0.72, 0.76]] }, works: 'take' },
+    { id: 'orchard', name: 'Orchard', line: 'orchard', cost: { sapling: 2, log: 1 }, foot: [2, 2], size: [2.1, 2.05], spots: { sapling: [[0.28, 0.4], [0.72, 0.4]], log: [[0.5, 0.86]] }, makes: { output: 'apple', seconds: 6 } },
+    { id: 'pies', name: 'Pie kitchen', line: 'pies', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.95], spots: { log: [[0.22, 0.25], [0.5, 0.2], [0.78, 0.25]], stone: [[0.25, 0.75], [0.75, 0.75]] }, makes: { inputs: { apple: 2, loaf: 1 }, output: 'pie', seconds: 3 } },
   ];
   const footOf = b => BUILDS[b].foot || [1, 1];
   // the build menu, a picture to press for each group
-  const GROUPS = [{ id: 'homes', name: 'Homes', icon: 'house', has: ['house', 'tent', 'firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well'] }, { id: 'makers', name: 'Makers', icon: 'sawmill', has: ['sawmill', 'quarry', 'farm', 'bakery', 'storehouse'] }, { id: 'belts', name: 'Belt machines', icon: 'combiner', has: ['combiner', 'splitter', 'taker'] }].map(g => ({ ...g, has: g.has.map(id => BUILDS.findIndex(b => b.id === id)) })).filter(g => g.has.length);
+  const GROUPS = [{ id: 'homes', name: 'Homes', icon: 'house', has: ['house', 'tent', 'firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well'] }, { id: 'makers', name: 'Makers', icon: 'sawmill', has: ['sawmill', 'quarry', 'farm', 'bakery', 'orchard', 'pies', 'storehouse'] }, { id: 'belts', name: 'Belt machines', icon: 'combiner', has: ['combiner', 'splitter', 'taker'] }].map(g => ({ ...g, has: g.has.map(id => BUILDS.findIndex(b => b.id === id)) })).filter(g => g.has.length);
   // what the voice says as the pieces go in: "Three!", then "Three and two... five!"
   const BUNDLE = 4;                     // the biggest bundle on the building table
   const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], capital = word => word[0].toUpperCase() + word.slice(1);
+  const HOUSE = BUILDS.findIndex(b => b.id === 'house');
   const sumKey = (had, more) => `sum${had}and${more}`;
   for (let most = Math.max(...BUILDS.flatMap(b => Object.values(b.cost))), all = 1; all <= most; all++) for (let more = Math.min(BUNDLE, all); more >= 1; more--) {
     const had = all - more; LINES[sumKey(had, more)] = had ? `${capital(NUMBERS[had])} and ${NUMBERS[more]}... ${NUMBERS[all]}!` : capital(NUMBERS[all]) + '!';
@@ -93,9 +103,9 @@
   for (let all = 2; all <= 6; all++) for (const parts of some(all, all)) { if (parts.length === 1) continue; LINES[partsKey(parts)] = parts.length < 4 ? `${capital(NUMBERS[parts[0]])} and ${parts.slice(1).map(n => NUMBERS[n]).join(' and ')}... ${NUMBERS[all]}!` : capital(NUMBERS[all]) + '!'; }
   for (let n = 2; n <= 6; n++) { LINES['split' + n] = `${capital(NUMBERS[n])}... ${NUMBERS[Math.ceil(n / 2)]} and ${NUMBERS[Math.floor(n / 2)]}!`; LINES['take' + n] = `${capital(NUMBERS[n])}, take one... ${NUMBERS[n - 1]}!`; }
   const ITEMS = [
-    ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'], ['wheat', 'Wheat'], ['loaf', 'Loaf'],
+    ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'], ['wheat', 'Wheat'], ['loaf', 'Loaf'], ['apple', 'Apple'], ['pie', 'Pie'],
   ];
-  const SHOWN_LATER = { wheat: 1, loaf: 1 };   // these only get a place in the bag once he's had one
+  const SHOWN_LATER = { wheat: 1, loaf: 1, apple: 1, pie: 1 };   // these only get a place in the bag once he's had one
   const SAVE_KEY = 'littleWorld1';
   const W = 64, H = 48;                 // world size in tiles
   const SPEED = 3.4, WOLF_SPEED = 2.5, TROLL_SPEED = 1.7;   // tiles a second
@@ -128,7 +138,14 @@
   .lw .groupTab { width: 150px; height: 84px; border-radius: 14px; border: 3px solid rgba(255,230,190,.35); background: rgba(255,240,210,.12); display: grid; place-items: center; cursor: pointer; touch-action: none; }
   .lw .groupTab img { width: 78px; height: 78px; pointer-events: none; }
   .lw .groupTab.on { background: #ffe27a; border-color: #fff; }
-  .lw .bcard.off { display: none; }
+  .lw .bcard.off, .lw .shut { display: none; }
+  .lw .fresh { animation: lwFresh 1s ease-in-out infinite alternate; }
+  @keyframes lwFresh { from { box-shadow: 0 0 0 0 rgba(255,226,122,.9); } to { box-shadow: 0 0 0 9px rgba(255,226,122,.45); } }
+  .lw .goalPic { position: absolute; left: 14px; top: 96px; width: 84px; height: 84px; border-radius: 50%; background: rgba(255,250,232,.82); border: 4px solid #a87a45; display: none; place-items: center; z-index: 2; cursor: pointer; touch-action: none; }
+  .lw .goalPic.on { display: grid; }
+  .lw .goalPic canvas { position: static; width: 72px; height: 72px; pointer-events: none; }
+  .lw .newGift { position: absolute; left: 50%; top: 30%; display: flex; gap: 20px; padding: 18px 26px; border-radius: 26px; background: #fff6dc; border: 6px solid #f0b83a; z-index: 3; pointer-events: none; }
+  .lw .newGift img { width: 150px; height: 150px; }
   .lw .bcard { width: 160px; box-sizing: border-box; background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.3); border-radius: 12px; padding: 5px 4px 7px; text-align: center; color: #fff;
     font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; }
   .lw .bcard.can { border-color: #ffe27a; background: rgba(255,226,122,.3); }
@@ -381,19 +398,23 @@
     for (let i = 0; i < 3; i++) for (const side of [-1, 1]) ellipse(c, tx + side * 0.04 - lean * i * 0.12, ty + i * 0.075, 0.035, 0.055, i % 2 ? '#e8b02e' : '#f6cb4a'); ellipse(c, tx + lean * 0.1, ty - 0.06, 0.035, 0.06, '#f6cb4a');
   }
   const ART = {
-    house(c, o, now) {   // a storybook house with a droopy thatched hat
-      shadow(c, 0, -0.03, 1.02, 0.16); puffs(c, 0.63, -2.2, now);
+    house(c, o, now) {   // a storybook house with a droopy thatched hat, and what the family has made of it
+      const h = o.home, nice = h ? h.nice : 0, lived = !h || !/none|walk/.test(h.phase), seed = o.w ? hash(o.x, o.y) % 4 : 0, door = nice > 1 ? ['#e8503f', '#9a7be0', '#f0832e', '#3f78d0'][seed] : '#3f9a8a';
+      shadow(c, 0, -0.03, 1.02, 0.16); if (lived) puffs(c, 0.63, -2.2, now);
+      if (nice > 2) { stroke(c, OUTLINE, 0.06, [-0.5, -1.5], [-0.5, -2.42]); const f = Math.sin(now * 4) * 0.05; shape(c, `M-.5 -2.4 C-.3 ${-2.5 + f} -.16 ${-2.3 - f} .06 ${-2.38 + f} V${-2.06 + f} C-.16 ${-1.98 - f} -.3 ${-2.18 + f} -.5 -2.08 Z`, ['#ffd84a', '#ef7fb3', '#35b3a6', '#e8503f'][seed], OUTLINE, 0.035); }
       shape(c, 'M.44 -1.5 L.48 -2.14 L.78 -2.1 L.76 -1.3 Z', '#c9654a'); shape(c, 'M.42 -2.1 L.43 -2.22 L.84 -2.17 L.83 -2.05 Z', '#e9dcc4');
       shape(c, 'M-.78 -.05 C-.92 -.45 -.9 -.85 -.76 -1.2 L.76 -1.2 C.9 -.85 .92 -.45 .78 -.05 Z', '#fbe9c6');
       for (const [x, y, r] of [[-0.7, -0.1, 0.12], [-0.48, -0.08, 0.1], [0.5, -0.08, 0.11], [0.71, -0.11, 0.12]]) { ellipse(c, x, y, r, r * 0.75, '#8b857c'); ellipse(c, x - 0.02, y - 0.02, r * 0.7, r * 0.45, '#b6b0a6'); }
-      shape(c, 'M-.27 -.05 V-.5 C-.27 -.86 .27 -.86 .27 -.5 V-.05 Z', '#3f9a8a'); stroke(c, '#2f7a6d', 0.025, [0, -0.06], [0, -0.74]); circle(c, 0.17, -0.38, 0.04, '#ffd84a');
-      for (const x of [-0.55, 0.55]) { circle(c, x, -0.66, 0.2, OUTLINE); circle(c, x, -0.66, 0.16, `rgba(255,220,120,${0.9 + Math.sin(now * 2 + x) * 0.1})`); stroke(c, OUTLINE, 0.03, [x - 0.16, -0.66], [x + 0.16, -0.66]); stroke(c, OUTLINE, 0.03, [x, -0.82], [x, -0.5]); }
+      shape(c, 'M-.27 -.05 V-.5 C-.27 -.86 .27 -.86 .27 -.5 V-.05 Z', door); stroke(c, 'rgba(0,0,0,.22)', 0.025, [0, -0.06], [0, -0.74]); circle(c, 0.17, -0.38, 0.04, '#ffd84a'); if (nice > 1) { c.save(); c.translate(0, -0.56); c.scale(0.08, 0.08); shape(c, 'M0 .9 C-1.3 0 -.9 -.9 -.4 -.8 C-.15 -.78 0 -.5 0 -.35 C0 -.5 .15 -.78 .4 -.8 C.9 -.9 1.3 0 0 .9 Z', '#fff', null); c.restore(); }
+      for (const x of [-0.55, 0.55]) { circle(c, x, -0.66, 0.2, OUTLINE); circle(c, x, -0.66, 0.16, lived ? `rgba(255,220,120,${0.9 + Math.sin(now * 2 + x) * 0.1})` : '#7f93a6'); stroke(c, OUTLINE, 0.03, [x - 0.16, -0.66], [x + 0.16, -0.66]); stroke(c, OUTLINE, 0.03, [x, -0.82], [x, -0.5]); }
       shape(c, 'M-1.04 -.98 C-.72 -1.1 -.5 -1.6 -.16 -2.06 C-.08 -2.2 .1 -2.22 .18 -2.08 C.5 -1.6 .72 -1.1 1.04 -.98 C1.02 -.84 .82 -.82 .72 -.94 C.62 -.78 .42 -.78 .34 -.92 C.24 -.76 .04 -.76 -.02 -.92 C-.1 -.76 -.3 -.76 -.38 -.92 C-.46 -.78 -.66 -.78 -.74 -.94 C-.84 -.82 -1.02 -.84 -1.04 -.98 Z', '#e0ad3c');
       for (const [x, y, w] of [[-0.42, -1.3, 0.3], [0.12, -1.3, 0.36], [-0.2, -1.62, 0.34], [-0.06, -1.9, 0.14], [0.48, -1.16, 0.2], [-0.72, -1.1, 0.16]]) stroke(c, '#b9832a', 0.03, [x, y], [x + w, y + 0.02]);
-      circle(c, 0.02, -1.42, 0.15, OUTLINE); circle(c, 0.02, -1.42, 0.11, '#ffe08a');
+      circle(c, 0.02, -1.42, 0.15, OUTLINE); circle(c, 0.02, -1.42, 0.11, lived ? '#ffe08a' : '#7f93a6');
+      if (nice > 0) for (const side of [-1, 1]) { shape(c, `M${side * 0.55 - 0.26} -.4 H${side * 0.55 + 0.26} L${side * 0.55 + 0.21} -.25 H${side * 0.55 - 0.21} Z`, '#a86e3a', OUTLINE, 0.03); for (let i = 0; i < 3; i++) { const fx = side * 0.55 + (i - 1) * 0.16; for (let k = 0; k < 5; k++) circle(c, fx + Math.cos(k * 1.257) * 0.055, -0.46 + Math.sin(k * 1.257) * 0.055, 0.045, FLOWER_COLS[(i + seed + (side > 0 ? 3 : 0)) % 6]); circle(c, fx, -0.46, 0.035, '#f7d33a'); } }   // flowers at the windows
+      if (nice > 3) { c.save(); c.translate(0.6, -0.02); const wag = Math.sin(now * 7) * 0.25, coat = ['#d99a3a', '#8b8f96', '#f2f2f2', '#6b4424'][seed]; stroke(c, OUTLINE, 0.1, [0.14, -0.14], [0.28, -0.26 - wag * 0.2]); stroke(c, coat, 0.055, [0.14, -0.14], [0.28, -0.26 - wag * 0.2]); shape(c, 'M-.14 0 C-.18 -.24 .16 -.26 .18 0 Z', coat, OUTLINE, 0.03); circle(c, -0.07, -0.29, 0.15, OUTLINE); circle(c, -0.07, -0.29, 0.125, coat); shape(c, 'M-.19 -.36 L-.19 -.5 L-.09 -.41 Z', coat, OUTLINE, 0.025); shape(c, 'M.05 -.36 L.05 -.5 L-.05 -.41 Z', coat, OUTLINE, 0.025); circle(c, -0.12, -0.3, 0.02, OUTLINE); circle(c, -0.02, -0.3, 0.02, OUTLINE); circle(c, -0.07, -0.25, 0.018, '#e8503f'); c.restore(); }   // a pet on the step
     },
     sawmill(c, o, now) {   // a huge toothy saw coming up out of a stack of logs
-      const turn = now * (o.busy ? 7 : 0.35), along = o.busy ? (o.done || 0) / 10 : 0.1, shake = o.busy ? Math.sin(now * 40) * 0.012 : 0;
+      const turn = now * (o.busy ? 7 : 0.35), along = o.busy ? (o.done || 0) / 6 : 0.1, shake = o.busy ? Math.sin(now * 40) * 0.012 : 0;
       shadow(c, 0, -0.03, 1, 0.16);
       for (const x of [-0.82, 0.82]) shape(c, `M${x - 0.08} -.1 V-1.02 H${x + 0.08} V-.1 Z`, '#8a5a2e');
       turnedAt(c, 0.02, -0.98 + shake, turn, () => {
@@ -445,6 +466,21 @@
         circle(c, 0, -1.2, 0.25, OUTLINE); circle(c, 0, -1.2, 0.21, '#f6d98a'); circle(c, -0.08, -1.22, 0.035, OUTLINE); circle(c, 0.08, -1.22, 0.035, OUTLINE); smile(c, 0, -1.17, 0.09); shape(c, 'M0 -1.19 L.07 -1.14 L0 -1.13 Z', '#ef8a2c', null);
         shape(c, 'M-.36 -1.34 C-.2 -1.42 -.18 -1.42 -.16 -1.44 C-.12 -1.66 .04 -1.78 .14 -1.72 C.16 -1.6 .18 -1.5 .2 -1.42 C.24 -1.42 .3 -1.38 .36 -1.32 C.16 -1.26 -.16 -1.26 -.36 -1.34 Z', '#c8793a'); });
       row(-0.78, false); row(-0.28, false);
+    },
+    orchard(c, o, now) {   // two apple trees and a basket
+      shadow(c, 0, -0.03, 1.02, 0.16); const ripe = 0.45 + 0.55 * clamp((o.done || 0) / 5, 0, 1);
+      for (const [x, y, r, k] of [[-0.46, -0.28, 0.56, 0], [0.46, -0.12, 0.6, 1]]) { const sway = Math.sin(now * 1.3 + k * 2) * 0.03 + (o.busy ? Math.sin(now * 9 + k) * 0.012 : 0);
+        shape(c, `M${x - 0.1} ${y} L${x - 0.07} ${y - 0.7} H${x + 0.07} L${x + 0.1} ${y} Z`, '#a86e3a'); turnedAt(c, x, y - 0.5, sway, () => { for (const [a, b, q] of [[-0.3, -0.38, 0.72], [0.3, -0.38, 0.72], [0, -0.68, 0.84], [0, -0.3, 0.8]]) circle(c, a * r / 0.56, b, r * q * 0.62 + 0.04, OUTLINE); for (const [a, b, q] of [[-0.3, -0.38, 0.72], [0.3, -0.38, 0.72], [0, -0.68, 0.84], [0, -0.3, 0.8]]) circle(c, a * r / 0.56, b, r * q * 0.62, k ? '#58b04a' : '#49a24a');
+          for (const [a, b] of [[-0.34, -0.5], [0.34, -0.42], [0.02, -0.86], [-0.16, -0.16], [0.2, -0.14]]) { circle(c, a, b, 0.1 * ripe + 0.02, OUTLINE); circle(c, a, b, 0.1 * ripe, '#e8402f'); circle(c, a - 0.03, b - 0.03, 0.028 * ripe, '#ffb0a0'); } if (k) { eyes(c, 0, -0.5, 0.11, now); smile(c, 0, -0.36, 0.09); } }); }
+      shape(c, 'M-.3 -.3 H.22 L.14 -.02 H-.22 Z', '#d8a85a'); stroke(c, '#a87a34', 0.03, [-0.27, -0.2], [0.19, -0.2]); stroke(c, '#a87a34', 0.03, [-0.24, -0.11], [0.16, -0.11]); for (const x of [-0.18, -0.04, 0.1]) { circle(c, x, -0.32, 0.085, OUTLINE); circle(c, x, -0.32, 0.065, '#e8402f'); }
+      if (o.busy) { const k = (now * 0.7) % 1; c.globalAlpha = k < 0.9 ? 1 : 0; circle(c, 0.28 - k * 0.3, -0.95 + k * k * 0.62, 0.075, '#e8402f'); c.globalAlpha = 1; }
+    },
+    pies(c, o, now) {   // a round kitchen with a steaming pie for a roof
+      const bob = o.busy ? Math.abs(Math.sin(now * 4)) * 0.06 : 0; shadow(c, 0, -0.03, 1.02, 0.16);
+      shape(c, 'M-.8 -.05 C-.94 -.5 -.92 -.9 -.8 -1.16 H.8 C.92 -.9 .94 -.5 .8 -.05 Z', '#bfe3f2'); for (const x of [-0.58, 0.02, 0.6]) stroke(c, '#9dcfe4', 0.05, [x, -0.12], [x, -1.08]);
+      shape(c, 'M-.28 -.05 V-.5 C-.28 -.78 .28 -.78 .28 -.5 V-.05 Z', '#e8503f'); circle(c, 0.17, -0.32, 0.04, '#ffd84a'); for (const x of [-0.56, 0.56]) { circle(c, x, -0.62, 0.18, OUTLINE); circle(c, x, -0.62, 0.145, o.busy ? '#ffb84a' : '#ffe08a'); }
+      c.save(); c.translate(0, -1.14 - bob); shape(c, 'M-.98 -.1 C-.98 .16 .98 .16 .98 -.1 L.78 .2 C.5 .34 -.5 .34 -.78 .2 Z', '#dfe5ec'); shape(c, 'M-.96 -.1 C-.9 -.72 .9 -.72 .96 -.1 C.7 .06 -.7 .06 -.96 -.1 Z', '#e39a40'); for (const x of [-0.45, 0, 0.45]) stroke(c, '#b9441f', 0.09, [x - 0.06, -0.46], [x + 0.06, -0.28]);
+      for (let i = 0; i < 9; i++) { const a = i / 8, x = -0.9 + a * 1.8; circle(c, x, -0.06 + Math.sin(a * Math.PI) * 0.08, 0.13, OUTLINE); circle(c, x, -0.06 + Math.sin(a * Math.PI) * 0.08, 0.1, '#f2b65a'); } eyes(c, 0, -0.16, 0.1, now, 1.4); c.restore(); puffs(c, -0.2, -1.72, now, o.busy ? 1.5 : 0.9, '#fff6e6'); puffs(c, 0.3, -1.7, now + 1.3, o.busy ? 1.5 : 0.9, '#fff6e6');
     },
     combiner(c, o, now) {   // hugs bundles together and ties them with its bow
       const hug = o.busy ? Math.max(0, Math.sin(Math.min(1, (o.done || 0) / 0.8) * Math.PI)) : 0.1 + Math.sin(now * 1.5) * 0.06, flat = 1 - hug * 0.07;
@@ -520,6 +556,12 @@
     } else if (item === 'loaf') {
       ellipse(c, cx, cy + s * 0.05, s * 0.45, s * 0.29, '#8a4f1c'); ellipse(c, cx, cy + s * 0.02, s * 0.41, s * 0.26, '#dd9136'); ellipse(c, cx, cy - s * 0.05, s * 0.3, s * 0.13, '#f0b45a');
       c.strokeStyle = '#fbe3b4'; c.lineWidth = s * 0.06; c.lineCap = 'round'; for (const dx of [-0.2, 0, 0.2]) { c.beginPath(); c.moveTo(cx + (dx - 0.05) * s, cy - s * 0.13); c.lineTo(cx + (dx + 0.05) * s, cy + s * 0.07); c.stroke(); }
+    } else if (item === 'apple') {
+      circle(c, cx - s * 0.13, cy + s * 0.06, s * 0.25, '#e03a2c'); circle(c, cx + s * 0.13, cy + s * 0.06, s * 0.25, '#e03a2c'); circle(c, cx - s * 0.16, cy - s * 0.04, s * 0.08, '#ff9a8c');
+      c.strokeStyle = '#6b4424'; c.lineWidth = s * 0.06; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, cy - s * 0.12); c.lineTo(cx + s * 0.04, cy - s * 0.34); c.stroke(); ellipse(c, cx + s * 0.16, cy - s * 0.28, s * 0.13, s * 0.065, '#58b04a');
+    } else if (item === 'pie') {
+      ellipse(c, cx, cy + s * 0.14, s * 0.46, s * 0.2, '#aeb8c4'); ellipse(c, cx, cy + s * 0.02, s * 0.44, s * 0.25, '#b9701f'); ellipse(c, cx, cy - s * 0.02, s * 0.39, s * 0.21, '#eeb052');
+      c.strokeStyle = '#b9441f'; c.lineWidth = s * 0.065; c.lineCap = 'round'; for (const dx of [-0.17, 0, 0.17]) { c.beginPath(); c.moveTo(cx + (dx - 0.03) * s, cy - s * 0.1); c.lineTo(cx + (dx + 0.03) * s, cy + s * 0.05); c.stroke(); }
     } else if (item === 'pelt') {
       c.fillStyle = '#8b8f96'; c.beginPath(); c.moveTo(cx - s * 0.36, cy - s * 0.2); c.lineTo(cx - s * 0.18, cy - s * 0.34); c.lineTo(cx + s * 0.18, cy - s * 0.34);
       c.lineTo(cx + s * 0.36, cy - s * 0.2); c.lineTo(cx + s * 0.26, cy + s * 0.3); c.lineTo(cx, cy + s * 0.4); c.lineTo(cx - s * 0.26, cy + s * 0.3); c.closePath(); c.fill();
@@ -648,20 +690,20 @@
       else if (q < 0.1) cells[i] = { k: 'grass', x, y, born: -rnd(0, 1000), life: rnd(1050, 1350) };
       else if (m > 0.6 && q < 0.25) cells[i] = { k: 'flower', x, y, v: Math.floor(r() * 6), born: -9 };
     }
-    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0, wheat: 0, loaf: 0 }, waiting: [], tableSeen: false, saidSums: {}, met: {}, player: { x: midX + 0.5, y: midY + 0.5 } };
+    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0, wheat: 0, loaf: 0, apple: 0, pie: 0 }, waiting: [], tableSeen: false, saidSums: {}, met: {}, open: [...START], fresh: [], fed: 0, guest: null, player: { x: midX + 0.5, y: midY + 0.5 } };
   }
   function save() {
     if (!st) return;
     const w = st.w, objs = [];
     const tenth = v => Math.round(v * 10) / 10, kept = q => [q.item, Math.round(q.at * 100) / 100, q.d, q.n];
-    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt' && o.k !== 'part') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(o.k === 'build' ? [{ w: o.w, h: o.h, ...(o.stubs ? { outs: o.stubs.map(s => [s.x, s.y, s.v, s.on.map(kept)]), got: o.got, held: o.held, load: o.load, give: o.give, turn: o.turn || 0, done: tenth(o.done), busy: o.busy } : {}) }] : [])]);
+    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt' && o.k !== 'part') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(o.k === 'build' ? [{ w: o.w, h: o.h, ...(o.stubs ? { outs: o.stubs.map(s => [s.x, s.y, s.v, s.on.map(kept)]), got: o.got, held: o.held, load: o.load, give: o.give, turn: o.turn || 0, done: tenth(o.done), busy: o.busy } : {}), ...(o.home ? { home: { ...o.home, news: undefined, since: tenth(o.home.since - w.t) } } : {}) }] : [])]);
     const belts = w.belts.filter(o => !o.owner).map(o => [o.x, o.y, o.v, o.cross, o.on.map(kept)]);
     // what's on its way to the bag counts as there already (pieces of a smashed building or a rock, a tree coming down)
     const inv = { ...w.inv };
     for (const f of st.fx) for (const it of f.gives || []) inv[it]++;
     for (const o of w.cells) if (o && o.fall != null) { inv.log++; inv.sapling++; objs.push(['stump', o.x, o.y, 0, 0, Math.round(w.t), 0]); }
     const drops = st.drops.map(d => [d.item, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100]);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, belts, inv, waiting: w.waiting, tableSeen: w.tableSeen, beltDrawn: !!w.beltDrawn, saidSums: w.saidSums, met: w.met, all: true, player: [st.p.x, st.p.y] })); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, belts, inv, waiting: w.waiting, tableSeen: w.tableSeen, beltDrawn: !!w.beltDrawn, saidSums: w.saidSums, met: w.met, open: w.open, fresh: w.fresh, fed: w.fed, guest: w.guest, player: [st.p.x, st.p.y] })); } catch (e) {}
   }
   const unkept = ([item, at, way, n = 1]) => ({ item, n, at, d: way, step: -1 });   // (before bundles there was no amount)
   // squares a building stands on. Its first (top left) holds it, the others hold a part that points to it
@@ -688,9 +730,12 @@
     const w = genWorld(d.seed); w.t = d.t || 0; w.cells.fill(null);
     for (const [k, x, y, hp, v, born, life, more] of d.objs) w.cells[y * W + x] = { k, x, y, hp, v, born, life, ...more };
     for (const [x, y, v, cross, on] of d.belts || []) if (!w.cells[y * W + x]) w.cells[y * W + x] = { k: 'belt', x, y, v, cross, on: on.map(unkept) };
+    for (const o of w.cells) if (o && o.home) o.home.since += w.t;
     settle(w, d.player, d.drops || []);
     w.inv = Object.assign(w.inv, d.inv || {});
-    w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen; w.beltDrawn = !!d.beltDrawn; w.saidSums = d.saidSums || {}; w.met = d.met || {};   // built, not put down yet
+    w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen; w.beltDrawn = !!d.beltDrawn; w.saidSums = d.saidSums || {}; w.met = d.met || {}; w.fed = d.fed || 0; w.guest = d.guest || null; w.fresh = d.fresh || [];
+    // a world from before the menu grew bit by bit keeps all it had then, and whatever's in it
+    w.open = d.open || BUILDS.slice(0, d.all ? 16 : 12).map(b => b.id); for (const v of [...w.waiting, ...w.cells.filter(o => o && o.k === 'build').map(o => o.v)]) if (!w.open.includes(BUILDS[v].id)) w.open.push(BUILDS[v].id);   // built, not put down yet
     if (d.player) w.player = { x: d.player[0], y: d.player[1] };
     return { w, drops: (d.drops || []).map(([item, x, y]) => ({ item, x, y, born: -9 })) };
   }
@@ -739,22 +784,23 @@
      this way from square x, y */
   function canTake(o, q, way, x, y) {
     if (!o) return false; if (o.k === 'belt') return leadsIn(o, way) && hasRoom(o, way);
-    const { stores, makes, works } = kindOfBuild(o); if (stores) return true;
+    const { stores, makes, works, home } = kindOfBuild(o); if (stores) return true; if (home) return o.home.phase === 'want' && q.n <= leftToEat(o, q.item);
     if (makes) return !!makes.inputs && makes.inputs[q.item] === q.n && !o.got[q.item];
     if (works === 'combine') return !o.held[sideKey(x, y, way)] && !whyNot(o, q);
     return !!works && !o.load;
   }
   // a bundle that will never do here, however long it waits: 'amount' (not what the recipe says), 'item', or 'much' (more than six). Otherwise null
   function whyNot(o, q) {
-    const { makes, works } = kindOfBuild(o); if (makes && makes.inputs) return !makes.inputs[q.item] ? 'item' : makes.inputs[q.item] !== q.n ? 'amount' : null;
+    const { makes, works, home } = kindOfBuild(o); if (home) { const left = leftToEat(o, q.item); return o.home.phase !== 'want' ? null : !o.home.want[q.item] ? 'item' : left > 0 && q.n > left ? 'much' : null; }   // (a full house just has it wait)
+    if (makes && makes.inputs) return !makes.inputs[q.item] ? 'item' : makes.inputs[q.item] !== q.n ? 'amount' : null;
     if (works !== 'combine') return null; const held = Object.values(o.held); return held.some(([it]) => it !== q.item) ? 'item' : heldIn(o) + q.n > MOST_IN_BUNDLE ? 'much' : null;
   }
   function handOn(o, q, way, at, store, x, y) {
     if (o.k === 'belt') { o.on.push({ item: q.item, n: q.n, at, d: way, step: -1 }); return; }
-    const { stores, works } = kindOfBuild(o); if (stores) store(q, o); else if (works === 'combine') o.held[sideKey(x, y, way)] = [q.item, q.n]; else if (works) o.load = { item: q.item, parts: [q.n] }; else o.got[q.item] = q.n;
+    const { stores, works, home } = kindOfBuild(o); if (stores) store(q, o); else if (home) { o.home.have[q.item] = (o.home.have[q.item] || 0) + q.n; o.home.got = q.n; } else if (works === 'combine') o.held[sideKey(x, y, way)] = [q.item, q.n]; else if (works) o.load = { item: q.item, parts: [q.n] }; else o.got[q.item] = q.n;
   }
   // could belts run into this, going this way? (whether or not there's room just now)
-  const runsInto = (o, way) => !!o && (o.k === 'belt' ? leadsIn(o, way) : isStop(o)), isStop = o => { const { stores, makes, works } = kindOfBuild(o); return !!(stores || works || (makes && makes.inputs)); };
+  const runsInto = (o, way) => !!o && (o.k === 'belt' ? leadsIn(o, way) : isStop(o)), isStop = o => { const { stores, makes, works } = kindOfBuild(o); return !!(stores || works || kindOfBuild(o).home || (makes && makes.inputs)); };
   // every way out of a building: [x, y, way], the ones at the front right first
   function waysOut(o) {
     const list = [], right = o.x + o.w - 1, front = o.y + o.h - 1;
@@ -766,6 +812,7 @@
   // after a belt or building comes or goes: the lists of them, where the stubs come out, which way round each belt is drawn, and where belts end
   function lookOver(w) {
     w.builds = w.cells.filter(o => o && o.k === 'build'); w.makers = w.builds.filter(o => outsOf(o));
+    w.homes = w.builds.filter(o => kindOfBuild(o).home); for (const o of w.homes) { o.home ??= { phase: 'none', since: w.t, want: null, have: {}, fed: 0, nice: 0 }; if (!o.home.have) o.home.have = {}; }
     for (const o of w.makers) {
       o.got ??= {}; o.held ??= {}; o.load ??= null; o.give ??= []; o.done ??= 0; o.busy ??= false; o.stubs ??= [];
       if (o.port) { o.outs = [[...o.port, o.on || []]]; delete o.port; delete o.on; }   // saved when a building only had one
@@ -833,8 +880,39 @@
     }
   }
   // what's inside a building that makes things, if it's taken down
-  const inside = o => { if (!o.stubs) return []; const list = (it, n) => Array(n).fill(it); return [...o.stubs.flatMap(s => s.on.flatMap(q => list(q.item, q.n))), ...Object.entries(o.got).flatMap(([it, n]) => list(it, n)), ...Object.values(o.held).flatMap(([it, n]) => list(it, n)), ...o.give.flatMap(g => list(g.item, g.n)),
+  const inside = o => { if (o.home) return o.home.phase === 'want' ? Object.entries(o.home.have).flatMap(([it, n]) => Array(n).fill(it)) : []; if (!o.stubs) return []; const list = (it, n) => Array(n).fill(it); return [...o.stubs.flatMap(s => s.on.flatMap(q => list(q.item, q.n))), ...Object.entries(o.got).flatMap(([it, n]) => list(it, n)), ...Object.values(o.held).flatMap(([it, n]) => list(it, n)), ...o.give.flatMap(g => list(g.item, g.n)),
     ...(!o.load ? [] : Array.isArray(o.load) ? o.load.flatMap(([it, n]) => list(it, n)) : o.load.parts.flatMap(n => list(o.load.item, n)))]; };
+
+  /* ---------- the people ----------
+     A house has home: { phase, since: when that began, want: how many of each thing they'd like, have: what has come, fed: how
+     often they've eaten, nice: how many nice things the house has got }. Phases: 'none' (just built), 'walk' (a family
+     arrives with its suitcases), 'want', 'eat', 'happy' (content for a while, then they'd like something again). Wanting is
+     only an invitation: nothing happens if it waits. Unlike the bakery, a house adds up what comes.
+     w.open: what's in the build menu, by id. w.fed: how many meals there have been. w.guest: a family waiting for a house. */
+  const START = ['house', 'sawmill', 'quarry', 'farm'], MEALS = [1, 2, 3, 2, 3, 4], EAT = 5.5, WALK = 3.6, CONTENT = 14, NICE = 4, MOST_HOMES = 8;
+  const standing = (w, id) => w.builds.filter(o => BUILDS[o.v].id === id).length, settled = w => w.homes.filter(o => !/none|walk/.test(o.home.phase)).length;
+  // what comes into the menu next, a little at a time, and when
+  const STEPS = [[['bakery', 'combiner'], w => standing(w, 'farm') && settled(w)], [['splitter', 'taker'], w => w.fed >= 1], [['storehouse', 'bench'], w => w.fed >= 2], [['orchard', 'pies'], w => w.fed >= 3], [['flowerbox', 'fence'], w => w.fed >= 4], [['firepit', 'well'], w => w.fed >= 5], [['scarecrow', 'tent'], w => w.fed >= 6]];
+  const leftToEat = (o, item) => (o.home.want?.[item] || 0) - (o.home.have[item] || 0);
+  function liveOn(w, dt) {
+    for (const o of w.homes) {
+      const h = o.home, since = w.t - h.since, go = phase => { h.phase = phase; h.since = w.t; h.news = true; };
+      if (h.phase === 'none' && since > 1.2) { h.from = w.guest ? [w.guest.x, w.guest.y] : null; w.guest = null; go('walk'); }
+      else if ((h.phase === 'walk' && since > WALK) || (h.phase === 'happy' && since > CONTENT)) { h.want = { loaf: MEALS[h.fed % MEALS.length] }; if (standing(w, 'pies') && h.fed >= 2 && h.fed % 2) h.want.pie = 1; h.have = {}; go('want'); }
+      else if (h.phase === 'want' && Object.keys(h.want).every(it => leftToEat(o, it) <= 0)) go('eat');
+      else if (h.phase === 'eat' && since > EAT) {
+        h.fed++; h.nice = Math.min(NICE, h.nice + 1); h.want = null; h.have = {}; w.fed++; go('happy');
+        if (!w.guest && w.homes.length < MOST_HOMES && w.homes.length <= w.fed) w.guest = { x: o.x + o.w + 1, y: o.y + o.h + 0.6, since: w.t, news: true };   // word gets round: another family would like a house
+      }
+    }
+    for (const [ids, when] of STEPS) { const fresh = ids.filter(id => !w.open.includes(id)); if (fresh.length) { if (when(w)) { w.open.push(...fresh); w.fresh = [...new Set([...(w.fresh || []), ...fresh])]; w.opened = fresh; } break; } }   // one step at a time
+  }
+  // the next thing worth doing, for the little picture: { build: id } or { feed: a house }, or nothing
+  function nextGoal(w) {
+    const has = id => standing(w, id) + w.waiting.filter(b => BUILDS[b].id === id).length, want = (id, n = 1) => w.open.includes(id) && has(id) < n ? { build: id } : null;
+    return (!w.homes.length && want('sawmill')) || want('house') || want('farm') || (w.open.includes('bakery') && (want('farm', 3) || want('combiner') || want('bakery'))) || (w.guest ? { build: 'house' } : null) || (w.fed >= 3 && (want('orchard', 2) || want('pies')))
+      || (o => o ? { feed: o } : null)(w.homes.find(o => o.home.phase === 'want'));
+  }
 
   // distance (in tiles) from every tile to the nearest mountain, for the troll and for running away
   function mountDist() {
@@ -934,6 +1012,7 @@
     const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
     menu.innerHTML = `<div class="groupTabs">${GROUPS.map((g, i) => `<div class="groupTab" data-g="${i}" title="${g.name}"><img src="${buildIcon(BUILDS.findIndex(b => b.id === g.icon))}" alt="${g.name}"></div>`).join('')}</div>` + GROUPS.flatMap((g, at) => g.has.map(i => `<div class="bcard" data-b="${i}" data-in="${at}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${BUILDS[i].name}</div>${
       Object.entries(BUILDS[i].cost).map(([it, n]) => `<div class="cost" data-it="${it}">${`<img src="${icon(it)}" alt="">`.repeat(n)}</div>`).join('')}</div>`)).join(''); showGroup(0);
+    const goal = document.createElement('div'); goal.className = 'goalPic'; goal.innerHTML = '<canvas width="168" height="168"></canvas>'; box.appendChild(goal); st.goalEl = goal; goal.addEventListener('pointerdown', onGoalDown);
     st.yes = planButton('planYes', drawTick, planBuild); st.back = planButton('planBack', drawIntoBag, planBack);
     menu.addEventListener('pointerdown', onMenuDown);
     for (const [item, name] of ITEMS) {
@@ -982,7 +1061,7 @@
       const n = have(item), sl = st.slots[item];
       if (n > 0) st.w.met[item] = 1; sl.classList.toggle('gone', !!SHOWN_LATER[item] && !st.w.met[item]); sl.classList.toggle('zero', n <= 0); sl.querySelector('b').textContent = n > 0 ? n : '';
     }
-    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => {   // one little picture for each piece: in colour if it's in the bag
+    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => { const id = BUILDS[+cd.dataset.b].id; cd.classList.toggle('shut', !st.w.open.includes(id)); cd.classList.toggle('fresh', st.w.fresh.includes(id));   // one little picture for each piece: in colour if it's in the bag
       cd.classList.toggle('can', enough(BUILDS[+cd.dataset.b]));
       cd.querySelectorAll('.cost').forEach(row => [...row.children].forEach((img, n) => img.classList.toggle('short', have(row.dataset.it) <= n)));
     });
@@ -1046,7 +1125,9 @@
     const t = document.createElement('canvas'), [w, h] = BUILDS[i].size; t.width = t.height = 208; const c = t.getContext('2d'), s = Math.min(196 / w, 186 / h, 150);
     drawBuild(c, 104, 104 + h * s / 2, s, { v: i }, 0.3); return (buildIcons[i] = t.toDataURL());
   }
-  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); } };
+  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); showGroups(); smashMode(false); st.bldBtn.classList.remove('fresh'); } };
+  // a group with nothing in it yet isn't shown
+  const showGroups = () => st.menu.querySelectorAll('.groupTab').forEach((el, i) => { const ids = GROUPS[i].has.map(b => BUILDS[b].id); el.classList.toggle('shut', !ids.some(id => st.w.open.includes(id))); el.classList.toggle('fresh', ids.some(id => st.w.fresh.includes(id))); });
   function showGroup(at) { st.menuGroup = at; st.menu.querySelectorAll('.groupTab').forEach((el, i) => el.classList.toggle('on', i === at)); st.menu.querySelectorAll('.bcard').forEach(el => el.classList.toggle('off', +el.dataset.in !== at)); }
   // smash mode: the buildings wobble, and tapping one takes it down; tapping anything else goes back to normal
   const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) { st.menu.classList.remove('on'); st.bldBtn.classList.remove('on'); } };
@@ -1056,7 +1137,7 @@
     const tab = e.target.closest('.groupTab'); if (tab) { e.preventDefault(); showGroup(+tab.dataset.g); SFX.pick(); return; }
     const cd = e.target.closest('.bcard'); if (!cd) return;
     e.preventDefault(); e.stopPropagation(); cd.classList.add('down');
-    track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { menuOpen(false); openTable(+cd.dataset.b); } });
+    track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { const id = BUILDS[+cd.dataset.b].id; st.w.fresh = st.w.fresh.filter(x => x !== id); menuOpen(false); openTable(+cd.dataset.b); } });
   }
 
   /* ---------- just built, and putting it down ---------- */
@@ -1379,8 +1460,14 @@
     moveTo(e);
     track(e.pointerId, moveTo, ev => {
       ghost.remove(); if (!ev || overBag(ev.clientX, ev.clientY)) return;   // let go over the bag: nothing
-      placeAt(item, (ev.clientX - br.left + st.cam.x) / st.ts, (ev.clientY - br.top + st.cam.y) / st.ts);
+      const wx = (ev.clientX - br.left + st.cam.x) / st.ts, wy = (ev.clientY - br.top + st.cam.y) / st.ts; if (!feed(item, wx, wy)) placeAt(item, wx, wy);
     });
+  }
+  // let go over a house: into its dinner, if it would like one of those just now
+  function feed(item, wx, wy) {
+    const o = st.w.homes.find(o => wx > o.x - 0.3 && wx < o.x + o.w + 0.3 && wy > o.y - 1.1 && wy < o.y + o.h + 0.3); if (!o || have(item) <= 0) return false;
+    if (!canTake(o, { item, n: 1 })) { SFX.boing(); o.wiggle = 0.5; return true; }
+    st.w.inv[item]--; handOn(o, { item, n: 1 }); showInv(); save(); return true;
   }
   // where a sapling can go near (tx, ty)
   const saplingSpot = (tx, ty, notHim = true) => freeNear(tx, ty, 2, (x, y) => !isMount(x, y) && (!st.w.cells[y * W + x] || /grass|flower/.test(st.w.cells[y * W + x].k)) && !(notHim && Math.floor(st.p.x) === x && Math.floor(st.p.y) === y));
@@ -1458,6 +1545,7 @@
       if (h && h.build) { p.task = { kind: 'smash', obj: h.build, hits: 0 }; p.path = null; p.repath = 0; say('smash'); return; }
       smashMode(false);   // tapped something else: back to normal
     }
+    const g = st.w.guest; if (fresh && g && Math.abs(wx - g.x) < 1 && wy > g.y - 1.9 && wy < g.y + 0.2) { say('guest', true); goToMenu('house'); return; }
     if (h && h.build) {   // a wiggle and its name, no more
       if (fresh) { h.build.wiggle = 0.7; SFX.pop(2); say(kindOfBuild(h.build).line, true); if (st.held) st.held.on = h.build; p.task = p.task && p.task.kind === 'build' ? p.task : null; return; }
       if (st.held && st.held.on === h.build) return;
@@ -1642,6 +1730,7 @@
     // picking up things put down, by walking over them
     for (let i = st.drops.length - 1; i >= 0; i--) { const d = st.drops[i]; if (t - d.born > 1.5 && dist(d.x, d.y, p.x, p.y) < 0.5) { st.drops.splice(i, 1); fly(d.item, d.x, d.y - 0.2); SFX.pick(); } }
     runBelts(w, dt, (q, o) => { o.shake = 1; gainAll(q, o.x + o.w / 2, o.y + 0.4); });
+    liveOn(w, dt); peopleNews();
     for (const o of w.makers) {
       const seen = inView(o.x + o.w / 2, o.y + o.h / 2);
       if (o.made) { o.made = false; if (seen) { SFX.pop(0); burst(o.stubs[0].x + 0.5, o.stubs[0].y + 0.4, 5, ['#fff6c8', '#c9a06a'], 1.6); } }
@@ -1658,6 +1747,37 @@
     if (st.shake > 0) st.shake = Math.max(0, st.shake - dt);
     if ((st.saveT += dt) > 10) { st.saveT = 0; save(); }
   }
+
+  // what has just happened to the people, seen and heard
+  function peopleNews() {
+    const w = st.w; for (const o of w.homes) {
+      const h = o.home, x = o.x + o.w / 2, y = o.y + o.h, seen = inView(x, y - 1);
+      if (h.got) { if (seen) { SFX.pop(2); SFX.pop(4); burst(x, o.y + 0.4, 6 * h.got, ['#ffe27a', '#dd9136'], 2); } o.wiggle = 0.35; h.got = 0; }
+      if (o.no && o.no.at === w.t && seen) { SFX.boing(); o.wiggle = 0.5; if (o.no.first && o.no.why === 'much') say('tooMany', true); }   // a bundle with more than they'd like
+      if (!h.news) continue; h.news = false; if (!seen) continue;
+      if (h.phase === 'walk') say('hello', true); else if (h.phase === 'want') { if (h.want.pie) say('wishPie', true); else say('wish' + h.want.loaf, true); SFX.pop(3); }
+      else if (h.phase === 'eat') { say('yum', true); SFX.tada(); burst(x, y - 0.6, 26, FLOWER_COLS, 4, 'petal'); } else if (h.phase === 'happy') { SFX.pop(5); burst(x, y - 1, 18, ['#ffe27a', '#fff6c8', '#ffb347'], 3, 'spark'); save(); }
+    }
+    const g = w.guest; if (g) { const spot = blocked(Math.floor(g.x), Math.floor(g.y)) ? freeNear(Math.floor(g.x), Math.floor(g.y), 9, (x, y) => !blocked(x, y) && !blocked(x - 1, y) && !blocked(x + 1, y)) : null; if (spot) { g.x = spot[0] + 0.5; g.y = spot[1] + 0.6; } if (g.news) { g.news = false; if (inView(g.x, g.y)) say('guest'); } }
+    if (w.opened) { giveNew(w.opened); w.opened = null; }
+  }
+  // something new for the build menu: its picture pops up, then goes down into the build button, which beats until it's looked at
+  function giveNew(ids) {
+    const mine = st, el = document.createElement('div'), sl = st.bldBtn.getBoundingClientRect(), br = st.box.getBoundingClientRect(); el.className = 'newGift'; el.innerHTML = ids.map(id => `<img alt="" src="${buildIcon(BUILDS.findIndex(b => b.id === id))}">`).join(''); st.box.appendChild(el); SFX.tada(); say('fresh', true); showInv(); save();
+    const done = () => { el.remove(); if (st === mine) { st.bldBtn.classList.add('fresh'); SFX.pop(3); } }, to = `translate(${sl.left - br.left + sl.width / 2 - br.width / 2}px,${sl.top - br.top - br.height * 0.3}px) translate(-50%,-30%) scale(.12)`;
+    try { el.animate([{ transform: 'translate(-50%,0) scale(0)' }, { transform: 'translate(-50%,0) scale(1.15)', offset: 0.1 }, { transform: 'translate(-50%,0) scale(1)', offset: 0.16 }, { transform: 'translate(-50%,0) scale(1)', offset: 0.78 }, { transform: to }], { duration: 3000, easing: 'ease-in-out', fill: 'both' }).onfinish = done; } catch (e) { setTimeout(done, 2500); }
+  }
+  // the small picture of something worth doing next
+  function showGoal() {
+    if (st.goalAt > st.w.t && st.goalAt - st.w.t < 1) return; st.goalAt = st.w.t + 0.7; const goal = nextGoal(st.w), key = !goal ? '' : goal.build || 'feed' + goal.feed.x + ',' + goal.feed.y; st.goal = goal; st.goalEl.classList.toggle('on', !!goal); if (!goal || key === st.goalKey) return; st.goalKey = key;
+    const c = st.goalEl.firstChild.getContext('2d'); c.clearRect(0, 0, 168, 168); if (goal.build) { const v = BUILDS.findIndex(b => b.id === goal.build), [w, h] = BUILDS[v].size, k = Math.min(140 / w, 140 / h); drawBuild(c, 84, 84 + h * k / 2, k, { v }, 0.3); } else { drawBuild(c, 62, 150, 48, { v: HOUSE }, 0.3); drawItem(c, 'loaf', 122, 62, 84); }
+  }
+  function onGoalDown(e) {
+    if (!st || st.paused || !st.goal) return; e.preventDefault(); const el = st.goalEl; el.style.scale = 0.9;
+    track(e.pointerId, () => {}, ev => { el.style.scale = ''; if (!ev || st.paused || !st.goal) return; if (st.goal.build) goToMenu(st.goal.build); else { const h = st.goal.feed.home; st.goal.feed.wiggle = 0.7; SFX.pop(3); if (h.want) say(h.want.loaf > (h.have.loaf || 0) ? 'wish' + h.want.loaf : 'wishPie', true); } });
+  }
+  // the build menu, open at one of its cards
+  function goToMenu(id) { planBack(); const b = BUILDS.findIndex(x => x.id === id), at = GROUPS.findIndex(g => g.has.includes(b)); SFX.pick(); menuOpen(true); showGroup(at); const cd = st.menu.querySelector(`.bcard[data-b="${b}"]`); cd.classList.add('fresh'); }
 
   function walkPath(dt, speed) {
     const p = st.p; if (!p.path || !p.path.length) return false;
@@ -2004,6 +2124,40 @@
     c.beginPath(); c.moveTo(x - s * 0.13, top + h * s - 2); c.lineTo(x, top + (h + 0.2) * s); c.lineTo(x + s * 0.13, top + h * s - 2); c.fill(); c.stroke(); rounded(c, left, top, w * s, h * s, s * 0.22); c.fill(); c.stroke(); c.fillRect(x - s * 0.11, top + h * s - s * 0.06, s * 0.22, s * 0.07);
     draw(left + w * s / 2, top + h * s / 2);
   }
+  /* ---------- the people, drawn ---------- */
+  const SHIRTS = ['#e8503f', '#35b3a6', '#f0b83a', '#9a7be0', '#4f8fd0', '#ef7fb3'], HAIR = ['#6b3d1c', '#2a1c10', '#d99a3a', '#a8482a'], SKIN = ['#f2c79b', '#c98d5e', '#8d5a3a', '#f6d7b8'];
+  // one person, feet at (x, y) in px. big: 1 for a grown-up; step: how far through a stride; bag: a suitcase
+  function drawPerson(c, x, y, s, n, big, step, bag, joy = 0) {
+    c.save(); c.translate(x, y - Math.abs(Math.sin(joy)) * s * 0.22); c.scale(s * big, s * big); const swing = Math.sin(step) * 0.07;
+    ellipse(c, 0, 0, 0.2, 0.06, 'rgba(20,40,10,.25)'); stroke(c, '#3d4a6b', 0.1, [-0.07, -0.26], [-0.07 + swing, -0.03]); stroke(c, '#3d4a6b', 0.1, [0.07, -0.26], [0.07 - swing, -0.03]);
+    const up = joy ? -0.34 : 0.16; stroke(c, SKIN[n % 4], 0.07, [-0.15, -0.5], [-0.27, -0.5 + up - swing]); stroke(c, SKIN[n % 4], 0.07, [0.15, -0.5], [0.27, -0.5 + up + swing]);
+    shape(c, 'M-.17 -.24 C-.19 -.44 -.17 -.58 -.1 -.6 H.1 C.17 -.58 .19 -.44 .17 -.24 Z', SHIRTS[n % 6], OUTLINE, 0.03);
+    circle(c, 0, -0.76, 0.2, OUTLINE); circle(c, 0, -0.76, 0.175, SKIN[n % 4]); c.fillStyle = HAIR[(n >> 1) % 4]; c.beginPath(); c.arc(0, -0.79, 0.18, Math.PI, 0); c.quadraticCurveTo(0, -0.84, -0.18, -0.79); c.fill(); if (n % 2) { circle(c, -0.17, -0.74, 0.06, HAIR[(n >> 1) % 4]); circle(c, 0.17, -0.74, 0.06, HAIR[(n >> 1) % 4]); }
+    circle(c, -0.065, -0.75, 0.023, OUTLINE); circle(c, 0.065, -0.75, 0.023, OUTLINE); smile(c, 0, -0.71, 0.06);
+    if (bag) { shape(c, 'M.2 -.3 H.44 V-.08 H.2 Z', '#a86e3a', OUTLINE, 0.03); stroke(c, OUTLINE, 0.025, [0.27, -0.3], [0.27, -0.36], [0.37, -0.36], [0.37, -0.3]); } c.restore();
+  }
+  const FAMILY = [[0, 1], [1, 0.95], [2, 0.62]];   // two grown-ups and a child: which, and how big
+  function heart(c, x, y, r) { c.save(); c.translate(x, y); c.scale(r, r); shape(c, 'M0 .9 C-1.3 0 -.9 -.9 -.4 -.8 C-.15 -.78 0 -.5 0 -.35 C0 -.5 .15 -.78 .4 -.8 C.9 -.9 1.3 0 0 .9 Z', '#f0506a', '#fff', 0.16); c.restore(); }
+  const houseSeed = o => hash(o.x, o.y) % 24, doorOf = o => [o.x + o.w / 2, o.y + o.h - 0.02];
+  // the family of a house, when it's out of doors: arriving with suitcases, or having their dinner
+  function drawFamily(c, s, o, now) {
+    const h = o.home, since = st.w.t - h.since, [dx, dy] = doorOf(o), seed = houseSeed(o);
+    if (h.phase === 'walk') {
+      const [fx, fy] = h.from || [dx + (seed % 2 ? 4.5 : -4.5), dy + 0.9]; FAMILY.forEach(([n, big], i) => { const k = clamp((since - i * 0.35) / (WALK - 1), 0, 1); if (k < 1) drawPerson(c, (fx + (dx - fx) * k) * s, (fy + (dy + 0.1 - fy) * k) * s, s * (k > 0.93 ? (1 - k) / 0.07 : 1), seed + n, big, now * 11 + i, n < 2); });
+    } else if (h.phase === 'eat') {
+      const out = clamp(since / 0.6, 0, 1) * clamp((EAT - since) / 0.6, 0, 1); FAMILY.forEach(([n, big], i) => { const px = (dx + (i - 1) * 0.78 * out) * s, py = (dy + 0.55 * out) * s; drawPerson(c, px, py, s * Math.max(0.05, out), seed + n, big, 0, false, since * 7 + i); if (out === 1) drawItem(c, h.want.pie && i === 1 ? 'pie' : 'loaf', px, py - s * (0.5 * big + 0.1 * Math.sin(now * 12 + i)), s * 0.34 * clamp((EAT - since) / 3.5, 0, 1)); });
+      for (let i = 0; i < 5; i++) { const k = (since * 0.55 + i / 5) % 1; c.globalAlpha = Math.sin(k * Math.PI) * out; heart(c, (dx + Math.sin(i * 2.4 + k * 2) * 1.1) * s, (dy - 0.6 - k * 1.9) * s, s * 0.13 * (1 + (i % 2) * 0.5)); } c.globalAlpha = 1;
+    }
+  }
+  function drawGuest(c, s, g, now) { const walk = clamp((st.w.t - g.since) / 2, 0, 1); FAMILY.forEach(([n, big], i) => drawPerson(c, (g.x + (1 - walk) * 4 + (i - 1) * 0.55) * s, g.y * s, s, 7 + n, big, walk < 1 ? now * 11 + i : 0, n < 2, 0)); }
+  // what a house would like, over its roof: a place for each, filling up as they come
+  function drawWish(c, s, o, now) {
+    const h = o.home, x = (o.x + o.w / 2) * s, y = (o.y - 0.3) * s; if (h.phase !== 'want') return;
+    const places = Object.entries(h.want).flatMap(([it, n]) => Array.from({ length: n }, (_, i) => [it, i < (h.have[it] || 0)])), since = o.no ? st.w.t - o.no.at : 9, over = since < 4 && o.no.why === 'much' ? o.no.n - Math.max(0, leftToEat(o, o.no.item)) : 0, shake = since < 1.6 ? Math.sin(since * 22) * s * 0.07 * (1.6 - since) : 0;
+    const all = [...places, ...Array(Math.max(0, over)).fill(null)]; bubble(c, s, x, y + Math.sin(now * 2 + o.x) * s * 0.03, all.length * 0.56 + 0.2, 0.78, (mx, my) => all.forEach((p, i) => {
+      const px = mx + (i - (all.length - 1) / 2) * s * 0.56 + (p ? 0 : shake); c.fillStyle = !p ? '#f6b0a6' : p[1] ? '#fff0c4' : '#eef4f9'; rounded(c, px - s * 0.25, my - s * 0.27, s * 0.5, s * 0.54, s * 0.1); c.fill(); if (!p || p[1]) { drawItem(c, p ? p[0] : o.no.item, px, my, s * 0.48); return; }
+      c.strokeStyle = '#2f6f9f'; c.lineWidth = s * 0.03; c.setLineDash([s * 0.07, s * 0.05]); c.stroke(); c.setLineDash([]); c.globalAlpha = 0.42; drawItem(c, p[0], px, my, s * 0.44); c.globalAlpha = 1; }));
+  }
   // what a machine is doing or waiting for, over its head
   function drawThinking(c, s, o, now) {
     const { makes, works } = kindOfBuild(o), x = (o.x + o.w / 2) * s, y = (o.y - 0.12) * s, since = o.no ? st.w.t - o.no.at : 9, shake = since < 1.6 ? Math.sin(since * 22) * s * 0.07 * (1.6 - since) : 0;
@@ -2082,6 +2236,8 @@
       if (w.mount[i]) { const h = hash(x, y); const inner = y + 1 < H && !w.mount[(y + 1) * W + x]; if (inner) list.push([y + 0.9, 1, x, h]); else if (h % 3 === 0) list.push([y + 0.95, 2, x, h]); }
     }
     for (const o of w.builds) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) list.push([o.y + o.h - 0.1, 9, o]);
+    for (const o of w.homes) if (/walk|eat/.test(o.home.phase)) list.push([o.y + o.h + 0.5, 10, o]);
+    if (w.guest) list.push([w.guest.y, 11, w.guest]);
     for (const d of st.drops) list.push([d.y, 3, d]);
     for (const f of st.wolves) list.push([f.y, 4, f]);
     if (st.troll) list.push([st.troll.y, 5, st.troll]);
@@ -2099,6 +2255,8 @@
         else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t);
         }
       else if (kind === 9) drawStanding(c, s, e[2], now);
+      else if (kind === 10) drawFamily(c, s, e[2], now);
+      else if (kind === 11) drawGuest(c, s, e[2], now);
       else if (kind === 1) drawBoulders(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 2) drawPeak(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 3) { const d = e[2], b = Math.sin(now * 3 + d.x) * s * 0.05; shadow(c, d.x * s, d.y * s, s * 0.2, s * 0.06); drawItem(c, d.item, d.x * s, d.y * s - s * 0.25 + b, s * 0.5); }
@@ -2114,7 +2272,8 @@
         else if (f.kind === 'piece') { const k = Math.min(1, (f.max - f.life) / 0.3), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 0.5; drawItem(c, f.item || 'stone', x * s, y * s, s * 0.45); } }
       if (wobbly) c.restore();
     }
-    for (const o of w.makers) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) drawThinking(c, s, o, now);
+    for (const o of w.builds) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) { if (o.home) drawWish(c, s, o, now); else if (o.stubs) drawThinking(c, s, o, now); }
+    if (w.guest && inView(w.guest.x, w.guest.y) && t - w.guest.since > 2) bubble(c, s, w.guest.x * s, (w.guest.y - 1.05) * s, 0.9, 0.9, (mx, my) => drawBuild(c, mx, my + s * 0.38, s * 0.36, { v: HOUSE }, 0));
     if (st.plan) drawPlan(c, s, now);
     if (!st.smashing && !st.plan) { drawHandles(c, s, now, x0, y0, x1, y1); beltHint(c, s, now); }
     // bits flying about
@@ -2132,7 +2291,7 @@
     if (!st || st.paused) return;
     const dt = clamp((ts - st.last) / 1000, 0, 0.05); st.last = ts;   // never backwards: a frame's time can be from just before a resume
     if (st.table) tableFrame(dt);   // the world waits while he's at the building table
-    else { edgeScroll(dt); tick(dt); showMade(); render(); }
+    else { edgeScroll(dt); tick(dt); showMade(); showGoal(); render(); }
     st.raf = requestAnimationFrame(loop);
   }
 
@@ -2153,5 +2312,5 @@
 
   window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y),
     // for the checks: the world's time going on without waiting for it, and the lists of things
-    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w), handleAt, inside } };
+    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); showGoal(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w), handleAt, inside } };
 })();

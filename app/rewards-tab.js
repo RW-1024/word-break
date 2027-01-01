@@ -112,7 +112,7 @@ function renderRewardPick() {
     + box('rwGames', S.rewardGames, '🎮 Fun games', `(${FUN_GAMES.filter(g => S[g.key]).length} on)`)
     + box('rwNone', S.noMedia, 'No rewards: just the learning games', '')
     + (S.noMedia ? box('rwPick', S.pickGames, 'They pick each game', '') : '')
-    + (S.noMedia ? '<div class="small" style="flex-basis:100%">' + (S.pickGames ? 'The home screen is a menu of the games ticked on the Learning games tab. They pick one, finish it, then pick the next.' : 'The home screen shows one big ▶ button; it plays the games ticked on the Learning games tab, one round after another.') + ' There are no rewards. Answers still go into Progress. Hold two opposite corners to stop.</div>'
+    + (S.noMedia ? '<div class="small" style="flex-basis:100%">' + (S.pickGames ? 'The home screen is a menu of the games ticked on the Learning games tab. They pick one, finish it, then pick the next. Little World is on it too while it\'s ticked under Fun games: they can leave that one whenever they like.' : 'The home screen shows one big ▶ button; it plays the games ticked on the Learning games tab, one round after another.') + ' There are no rewards. Answers still go into Progress. Hold two opposite corners to stop.</div>'
       : !S.rewardMedia && !S.rewardGames ? '<div class="small" style="flex-basis:100%;color:#a33">Nothing is ticked, so the picker is empty.</div>' : '');
 }
 $('#rewardPick').addEventListener('change', async e => {
