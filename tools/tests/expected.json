@@ -1147,7 +1147,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": false,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -1311,7 +1311,8 @@
    "wrongWords": "no"
   },
   "games on": [
-   "pick"
+   "pick",
+   "mouse"
   ],
   "game picked": null
  },
@@ -1362,7 +1363,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": false,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -1526,7 +1527,8 @@
    "wrongWords": "no"
   },
   "games on": [
-   "pick"
+   "pick",
+   "mouse"
   ],
   "game picked": null
  },
@@ -1577,7 +1579,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": false,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -1742,7 +1744,8 @@
   },
   "games on": [
    "pick",
-   "writing"
+   "writing",
+   "mouse"
   ],
   "game picked": null
  },
@@ -1793,7 +1796,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": false,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -1958,7 +1961,8 @@
   },
   "games on": [
    "pick",
-   "writing"
+   "writing",
+   "mouse"
   ],
   "game picked": "picktrain"
  },
@@ -2009,7 +2013,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": true,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -2173,7 +2177,8 @@
    "wrongWords": "no"
   },
   "games on": [
-   "numbers"
+   "numbers",
+   "mouse"
   ],
   "game picked": null
  },
@@ -2224,7 +2229,7 @@
    "gameFirst": false,
    "gameLetters": false,
    "gameMemory": false,
-   "gameMouse": false,
+   "gameMouse": true,
    "gameNumbers": true,
    "gameObjects": false,
    "gameOrder": "turns",
@@ -2389,7 +2394,8 @@
   },
   "games on": [
    "pick",
-   "numbers"
+   "numbers",
+   "mouse"
   ],
   "game picked": null
  },
@@ -2541,7 +2547,7 @@
    "dressL2": false,
    "dressL3": false,
    "dressHint": true,
-   "gameMouse": false,
+   "gameMouse": true,
    "mouseLevel": "1",
    "mouseCats": "normal",
    "mouseBig": false,

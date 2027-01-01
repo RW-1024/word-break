@@ -140,7 +140,7 @@ const DEFAULTS = {
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
-  gameMouse: false,      // push and squeak: a mouse pushes crates about a maze and brings the cheeses home
+  gameMouse: true,       // push and squeak: a mouse pushes crates about a maze and brings the cheeses home
   mouseLevel: '1',       //   how many cats: '0' to '3' (and 3, 4, 5 or 6 cheeses)
   mouseCats: 'normal',   //   how fast they run: 'slow', 'normal' or 'fast'
   mouseBig: false,       //   bigger squares, and the view follows the mouse; off: the whole maze on the screen
