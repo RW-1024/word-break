@@ -1,18 +1,24 @@
-/* Boom Cave. Nugget, a dwarf girl with two long plaits, goes in at a cave mouth and up through the mountain to a treasure chest.
+/* Boom Cave. Nugget, a dwarf boy with a lamp on his helmet and a stubby beard, goes in at a cave mouth and up through the mountain to a treasure chest.
    Loose rocks are in the way: drop a fizzpot (a clay jar with a cork and a fuse), run clear, boom.
-   - Tap the floor: she runs there, finding her own way. Keep the finger down and she follows. Tap a rock: she goes and stands by it.
-     The big button drops a fizzpot where she is. She can walk over one, so she can't shut herself in with it.
+   - Tap the floor: he runs there, finding his own way. Keep the finger down and he follows. Tap a rock: he goes and stands by it.
+     The big button drops a fizzpot where he is. He can walk over one, so he can't shut himself in with it.
    - The squares a blast will reach are marked the moment the pot is down, and pulse faster as the fuse burns. What's marked is worked
      out by the same rules as the blast itself (predict), chain reactions and all, so it's always right.
    - A blast goes along the four ways, stops at the mountain (HARD) and breaks the first loose rock (with a stronger pot, two). It sets off
      other pots, powder barrels (a blast of their own) and crystals (a beam each way until something stops it). Puffcaps let out spores
      that send goblins to sleep. A brazier it touches lights up.
-   - Under rocks: gems, which line up down the left edge, things that make her stronger, hearts, bats, a mole.
+   - Under rocks: gems, which line up down the left edge, things that make him stronger, hearts, bats, a mole.
    - Goblins (KINDS) climb out of a burrow after a warning. In a blast they go up in a puff and leave their hat.
-   - Level 1: nothing costs a heart. A blast gives her a sooty face and "Ouch!", and she steps clear by herself the first times, and
-     again after two misses in a row. Levels 2 and 3: three hearts; out of them, she wakes up at the last lantern with all she's found.
+   - Level 1: nothing costs a heart. A blast gives him a sooty face and "Ouch!", and he steps clear by himself the first times, and
+     again after two misses in a row. Levels 2 and 3: three hearts; out of them, he wakes up at the last lantern with all he's found.
    - A camp with a lantern lies between one part of the cave and the next. No blast or goblin gets into a camp.
    - The last door opens when its braziers are all lit, each by a blast. Behind it is the chest, and that's the end.
+   - Walls that add up. Two or three times in a cave a tunnel is blocked by a wall so many slabs thick. Ordinary blasts don't touch it. By it
+     is a crate of stack pots (sizes), and a pot of 3, three rings high, clears exactly three slabs. Each pot put down marks its slabs, one
+     by one. When they're all marked the pots go off one after another; if some aren't, a long fuse burns first, so there's time for
+     another pot, and after it he sees what's left. More than is left is "Too much!": soot in his face, and the slabs stay.
+     The crate never runs out. If no pots in it could make what's left, a pot of 1 pops up in it (spare), so he can't get stuck.
+     At least one wall is on the way to the chest (main); the others guard a gem and a present. No goblin or blast gets in there.
    Caves are made up from a seed (make) and checked (check): with every rock there's a place to put a pot and somewhere to run that can be
    reached in time, and it all leads to the chest. If play ever gets to a rock with no safe place by it, the rock falls apart (rescue).
    The rules (a "world" and step) know nothing of the screen, so a program can test and play them: tools/blast-caves.py.
@@ -20,27 +26,29 @@
    frames come late the picture is made a little coarser (tooSlow). Time is the game's own: a pause or stop() stops all of it.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    BoomCave.start({ root, level, hint, goblins, sounds, seed, say(text), onDone({ tries, gems, booms, goblins, rests, ms }) })
-   BoomCave.pause()  .resume()  .stop()    For tests: ._st()  ._step(ms)  ._next()  ._screen(square)  ._rules */
+   BoomCave.pause()  .resume()  .stop()    For tests: ._st()  ._step(ms)  ._next()  ._screen(square)  ._tray()  ._rules */
 (() => {
   const NUMBERS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
   const LINES = { start: 'Into the cave!', bomb: 'Bomb!', run: 'Run!', boom: 'Boom!', big: 'Big boom!', ouch: 'Ouch!', goblin: 'Goblin!', bye: 'Bye bye, goblin!', gem: 'Gem!', reach: 'Bigger boom!', bombs: 'Two bombs!', more: 'More bombs!',
     boots: 'Faster!', power: 'Stronger!', roll: 'Roll it!', bubble: 'Bubble!', heart: 'A heart!', key: 'Key!', open: 'Open!', bats: 'Bats!', mole: 'Hello, mole!', sleepy: 'Sleepy goblin!', cart: 'Wheee!', camp: 'Safe!', again: 'Up again!',
     fire: 'Fire!', snuff: 'Cheeky goblin!', treasure: 'Treasure!', all: 'All the gems!' };
   NUMBERS.forEach((word, i) => { LINES['n' + (i + 1)] = word + '!'; });
+  // at a wall: "Three!" "And two!" "Five!", or "Three!" and when it has gone off "Two left!"
+  Object.assign(LINES, { wall: 'A wall!', over: 'Too much!' }); NUMBERS.slice(0, 5).forEach((word, i) => { LINES['and' + (i + 1)] = `And ${word.toLowerCase()}!`; }); NUMBERS.slice(0, 7).forEach((word, i) => { LINES['left' + (i + 1)] = word + ' left!'; });
 
   /* ---------- the grid ---------- */
   const C = 13;                                          // squares across; a cave is a list of squares, row after row, the chest's row first
-  const FLOOR = 0, HARD = 1, SOFT = 2, BARREL = 3, CRYSTAL = 4, PUFF = 5, FIRE = 6, GATE = 7, DOOR = 8, CHEST = 9;   // what's on a square
+  const FLOOR = 0, HARD = 1, SOFT = 2, BARREL = 3, CRYSTAL = 4, PUFF = 5, FIRE = 6, GATE = 7, DOOR = 8, CHEST = 9, SLAB = 10, CRATE = 11;   // what's on a square
   const breakable = k => k >= SOFT && k <= PUFF;
   const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], STEP = [1, C, -1, -C];   // a direction d: 0 right, 1 down (back towards the daylight), 2 left, 3 up
   const GEMS = 10, MOST_REACH = 4, LONG = 9;             // LONG: how far a crystal's beam goes
   const LEVELS = {
-    1: { fuse: 3.2, reach: 1, mids: 2, high: 8, plugs: 3, fires: 2, goblins: ['grub', 'sack'], pace: 0.8, maxBombs: 2 },
-    2: { fuse: 2.7, reach: 2, mids: 3, high: 7, plugs: 3, fires: 3, goblins: ['grub', 'snap', 'sack', 'snap', 'grub', 'boss'], pace: 1, maxBombs: 3, hearts: true },
-    3: { fuse: 2.3, reach: 2, mids: 3, high: 8, plugs: 4, fires: 3, goblins: ['snap', 'grub', 'drip', 'sack', 'snap', 'drip', 'snap', 'grub', 'boss'], pace: 1.2, maxBombs: 3, hearts: true, key: true, back: 28 },
+    1: { fuse: 3.2, reach: 1, mids: 2, high: 8, plugs: 3, fires: 2, goblins: ['grub', 'sack'], pace: 0.8, maxBombs: 2, thick: [2, 3], crates: [[1, 2]] },
+    2: { fuse: 2.7, reach: 2, mids: 3, high: 7, plugs: 3, fires: 3, goblins: ['grub', 'snap', 'sack', 'snap', 'grub', 'boss'], pace: 1, maxBombs: 3, hearts: true, thick: [3, 4, 5], crates: [[1, 2, 3], [2, 3], [1, 3], [1, 2]] },
+    3: { fuse: 2.3, reach: 2, mids: 3, high: 8, plugs: 4, fires: 3, goblins: ['snap', 'grub', 'drip', 'sack', 'snap', 'drip', 'snap', 'grub', 'boss'], pace: 1.2, maxBombs: 3, hearts: true, key: true, back: 28, thick: [5, 6, 7, 8], crates: [[2, 3, 4], [2, 3], [1, 3, 4], [2, 4], [2, 3, 5], [1, 2, 4], [1, 2, 5]] },
   };
   const WALK = 3.8, BOOTS = 0.8, CHAIN = 0.16, HOT = 0.28;   // squares a second; seconds
-  /* speed: squares a second. grub wanders. snap sees her within 5 squares, runs at her, and gives up puffed out. sack carries a gem and runs
+  /* speed: squares a second. grub wanders. snap sees him within 5 squares, runs at him, and gives up puffed out. sack carries a gem and runs
      away; a blast or a touch makes it drop it. drip has a bucket, and puts fuses out. boss guards the last door, and takes two blasts. */
   const KINDS = { grub: { walk: 1.15 }, snap: { walk: 1.3, chase: 2.7, secs: 5 }, sack: { walk: 1.2, flee: 2.2 }, drip: { walk: 1.3, chase: 2.5 }, boss: { walk: 0.9, chase: 1.9, secs: 6 } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), xOf = i => i % C, yOf = i => (i / C) | 0, apart = (a, b) => Math.abs(xOf(a) - xOf(b)) + Math.abs(yOf(a) - yOf(b));
@@ -66,6 +74,13 @@
     return null;
   }
 
+  /* ---------- walls that add up ---------- */
+  // how many different handfuls of pots make exactly this many slabs
+  const waysToMake = (n, sizes) => n === 0 ? 1 : n < 0 || !sizes.length ? 0 : waysToMake(n - sizes[0], sizes) + waysToMake(n, sizes.slice(1));
+  // the biggest pot that leaves something the others can make: a good one to put down next
+  const goodPot = (rest, sizes) => Math.max(0, ...sizes.filter(n => n <= rest && waysToMake(rest - n, sizes)));
+  const needsSpare = (rest, sizes) => rest > 0 && !waysToMake(rest, sizes);
+
   /* ---------- a blast ----------
      Used for the real thing, for the marks on the floor and for checking caves, so all three agree. e: { i, reach, power }.
      cells: the squares it reaches; broke: loose rocks; hits: barrels, crystals and puffcaps; fires: braziers */
@@ -73,7 +88,7 @@
     const out = { cells: [e.i], broke: [], hits: [], fires: [] };
     for (let d = 0; d < 4; d++) for (let n = 0, left = e.power, j = e.i; n < e.reach; n++) {
       j = next(j, d, cell.length); if (j < 0 || camp[j]) break;
-      const k = cell[j]; if (k === HARD || k === GATE || k === DOOR || k === CHEST) break;
+      const k = cell[j]; if (k === HARD || k === GATE || k >= DOOR) break;
       out.cells.push(j); if (k === FIRE) { out.fires.push(j); break; }
       if (k === SOFT) { out.broke.push(j); if (--left <= 0) break; } else if (k !== FLOOR) { out.hits.push(j); break; }
     }
@@ -163,7 +178,7 @@
     return { cell, nooks: [], rooms: [[at(6, 4)]], fires: fires.map(([x, y]) => at(x, y)) };
   }
   // can everything be opened up, a pot at a time, each with somewhere near to run? Starting from the squares by the way in
-  function clears(cell, camp, start, fuse) {
+  function clears(cell, camp, start, fuse, partly) {
     const now = Uint8Array.from(cell), n = now.length, lit = new Set(), most = stepsIn(fuse);
     for (;;) {
       const far = spread(n, start, j => now[j] === FLOOR), todo = []; let stuck = 0;
@@ -175,8 +190,24 @@
       if (!todo.length) { if (stuck) return 'no safe place by a rock'; break; }
       for (const i of todo) if (now[i] === FIRE) lit.add(i); else now[i] = FLOOR;
     }
-    for (let i = 0; i < n; i++) if (breakable(now[i]) || (now[i] === FIRE && !lit.has(i))) return "a rock can't be got at";
+    if (!partly) for (let i = 0; i < n; i++) if (breakable(now[i]) || (now[i] === FIRE && !lit.has(i))) return "a rock can't be got at";
     return '';
+  }
+
+  /* A wall's own tunnel: three rows over a camp, in at the bottom by column x. Along the middle row: the crate, where he stands, the slabs.
+     A main one comes out at the top past the slabs; any other goes straight on up, with something nice behind the slabs. */
+  function wallTunnel(p, y, cell, camp) {
+    const { main, count, dir, end, sizes } = p.wall, x = p.outX, at = (a, b) => (y + b) * C + a, far = x + dir * (count + 1), open = (a, b, k = FLOOR) => { cell[at(a, b)] = k; camp[at(a, b)] = 1; return at(a, b); };
+    open(x, 2); open(main ? end : x, 0); const q = { main, dir, sizes, crate: open(x - dir, 1, CRATE), stand: open(x, 1), cells: [], prize: [] };
+    for (let k = 1; k <= count; k++) q.cells.push(open(x + dir * k, 1, SLAB));
+    if (main) for (let a = far; a !== end + dir; a += dir) open(a, 1); else for (const a of [far, far + dir]) if (a >= 0 && a < C) q.prize.push(open(a, 1));
+    return q;
+  }
+  // which camps have a wall over them, how thick, and what's in the crate. The first is always in the way, and on level 1 the thin one
+  function planWalls(L, camps, rnd) {
+    const thick = (L.thick.length > 2 ? mixed(L.thick, rnd) : L.thick).slice(0, 3), others = mixed(Array.from({ length: camps - 1 }, (_, k) => k + 1), rnd), plan = [];
+    thick.forEach((count, k) => { const many = L.crates.filter(q => waysToMake(count, q) > 1), some = L.crates.filter(q => waysToMake(count, q)), from = many.length && rnd() < 0.85 ? many : some; plan[k ? others.pop() : 0] = { main: k !== 1, count, sizes: from[Math.floor(rnd() * from.length)].slice() }; });
+    return plan;
   }
 
   const KIND_OF = { mine: BARREL, glow: PUFF, crystal: CRYSTAL };
@@ -184,9 +215,9 @@
   function build(level, rnd) {
     const L = LEVELS[level], some = k => Math.floor(rnd() * k), mids = ['mine', 'glow', 'crystal']; if (L.mids < 3) mids.splice(some(3), 1);
     // from the daylight up: the cave mouth, a camp, a part, a camp ... the vault. Written from the bottom, so it's put the right way up after
-    const parts = [], camps = []; let inX = 6, side = some(2);
+    const parts = [], camps = [], walls = [], plan = planWalls(L, mids.length + 1, rnd); let inX = 6, side = some(2);
     ['mouth', ...mids, 'vault'].forEach((look, k) => {
-      side = 1 - side; const outX = side ? 8 + some(3) : 2 + some(3), last = k === mids.length; let p = null;
+      side = 1 - side; const wall = plan[k], room = wall ? wall.count : 0, outX = side ? Math.max(8 + some(3), room + 1) : Math.min(2 + some(3), 11 - room), last = k === mids.length; let p = null;
       const shut = L.key && last && look !== 'vault', size = look === 'mouth' ? 5 : L.high;
       for (let t = 0; t < 400 && !p; t++) {
         p = look === 'vault' ? vault(rnd, inX, { fires: L.fires, barrels: level })
@@ -201,9 +232,10 @@
         if (clears(tried, safe, n + inX, L.fuse)) p = null;
       }
       if (!p) return; Object.assign(p, { look, inX, outX, h: p.cell.length / C }); parts.push(p); inX = outX;
+      if (wall) { const dir = side ? -1 : 1, end = side ? Math.min(outX - room - 1, 2 + some(3)) : Math.max(outX + room + 1, 8 + some(3)); p.wall = { ...wall, dir, end }; if (wall.main) { inX = end; side = 1 - side; } }
     });
     if (parts.length < mids.length + 2) return null;
-    const R = parts.reduce((n, p) => n + p.h, 0) + 2 * (parts.length - 1), N = C * R, cell = new Uint8Array(N).fill(HARD), camp = new Uint8Array(N), zones = [], nooks = [], holes = []; let y = R, key = -1, fires = [];
+    const R = parts.reduce((n, p) => n + p.h, 0) + 2 * (parts.length - 1) + 3 * parts.filter(p => p.wall).length, N = C * R, cell = new Uint8Array(N).fill(HARD), camp = new Uint8Array(N), zones = [], nooks = [], holes = []; let y = R, key = -1, fires = [];
     for (const p of parts) {
       y -= p.h; const up = i => y * C + i; for (let i = 0; i < p.cell.length; i++) cell[up(i)] = p.cell[i];
       zones.push({ look: p.look, top: y, h: p.h, rooms: p.rooms.map(r => r.map(up)) }); nooks.push(p.nooks.map(up)); if (p.key !== undefined) key = up(p.key); if (p.fires) fires = p.fires.map(up);
@@ -212,22 +244,24 @@
       y -= 2; const x0 = clamp(p.outX - 2 + some(2), 1, C - 5), w = 4, list = [];   // a camp, over the way out
       for (let q = 0; q < 2; q++) for (let x = x0; x < x0 + w; x++) if (q === 1 || x > x0 || w < 4) { const i = (y + q) * C + x; cell[i] = FLOOR; camp[i] = camps.length + 2; list.push(i); }
       camps.push({ cells: list, lamp: y * C + clamp(p.outX + 1, x0 + 1, x0 + w - 1), home: (y + 1) * C + p.outX, top: y });
+      if (p.wall) { y -= 3; walls.push(wallTunnel(p, y, cell, camp)); }
     }
     // only the ways in and out touch a camp, so nobody can go round one
     for (let k = 0; k < camps.length; k++) { const b = camps[k].top + 2, a = camps[k].top - 1, out = parts[k].outX; for (let x = 0; x < C; x++) { if (x !== out && cell[b * C + x] !== HARD && camp[(b - 1) * C + x]) return null; if (x !== out && cell[a * C + x] !== HARD && camp[(a + 1) * C + x]) return null; } }
     const start = (R - 1) * C + 6, chest = 6; camp[start] = 1;
-    const m = { level, R, cell, camp, camps, zones, start, chest, fires, key, loot: new Array(N).fill(null), items: [], burrows: [], rails: null };
+    const m = { level, R, cell, camp, camps, walls, zones, start, chest, fires, key, loot: new Array(N).fill(null), items: [], burrows: [], rails: null };
     return fill(m, rnd, nooks) ? m : null;
   }
   const inSight = (path, rnd) => path.length < 3 ? 0 : 1 + (rnd() < 0.4);
   // what's under the rocks and in the nooks, where goblins come up, and the old cart
   function fill(m, rnd, nooks) {
     const { cell, zones, level, loot } = m, L = LEVELS[level], N = cell.length, take = list => list.splice(Math.floor(rnd() * list.length), 1)[0];
-    const main = way(N, [m.start], i => i === m.chest, j => cell[j] === HARD ? Infinity : cell[j] === FLOOR ? 1 : 4); if (!main) return false;
+    const main = way(N, [m.start], i => i === m.chest, j => cell[j] === HARD || cell[j] === CRATE ? Infinity : cell[j] === FLOOR ? 1 : 4); if (!main) return false;
     const inZone = z => i => yOf(i) >= z.top && yOf(i) < z.top + z.h, rest = z => mixed([...Array(N).keys()].filter(i => cell[i] === SOFT && !loot[i] && inZone(z)(i)), rnd);
-    // what makes her stronger is under a rock she has to blow up anyway, so nobody misses it
+    // what makes him stronger is under a rock he has to blow up anyway, so nobody misses it
     const GIFTS = { 1: [['reach'], ['bombs', 'boots'], ['reach', 'bubble'], ['boots']], 2: [['reach'], ['bombs', 'heart'], ['boots', 'bubble', 'heart'], ['power', 'roll', 'heart'], ['bombs', 'heart']], 3: [['bombs'], ['reach', 'heart'], ['boots', 'bubble'], ['power', 'roll', 'heart'], ['reach', 'heart']] }[level];
-    let gems = GEMS - 1 - L.goblins.filter(k => k === 'sack').length - (level > 1 ? 1 : 0), col = Math.floor(rnd() * 6); const gem = () => ({ kind: 'gem', col: col++ % 6 });   // the chest has the last ones
+    let gems = GEMS - 1 - L.goblins.filter(k => k === 'sack').length - (level > 1 ? 1 : 0) - m.walls.filter(q => !q.main).length, col = Math.floor(rnd() * 6); const gem = () => ({ kind: 'gem', col: col++ % 6 });   // the chest has the last ones
+    for (const q of m.walls) q.prize.forEach((i, k) => m.items.push(k ? { i, kind: 'bubble' } : { i, ...gem() }));
     zones.forEach((z, k) => {
       const on = main.filter(i => cell[i] === SOFT && inZone(z)(i)), others = rest(z).filter(i => !on.includes(i));
       GIFTS[k].forEach((kind, n) => { const i = n === 0 || (n === 1 && on.length > 1) ? on.shift() : others.shift() ?? on.shift(); if (i !== undefined) loot[i] = { kind }; });
@@ -261,19 +295,35 @@
     }
     return true;
   }
+  // a wall: can it be made exactly, and whatever pots he puts down in whatever order, is there always a way to finish?
+  function wallWrong(q, L) {
+    if (!L.thick.includes(q.cells.length)) return 'a wall is the wrong thickness'; if (!waysToMake(q.cells.length, q.sizes)) return "a crate can't make its wall";
+    const todo = [[q.cells.length, q.sizes]], seen = new Set();
+    while (todo.length) {
+      let [rest, sizes] = todo.pop(); if (!rest) continue; if (needsSpare(rest, sizes)) sizes = [1, ...sizes]; const key = rest + ':' + sizes; if (seen.has(key)) continue; seen.add(key); let n = rest;
+      for (let turn = 0; n > 0 && turn < 20; turn++) n -= goodPot(n, sizes); if (n) return 'a wall could get stuck';
+      for (const size of sizes) if (size <= rest) todo.push([rest - size, sizes]);   // one that's too big changes nothing
+    }
+    return '';
+  }
   // what's wrong with a cave, if anything
   function check(m) {
     const bad = [], { cell, camp, level, R } = m, N = cell.length, L = LEVELS[level];
     const count = k => { let n = 0; for (const q of cell) if (q === k) n++; return n; }; if (count(CHEST) !== 1 || count(DOOR) !== 1 || count(FIRE) !== L.fires || count(GATE) !== (L.key ? 1 : 0)) bad.push('the wrong number of something');
     // part by part, as gates and doors open
     const now = Uint8Array.from(cell), all = () => spread(N, m.start, j => now[j] === FLOOR || breakable(now[j]));
-    if (L.key) { if (all()[m.key] < 0) bad.push("the key can't be got"); for (let i = 0; i < N; i++) if (now[i] === GATE) now[i] = FLOOR; }
+    if (L.key) { if (spread(N, m.start, j => now[j] === FLOOR || now[j] === SLAB || breakable(now[j]))[m.key] < 0) bad.push("the key can't be got"); for (let i = 0; i < N; i++) if (now[i] === GATE) now[i] = FLOOR; }
+    // the walls: two or three, one at least in the way and none that can be walked round; and as they're opened one by one, never a rock with no safe place
+    const slabs = k => { for (const q of m.walls) if (q === k) for (const i of q.cells) now[i] = FLOOR; }, mains = m.walls.filter(q => q.main); if (m.walls.length < 2 || m.walls.length > 3 || !mains.length) bad.push('the wrong number of walls');
+    for (const q of m.walls) { const why = wallWrong(q, L); if (why) bad.push(why); }
+    for (const q of mains) { if (clears(now, camp, m.start, L.fuse, true)) bad.push('no safe place by a rock, with a wall still up'); const seen = all(); if (seen[q.stand] < 0) bad.push("a wall can't be got at"); if (seen[m.chest + C] >= 0 || seen[2 * C + 6 + C] >= 0) bad.push('a wall can be walked round'); slabs(q); }
+    for (const q of m.walls) if (!q.main) { const seen = all(); if (seen[q.stand] < 0) bad.push("a wall can't be got at"); if (q.prize.some(i => seen[i] >= 0)) bad.push("what's behind a wall isn't"); slabs(q); }
     const wrong = clears(now, camp, m.start, L.fuse); if (wrong) bad.push(wrong);
     for (const i of m.fires) if (![0, 1, 2, 3].some(d => { const j = next(i, d, N); return j >= 0 && all()[j] >= 0; })) bad.push("a brazier can't be got at");
     if (all()[m.chest + C] >= 0) bad.push('the door can be walked round'); now[2 * C + 6] = FLOOR; if (all()[m.chest + C] < 0) bad.push('no way to the chest');
     const walk = spread(N, m.start, j => cell[j] === FLOOR); if (walk[m.camps[0].home] >= 0) bad.push('no rock to blow up before the first camp');
-    for (let i = 0; i < N; i++) if (cell[i] !== HARD && all()[i] < 0 && ![CHEST, FIRE].includes(cell[i])) { bad.push('a place is shut in'); break; }
-    if (R !== m.zones.reduce((n, z) => n + z.h, 0) + 2 * m.camps.length) bad.push('the rows are wrong');
+    for (let i = 0; i < N; i++) if (cell[i] !== HARD && all()[i] < 0 && ![CHEST, FIRE, CRATE].includes(cell[i])) { bad.push('a place is shut in'); break; }
+    if (R !== m.zones.reduce((n, z) => n + z.h, 0) + 2 * m.camps.length + 3 * m.walls.length) bad.push('the rows are wrong');
     const found = m.loot.filter(q => q && q.kind === 'gem').length + m.items.filter(q => q.kind === 'gem').length + m.burrows.filter(b => b.kind === 'sack').length; if (found > GEMS - 1 || found < GEMS - 3) bad.push(found + ' gems');
     m.loot.forEach((q, i) => { if (q && cell[i] !== SOFT) bad.push('something is under nothing'); });
     return bad;
@@ -284,7 +334,7 @@
      What happens goes in w.news for the screen to show and say. */
   function makeWorld(map, { rnd = Math.random, goblins = true } = {}) {
     const L = LEVELS[map.level], N = map.cell.length, w = { map, L, N, cell: Uint8Array.from(map.cell), camp: map.camp, loot: map.loot.slice(), rnd, t: 0, news: [], changed: true, done: false,
-      items: map.items.map(q => ({ ...q, t: -9 })), pots: [], due: [], hot: new Float32Array(N).fill(-1), when: new Float32Array(N).fill(Infinity), lit: new Set(), camps: map.camps.map(c => ({ ...c, lit: false })), home: map.start,
+      items: map.items.map(q => ({ ...q, t: -9 })), walls: map.walls.map(q => ({ ...q, sizes: q.sizes.slice(), left: q.cells.length, set: [], used: [], at: 0, calm: 0, going: false, seen: false })), pots: [], due: [], hot: new Float32Array(N).fill(-1), when: new Float32Array(N).fill(Infinity), lit: new Set(), camps: map.camps.map(c => ({ ...c, lit: false })), home: map.start,
       hats: [], gems: [], key: false, hearts: 3, cart: map.rails && { rails: map.rails, end: 0, k: 0 }, heroFar: new Int16Array(N), potFar: new Int16Array(N), farOf: -1,
       count: { booms: 0, rocks: 0, goblins: 0, ouches: 0, rests: 0 }, idle: 0, nap: 0, wait: 0, missed: 0, shown: 0, chain: 0 };
     w.hero = { i: map.start, to: map.start, p: 0, px: xOf(map.start), py: yOf(map.start), dir: 3, path: [], state: 'on', t: 0, far: 0, safe: 0, sooty: 0, reach: L.reach, power: 1, pots: 1, boots: 0, roll: false, bubble: false, slow: 0 };
@@ -297,13 +347,14 @@
   const danger = (w, i) => w.when[i] < Infinity || w.hot[i] > w.t;
   function foresee(w) { predict(w.cell, w.camp, w.pots.map(q => ({ at: q.at, i: q.i, reach: q.reach, power: q.power })).concat(w.due), w.when); }
 
-  // run to a square, or as near to it as she can get; to a rock, a square beside it. Returns the square she's going to, or -1
+  // run to a square, or as near to it as he can get; to a rock, a square beside it. Returns the square he's going to, or -1
   function goTo(w, to) {
     const h = w.hero; if (h.state !== 'on' || w.done) return -1;
+    const wall = w.walls.find(q => q.left && (q.crate === to || q.prize.includes(to) || (w.cell[to] === SLAB && q.cells.includes(to)))); if (wall) to = frontOf(wall);
     const far = spread(w.N, h.to, i => walkable(w, i)); w.wantCart = w.cart && to === w.cart.rails[w.cart.end ? w.cart.rails.length - 1 : 0];
     if (far[to] < 0) { let best = -1, cost = Infinity; for (let i = 0; i < w.N; i++) if (far[i] >= 0) { const q = Math.hypot(xOf(i) - xOf(to), yOf(i) - yOf(to)) * 100 + far[i]; if (q < cost) { cost = q; best = i; } } to = best; }
     const path = way(w.N, [h.to], i => i === to, j => !walkable(w, j) ? Infinity : 1 + (w.when[j] < Infinity ? 1.5 : 0) + (w.L.hearts && w.goblins.some(g => !['wait', 'poof', 'sleep'].includes(g.state) && apart(g.to, j) < 2) ? 3 : 0)) || [];
-    if (h.to !== h.i && path[0] === h.i) { path.shift(); [h.i, h.to] = [h.to, h.i]; h.p = 1 - h.p; }   // wanted back the other way: she turns round there and then
+    if (h.to !== h.i && path[0] === h.i) { path.shift(); [h.i, h.to] = [h.to, h.i]; h.p = 1 - h.p; }   // wanted back the other way: he turns round there and then
     h.path = path; if (!path.length && h.to === h.i) arrive(w); return to;
   }
   // the nearest square that no blast will reach, or -1
@@ -317,7 +368,7 @@
     pot.help = !w.L.hearts && (w.shown < 2 || w.missed >= 2); if (pot.help) { w.shown++; if (w.missed >= 2) w.missed = 0; }
     tell(w, 'pot', { i, pot }); return '';
   }
-  // a tap on a pot beside her rolls it away from her, once she's learned how
+  // a tap on a pot beside him rolls it away from him, once he's learned how
   function rollPot(w, pot) {
     const h = w.hero; if (!h.roll || pot.roll >= 0 || Math.hypot(pot.px - h.px, pot.py - h.py) > 1.6) return false;
     const dx = pot.px - h.px, dy = pot.py - h.py, d = Math.hypot(dx, dy) < 0.5 ? h.dir : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3; if (!rollsOn(w, next(pot.i, d, w.N))) return false;
@@ -355,7 +406,7 @@
     w.cell[i] = FLOOR; w.changed = true; w.count.rocks++; const q = w.loot[i]; w.loot[i] = null; tell(w, 'crumble', { i });
     if (!q) return; if (q.kind === 'bats' || q.kind === 'mole') tell(w, q.kind, { i }); else { w.items.push({ ...q, i, t: w.t }); tell(w, 'found', { i, kind: q.kind }); }
   }
-  // she's caught: by a blast or by a goblin
+  // he's caught: by a blast or by a goblin
   function caught(w, by) {
     const h = w.hero; if (h.state !== 'on' || h.safe > 0 || w.done || w.camp[heroOn(w)]) return;
     h.safe = 2.2; if (by === 'blast') w.missed++;
@@ -413,6 +464,28 @@
     if (t.k >= rails.length - 1) { h.state = 'on'; h.i = h.to = rails[rails.length - 1]; h.p = 0; h.path = []; t.end = 1 - t.end; tell(w, 'cartEnd'); }
   }
 
+  /* ---------- at a wall that adds up ----------
+     set: the pots put down and not gone off yet, { size, first: the first slab it's for, t }. going: nothing more can be put down just now */
+  const sizeOf = list => list.reduce((n, q) => n + q.size, 0), gone = q => q.cells.length - q.left, frontOf = q => gone(q) ? q.cells[gone(q) - 1] : q.stand;
+  // the wall he's at, if it still has slabs: on the square by the crate, or where slabs have gone
+  const wallHere = w => w.hero.state !== 'on' || w.done ? null : w.walls.find(q => q.left > 0 && (w.hero.to === q.stand || q.cells.indexOf(w.hero.to) >= 0)) || null;
+  const WALL_FUSE = 5;   // seconds to put down another before they go off
+  function setStack(w, q, size) {
+    if (!q || q.going || !q.sizes.includes(size)) return false;
+    const before = sizeOf(q.set), pot = { size, first: gone(q) + before, t: w.t }, rest = q.left - before - size; q.set.push(pot); q.going = rest <= 0; q.at = w.t + (rest > 0 ? WALL_FUSE : 1.3 + size * 0.17);
+    tell(w, 'stack', { wall: q, pot, rest }); spare(w, q, rest); return true;
+  }
+  function spare(w, q, rest) { if (needsSpare(rest, q.sizes)) { q.sizes.unshift(1); tell(w, 'spare', { wall: q }); } }
+  function stepWalls(w) {
+    const here = wallHere(w), h = w.hero; if (here && !here.seen && h.to === h.i && !h.path.length) { here.seen = true; h.dir = here.dir > 0 ? 0 : 2; tell(w, 'wall', { wall: here }); }
+    for (const q of w.walls) {
+      if (!q.set.length || w.t < q.at) continue; const pot = q.set.shift(), from = gone(q), fits = pot.size <= q.left; q.going = true;
+      if (fits) { const cells = q.cells.slice(from, from + pot.size); for (const i of cells) w.cell[i] = FLOOR; q.left -= pot.size; q.used.push(pot); w.changed = true; foresee(w); tell(w, 'slabs', { wall: q, cells, pot }); } else { if (here === q) { h.sooty = 2.4; h.path = []; } tell(w, 'over', { wall: q }); }
+      if (q.set.length) { q.at = w.t + 0.6; continue; } q.going = false; q.calm = w.t + (fits ? 0.6 : 1.6);
+      if (!q.left) tell(w, 'through', { wall: q }); else { if (fits) tell(w, 'left', { wall: q }); spare(w, q, q.left); }
+    }
+  }
+
   /* ---------- goblins ---------- */
   const goblinOpen = (w, g, i) => i >= 0 && w.cell[i] === FLOOR && !w.camp[i] && yOf(i) >= g.top && yOf(i) < g.end && !w.pots.some(q => q.i === i);
   // the next square for a goblin: nearer to something, further from it, or any old way
@@ -458,25 +531,30 @@
     if (w.done) { w.t += dt; return; }
     w.t += dt; w.wait = Math.max(0, w.wait - dt); w.nap = Math.max(0, w.nap - dt);
     for (const q of w.pots) if (q.roll >= 0) rolling(w, q, dt);
-    // on level 1 she steps clear by herself, if it's one of the first and nobody has sent her off in time
+    // on level 1 he steps clear by himself, if it's one of the first and nobody has sent him off in time
     const h = w.hero; for (const q of w.pots) if (q.help && h.state === 'on' && w.when[h.path.length ? h.path[h.path.length - 1] : h.to] < Infinity) { const to = refuge(w); if (to >= 0) { const need = spread(w.N, h.to, i => walkable(w, i))[to] / speed(w) + 0.5; if (q.at - w.t < Math.max(need, 1.6)) { goTo(w, to); tell(w, 'selfrun'); } } }
-    stepHero(w, dt); if (w.done) return; blasts(w);
+    stepHero(w, dt); if (w.done) return; blasts(w); stepWalls(w);
     if (w.changed || w.farOf !== h.to) { w.changed = false; w.farOf = h.to; spread(w.N, h.to, i => w.cell[i] === FLOOR, w.heroFar, 14); w.potNear = w.pots.length > 0; if (w.potNear) spread(w.N, w.pots[0].i, i => w.cell[i] === FLOOR, w.potFar, 9); }
     for (const g of w.goblins) stepGoblin(w, g, dt);
     if ((w.looked = (w.looked || 0) + dt) > 1.5) { w.looked = 0; rescue(w); }
   }
 
   /* ---------- what to do next ----------
-     { to } somewhere to walk, { bomb, rock, to } a square to put a pot on and what it's for; null: nothing (a pot is burning, say) */
-  function nextThing(w) {
-    const { cell, map } = w, h = w.hero, cost = j => cell[j] === FLOOR ? 1 : breakable(cell[j]) || (cell[j] === GATE && w.key) ? (cell[j] === GATE ? 1 : 6) : Infinity; if (w.done) return null;
+     { to } somewhere to walk, { bomb, rock, to } a square to put a pot on and what it's for, { wall, size } a stack pot for the wall he's at
+     (0: wait, they're going off); null: nothing (a pot is burning, say). any: a wall he needn't open counts too, if he's at it */
+  function nextThing(w, any) {
+    const { cell, map } = w, h = w.hero, cost = j => cell[j] === FLOOR ? 1 : breakable(cell[j]) || (cell[j] === GATE && w.key) ? (cell[j] === GATE ? 1 : 6) : cell[j] === SLAB ? 3 : Infinity; if (w.done) return null;
+    const here = wallHere(w); if (here && (any || here.main || here.set.length || here.used.length)) return { wall: here, size: here.going ? 0 : goodPot(here.left - sizeOf(here.set), here.sizes), to: h.to, path: [] };
     const towards = (done, last) => way(w.N, [h.to], done, j => last && last(j) ? 1 : cost(j));
     let path = towards(i => i === map.chest + C); if (!path) path = towards(i => cell[i] === FIRE && !w.lit.has(i), j => cell[j] === FIRE && !w.lit.has(j)); if (!path) { const k = w.items.find(q => q.kind === 'key'); path = k && towards(i => i === k.i); }
     if (!path) return null; const all = [h.to, ...path], k = all.findIndex((i, n) => n && cell[i] !== FLOOR && cell[i] !== GATE); if (k < 0) return { to: all[all.length - 1], path };
+    if (cell[all[k]] === SLAB) return { to: all[k - 1], path: path.slice(0, k - 1) };
     const rock = all[k], far = spread(w.N, h.to, i => walkable(w, i)), most = stepsIn(w.L.fuse); let best = null;
     for (let d = 0; d < 4; d++) { const j = next(rock, d, w.N); if (j < 0 || far[j] < 0 || w.camp[j] || cell[j] !== FLOOR) continue; const run = escape(cell, w.camp, j, h.reach, h.power, most); if (run >= 0 && (!best || far[j] + run < best.sum)) best = { sum: far[j] + run, bomb: j }; }
     return { rock, bomb: best ? best.bomb : -1, to: best ? best.bomb : all[k - 1], path: path.slice(0, k - 1) };
   }
+  // for a program that plays: a wall he needn't open, or what was behind it. The square to go to, or -1
+  function sideTrip(w) { const far = spread(w.N, w.hero.to, i => walkable(w, i)); for (const q of w.walls) if (!q.main) { if (q.left && far[q.stand] >= 0) return frontOf(q); const i = q.prize.find(i => far[i] >= 0 && w.items.some(k => k.i === i)); if (i !== undefined) return i; } return -1; }
   // a rock in the way with nowhere safe to put a pot: it falls apart by itself. It shouldn't come to this (caves are checked), but it might
   function rescue(w) { if (w.pots.length || w.due.length) return; const q = nextThing(w); if (q && q.bomb === -1 && breakable(w.cell[q.rock])) { w.rescued = (w.rescued || 0) + 1; if (w.cell[q.rock] === SOFT) crumble(w, q.rock); else w.cell[q.rock] = FLOOR; foresee(w); w.changed = true; tell(w, 'boom', { i: q.rock, kind: 'crack', cells: [q.rock], broke: 1, chain: 1, reach: 0 }); } }
 
@@ -504,42 +582,52 @@
   const star = (c, x, y, r, fill, points = 4, inner = 0.32) => { const p = []; for (let k = 0; k < points * 2; k++) { const a = k * PI / points - PI / 2, q = k % 2 ? r * inner : r; p.push(x + cos(a) * q, y + sin(a) * q); } shape(c, p, fill); };
 
   /* ---------- who and what: drawn standing on 0, 0, one square is 1 ---------- */
+  // Nugget, a dwarf boy: a dented steel helmet with a lamp on it, a big round nose, a stubby beard and boots a size too large
   // o: view 0 facing us, 1 from the back, 2 the side (looking right); ph 0 to 1 through a step; run 0 or 1; face; boots
+  const HAIR = '#a3582a', HAIR2 = '#d08a4a', STEEL = '#7f9db5', STEEL2 = '#55728b', BRASS = '#f0b93a';
   function drawHero(c, o) {
-    const { view, face } = o, sw = sin(o.ph * TAU) * o.run, lift = abs(cos(o.ph * TAU)) * 0.03 * o.run, HAIR = '#d8467c', DARK = '#a82a5c', SKIN = '#f6c49a', BLUE = '#3f6fc4', NAVY = '#2c4f94', WOOL = '#f2b632', BOOT = o.boots ? '#e23d3d' : '#7a4a2c', sooty = face === 'sooty', happy = face === 'happy';
-    c.lineCap = c.lineJoin = 'round'; oval(c, 0, -0.01, 0.25, 0.075, 'rgba(25,12,20,.28)');
-    const plait = (x, y, X, Y, mx, my) => { line(c, INK, 0.145, x, y, mx, my, X, Y); line(c, HAIR, 0.1, x, y, mx, my, X, Y); for (const t of [0.3, 0.52, 0.74]) { const a = (1 - t) * (1 - t) * x + 2 * t * (1 - t) * mx + t * t * X, b = (1 - t) * (1 - t) * y + 2 * t * (1 - t) * my + t * t * Y; line(c, DARK, 0.022, a - 0.045, b - 0.012, a + 0.045, b + 0.012); } oval(c, X, Y + 0.055, 0.045, 0.06, HAIR, 0.022); oval(c, X, Y, 0.045, 0.028, '#2fb5a5', 0.018); };
-    const boot = (x, k) => { const up = max(0, k) * 0.08; line(c, INK, 0.13, x, -0.17, x, -0.08 - up); line(c, NAVY, 0.09, x, -0.17, x, -0.08 - up); oval(c, x + (view === 2 ? 0.03 : 0), -0.045 - up, 0.085, 0.058, BOOT, 0.025); if (o.boots) star(c, x + (view === 2 ? 0.03 : 0), -0.05 - up, 0.035, '#ffe27a'); };
-    if (view === 2) {
-      boot(-0.02 + sw * 0.13, -sw); c.save(); c.translate(0, -lift); plait(-0.13, -0.62, -0.36 - o.run * 0.07, -0.3 - o.run * 0.12 + sw * 0.03, -0.27, -0.56); oval(c, 0, -0.29, 0.155, 0.185, WOOL, 0.028); blob(c, [-0.155, -0.27, 0.12, -0.32, 0.165, -0.2, 0.1, -0.09, -0.11, -0.09, -0.17, -0.2], BLUE, 0.024); c.restore();
+    const { view, face } = o, sw = sin(o.ph * TAU) * o.run, lift = abs(cos(o.ph * TAU)) * 0.03 * o.run, SKIN = '#f6c49a', PINK = '#ee9277', RED = '#d8483f', RED2 = '#a92f33', BOOT = o.boots ? '#3f7fe0' : '#7a4a2c', CUFF = o.boots ? '#ffe27a' : '#a8703f', sooty = face === 'sooty', happy = face === 'happy', side = view === 2, back = view === 1;
+    c.lineCap = c.lineJoin = 'round'; oval(c, 0, -0.01, 0.27, 0.075, 'rgba(25,12,20,.28)');
+    const boot = (x, k) => { const up = max(0, k) * 0.08, toe = side ? 0.035 : 0; oval(c, x + toe, -0.055 - up, side ? 0.118 : 0.1, 0.068, BOOT, 0.026); box(c, x - 0.075, -0.17 - up, 0.15, 0.075, 0.03, CUFF, 0.024); if (o.boots) star(c, x + toe, -0.05 - up, 0.042, '#fff3b0'); };
+    const arm = (x, y, X, Y) => { line(c, INK, 0.135, x, y, X, Y); line(c, RED, 0.088, x, y, X, Y); oval(c, X, Y, 0.056, 0.053, SKIN, 0.022); };
+    const belt = (x, w) => { line(c, INK, 0.085, x - w, -0.19, x, -0.165, x + w, -0.19); line(c, '#5b3722', 0.05, x - w, -0.19, x, -0.165, x + w, -0.19); };
+    // the beard: from ear to ear, cut off short, with the ends sticking out every way
+    const beard = pts => { blob(c, pts, HAIR, 0.026); };
+    // the helmet: a steel bowl with a brass ridge and a lamp. After a blast his hair stands up and lifts it
+    const helmet = () => {
+      c.save(); c.translate(0, -0.055); if (sooty) { for (let k = -3; k < 4; k++) line(c, k % 2 ? HAIR : '#3a2a30', 0.045, k * 0.05, -0.66, k * 0.07, -0.86 + abs(k) * 0.015); c.translate(0.02, -0.13); c.rotate(0.13); }
+      const x = side ? 0.01 : 0; c.beginPath(); c.moveTo(x - 0.225, -0.665); c.bezierCurveTo(x - 0.24, -0.97, x + 0.24, -0.97, x + 0.225, -0.665); c.closePath(); c.fillStyle = sooty ? STEEL2 : STEEL; c.fill(); c.strokeStyle = INK; c.lineWidth = 0.028; c.stroke(); oval(c, x - 0.11, -0.79, 0.032, 0.062, 'rgba(255,255,255,.55)', 0, 0.45);
+      if (side) line(c, BRASS, 0.04, x - 0.17, -0.8, x - 0.02, -0.915, x + 0.15, -0.82); else line(c, BRASS, 0.05, x, -0.88, x, -0.69); if (!back) line(c, STEEL2, 0.02, x + (side ? -0.1 : 0.1), -0.77, x + (side ? -0.06 : 0.14), -0.75);
+      box(c, x - 0.265, -0.705, 0.53, 0.065, 0.03, STEEL2, 0.026); for (const q of side ? [-0.18, 0] : [-0.19, 0.19]) oval(c, x + q, -0.672, 0.014, 0.014, BRASS);
+      if (back) { c.restore(); return; } if (side) { box(c, 0.14, -0.84, 0.1, 0.135, 0.03, BRASS, 0.026); oval(c, 0.245, -0.772, 0.032, 0.072, sooty ? '#6a5a50' : '#fff6bf', 0.024); } else { oval(c, 0, -0.765, 0.088, 0.085, BRASS, 0.028); oval(c, 0, -0.765, 0.056, 0.054, sooty ? '#6a5a50' : '#fff6bf', 0.016); oval(c, -0.018, -0.783, 0.017, 0.014, '#fff'); } c.restore();
+    };
+    if (side) {
+      boot(-0.02 + sw * 0.13, -sw); c.save(); c.translate(0, -lift); arm(0.02, -0.36, -0.02 - sw * 0.13, -0.22); oval(c, 0, -0.28, 0.175, 0.18, RED, 0.028); belt(0, 0.155); c.restore();
       boot(0.02 - sw * 0.13, sw); c.save(); c.translate(0, -lift);
-      const ax = 0.06 + sw * 0.12; line(c, INK, 0.115, 0, -0.35, ax, -0.24); line(c, WOOL, 0.075, 0, -0.35, ax, -0.24); oval(c, ax + 0.01, -0.22, 0.042, 0.042, SKIN, 0.02);
-      oval(c, 0.02, -0.62, 0.205, 0.195, SKIN, 0.028); blob(c, [0.13, -0.79, 0.16, -0.72, 0.04, -0.69, -0.02, -0.55, -0.05, -0.44, -0.2, -0.47, -0.235, -0.68, -0.13, -0.85, 0.05, -0.86], HAIR, 0.026); for (const k of [0, 1, 2]) line(c, k === 1 ? '#f07aa6' : DARK, 0.02, 0.07 - k * 0.07, -0.82 + k * 0.02, -0.09 - k * 0.04, -0.78 + k * 0.03, -0.16 - k * 0.01, -0.58 + k * 0.05); blob(c, [0.0, -0.85, 0.06, -0.95, 0.12, -0.84], HAIR, 0.022); blob(c, [-0.08, -0.84, -0.06, -0.96, 0.02, -0.86], HAIR, 0.022);
-      oval(c, 0.02, -0.57, 0.035, 0.045, '#eeb083', 0.018); line(c, '#5b3524', 0.04, -0.2, -0.72, 0.1, -0.77); oval(c, 0.13, -0.765, 0.05, 0.062, '#8ce4f2', 0.028); oval(c, 0.14, -0.785, 0.016, 0.018, '#fff'); oval(c, 0.235, -0.575, 0.045, 0.038, '#f3a07e', 0.022);
-      eye(c, 0.135, -0.615, face); mouth(c, 0.15, -0.5, face, 0.8); oval(c, 0.07, -0.53, 0.035, 0.024, 'rgba(240,110,110,.45)'); c.restore(); if (sooty) soot(c, 0.03); return;
+      oval(c, 0.01, -0.59, 0.212, 0.2, SKIN, 0.028); blob(c, [-0.2, -0.7, -0.03, -0.69, -0.05, -0.56, -0.1, -0.49, -0.21, -0.49, -0.17, -0.53, -0.24, -0.58], HAIR, 0.024);
+      beard([-0.07, -0.53, 0.02, -0.43, 0.12, -0.43, 0.21, -0.47, 0.265, -0.41, 0.2, -0.41, 0.2, -0.335, 0.13, -0.38, 0.07, -0.325, 0.02, -0.39, -0.06, -0.37, -0.05, -0.44]); for (const k of [0, 1, 2]) line(c, HAIR2, 0.018, 0.03 + k * 0.055, -0.41, 0.04 + k * 0.055, -0.38);
+      oval(c, -0.03, -0.56, 0.042, 0.052, '#eeb083', 0.02); eye(c, 0.115, -0.625, face, 1.15); mouth(c, 0.14, -0.455, face, 0.8); oval(c, 0.06, -0.52, 0.035, 0.024, 'rgba(240,110,110,.45)'); oval(c, 0.232, -0.553, 0.066, 0.057, PINK, 0.025); oval(c, 0.22, -0.573, 0.02, 0.014, '#ffd0c0');
+      helmet(); arm(-0.02, -0.34, 0.05 + sw * 0.13, -0.22); c.restore(); if (sooty) soot(c, 0.03); return;
     }
-    const back = view === 1; boot(-0.09, sw); boot(0.09, -sw); c.save(); c.translate(0, -lift);
-    if (!back) for (const q of [-1, 1]) plait(q * 0.17, -0.6, q * (0.29 + o.run * 0.02) + sw * 0.03, -0.24 + (happy ? -0.1 : 0), q * 0.33, -0.48);
-    const up = happy ? 1 : 0; for (const q of [-1, 1]) { const hx = q * (up ? 0.3 : 0.22), hy = up ? -0.56 : -0.22 + q * sw * 0.05; line(c, INK, 0.115, q * 0.13, -0.36, hx, hy); line(c, WOOL, 0.075, q * 0.13, -0.36, hx, hy); oval(c, hx, hy, 0.042, 0.042, SKIN, 0.02); }
-    oval(c, 0, -0.28, 0.175, 0.185, WOOL, 0.028); blob(c, [-0.19, -0.26, 0, -0.27, 0.19, -0.26, 0.17, -0.1, 0.06, -0.08, -0.06, -0.08, -0.17, -0.1], BLUE, 0.024); for (const q of [-1, 1]) line(c, BLUE, 0.035, q * 0.1, -0.24, q * 0.09, -0.42);
-    if (!back) { box(c, -0.1, -0.34, 0.2, 0.13, 0.03, BLUE); box(c, -0.045, -0.3, 0.09, 0.07, 0.015, NAVY); for (const q of [-1, 1]) oval(c, q * 0.085, -0.325, 0.016, 0.016, '#ffe27a'); }
-    oval(c, 0, -0.62, 0.215, 0.195, back ? HAIR : SKIN, 0.028);
-    if (back) { for (const q of [-1, 1]) for (const k of [0.05, 0.11]) line(c, k > 0.1 ? '#f07aa6' : DARK, 0.02, q * k * 0.5, -0.79, q * (k + 0.09), -0.7, q * 0.13, -0.5); line(c, SKIN, 0.03, 0, -0.81, 0, -0.5); for (const q of [-1, 1]) blob(c, [q * 0.02, -0.8, q * 0.05, -0.9, q * 0.11, -0.79], HAIR, 0.022); line(c, '#5b3524', 0.045, -0.2, -0.68, 0, -0.72, 0.2, -0.68); for (const q of [-1, 1]) plait(q * 0.12, -0.5, q * 0.17 + sw * 0.05, -0.15, q * 0.2, -0.35); } else {
-      for (const q of [-1, 1]) oval(c, q * 0.205, -0.58, 0.035, 0.045, '#eeb083', 0.02);
-      blob(c, [-0.235, -0.57, -0.17, -0.64, -0.1, -0.69, 0, -0.74, 0.1, -0.69, 0.17, -0.64, 0.235, -0.57, 0.24, -0.76, 0.1, -0.87, -0.1, -0.87, -0.24, -0.76], HAIR, 0.026); line(c, SKIN, 0.026, 0, -0.84, 0, -0.79); for (const q of [-1, 1]) { line(c, DARK, 0.02, q * 0.03, -0.84, q * 0.15, -0.82, q * 0.215, -0.66); line(c, '#f07aa6', 0.02, q * 0.06, -0.83, q * 0.17, -0.8, q * 0.19, -0.67); blob(c, [q * 0.01, -0.84, q * 0.05, -0.95, q * 0.1, -0.83], HAIR, 0.022); }
-      line(c, '#5b3524', 0.045, -0.215, -0.72, 0, -0.78, 0.215, -0.72); for (const q of [-1, 1]) { oval(c, q * 0.075, -0.765, 0.07, 0.058, '#8ce4f2', 0.03); oval(c, q * 0.075 - 0.02, -0.785, 0.02, 0.014, '#fff'); }
-      for (const q of [-1, 1]) { eye(c, q * 0.082, -0.605, face); oval(c, q * 0.135, -0.53, 0.036, 0.024, 'rgba(240,110,110,.45)'); } oval(c, 0, -0.55, 0.042, 0.034, '#f3a07e', 0.02); mouth(c, 0, -0.485, face, 1);
+    boot(-0.1, sw); boot(0.1, -sw); c.save(); c.translate(0, -lift);
+    for (const q of [-1, 1]) arm(q * 0.14, -0.35, q * (happy ? 0.33 : 0.25), happy ? -0.55 : -0.21 + q * sw * 0.05);
+    oval(c, 0, -0.28, 0.195, 0.18, RED, 0.028); belt(0, 0.17); if (back) line(c, RED2, 0.022, 0, -0.38, 0, -0.24); else box(c, -0.05, -0.215, 0.1, 0.085, 0.02, BRASS, 0.024);
+    oval(c, 0, -0.59, 0.222, 0.2, back ? HAIR : SKIN, 0.028);
+    if (back) { blob(c, [-0.21, -0.66, 0.21, -0.66, 0.245, -0.52, 0.18, -0.49, 0.13, -0.42, 0.06, -0.46, 0, -0.4, -0.06, -0.46, -0.13, -0.42, -0.18, -0.49, -0.245, -0.52], HAIR, 0.026); for (const q of [-0.11, 0, 0.11]) line(c, HAIR2, 0.02, q, -0.6, q * 1.1, -0.5); } else {
+      for (const q of [-1, 1]) { blob(c, [q * 0.15, -0.68, q * 0.23, -0.67, q * 0.275, -0.58, q * 0.21, -0.52, q * 0.17, -0.56], HAIR, 0.022); oval(c, q * 0.215, -0.555, 0.04, 0.048, '#eeb083', 0.02); }
+      beard([-0.215, -0.53, -0.14, -0.44, 0, -0.425, 0.14, -0.44, 0.215, -0.53, 0.24, -0.42, 0.17, -0.425, 0.15, -0.345, 0.09, -0.385, 0.045, -0.325, 0, -0.375, -0.045, -0.325, -0.09, -0.385, -0.15, -0.345, -0.17, -0.425, -0.24, -0.42]); for (const q of [-1, 1]) for (const k of [0.07, 0.135]) line(c, HAIR2, 0.018, q * k, -0.41, q * k * 1.08, -0.38);
+      for (const q of [-1, 1]) { eye(c, q * 0.092, -0.625, face, 1.15); oval(c, q * 0.155, -0.535, 0.036, 0.024, 'rgba(240,110,110,.45)'); } mouth(c, 0, -0.455, face, 1.05); oval(c, 0, -0.553, 0.07, 0.058, PINK, 0.025); oval(c, -0.02, -0.573, 0.02, 0.014, '#ffd0c0');
     }
-    c.restore(); if (sooty && !back) soot(c, 0);
+    helmet(); c.restore(); if (sooty && !back) soot(c, 0);
   }
-  function eye(c, x, y, face) {
+  function eye(c, x, y, face, big = 1) {
     if (face === 'happy' || face === 'blink') { c.strokeStyle = INK; c.lineWidth = 0.026; c.beginPath(); if (face === 'happy') c.arc(x, y + 0.02, 0.035, PI + 0.3, -0.3); else { c.moveTo(x - 0.035, y); c.lineTo(x + 0.035, y); } c.stroke(); return; }
     if (face === 'dizzy') { line(c, INK, 0.024, x - 0.03, y - 0.03, x + 0.03, y + 0.03); line(c, INK, 0.024, x + 0.03, y - 0.03, x - 0.03, y + 0.03); return; }
-    const wide = face === 'sooty' || face === 'scared' ? 1.35 : 1; oval(c, x, y, 0.045 * wide, 0.055 * wide, '#fff', 0.016); oval(c, x + 0.006, y + 0.005, 0.024, 0.032, '#3a2413'); oval(c, x - 0.004, y - 0.008, 0.009, 0.01, '#fff');
+    const wide = face === 'sooty' || face === 'scared' ? 1.35 : big; oval(c, x, y, 0.045 * wide, 0.055 * wide, '#fff', 0.016); oval(c, x + 0.006, y + 0.005, 0.026 * big, 0.034 * big, '#3a2413'); oval(c, x - 0.004, y - 0.008, 0.009, 0.01, '#fff');
   }
   function mouth(c, x, y, face, k) { if (face === 'sooty' || face === 'scared') oval(c, x, y + 0.005, 0.032, 0.036, '#7a2335', 0.016); else if (face === 'happy') { c.beginPath(); c.arc(x, y - 0.02, 0.065 * k, 0.05, PI - 0.05); c.closePath(); c.fillStyle = '#7a2335'; c.fill(); } else { c.strokeStyle = '#8a3b2c'; c.lineWidth = 0.02; c.beginPath(); c.arc(x, y - 0.04, 0.05 * k, 0.5, PI - 0.5); c.stroke(); } }
-  // after a blast: black smudges all over, hair standing on end
-  function soot(c, x) { c.save(); c.globalAlpha = 0.62; for (const [a, b, r] of [[-0.11, -0.51, 0.075], [0.12, -0.54, 0.07], [-0.14, -0.68, 0.07], [0.05, -0.44, 0.06], [0.1, -0.27, 0.07], [-0.07, -0.2, 0.06]]) oval(c, x + a, b, r, r * 0.8, '#2a2328'); c.restore(); for (let k = -3; k < 4; k++) line(c, k % 2 ? '#a82a5c' : '#3a2a30', 0.035, x + k * 0.05, -0.83, x + k * 0.085, -0.99 + abs(k) * 0.03); for (const q of [-1, 1]) { oval(c, x + q * 0.082, -0.605, 0.064, 0.074, '#fff', 0.016); oval(c, x + q * 0.082, -0.6, 0.022, 0.026, '#3a2413'); } }
+  // after a blast: black smudges all over, and two round eyes
+  function soot(c, x) { c.save(); c.globalAlpha = 0.62; for (const [a, b, r] of [[-0.12, -0.5, 0.07], [0.13, -0.53, 0.065], [-0.13, -0.62, 0.05], [0.05, -0.4, 0.06], [0.1, -0.27, 0.07], [-0.08, -0.22, 0.06]]) oval(c, x + a, b, r, r * 0.8, '#2a2328'); c.restore(); for (const q of x ? [0.95] : [-1, 1]) { oval(c, x + q * 0.09, -0.625, 0.066, 0.072, '#fff', 0.016); oval(c, x + q * 0.09, -0.62, 0.022, 0.026, '#3a2413'); } }
 
   const GOBLIN = {   // w, h: half the size of the body, which is all head
     grub: { w: 0.27, h: 0.235, skin: '#9db94e', dark: '#66802c', belly: '#c9d98a' }, snap: { w: 0.22, h: 0.265, skin: '#e07b45', dark: '#9e4620', belly: '#f6b184' }, sack: { w: 0.21, h: 0.235, skin: '#8398dc', dark: '#4c5da6', belly: '#b9c7f3' },
@@ -590,12 +678,31 @@
     for (const q of [-1, 1]) { const r = 0.052 + heat * 0.02; oval(c, q * 0.095, -0.28, r, r * 1.15, '#fff', 0.018); oval(c, q * 0.095 + (o.sleep ? 0 : 0.012), -0.285 - heat * 0.015, 0.022, 0.03, INK); if (o.sleep) { oval(c, q * 0.095, -0.28, r + 0.01, r * 1.25, sat); line(c, INK, 0.022, q * 0.095 - 0.04, -0.27, q * 0.095, -0.24, q * 0.095 + 0.04, -0.27); } }
     if (heat > 0.5) oval(c, 0, -0.18, 0.03, 0.032, '#5a1626'); else line(c, INK, 0.022, -0.04, -0.19, 0, -0.165, 0.04, -0.19);
   }
+  /* A stack pot: as many rings high as the slabs it clears, a dot on each, and a lid with eyes that looks out from under it */
+  const STACK = { 1: '#ffc53a', 2: '#3f9be8', 3: '#ee6bb0', 4: '#55bd60', 5: '#a078e8' }, RING = 0.17;
+  function drawStack(c, size, worried) {
+    const col = STACK[size], dark = mix(col, INK, 0.35), top = -size * RING - 0.03; c.lineCap = c.lineJoin = 'round'; oval(c, 0, -0.01, 0.32, 0.075, 'rgba(25,12,20,.3)');
+    line(c, INK, 0.06, 0.03, top - 0.2, 0.08, top - 0.31, 0.18, top - 0.3); line(c, '#f3e6c4', 0.03, 0.03, top - 0.2, 0.08, top - 0.31, 0.18, top - 0.3);
+    c.beginPath(); c.moveTo(-0.23, top + 0.03); c.bezierCurveTo(-0.24, top - 0.28, 0.24, top - 0.28, 0.23, top + 0.03); c.closePath(); c.fillStyle = dark; c.fill(); c.strokeStyle = INK; c.lineWidth = 0.03; c.stroke();
+    for (const q of [-1, 1]) { oval(c, q * 0.08, top - 0.075, worried ? 0.062 : 0.052, worried ? 0.068 : 0.056, '#fff', 0.016); oval(c, q * 0.08 + 0.008, top - 0.07, 0.022, 0.028, INK); }
+    for (let k = 0; k < size; k++) { const y = -(k + 1) * RING - 0.02; box(c, -0.29, y, 0.58, RING, 0.065, col, 0.03); line(c, mix(col, '#ffffff', 0.5), 0.022, -0.22, y + 0.045, -0.13, y + 0.045); oval(c, 0, y + RING / 2, 0.055, 0.05, '#fff', 0.016); }
+  }
+  function numeral(c, n, x, y, size, col = '#fff') { c.save(); c.translate(x, y); c.scale(size / 100, size / 100); c.font = '800 100px ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 22; c.strokeText(n, 0, 6); c.fillStyle = col; c.fillText(n, 0, 6); c.restore(); }
+  // one slab of a wall: squared stone with a round hole in it, which fills with the colour of the pot that's going to clear it. size 0: none yet
+  function drawSlab(c, size) {
+    const col = size ? STACK[size] : '', face = size ? mix('#97a3b8', col, 0.5) : '#97a3b8', top = size ? mix('#cfd7e3', col, 0.4) : '#cfd7e3'; c.lineCap = c.lineJoin = 'round'; oval(c, 0.02, 0.43, 0.46, 0.1, 'rgba(20,10,18,.35)');
+    box(c, -0.41, -0.62, 0.82, 1.06, 0.09, face, 0.045); box(c, -0.41, -0.62, 0.82, 0.25, [0.09, 0.09, 0.03, 0.03], top, 0.035); line(c, 'rgba(255,255,255,.5)', 0.03, -0.33, -0.3, -0.33, 0.3); line(c, mix(face, INK, 0.45), 0.028, 0.34, 0.1, 0.24, 0.19, 0.27, 0.3); line(c, mix(face, INK, 0.45), 0.028, -0.27, -0.56, -0.18, -0.48, -0.2, -0.42);
+    oval(c, 0, 0.03, 0.19, 0.19, mix(face, INK, 0.4), 0.03); if (size) { oval(c, 0, 0.03, 0.15, 0.15, col, 0.024); oval(c, 0, 0.03, 0.065, 0.065, '#fff'); }
+  }
+  // the crate the stack pots come out of
+  function drawCrate(c, sizes) { c.lineCap = c.lineJoin = 'round'; oval(c, 0, 0.38, 0.46, 0.12, 'rgba(20,10,18,.33)'); sizes.slice(-3).forEach((n, k, all) => { c.save(); c.translate((k - (all.length - 1) / 2) * 0.27, (n * RING + 0.25) * 0.55 - 0.32); c.scale(0.55, 0.55); drawStack(c, n); c.restore(); }); box(c, -0.44, -0.13, 0.88, 0.54, 0.05, '#c98a4b', 0.042); line(c, '#8f5a2b', 0.03, -0.4, 0.13, 0.4, 0.13); for (const q of [-0.35, 0.35]) line(c, '#9c6432', 0.08, q, -0.08, q, 0.36); star(c, 0, 0.14, 0.15, '#ffe27a', 5, 0.48); }
+  function drawHand(c) { c.lineCap = c.lineJoin = 'round'; for (const [col, w] of [[INK, 0.2], ['#ffe0c2', 0.13]]) { line(c, col, w, 0, 0.1, 0, 0.5); for (const [x, y] of [[0.13, 0.42], [0.25, 0.47]]) line(c, col, w, x, y, x, 0.62); line(c, col, w, -0.16, 0.5, -0.05, 0.68); } blob(c, [-0.07, 0.45, 0.31, 0.45, 0.32, 0.75, 0.2, 0.92, 0.02, 0.92, -0.08, 0.72], '#ffe0c2'); }
   // each colour has its own cut
   function drawGem(c, col, size) {
     const [a, d, l] = GEM[col], r = size / 2, cut = [[-0.55, -1, 0.55, -1, 1, -0.3, 0, 1, -1, -0.3], [0, -1, 0.75, 0, 0, 1, -0.75, 0], [-0.6, -1, 0.6, -1, 1, -0.55, 1, 0.55, 0.6, 1, -0.6, 1, -1, 0.55, -1, -0.55], [0, -1, 0.87, -0.5, 0.87, 0.5, 0, 1, -0.87, 0.5, -0.87, -0.5], [-0.95, -0.7, 0.95, -0.7, 0, 1], [-0.45, -0.95, 0.45, -0.95, 0.95, 0, 0.45, 0.95, -0.45, 0.95, -0.95, 0]][col];
     const p = cut.map(v => v * r); c.lineJoin = 'round'; shape(c, p, d, size * 0.13); shape(c, p, a); shape(c, p.map((v, i) => v * 0.52 - (i % 2 ? r * 0.08 : 0)), l); shape(c, [p[0] * 0.9, p[1] * 0.85, p[2] * 0.9, p[3] * 0.85, p[2] * 0.52, p[3] * 0.52 - r * 0.08, p[0] * 0.52, p[1] * 0.52 - r * 0.08], 'rgba(255,255,255,.55)');
   }
-  // what makes her stronger: a picture on a gold coin with a scalloped edge
+  // what makes him stronger: a picture on a gold coin with a scalloped edge
   function drawGift(c, kind, r = 0.36) {
     if (kind === 'heart') { heart(c, 0, 0, r * 0.95, true); return; }
     if (kind === 'key') { c.save(); c.rotate(-0.7); for (const [col, w] of [[INK, 0.15], ['#ffcf3f', 0.09]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(-0.17, 0, 0.11, 0, TAU); c.moveTo(-0.06, 0); c.lineTo(0.28, 0); c.moveTo(0.17, 0); c.lineTo(0.17, 0.12); c.moveTo(0.28, 0); c.lineTo(0.28, 0.13); c.stroke(); } c.restore(); return; }
@@ -603,7 +710,7 @@
     if (kind === 'reach') { for (let d = 0; d < 4; d++) { c.save(); c.rotate(d * PI / 2); shape(c, [-0.045, -0.05, -0.045, -0.16, -0.11, -0.16, 0, -0.285, 0.11, -0.16, 0.045, -0.16, 0.045, -0.05], '#ff6a2e', 0.022); c.restore(); } star(c, 0, 0, 0.15, '#ffe14a', 6, 0.55); }
     if (kind === 'bombs') { for (const x of [0.11, -0.1]) { c.save(); c.translate(x, 0.2 - (x > 0 ? 0.05 : 0)); c.scale(0.52, 0.52); drawPot(c, 0, { bare: true }); c.restore(); } }
     if (kind === 'power') { c.save(); c.translate(0, 0.21); c.scale(0.62, 0.62); drawPot(c, 0, { bare: true, strong: true }); c.restore(); }
-    if (kind === 'boots') { blob(c, [-0.13, -0.22, 0.03, -0.22, 0.04, -0.02, 0.2, 0.04, 0.22, 0.17, -0.14, 0.17], '#e23d3d', 0.028); line(c, '#fff', 0.03, -0.1, -0.15, 0.02, -0.15); line(c, INK, 0.04, -0.14, 0.17, 0.21, 0.17); for (const y of [-0.07, 0.03, 0.12]) line(c, '#ff9a2e', 0.03, -0.27, y, -0.19, y); }
+    if (kind === 'boots') { blob(c, [-0.13, -0.22, 0.03, -0.22, 0.04, -0.02, 0.2, 0.04, 0.22, 0.17, -0.14, 0.17], '#3f7fe0', 0.028); line(c, '#fff', 0.03, -0.1, -0.15, 0.02, -0.15); line(c, INK, 0.04, -0.14, 0.17, 0.21, 0.17); for (const y of [-0.07, 0.03, 0.12]) line(c, '#ff9a2e', 0.03, -0.27, y, -0.19, y); }
     if (kind === 'roll') { c.save(); c.translate(0.05, 0.17); c.rotate(0.35); c.scale(0.55, 0.55); drawPot(c, 0, { bare: true }); c.restore(); for (const [y, l] of [[-0.1, 0.1], [0.02, 0.14], [0.13, 0.1]]) line(c, '#3c8ed0', 0.035, -0.28, y, -0.28 + l, y); }
     if (kind === 'bubble') { oval(c, 0, 0, 0.22, 0.22, 'rgba(150,225,255,.55)'); c.strokeStyle = '#d8f6ff'; c.lineWidth = 0.035; c.beginPath(); c.arc(0, 0, 0.22, 0, TAU); c.stroke(); oval(c, -0.08, -0.09, 0.05, 0.03, '#fff', 0, -0.7); }
     c.restore();
@@ -772,9 +879,9 @@
     wrap.innerHTML = '<canvas class="blastView"></canvas><canvas class="blastShelf"></canvas><canvas class="blastPanel"></canvas><button class="blastPot" aria-label="Bomb"><canvas></canvas></button>'; o.root.appendChild(wrap);
     const [cv, shelf, panel] = wrap.querySelectorAll('canvas'), button = wrap.querySelector('button');
     const s = st = { o, wrap, cv, shelf, panel, button, face: button.firstChild, c: cv.getContext('2d', { alpha: false }), level, seed, m: null, w: null, mode: 'intro', t: 0, rate: 1, paused: false, raf: 0, last: 0, began: performance.now(), art: new Map(), strips: [], jobs: [], cam: 0, coarse: 1, plain: false, frames: 0, late: 0,
-      fingers: new Map(), steer: null, bits: Array.from({ length: 110 }, () => ({ life: 0 })), bit: 0, booms: [], flying: [], shows: [], soon: [], onShelf: [], saidAt: {}, turn: 0, pulse: 0, shake: 0, mark: null, help: null, helpAt: 0, touched: 0, gained: 0, far: 0, boomsSeen: 0, iris: 0, feast: null, warned: 0 };
-    s.onSize = () => { if (st === s && wrap.clientWidth && (wrap.clientWidth !== s.W || wrap.clientHeight !== s.H)) { s.fingers.clear(); s.steer = null; layout(s); } }; addEventListener('resize', s.onSize);
-    s.onHide = () => { if (document.hidden) { s.fingers.clear(); s.steer = null; } s.last = 0; }; document.addEventListener('visibilitychange', s.onHide);
+      fingers: new Map(), steer: null, bits: Array.from({ length: 110 }, () => ({ life: 0 })), bit: 0, booms: [], flying: [], shows: [], soon: [], onShelf: [], saidAt: {}, turn: 0, pulse: 0, shake: 0, tray: null, grab: null, mark: null, help: null, helpAt: 0, touched: 0, gained: 0, far: 0, boomsSeen: 0, iris: 0, feast: null, warned: 0 };
+    s.onSize = () => { if (st === s && wrap.clientWidth && (wrap.clientWidth !== s.W || wrap.clientHeight !== s.H)) { s.fingers.clear(); s.steer = s.grab = null; layout(s); } }; addEventListener('resize', s.onSize);
+    s.onHide = () => { if (document.hidden) { s.fingers.clear(); s.steer = s.grab = null; } s.last = 0; }; document.addEventListener('visibilitychange', s.onHide);
     cv.addEventListener('pointerdown', e => down(s, e)); cv.addEventListener('pointermove', e => moved(s, e)); cv.addEventListener('pointerup', e => up(s, e)); cv.addEventListener('pointercancel', e => up(s, e)); wrap.addEventListener('contextmenu', e => e.preventDefault());
     button.addEventListener('pointerdown', e => press(s, e)); for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, () => button.classList.remove('blastPressed'));
     for (const el of [shelf, panel]) el.addEventListener('pointerdown', e => e.preventDefault());
@@ -785,7 +892,7 @@
     cancelAnimationFrame(s.raf); clearTimeout(s.talkTimer); removeEventListener('resize', s.onSize); document.removeEventListener('visibilitychange', s.onHide); s.wrap.remove(); s.jobs = []; empty(s); for (const q of [s.cv, s.shelf, s.panel, s.face]) q.width = q.height = 0;   // gives the memory back at once
   }
   const empty = s => { for (const q of [...s.art.values(), ...s.strips]) if (q) q.cv.width = q.cv.height = 0; s.art.clear(); s.strips = []; s.things = []; };
-  function pause() { const s = st; if (!s || s.paused) return; s.paused = true; s.fingers.clear(); s.steer = null; cancelAnimationFrame(s.raf); }
+  function pause() { const s = st; if (!s || s.paused) return; s.paused = true; s.fingers.clear(); s.steer = s.grab = null; cancelAnimationFrame(s.raf); }
   function resume() { const s = st; if (!s || !s.paused) return; s.paused = false; s.last = 0; s.touched = s.t; s.onSize(); s.raf = requestAnimationFrame(now => loop(s, now)); }
   // K: dots to a square. Everything is painted at that size once; the screen's own canvas can be coarser (s.coarse) without painting it again
   function layout(s) {
@@ -804,7 +911,7 @@
     jobs.push(() => { s.path = outline(s.m); s.strips = new Array(Math.ceil((s.m.R + AIR + UNDER) / STRIP)).fill(null); for (let k = s.strips.length - 1; k >= 0; k--) s.jobs.push(() => strip(s, k)); });
     for (let face of ['ok', 'sooty', 'happy']) for (const view of [1, 2, 0]) for (let ph = 0; ph < 6; ph += 2) jobs.push(() => { heroArt(s, view, ph, 1, face, 0); heroArt(s, view, ph + 1, 1, face, 0); });
     for (const kind of new Set(LEVELS[s.level].goblins)) for (let ph = 0; ph < 4; ph++) jobs.push(() => { goblinArt(s, kind, 0, ph, 1, 'mean', true, false); goblinArt(s, kind, 1, ph, 1, 'mean', true, false); if (!ph) goblinArt(s, kind, 0, 0, 0, 'sooty', false, false); });
-    for (let f = 0; f < 4; f++) jobs.push(() => { flameArt(s, f, 0); flameArt(s, f, 1); }); for (const kind of ['reach', 'bombs', 'boots', 'power', 'roll', 'bubble', 'heart']) jobs.push(() => giftArt(s, kind));
+    for (let f = 0; f < 4; f++) jobs.push(() => { flameArt(s, f, 0); flameArt(s, f, 1); }); for (const kind of ['reach', 'bombs', 'boots', 'power', 'roll', 'bubble', 'heart']) jobs.push(() => giftArt(s, kind)); for (const n of new Set([0, 1, ...LEVELS[s.level].crates.flat()])) jobs.push(() => { slabArt(s, n); if (n) stackArt(s, n, 0); });
     if (!s.heard) { s.heard = true; for (const k in SOUNDS) if (!/^count|win|pour/.test(k)) jobs.push(() => s.o.sounds !== false && window.readyNow && readyNow('blast ' + k, SOUNDS[k][0], SOUNDS[k][1])); }
   }
   function strip(s, k) {
@@ -816,6 +923,7 @@
   const goblinArt = (s, kind, back, ph, run, face, hat, gem) => art(s, 'g' + kind + back + ph + run + face + hat + gem, kind === 'boss' ? 1.7 : 1.3, kind === 'boss' ? 1.5 : 1.25, kind === 'boss' ? 0.85 : 0.65, kind === 'boss' ? 1.35 : 1.12, c => drawGoblin(c, kind, { back: !!back, ph: ph / 4, run, face, hat, gem }));
   const flameArt = (s, f, cold) => art(s, 'f' + f + cold, 1.7, 1.7, 0.85, 0.85, c => drawFlame(c, f, cold)), giftArt = (s, kind) => art(s, 'i' + kind, 1, 1, 0.5, 0.5, c => drawGift(c, kind)), gemArt = (s, col) => art(s, 'j' + col, 0.7, 0.7, 0.35, 0.35, c => drawGem(c, col, 0.5));
   const potArt = (s, heat, strong) => art(s, 'p' + heat + strong, 0.9, 1.05, 0.45, 0.95, c => drawPot(c, heat / 4, { strong }));
+  const slabArt = (s, n) => art(s, 'slab' + n, 1.1, 1.3, 0.55, 0.7, c => drawSlab(c, n)), stackArt = (s, n, worried) => art(s, 'stack' + n + worried, 1.7, 2.6, 0.85, 2.4, c => { c.scale(2, 2); drawStack(c, n, worried); });   // painted big, for the tray
   const thingArt = (s, kind, look, n) => kind === SOFT ? art(s, 'r' + look + n, 1.2, 1.2, 0.6, 0.6, c => drawRock(c, look, n)) : kind === BARREL ? art(s, 'barrel', 1.2, 1.2, 0.6, 0.65, drawBarrel) : kind === CRYSTAL ? art(s, 'crystal', 1.2, 1.3, 0.6, 0.7, drawCrystal) : kind === PUFF ? art(s, 'puffcap', 1.2, 1.2, 0.6, 0.65, drawPuffcap) : kind === GATE ? art(s, 'gate', 1.2, 1.1, 0.6, 0.55, drawGate) : null;
   const glowArt = (s, rgb) => art(s, 'glow' + rgb, 3, 3, 1.5, 1.5, c => { const g = c.createRadialGradient(0, 0, 0.1, 0, 0, 1.5); g.addColorStop(0, `rgba(${rgb},.5)`); g.addColorStop(0.5, `rgba(${rgb},.18)`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(-1.5, -1.5, 3, 3); });
   const sparkArt = (s, col) => art(s, 's' + col, 0.4, 0.4, 0.2, 0.2, c => star(c, 0, 0, 0.19, col)), chipArt = (s, col) => art(s, 'c' + col, 0.24, 0.24, 0.12, 0.12, c => shape(c, [-0.08, -0.05, 0.03, -0.09, 0.09, 0.02, 0, 0.09, -0.09, 0.05], col, 0.02)), smokeArt = s => art(s, 'smoke', 0.6, 0.6, 0.3, 0.3, c => oval(c, 0, 0, 0.28, 0.27, 'rgba(235,226,222,.75)'));
@@ -886,21 +994,41 @@
     else if (what === 'gate') { s.shows.push({ kind: 'gate', x, y, t: s.t, secs: 0.5 }); sound(s, 'click'); sound(s, 'gift'); say(s, 'open', 0, true); gained(s); }
     else if (what === 'camp') { sound(s, n.healed ? 'heart' : 'flame'); say(s, 'camp', 0, true); gained(s); spray(s, xOf(n.c.lamp) + 0.7, yOf(n.c.lamp) + 0.1, 8, 'spark', '#ffe27a', 2, 0); }
     else if (what === 'cart') { sound(s, 'squeak'); say(s, 'cart', 0, true); gained(s); } else if (what === 'cartEnd') sound(s, 'drop'); else if (what === 'roll') sound(s, 'whoosh');
-    else if (what === 'chest') { s.fingers.clear(); s.steer = null; s.help = null; s.button.classList.remove('blastCalls'); s.feast = { t: 0, n: 0, at: 0, rows: [] }; }
+    else if (what === 'wall') say(s, 'wall', 0, true);
+    else if (what === 'stack') {
+      const { wall, pot, rest } = n, others = wall.set.length + wall.used.length > 1, all = wall.cells.length; s.help = null; s.helpAt = s.wallAt = s.t; s.threw = (s.threw || 0) + 1; s.cheer = s.t - 0.45; sound(s, 'whoosh'); say(s, (others ? 'and' : 'n') + pot.size, 0, true);
+      const slot = trayBox(s, wall).at(wall.sizes.indexOf(pot.size)); Object.assign(pot, s.letGo || { x: slot[0], y: slot[1] }); for (let k = 0; k < pot.size; k++) later(s, 0.35 + k * 0.17, () => sound(s, pot.first + k < all ? 'count' + (pot.first + k) : 'nope')); if (!rest && others) later(s, 0.9, () => say(s, 'n' + all, 0, true));
+    } else if (what === 'spare') s.spareAt = s.t + 0.5;
+    else if (what === 'slabs') { const mid = n.cells[n.cells.length >> 1]; s.booms.push({ t: s.t, cells: n.cells, i: mid }); s.shake = min(1, s.shake + 0.5); sound(s, n.pot.size > 2 ? 'bigBoom' : 'boom'); sound(s, 'crumble'); for (const i of n.cells) { spray(s, xOf(i) + 0.5, yOf(i) + 0.3, 5, 'chip', '#aeb8ca', 3.4); bit(s, xOf(i) + 0.5, yOf(i) + 0.3, (Math.random() - 0.5) * 0.6, -0.9, 0, 1, 'smoke', '', 1.3); } gained(s); s.wallAt = s.wallGain = s.t; }
+    else if (what === 'over') { const { wall } = n, i = frontOf(wall), gap = 0.8 + apart(i, h.to), X = xOf(i) + 0.5, Y = yOf(i) + 0.3; wall.shook = s.t; sound(s, 'poof'); sound(s, 'boom'); s.shake = min(1, s.shake + 0.3); s.booms.push({ t: s.t, cells: [i], i }); for (let k = 0; k < (s.plain ? 6 : 16); k++)   // it all comes back down the tunnel at him
+        bit(s, X + wall.dir * (0.4 - Math.random() * 0.3), Y + (Math.random() - 0.5) * 0.5, -wall.dir * Math.random() * gap * 1.5, -0.2 - Math.random() * 0.4, 0, 0.9, 'smoke', '', 1.2 + Math.random() * 0.6); s.wallAt = s.t; say(s, 'over', 0, true); }
+    else if (what === 'left') later(s, 0.45, () => say(s, 'left' + n.wall.left, 0, true)); else if (what === 'through') { later(s, 0.35, () => { sound(s, 'gift'); s.cheer = s.t; for (const i of n.wall.cells) spray(s, xOf(i) + 0.5, yOf(i) + 0.5, 3, 'spark', '#ffe27a', 2, 0); }); }
+    else if (what === 'chest') { s.fingers.clear(); s.steer = s.grab = null; s.help = null; s.button.classList.remove('blastCalls'); s.feast = { t: 0, n: 0, at: 0, rows: [] }; }
   }
   // off to the shelf at the left edge, where it lines up with the others
   function flyGem(s, col, x, y) { const slot = s.onShelf.length + s.flying.length; sound(s, 'gem'); s.flying.push({ col, t: s.t, secs: 0.55, p: 0, x, y, slot, then: () => { s.onShelf.push(col); hud(s); } }); }
 
   /* ---------- fingers ----------
-     One finger leads her, and another coming down doesn't change that unless the first has been lying still (a resting thumb or palm). */
+     One finger leads him, and another coming down doesn't change that unless the first has been lying still (a resting thumb or palm). */
   const put = (s, f, e) => { f.x = e.clientX - s.box.left; f.y = e.clientY - s.box.top; return f; };
   function squareAt(s, f) {   // the one it's on, or the nearest beside it that isn't mountain
     const px = f.x / s.u - MARGIN, py = f.y / s.u + s.cam, x = max(0, min(C - 1, floor(px))), y = max(0, min(s.m.R - 1, floor(py))); let best = y * C + x, score = 9;
     for (let j = max(0, y - 1); j <= min(s.m.R - 1, y + 1); j++) for (let i = max(0, x - 1); i <= min(C - 1, x + 1); i++) { if (s.w.cell[j * C + i] === HARD) continue; const q = (i === x && j === y ? 0 : 0.5) + Math.hypot(px - i - 0.5, py - j - 0.5); if (q < score) { score = q; best = j * C + i; } } return best;
   }
+  /* The tray: the crate's pots, big, over the wall he's standing at. A tap throws one on; or it can be dragged to the wall. */
+  const trayWall = s => { const { w } = s, h = w.hero, q = s.feast ? null : wallHere(w); return q && !q.going && w.t >= q.calm && h.to === h.i && !h.path.length ? q : null; };
+  function trayBox(s, q) { const gap = 1.5, W = q.sizes.length * gap + 0.3, x = clamp(xOf(q.stand) + 0.5 + q.dir * (W / 2 - 1.1) - W / 2, 0, C - W), y = yOf(q.stand) - 3.25; return { x, y, W, H: 2.05, big: min(1, 0.86 / (max(...q.sizes) * RING + 0.35)), at: k => [x + 0.15 + gap * (k + 0.5), y + 1.86] }; }
+  // the pot under a finger, or the nearest along the tray; -1 if it's nowhere near
+  function trayAt(s, f) { const q = trayWall(s); if (!q) return -1; const b = trayBox(s, q), x = f.x / s.u - MARGIN - b.x, y = f.y / s.u + s.cam - b.y; return x < -0.35 || x > b.W + 0.35 || y < -0.35 || y > b.H + 0.3 ? -1 : clamp(floor((x - 0.15) / 1.5), 0, q.sizes.length - 1); }
+  function letGo(s, f) {
+    const { grab } = s, q = grab.wall, x = f.x / s.u - MARGIN, y = f.y / s.u + s.cam, row = yOf(q.stand); s.grab = null; if (st !== s || trayWall(s) !== q) return;
+    const ends = [xOf(q.crate), xOf(q.cells[q.cells.length - 1])], near = y > row - 1.6 && y < row + 2.2 && x > min(...ends) - 1 && x < max(...ends) + 2; if (trayAt(s, f) < 0 && !near) { sound(s, 'nope'); return; }   // let go of somewhere else: back in the crate
+    s.letGo = grab.out ? { x, y: y + 0.3 } : null; setStack(s.w, q, grab.size);
+  }
   function down(s, e) {
-    e.preventDefault(); if (st !== s || s.paused || s.mode !== 'play') return; s.touched = s.t; if (!s.fingers.size) s.box = s.cv.getBoundingClientRect(); const f = put(s, { id: e.pointerId, at: s.t, moved: s.t, square: -1 }, e); f.x0 = f.x; f.y0 = f.y; s.fingers.set(f.id, f); try { s.cv.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault(); if (st !== s || s.paused || s.mode !== 'play') return; s.touched = s.t; if (!s.fingers.size) s.box = s.cv.getBoundingClientRect(); const f = put(s, { id: e.pointerId, at: s.t, moved: s.t, square: -1 }, e); f.x0 = f.sx = f.x; f.y0 = f.sy = f.y; s.fingers.set(f.id, f); try { s.cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (s.feast) { spray(s, f.x / s.u - MARGIN, f.y / s.u + s.cam, 8, 'spark', '#ffe27a', 3, 0); sound(s, 'gem'); return; }
+    const k = trayAt(s, f); if (k >= 0) { if (!s.grab) { const q = trayWall(s); s.grab = { f, wall: q, size: q.sizes[k], out: false }; } return; }
     const old = s.steer; if (old && !(s.t - old.moved > 0.5)) return; s.steer = f; lead(s, f, true);
   }
   function lead(s, f, first) {
@@ -909,17 +1037,20 @@
     const to = goTo(w, i); if (to >= 0) s.mark = { i: to, t: s.t }; if (first && breakable(w.cell[i])) s.tapped = { i, t: s.t };
   }
   function moved(s, e) {
-    const f = s.fingers.get(e.pointerId); if (!f || st !== s) return; put(s, f, e); if (Math.hypot(f.x - f.x0, f.y - f.y0) > 8) { f.x0 = f.x; f.y0 = f.y; f.moved = s.t; s.touched = s.t; } if (s.feast) return;
+    const f = s.fingers.get(e.pointerId); if (!f || st !== s) return; put(s, f, e); if (Math.hypot(f.x - f.x0, f.y - f.y0) > 8) { f.x0 = f.x; f.y0 = f.y; f.moved = s.t; s.touched = s.t; } if (s.feast) return; if (s.grab && s.grab.f === f) { s.grab.out = s.grab.out || Math.hypot(f.x - f.sx, f.y - f.sy) > s.u * 0.3; return; }
     if (s.steer !== f && f.moved === s.t && (!s.steer || s.t - s.steer.moved > 0.5)) s.steer = f; if (s.steer === f) lead(s, f, false);
   }
-  function up(s, e) { const f = s.fingers.get(e.pointerId); s.fingers.delete(e.pointerId); if (f && s.steer === f) s.steer = null; }
-  function press(s, e) { e.preventDefault(); if (st !== s || s.paused || s.mode !== 'play' || s.feast) return; s.touched = s.t; s.button.classList.add('blastPressed'); dropPot(s.w); hud(s); }
+  function up(s, e) { const f = s.fingers.get(e.pointerId); s.fingers.delete(e.pointerId); if (f && s.grab && s.grab.f === f) { if (e.type === 'pointerup') { put(s, f, e); letGo(s, f); } else s.grab = null; return; } if (f && s.steer === f) s.steer = null; }
+  function press(s, e) { e.preventDefault(); if (st !== s || s.paused || s.mode !== 'play' || s.feast) return; s.touched = s.t; s.button.classList.add('blastPressed'); if (trayWall(s)) s.trayHop = s.t; dropPot(s.w); hud(s); }
 
   /* ---------- help when nothing much is happening ---------- */
-  function showHelp(s, secs) { const q = nextThing(s.w); if (q) { s.help = { ...q, until: s.t + secs }; s.helpAt = s.t; } return q; }
+  function showHelp(s, secs) { const q = nextThing(s.w, true); if (q) { s.help = { ...q, until: s.t + secs }; s.helpAt = s.t; } return q; }
   function helpOut(s) {
-    const w = s.w, h = w.hero, first = s.level === 1 && w.count.booms < 2; if (s.help && s.t > s.help.until) s.help = null;
+    const w = s.w, h = w.hero, first = s.level === 1 && w.count.booms < 2; if (s.help && (s.t > s.help.until || (s.help.wall && s.help.wall !== trayWall(s)))) s.help = null;
     const call = s.o.hint !== false && !w.pots.length && !potStop(w) && h.to === h.i && !h.path.length && (first || !!s.help) && [0, 1, 2, 3].some(d => { const j = next(h.i, d, w.N); return j >= 0 && (breakable(w.cell[j]) || (w.cell[j] === FIRE && !w.lit.has(j))); }); if (call !== s.calls) { s.calls = call; s.button.classList.toggle('blastCalls', call); }
+    // at a wall: a hand shows the first one of all after a few seconds; later on, after 20 seconds with no pot put down, or 45 with no slab gone
+    const wall = trayWall(s); if (wall !== s.wallWas) { if (wall && s.wallSeen !== wall) { s.wallSeen = wall; s.wallGain = s.t; } s.wallWas = wall; s.wallAt = s.t; }
+    if (wall) { if (s.o.hint !== false && !s.help && !s.grab && (s.t - s.wallAt > (s.threw ? 20 : 4) || s.t - s.wallGain > 45)) { showHelp(s, 12); s.wallAt = s.wallGain = s.t; } return; }
     if (s.o.hint === false || s.help || h.state !== 'on' || w.pots.length || s.t - s.helpAt < 12) return; if (s.t - s.touched < 20 && s.t - s.gained < 40) return;   // nobody touching it, or touching it a lot and getting nowhere
     const q = showHelp(s, 9); s.helpAt = s.t; if (q && q.bomb >= 0) say(s, 'bomb', 8);
   }
@@ -952,13 +1083,14 @@
     const { w, m, t } = s, { cell } = w, h = w.hero, jolt = s.shake > 0 ? sin(t * 70) * s.shake * 0.05 : 0; CAM = round((s.cam + jolt) * KK) / KK; const y0 = max(0, floor(CAM) - 1), y1 = min(m.R, Math.ceil(CAM + s.rows) + 1);
     for (let k = max(0, floor((CAM + AIR) / STRIP)); k < s.strips.length && k * STRIP - AIR < CAM + s.rows; k++) G.drawImage(strip(s, k).cv, 0, round((k * STRIP - AIR - CAM) * KK));
     const inView = y => y > y0 - 1 && y < y1;
-    // the squares a blast will reach, and when she's in it, the nearest place it won't
+    // the squares a blast will reach, and when he's in it, the nearest place it won't
     if (w.pots.length || w.due.length) {
       const k = 0.5 + 0.5 * sin(s.pulse * TAU - PI / 2), a = art(s, 'mark', 1, 1, 0.5, 0.5, c => { box(c, -0.47, -0.45, 0.94, 0.9, 0.17, '#a81f1a'); box(c, -0.43, -0.41, 0.86, 0.82, 0.14, '#ff4a2a'); box(c, -0.31, -0.29, 0.62, 0.58, 0.1, '#ffcf5a'); blob(c, [-0.14, 0.18, -0.2, -0.02, -0.05, 0, 0, -0.24, 0.13, -0.05, 0.19, 0.06, 0.12, 0.19], '#ff4a2a'); });
       G.globalAlpha = 0.5 + 0.45 * k; for (let i = y0 * C; i < y1 * C; i++) if (w.when[i] < Infinity && cell[i] === FLOOR) show(a, xOf(i) + 0.5, yOf(i) + 0.56, 0.93 + 0.07 * k); G.globalAlpha = 1;
       if (h.state === 'on' && w.when[h.to] < Infinity && (s.level === 1 || w.count.booms < 3)) { if (s.refugeFor !== h.to || s.refugeIs === undefined) { s.refugeFor = h.to; s.refugeIs = refuge(w); } if (s.refugeIs >= 0) { const q = art(s, 'refuge', 1.1, 1.1, 0.55, 0.55, c => { oval(c, 0, 0, 0.44, 0.4, 'rgba(120,235,110,.55)'); c.strokeStyle = '#2e9b3c'; c.lineWidth = 0.06; c.beginPath(); c.ellipse(0, 0, 0.44, 0.4, 0, 0, TAU); c.stroke(); for (const [x, y] of [[-0.13, 0.06], [0.13, -0.06]]) { oval(c, x, y, 0.085, 0.13, '#fff', 0.025); oval(c, x, y - 0.18, 0.06, 0.045, '#fff', 0.025); } }); show(q, xOf(s.refugeIs) + 0.5, yOf(s.refugeIs) + 0.55, 1 + 0.1 * sin(t * 9)); } } else s.refugeIs = undefined;
     }
     if (s.mark && t - s.mark.t < 0.45) { const k = (t - s.mark.t) / 0.45; faded(1 - k, () => show(art(s, 'ring', 1.2, 1.2, 0.6, 0.6, c => { c.strokeStyle = '#fff'; c.lineWidth = 0.07; c.beginPath(); c.ellipse(0, 0, 0.42, 0.36, 0, 0, TAU); c.stroke(); }), xOf(s.mark.i) + 0.5, yOf(s.mark.i) + 0.6, 0.5 + k * 0.5)); }
+    for (const q of w.walls) for (const pot of q.used) for (let k = 0; k < pot.size; k++) { const i = q.cells[pot.first + k]; if (inView(yOf(i))) show(art(s, 'print' + pot.size, 1, 0.9, 0.5, 0.45, c => { box(c, -0.4, -0.3, 0.8, 0.62, 0.12, STACK[pot.size] + 'a0'); oval(c, 0, 0, 0.13, 0.12, 'rgba(255,255,255,.85)'); }), xOf(i) + 0.5, yOf(i) + 0.6); }   // where slabs were, in the colours of the pots
     for (const q of w.hats) if (inView(q.py)) show(art(s, 'hat' + q.kind, 1.3, 0.9, 0.65, 0.65, c => drawHat(c, q.kind, 0, GOBLIN[q.kind].w)), q.px + 0.5, q.py + 0.74, 1, false, 0.3);
     for (const c of w.camps) if (c.lit && !s.plain && inView(c.top)) show(glowArt(s, '255,214,120'), xOf(c.lamp) + 0.7, yOf(c.lamp) + 0.25, 1.35 + 0.05 * sin(t * 5)); if (!s.plain) for (const i of w.lit) show(glowArt(s, '255,160,70'), xOf(i) + 0.5, yOf(i) + 0.3, 1.15 + 0.07 * sin(t * 7 + i));
     for (const g of w.goblins) if (g.state === 'warn' && inView(g.py)) show(art(s, 'eyes', 1.1, 1, 0.55, 0.45, c => drawBurrow(c, true)), g.px + 0.5 + sin(t * 45) * 0.025, g.py + 0.5, 1 + 0.06 * sin(t * 20));
@@ -966,26 +1098,51 @@
     // rows from the back to the front, so whoever is nearer is drawn over whoever's behind
     for (let y = y0; y < y1; y++) {
       for (let x = 0; x < C; x++) {
-        const i = y * C + x, k = cell[i]; if (k < SOFT) continue;
+        const i = y * C + x, k = cell[i]; if (k < SOFT || k >= SLAB) continue;
         if (breakable(k) || k === GATE) { const look = s.things[i] ? '' : zoneOf(m, y).look, wob = s.tapped && s.tapped.i === i && t - s.tapped.t < 0.4 ? sin((t - s.tapped.t) * 40) * 0.05 : 0, hot = w.when[i] < Infinity ? sin(t * 38 + i) * 0.014 : 0; show(s.things[i] || (s.things[i] = thingArt(s, k, look, k === SOFT ? floor(hash(x, y, 6) * 3) : 0)), x + 0.5 + wob + hot, y + 0.5); }
         else if (k === FIRE) { const lit = w.lit.has(i), f = lit ? floor(t * 8 + x) % 3 : 0; show(art(s, 'b' + lit + f, 1, 1.35, 0.5, 0.85, c => drawBrazier(c, lit, f)), x + 0.5, y + 0.45); } else if (k === CHEST) { const open = s.feast && s.feast.open; show(art(s, 'chest' + !!open, 1.4, 1.3, 0.7, 0.8, c => drawChest(c, open)), x + 0.5, y + 0.45, open ? 1.12 : 1 + 0.02 * sin(t * 3)); }
         else if (k === DOOR) show(doorArt(s), x + 0.5, y + 0.48);
       }
       if (y === 2 && s.doorAt !== undefined && t - s.doorAt < 1.2) { const k = (t - s.doorAt) / 1.2; G.save(); G.beginPath(); G.rect(0, 0, 99 * KK, (2.98 - CAM) * KK); G.clip(); show(doorArt(s), 6.5 + sin(t * 50) * 0.02, 2.48 + k * 1.6); G.restore(); }
+      for (const q of w.walls) if (yOf(q.stand) === y) wallNow(s, q);
       for (const c of w.camps) if (yOf(c.lamp) === y) show(art(s, 'lamp' + c.lit, 0.9, 1.2, 0.35, 0.75, q => drawLamp(q, c.lit)), xOf(c.lamp) + 0.5, y + 0.35);
       const cart = w.cart; if (cart && h.state !== 'ride') { const i = cart.rails[cart.end ? cart.rails.length - 1 : 0]; if (yOf(i) === y) show(cartArt(s), xOf(i) + 0.5, y + 0.5); }
       for (const q of w.pots) if (round(q.py) === y && !under(q, h)) potNow(s, q);
       for (const g of w.goblins) if (round(g.py) === y && g.py > y0 - 1) goblinNow(s, g);
-      if (round(h.py) === y) { heroNow(s); for (const q of w.pots) if (under(q, h)) potNow(s, q); }   // one at her feet is in front of her
+      if (round(h.py) === y) { heroNow(s); for (const q of w.pots) if (under(q, h)) potNow(s, q); }   // one at his feet is in front of her
     }
     for (const q of s.shows) showNow(s, q);
     for (const b of s.booms) { const k = t - b.t, f = k < 0.07 ? 0 : k < 0.24 ? 1 : k < 0.38 ? 2 : 3; G.globalAlpha = f === 3 ? max(0, (0.62 - k) / 0.24) : 1; for (const i of b.cells) { if (!inView(yOf(i))) continue; const far = apart(i, b.i); if (k < far * 0.018) continue; show(flameArt(s, f, b.cold ? 1 : 0), xOf(i) + 0.5, yOf(i) + 0.45, i === b.i ? 1.15 : 1, false, hash(i, 1) * 3 + k); } G.globalAlpha = 1; }
     for (const b of s.bits) if (b.life > 0) { const k = b.life / b.all; G.globalAlpha = b.kind === 'smoke' ? k * 0.9 : min(1, k * 2.5); show(b.kind === 'spark' ? sparkArt(s, b.col) : b.kind === 'chip' ? chipArt(s, b.col) : b.kind === 'gem' ? gemArt(s, b.col) : smokeArt(s), b.x, b.y, b.size * (b.kind === 'smoke' ? 1.6 - k * 0.8 : 0.6 + k * 0.4)); } G.globalAlpha = 1;
-    if (s.help) helpNow(s);
+    trayNow(s); if (s.help) helpNow(s);
     for (const f of s.flying) { const k = f.p * f.p * (3 - 2 * f.p), y = CAM + (s.H - slotY(s, f.slot)) / s.u; show(gemArt(s, f.col), f.x + (-0.6 - f.x) * k, f.y + (y - f.y) * k - sin(k * PI) * 0.8, 1.15); }
     if (s.grown && t - s.grown.t < 1.5) { const k = t - s.grown.t; show(giftArt(s, s.grown.kind), h.px + 0.5, h.py - 0.75 - min(1, k * 4) * 0.35, min(1.5, 0.6 + k * 4) * (k > 1.25 ? (1.5 - k) * 4 : 1)); }
     if (s.feast && s.feast.row) { const f = s.feast, q = rowAt(s, 0); faded(0.6, () => { G.fillStyle = '#2b1a22'; G.fillRect(0, (q.y - 1 - CAM) * KK, 99 * KK, 2 * KK); }); f.row.forEach((col, k) => { const p = rowAt(s, k), on = k < f.n, now = k === f.n - 1 ? max(0, 1 - (f.t - f.at) * 2.5) : 0, dance = f.end ? sin(t * 8 + k * 0.7) * 0.14 : 0; show(gemArt(s, col), p.x, p.y - now * 0.35 + dance, (on ? 1.75 : 1.35) + now * 0.5); }); }
     if (h.state === 'faint' && h.t > 0.8) iris(s, 1 - min(1, (h.t - 0.8) * 1.3)); else if (h.state === 'wake') iris(s, min(1, h.t * 1.6)); else if (s.iris < 1) iris(s, s.iris);
+  }
+  /* A wall: the crate, the slabs still standing, and the pots on top of them. Under each pot's slabs is a bracket in its colour with the
+     number, and under those with no pot yet a pale one */
+  function wallNow(s, q) {
+    const { w, t } = s, y = yOf(q.stand), n = q.cells.length, from = gone(q), shook = q.shook !== undefined ? max(0, 1 - (t - q.shook) / 0.9) : 0; show(art(s, 'crate' + q.sizes, 1.1, 1.5, 0.55, 1, c => drawCrate(c, q.sizes)), xOf(q.crate) + 0.5, y + 0.5);
+    const owner = new Map(); let next0 = from; for (const pot of q.set) { const lands = w.t - pot.t - 0.35; for (let k = 0; k < pot.size; k++) if (lands > k * 0.17) owner.set(pot.first + k, [pot, lands - k * 0.17]); if (lands > 0) next0 = pot.first + pot.size; }
+    for (let k = n - 1; k >= from; k--) { const on = owner.get(k), pop = on ? max(0, 1 - on[1] * 5) : 0; show(slabArt(s, on ? on[0].size : 0), xOf(q.cells[k]) + 0.5, y + 0.5, 1 + pop * 0.12, false, shook * sin(t * 30 + k) * 0.13); }
+    const bracket = (a, b, col, count) => { const x0 = min(xOf(q.cells[a]), xOf(q.cells[b])) + 0.12, x1 = max(xOf(q.cells[a]), xOf(q.cells[b])) + 0.88, l = x1 - x0; show(art(s, 'span' + col + count + (b - a), l + 0.2, 0.75, l / 2 + 0.1, 0.1, c => { c.lineCap = c.lineJoin = 'round'; for (const [k, v] of [[INK, 0.12], [col, 0.065]]) line(c, k, v, -l / 2, 0, -l / 2, 0.12, l / 2, 0.12, l / 2, 0); oval(c, 0, 0.29, 0.25, 0.25, INK); oval(c, 0, 0.29, 0.21, 0.21, mix(col, INK, 0.35)); numeral(c, count, 0, 0.29, 0.34); }), (x0 + x1) / 2, y + 1.08); };
+    if (wallHere(w) === q || q.set.length) { for (const pot of q.set) if (w.t - pot.t > 0.35 && pot.first < n) bracket(pot.first, min(n, pot.first + pot.size) - 1, STACK[pot.size], pot.size); if (next0 < n) bracket(next0, n - 1, '#e8e4da', n - next0); }
+    for (const pot of q.set) {
+      const p = min(1, (w.t - pot.t) / 0.35), last = min(n, pot.first + pot.size) - 1, X = (xOf(q.cells[min(n - 1, pot.first)]) + xOf(q.cells[last])) / 2 + 0.5, Y = y + 0.08, left = max(0, q.at - w.t), jig = p < 1 ? 0 : sin(t * (q.going ? 34 : 9)) * (q.going ? 0.05 : 0.025);
+      show(stackArt(s, pot.size, q.going ? 1 : 0), pot.x + (X - pot.x) * p, pot.y + (Y - pot.y) * p - sin(p * PI) * 0.5, 0.7 - 0.26 * p, false, jig, 0.7 - 0.26 * p + (p < 1 ? 0 : 0.02 * sin(t * 12)));
+      if (p === 1 && !s.plain && t - (pot.fizz || 0) > (left > 2 ? 0.12 : 0.05)) { pot.fizz = t; bit(s, X + 0.16, Y - pot.size * RING * 0.88 - 0.3, (Math.random() - 0.5) * 1.3, -0.6 - Math.random(), 2, 0.3, 'spark', '#ffe27a', 0.6); }
+      // rings with no slab to go in
+      for (let k = max(0, n - pot.first); k < pot.size; k++) { const age = w.t - pot.t - 0.35 - k * 0.17; if (age > 0) show(art(s, 'extra', 0.7, 0.7, 0.35, 0.35, c => { oval(c, 0, 0, 0.26, 0.26, '#ff5a3c', 0.045); oval(c, 0, 0, 0.1, 0.1, '#fff'); }), xOf(q.cells[n - 1]) + 0.5 + q.dir * (0.8 + (pot.first + k - n) * 0.55), y - 0.1 - abs(sin(age * 9)) * 0.25, min(1, age * 6)); }
+    }
+  }
+  function trayNow(s) {
+    const q = trayWall(s), { t, grab } = s; if (q && s.tray !== q) { s.tray = q; s.trayT = t; } if (!q) { s.tray = null; return; }
+    const b = trayBox(s, q), n = q.sizes.length, age = t - s.trayT, up = min(1, age / 0.22), big = up < 1 ? 0.5 + up * 0.55 : 1 + max(0, 0.05 - (age - 0.22) * 0.3), hop = s.trayHop !== undefined ? max(0, 1 - (t - s.trayHop) / 0.5) : 0, cx = b.x + b.W / 2, foot = b.y + b.H, ox = xOf(q.crate) + 0.5 - cx;
+    G.globalAlpha = up; show(art(s, 'tray' + n + ox, max(b.W, abs(ox) * 2) + 0.9, b.H + 1.1, max(b.W, abs(ox) * 2) / 2 + 0.45, b.H + 0.15, c => { c.lineCap = c.lineJoin = 'round'; const tip = clamp(ox, -b.W / 2 + 0.5, b.W / 2 - 0.5); shape(c, [tip - 0.3, -0.06, tip + (ox - tip) * 0.5, 0.5, tip + 0.3, -0.06], '#fff3d6', 0.06); box(c, -b.W / 2, -b.H, b.W, b.H, 0.28, '#fff3d6', 0.06); shape(c, [tip - 0.25, -0.1, tip + (ox - tip) * 0.45, 0.4, tip + 0.25, -0.1], '#fff3d6'); for (let k = 0; k < n; k++) box(c, -b.W / 2 + 0.22 + k * 1.5, -b.H + 0.14, 1.36, b.H - 0.28, 0.2, '#f0d9a8'); }), cx, foot, big);
+    q.sizes.forEach((size, k) => { const [x, y] = b.at(k), held = grab && grab.size === size, fresh = k === 0 && size === 1 && s.spareAt !== undefined ? t - s.spareAt : 9; if (fresh < 0 || (held && grab.out)) return; const pop = fresh < 0.5 ? sin(fresh / 0.5 * PI) * 0.35 : 0, tip = s.help && s.help.wall === q && s.help.size === size ? abs(sin(t * 4)) * 0.1 : 0;
+      show(stackArt(s, size, 0), x - 0.05, y - 0.06 - pop - hop * abs(sin(t * 18)) * 0.15 - tip - (held ? 0.14 : 0), big * b.big * (held ? 1.1 : 1), false, held ? 0 : sin(t * 2 + k) * 0.02); show(art(s, 'num' + size, 0.6, 0.6, 0.3, 0.3, c => { oval(c, 0, 0, 0.23, 0.23, mix(STACK[size], INK, 0.35), 0.035); numeral(c, size, 0, 0, 0.3); }), x + 0.46, y - 0.1, big); });
+    G.globalAlpha = 1; if (grab && grab.out) show(stackArt(s, grab.size, 0), grab.f.x / s.u - MARGIN, grab.f.y / s.u + s.cam + 0.3, b.big);
   }
   const under = (q, h) => Math.hypot(q.px - h.px, q.py - h.py) < 0.5;
   function potNow(s, q) { const left = max(0, q.at - s.w.t) / q.fuse, k = 1 + (0.03 + 0.07 * (1 - left)) * sin(s.pulse * TAU), low = under(q, s.w.hero) ? 0.17 : 0; show(potArt(s, min(4, floor((1 - left) * 5)), q.power > 1), q.px + 0.5, q.py + 0.86 + low, k, false, q.roll >= 0 ? sin(q.p * TAU) * 0.35 : 0, 2 - k); }
@@ -1019,6 +1176,7 @@
   // sparks along the way, and the rock to blow up glows with a pot over it
   function helpNow(s) {
     const { help, t } = s, all = help.path || [], n = all.length; for (let k = 0; k < min(n, 14); k++) { const a = (t * 1.4 - k * 0.14) % 1, i = all[k]; if (a < 0) continue; faded(max(0, sin(a * PI)), () => show(sparkArt(s, '#fff3b0'), xOf(i) + 0.5, yOf(i) + 0.55, 1.1)); }
+    if (help.wall) { const b = trayBox(s, help.wall), k = help.wall.sizes.indexOf(help.size); if (k < 0) return; const [x, y] = b.at(k), dab = (t * 1.1) % 1, near = dab < 0.5 ? abs(sin(dab * TAU)) : 0; show(art(s, 'hand', 0.9, 1.4, 0.35, 0.15, drawHand), x + 0.12, y - 0.1 - near * 0.3, 1 - near * 0.06); return; }
     const mark = help.rock; if (mark === undefined || s.w.cell[mark] === FLOOR) return; const x = xOf(mark) + 0.5, y = yOf(mark) + 0.5, k = 0.5 + 0.5 * sin(t * 5); faded(0.35 + k * 0.5, () => show(glowArt(s, '255,236,120'), x, y, 0.75)); show(art(s, 'bubbleHelp', 1.1, 1.3, 0.55, 1.2, c => { c.lineJoin = 'round'; shape(c, [-0.12, -0.2, 0.12, -0.2, 0, 0], '#fffaf0', 0.05); oval(c, 0, -0.62, 0.46, 0.46, '#fffaf0', 0.04); shape(c, [-0.1, -0.24, 0.1, -0.24, 0, -0.04], '#fffaf0'); c.translate(0, -0.3); c.scale(0.82, 0.82); drawPot(c, 0, { bare: true }); }), x, y - 0.32 - k * 0.1);
   }
   function drawIntro(s) {
@@ -1034,16 +1192,17 @@
   function hud(s) {
     const { w, q, K } = s, h = w.hero, U = s.u;
     const shelf = s.onShelf.join(); if (shelf !== s.shelfKey) { s.shelfKey = shelf; const c = s.shelf.getContext('2d'); c.setTransform(K, 0, 0, K, 0, 0); c.lineCap = c.lineJoin = 'round'; rockWall(c, LEFT + 0.05, s.rows, true); for (let k = 0; k < GEMS; k++) { const y = (s.H - slotY(s, k)) / U, r = min(0.37, s.rows * 0.91 / GEMS * 0.46); oval(c, LEFT / 2, y, r, r, '#2b1c1a'); c.strokeStyle = '#7a5a4c'; c.lineWidth = 0.04; c.beginPath(); c.arc(LEFT / 2, y, r, 0, TAU); c.stroke(); if (k < s.onShelf.length) { c.save(); c.translate(LEFT / 2, y); drawGem(c, s.onShelf[k], r * 1.5); c.restore(); } } }
-    const row = max(0, min(s.m.R, h.py)), step = round(row * 2), side = [step, w.hearts, h.reach, h.pots, h.boots, h.power, h.roll, h.bubble, w.key, w.camps.filter(c => c.lit).length, w.pots.length, w.nap > 0].join(); if (side !== s.panelKey) { s.panelKey = side; panel(s, row); }
+    const row = max(0, min(s.m.R, h.py)), step = round(row * 2), side = [step, w.hearts, h.reach, h.pots, h.boots, h.power, h.roll, h.bubble, w.key, w.camps.filter(c => c.lit).length, w.pots.length, w.nap > 0, ...w.walls.map(q => q.left > 0)].join(); if (side !== s.panelKey) { s.panelKey = side; panel(s, row); }
     const why = potStop(w), rest = why === 'nap', face = (rest ? 'nap' : why === 'none' || why === 'here' ? 'wait' : why ? 'off' : 'go') + h.power; if (face !== s.faceKey) { s.faceKey = face; const c = s.face.getContext('2d'), n = s.face.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.setTransform(n, 0, 0, n, 0, 0); c.lineCap = c.lineJoin = 'round'; const go = face.startsWith('go'); oval(c, 0.5, 0.53, 0.465, 0.455, '#2b1a22'); oval(c, 0.5, 0.5, 0.45, 0.44, go ? '#ffb52e' : '#8b7770'); oval(c, 0.5, 0.49, 0.395, 0.385, go ? '#ffe08a' : '#a8968e'); c.translate(0.5, 0.78); c.scale(0.86, 0.86); if (!go) c.globalAlpha = 0.6; drawPot(c, 0, { bare: true, strong: h.power > 1, sleep: rest }); c.globalAlpha = 1; if (go) star(c, 0.17, -0.8, 0.13, '#ff5a2a', 5, 0.45); }
   }
-  // hearts, what she's picked up, and a picture of the mountain with her on it
+  // hearts, what he's picked up, and a picture of the mountain with him on it
   function panel(s, row) {
     const c = s.panel.getContext('2d'), { w, m, K } = s, h = w.hero, W = s.right / s.u; c.setTransform(K, 0, 0, K, 0, 0); c.lineCap = c.lineJoin = 'round'; rockWall(c, W + 0.05, s.rows, false); let y = 0.72;
     if (w.L.hearts) { for (let k = 0; k < 3; k++) heart(c, W / 2 + (k - 1) * 0.56, y, 0.25, k < w.hearts); y += 0.62; }
     const got = []; for (let k = w.L.reach; k < h.reach; k++) got.push('reach'); for (let k = 0; k < h.boots; k++) got.push('boots'); if (h.power > 1) got.push('power'); if (h.roll) got.push('roll'); if (h.bubble) got.push('bubble'); if (w.key) got.push('key');
     const foot = s.rows - s.size / s.u - 0.85, tall = foot - y - 0.1, mx = W * 0.33, mw = 0.42, at = r => y + 0.35 + (tall - 0.5) * r / m.R;
-    box(c, mx - mw / 2 - 0.05, at(0) - 0.05, mw + 0.1, at(m.R) - at(0) + 0.1, 0.2, INK); for (const z of m.zones) { const first = z.top === 0, last = z.top + z.h === m.R; box(c, mx - mw / 2, at(z.top - (first ? 0 : 1)), mw, at(z.top + z.h + (last ? 0 : 1)) - at(z.top - (first ? 0 : 1)), [first ? 0.17 : 0, first ? 0.17 : 0, last ? 0.17 : 0, last ? 0.17 : 0], LOOKS[z.look].floor); }
+    box(c, mx - mw / 2 - 0.05, at(0) - 0.05, mw + 0.1, at(m.R) - at(0) + 0.1, 0.2, INK); m.zones.forEach((z, k) => { const first = z.top === 0, last = k === 0, end = last ? m.R : m.zones[k - 1].top - 1; box(c, mx - mw / 2, at(z.top - (first ? 0 : 1)), mw, at(end) - at(z.top - (first ? 0 : 1)), [first ? 0.17 : 0, first ? 0.17 : 0, last ? 0.17 : 0, last ? 0.17 : 0], LOOKS[z.look].floor); });
+    for (const q of w.walls) if (q.main && q.left) { const r = at(yOf(q.stand) + 0.5); for (let k = 0; k < 3; k++) box(c, mx - 0.18 + k * 0.125, r - 0.07, 0.11, 0.15, 0.02, '#97a3b8', 0.024); }
     for (const k of w.camps) { const r = at(k.top + 1); oval(c, mx, r, 0.12, 0.12, k.lit ? '#ffe27a' : '#6a5a5a', 0.03); } c.save(); c.translate(mx, at(0) - 0.02); c.scale(0.5, 0.5); drawChest(c, false); c.restore();
     c.save(); c.translate(mx, at(row) + 0.5); c.scale(0.62, 0.62); c.translate(0, 0.09); c.beginPath(); c.rect(-0.6, -1.2, 1.2, 0.78); c.clip(); drawHero(c, { view: 0, ph: 0, run: 0, face: 'ok' }); c.restore();
     const size = min(0.3, tall / Math.max(7, got.length) * 0.44); got.forEach((kind, k) => { c.save(); c.translate(W * 0.75, at(m.R) - size - k * size * 2.2); drawGift(c, kind, size); c.restore(); });
@@ -1052,11 +1211,14 @@
 
   /* ---------- for tests: where a square is on the page, and the next thing a good player would do ---------- */
   const _screen = i => { const s = st, b = s.cv.getBoundingClientRect(); return [b.left + (xOf(i) + 0.5 + MARGIN) * s.u, b.top + (yOf(i) + 0.5 - s.cam) * s.u]; };
+  // the pots in the tray now: { size, at: where on the page }
+  const _tray = () => { const s = st, q = trayWall(s); if (!q) return []; const r = s.cv.getBoundingClientRect(), b = trayBox(s, q); return q.sizes.map((size, k) => { const [x, y] = b.at(k); return { size, at: [r.left + (x + MARGIN) * s.u, r.top + (y - 0.5 - s.cam) * s.u] }; }); };
   function _next() {
     const s = st; if (!s || s.feast) return null; if (s.mode !== 'play') return { wait: true }; const { w } = s, h = w.hero, aim = h.path.length ? h.path[h.path.length - 1] : h.to; if (h.state !== 'on') return { wait: true };
     if (w.when[aim] < Infinity) { const to = refuge(w); return to >= 0 && to !== aim ? { tap: _screen(to) } : { wait: true }; } if (h.path.length || h.to !== h.i || w.pots.length || w.due.length) return { wait: true };
-    const q = nextThing(w); if (!q) return { wait: true }; if (q.bomb >= 0 && q.bomb === h.i) return { bomb: true }; const way = q.path || []; let to = q.to; if (!way.length && q.bomb < 0) return { wait: true };
-    for (const i of way) { const y = yOf(i) + 0.5 - s.cam; if (y > 0.6 && y < s.rows - 0.6) to = i; } const y = yOf(q.to) + 0.5 - s.cam; if (y > 0.6 && y < s.rows - 0.6) to = q.to; return { tap: _screen(to) };
+    let q = nextThing(w, true); const aside = q && !q.wall ? sideTrip(w) : -1; if (aside >= 0) q = { to: aside, path: way(w.N, [h.to], i => i === aside, j => walkable(w, j) ? 1 : Infinity) };
+    if (!q) return { wait: true }; if (q.wall) { const k = q.wall.sizes.indexOf(q.size); return k >= 0 && s.tray === q.wall ? { tap: _tray()[k].at, wall: q.size } : { wait: true }; } if (q.bomb >= 0 && q.bomb === h.i) return { bomb: true }; const route = q.path || []; let to = q.to; if (!route.length && q.bomb < 0) return { wait: true };
+    for (const i of route) { const y = yOf(i) + 0.5 - s.cam; if (y > 0.6 && y < s.rows - 0.6) to = i; } const y = yOf(q.to) + 0.5 - s.cam; if (y > 0.6 && y < s.rows - 0.6) to = q.to; return { tap: _screen(to) };
   }
-  window.BoomCave = { start, stop, pause, resume, LINES, _st: () => st, _step: ms => { const s = st; for (let left = ms; left > 0 && st === s; left -= 33) tick(s, min(33, left) / 1000); if (st === s) draw(s); }, _next, _screen, _rules: { make, check, makeWorld, step, goTo, dropPot, rollPot, potStop, nextThing, refuge, predict, seeded, C, LEVELS } };
+  window.BoomCave = { start, stop, pause, resume, LINES, _st: () => st, _step: ms => { const s = st; for (let left = ms; left > 0 && st === s; left -= 33) tick(s, min(33, left) / 1000); if (st === s) draw(s); }, _next, _screen, _tray, _rules: { wallHere, setStack, sideTrip, waysToMake, make, check, makeWorld, step, goTo, dropPot, rollPot, potStop, nextThing, refuge, predict, seeded, C, LEVELS } };
 })();

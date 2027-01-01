@@ -357,9 +357,10 @@ def play_digger(app):
         if not at: break
         if turn == 4: app.tap_on('.diggerLamp')
         app.tap(*at); app.pause(260)
-# ----- Boom Cave: does what its own help would point to next, and runs when a fuse is burning; once with a second finger resting
+# ----- Boom Cave: does what its own help would point to next, and runs when a fuse is burning; once with a second finger resting.
+# At the walls: a pot that's too big first, then ones that fit, one of them dragged
 def play_blast(app):
-    app.wait("BoomCave._st() && BoomCave._st().mode === 'play'", 30); app.run('() => { BoomCave._st().rate = 3; }'); pots = 0
+    app.wait("BoomCave._st() && BoomCave._st().mode === 'play'", 30); app.run('() => { BoomCave._st().rate = 3; }'); pots = stacked = 0; walls = {}
     for _ in range(2500):
         step = app.run('BoomCave._next()')
         if not step: break
@@ -370,9 +371,16 @@ def play_blast(app):
                 assert app.run('BoomCave._st().w.pots.length') == 1, 'the button did nothing with a finger resting on the cave'
                 app.finger('touchEnd')
             else: app.tap(*button)
+        elif 'wall' in step:
+            stacked += 1; biggest = app.run('BoomCave._tray().reduce((a, b) => b.size > a.size ? b : a, { size: 0 })')
+            if stacked == 1 and biggest['size']: app.tap(*biggest['at'])   # whatever's biggest: he has to manage from there
+            elif stacked == 2: app.drag(step['tap'], app.run('(() => { const w = BoomCave._st().w, q = w.walls.find(q => q.left && q.stand === w.hero.to) || w.walls.find(q => q.left); return BoomCave._screen(q.cells[q.cells.length - q.left]); })()'), 6)
+            else: app.tap(*step['tap'])
         elif 'tap' in step: app.tap(*step['tap'])
+        if app.run('!!BoomCave._st()'): walls = app.run('({ left: BoomCave._st().w.walls.reduce((n, q) => n + q.left, 0), walls: BoomCave._st().w.walls.length })')
         app.pause(50)
-    assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'she never got to the chest'
+    assert stacked >= walls['walls'] >= 2 and walls['left'] == 0, f'a wall was left standing: {walls}, {stacked} pots'
+    assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'he never got to the chest'
 
 
 # ----- Crazy contraptions: the stored answer, a part at a time
