@@ -7,8 +7,10 @@
                 After a short drop it may stay whole, but only if that leaves a way to every place in the mine (roomLeft).
                 On his head: a bonk, stars, and on levels 2 and 3 a gem may bounce out, to pick up again
      Goblins    sleep in caves of their own until a tunnel lets them out. They come after him for a while, slower than he walks,
-                then lose interest. One that catches him runs off with a gem and drops it a moment later. They won't go up into
-                the daylight, and a flash of the lantern or a falling boulder sends them home
+                then lose interest. One that catches him holds a gem up, cackles, and runs for the top with it (steal: how many times
+                in a game, the seconds between, how fast, always slower than he walks, and how long it stops now and then to look back and cackle). Catching the goblin gets the gem back; a
+                flash of the lantern or a falling boulder makes it drop it. Otherwise it's off over the hill, and the mine grows
+                another gem of that kind if it has to (restock), so the shelf can always be filled
      Surprises  a fossil, a treasure chest, a geode (three taps), a sleepy mole
    The cart takes him home from deep down. Nothing for FIND_HELP seconds: sparks lead to the nearest gem that's wanted.
    When the shelf is full he rides up, the gems line up outside his hut and are counted, and that's the end.
@@ -16,24 +18,27 @@
    bigger mine, an order to fetch, hard stone that's slow to dig, and goblins that come looking for him.
    Mines are made up (make) from a seed and checked (check): tools/digger-mines.py does that for thousands, and plays some.
    Time is the game's own: nothing uses setTimeout, so a pause, a hidden page or stop() stops all of it.
-   Drawing: the ground is kept as square pictures (chunks) with the tunnels already cut out, and only what's in view is drawn.
+   Drawing: the ground is kept as square pictures (chunks) with the tunnels, the gems and their glows already in them. Each is painted
+   a quarter at a time, a few milliseconds a frame (catchUp), and digging only paints the new bit of tunnel. The dwarf, the goblins
+   and the dark round the lantern are ready-made pictures too, so a frame is mostly putting pictures down.
+   Touches only write down what's wanted; the next frame does it. Sounds are made one a frame at the start.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
    GemDigger.start({ root, level, goblins, hint, sounds, say(text), onDone({ tries, gems, extra }) })   .pause()   .resume()   .stop()
      seed: the same mine every time (for tests) */
 (() => {
   const NUMBERS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   const KINDS = ['red', 'green', 'blue', 'yellow', 'purple', 'white', 'pink', 'orange'];
-  const LINES = { start: 'Dig for gems!', dig: 'Dig!', rock: 'Big rock!', run: 'Run!', goblin: 'Goblin!', phew: 'Phew!', bonk: 'Bonk!', cheeky: 'Cheeky goblin!', flash: 'Flash!', home: 'Going up!', fossil: 'Fossil!', chest: 'Treasure!', geode: 'Crack!', mole: 'Hello, mole!', all: 'All the gems!', done: 'You did it!' };
+  const LINES = { start: 'Dig for gems!', dig: 'Dig!', rock: 'Big rock!', run: 'Run!', goblin: 'Goblin!', phew: 'Phew!', bonk: 'Bonk!', stop: 'Stop, thief!', got: 'Got it!', gone: 'Gone!', flash: 'Flash!', home: 'Going up!', fossil: 'Fossil!', chest: 'Treasure!', geode: 'Crack!', mole: 'Hello, mole!', all: 'All the gems!', done: 'You did it!' };
   for (const k of KINDS) { const name = k[0].toUpperCase() + k.slice(1); LINES[k] = name + ' gem!'; LINES[k + 's'] = name + ' gems!'; }
   NUMBERS.forEach((word, i) => { LINES['n' + (i + 1)] = word + '!'; });
   const LEVELS = {
-    1: { cols: 15, rows: 17, want: [2, 2, 2], others: 0, rocks: 9, over: 1, caves: 2, goblins: 1, hard: 0, speed: 1.1, sense: 5, chase: 3, drop: 0 },
-    2: { cols: 19, rows: 22, want: [3, 3, 3], others: 1, rocks: 18, over: 3, caves: 3, goblins: 2, hard: 0, speed: 1.7, sense: 8, chase: 7, drop: 0.5 },
-    3: { cols: 25, rows: 30, want: [4, 3, 3, 2], others: 2, rocks: 30, over: 5, caves: 4, goblins: 3, hard: 7, speed: 2.1, sense: 13, chase: 11, drop: 0.5, roam: true },
+    1: { cols: 15, rows: 17, want: [2, 2, 2], others: 0, rocks: 9, over: 1, caves: 2, goblins: 1, hard: 0, speed: 1.1, sense: 5, chase: 3, drop: 0, steal: { most: 1, gap: 60, speed: 2, rest: 1.1 } },
+    2: { cols: 19, rows: 22, want: [3, 3, 3], others: 1, rocks: 18, over: 3, caves: 3, goblins: 2, hard: 0, speed: 1.7, sense: 8, chase: 7, drop: 0.5, steal: { most: 3, gap: 35, speed: 3, rest: 0.8 } },
+    3: { cols: 25, rows: 30, want: [4, 3, 3, 2], others: 2, rocks: 30, over: 5, caves: 4, goblins: 3, hard: 7, speed: 2.1, sense: 13, chase: 11, drop: 0.5, roam: true, steal: { most: 5, gap: 28, speed: 3.4, rest: 0.6 } },
   };
   const WALK = 5, DIG = [0.3, 0.34, 0.42, 0.38, 0.46], HARD = 1.3, CART = 12;     // places a second; seconds a place
   const WOBBLE = 1.8, FIND_HELP = 20, FLASH_FULL = 5, FLASH_REACH = 5.5, TAP_TIME = 300, HOME = 5;   // HOME: the column his hut's door is by
-  const SIDE = 4, KEEP = 30;            // places across a chunk, and how many chunks are kept
+  const SIDE = 4, PAINT_MS = 4, KEEP = 30;            // places across a chunk, how long a frame may spend painting them, and how many are kept
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
   let st = null;
 
@@ -136,12 +141,22 @@
     }
     return null;
   }
+  function firstStep(s, goals, id) {   // 0 to 3, -1 he's there, -2 no way
+    const p = s.p, key = [p.cx, p.cy, s.rev, id].join(); if (s.stepKey !== key) { const way = wayTo(s, p.cx, p.cy, goals); s.stepKey = key; s.stepDir = !way ? -2 : way.length ? dirOf(p, way[0]) : -1; } return s.stepDir;
+  }
   // how many steps along the tunnels from every open place to (x, y), for the goblins. -1: no way
   function steps(s, x, y) {
     const d = new Int16Array(s.cols * s.rows).fill(-1); if (y < 1 || !isOpen(s, x, y)) return d;
     const no = solids(s), list = [y * s.cols + x]; d[list[0]] = 0;
-    for (let i = 0; i < list.length; i++) { const a = list[i] % s.cols, b = Math.floor(list[i] / s.cols); for (let q = 0; q < 4; q++) { const c = a + DX[q], e = b + DY[q], j = e * s.cols + c; if (e < 1 || !isOpen(s, c, e) || no[j + s.cols] || d[j] >= 0) continue; d[j] = d[list[i]] + 1; list.push(j); } }
+    for (let i = 0; i < list.length; i++) { const a = list[i] % s.cols, b = Math.floor(list[i] / s.cols); for (let q = 0; q < 4; q++) { const c = a + DX[q], e = b + DY[q], j = e * s.cols + c; if (e < 0 || !isOpen(s, c, e) || no[j + s.cols] || d[j] >= 0) continue; d[j] = d[list[i]] + 1; list.push(j); } }
     return d;
+  }
+
+  // and how many up to the daylight, for one that's stolen a gem
+  function stepsUp(s) {
+    if (s.upRev === s.rev) return s.up; const d = new Int16Array(s.cols * s.rows).fill(-1), no = solids(s), list = []; for (let x = 0; x < s.cols; x++) if (s.open[x] && !no[x + s.cols]) { d[x] = 0; list.push(x); }
+    for (let i = 0; i < list.length; i++) { const a = list[i] % s.cols, b = Math.floor(list[i] / s.cols); for (let q = 0; q < 4; q++) { const c = a + DX[q], e = b + DY[q], j = e * s.cols + c; if (e < 0 || !isOpen(s, c, e) || no[j + s.cols] || d[j] >= 0) continue; d[j] = d[list[i]] + 1; list.push(j); } }
+    s.upRev = s.rev; return s.up = d;
   }
 
   /* ---------- sounds ---------- */
@@ -157,6 +172,7 @@
     trickle: [0.4, () => soft(0.5, t => (Math.random() < 0.05 ? noise() * 2 : 0) * fade(t, 0.4)), 0.5],
     crash: [0.6, () => soft(0.1, t => noise() * fade(t, 0.55) * 2 + Math.sin(TAU * 60 * t) * fade(t, 0.35)), 0.7],
     bonk: [0.5, () => t => Math.sin(TAU * (210 - 120 * t) * t) * fade(t, 0.16) * 0.9 + Math.sin(TAU * (760 + 90 * Math.sin(t * 40)) * t) * fade(t, 0.5) * 0.22, 0.7],
+    cackle: [0.72, () => t => { const u = t % 0.12, i = Math.floor(t / 0.12), f = 430 + (i % 2) * 90 - i * 24; return ((f * u) % 1 * 2 - 1 + Math.sin(TAU * f * 2.02 * u)) * Math.sin(Math.PI * u / 0.12) * (1 - t / 0.9) * 0.4; }, 0.45],
     giggle: [0.65, () => t => { const u = t % 0.13, i = Math.floor(t / 0.13); return Math.sin(TAU * (640 + 110 * (i % 2) - i * 22) * u - 6 * u) * Math.sin(Math.PI * u / 0.13) * (1 - t / 0.75) * 0.5; }, 0.45],
     eek: [0.35, () => t => Math.sin(TAU * (620 + 1500 * t) * t) * fade(t, 0.35) * 0.4, 0.45],
     flash: [0.55, () => { const a = bell(990, 0.5); return t => a(t) * 0.7 + Math.sin(TAU * (300 + 1900 * t) * t) * fade(t, 0.4) * 0.3; }, 0.5],
@@ -164,9 +180,16 @@
     roll: [0.24, () => soft(0.12, t => noise() * (0.6 + 0.4 * Math.sin(t * 160)) * Math.sin(Math.PI * t / 0.24) * 2), 0.4],
     hooray: [0.82, () => { const notes = [523, 659, 784, 1047].map(f => bell(f, 0.5)); return t => notes.reduce((sum, b, i) => sum + (t > i * 0.1 ? b(t - i * 0.1) : 0), 0) * 0.5; }, 0.6],
   };
+  const made = new Set(), wave = key => { const one = SOUNDS[key][1](); return t => clamp(one(t), -1, 1); };
   function play(s, key, volume = 1) {
-    if (!s.o.sounds || document.hidden || s.silent) return; const [secs, wave, loud] = SOUNDS[key], safe = t => clamp(wave1(t), -1, 1), wave1 = wave();
-    playNow('digger-' + key, secs, safe, loud * volume);   // audio.js. No playMade when it can't: starting one of those froze an iPad for most of a second
+    if (!s.o.sounds || document.hidden || s.silent) return; made.add(key);
+    playNow('digger-' + key, SOUNDS[key][0], wave(key), SOUNDS[key][2] * volume);   // audio.js. No playMade when it can't: starting one of those froze an iPad for most of a second
+  }
+  // things that take a moment to make, one a frame when there's nothing else to do: the sounds, the dark at each depth, and the ways he and the goblins stand
+  function warmUp(s) {
+    s.warm = Object.keys(SOUNDS).filter(k => !made.has(k) && s.o.sounds && window.readyNow).map(key => () => { if (!made.has(key)) { made.add(key); readyNow('digger-' + key, SOUNDS[key][0], wave(key)); } });
+    for (let i = 0; i < 6; i++) s.warm.push(() => darkSprite(s, i));
+    for (const g of s.goblins) for (const mood of ['asleep', 'sneak', 'grab', 'fright']) for (let n = 0; n < (mood === 'asleep' ? 1 : PHASES); n++) s.warm.push(() => goblinPose(s, g.look, mood, n));
   }
 
   /* ---------- talking: one line at a time, never cut off. A newer line takes the place of one that's waiting; a gem's colour keeps its place ---------- */
@@ -189,8 +212,7 @@
   .diggerButton.diggerAway { opacity: 0; pointer-events: none; }
   .diggerButton svg { position: absolute; inset: 7%; width: 86%; height: 86%; pointer-events: none; }
   .diggerLamp { background: conic-gradient(#ffd34d calc(var(--full, 1) * 360deg), #77675a 0); }
-  .diggerLamp.diggerReady { animation: diggerReadyGlow 1.6s ease-in-out infinite; }
-  @keyframes diggerReadyGlow { 50% { box-shadow: 0 6px 0 #3a2413, 0 0 26px 8px rgba(255,214,90,.65); } }
+  .diggerLamp.diggerReady { box-shadow: 0 6px 0 #3a2413, 0 0 20px 6px rgba(255,214,90,.6); }
   .diggerShow { position: absolute; z-index: 4; left: 70%; top: 4%; transform: translateX(-50%); display: grid; gap: 1.2vh; padding: 2.2vh 2.4vw; border-radius: 26px; background: #7a4b27; border: 8px solid #4f2e15; box-shadow: inset 0 0 0 4px #a9713f, 0 14px 30px rgba(0,0,0,.35); }
   .diggerShow > div { display: flex; gap: 1.2vw; justify-content: flex-start; border-bottom: 6px solid #4f2e15; padding: 0 .6vw .5vh; }
   .diggerShow span { position: relative; display: block; opacity: 0; }
@@ -214,13 +236,13 @@
     const s = st = { o, L: LEVELS[level], ...mine, rnd: seeded(seed + 1), wrap, view: find('diggerView'), shelf: find('diggerShelf'), lift: find('diggerLift'), lamp: find('diggerLamp'), c: find('diggerView').getContext('2d', { alpha: false }),
       mode: 'play', t: 0, paused: false, raf: 0, last: 0, chunks: new Map(), spareChunks: [], sprites: {}, part: new Map(), ladder: new Uint8Array(mine.cols * mine.rows), loose: [], bits: [], pets: [], script: [], scriptT: 0, saidAt: {},
       p: { x: HOME, y: -1, cx: HOME, cy: -1, to: null, k: 0, way: 1, dir: -1, face: 1, move: 0, swing: 0, dazed: 0, safe: 0, happy: 0 }, aim: null, fingers: new Map(), steer: null, touched: false,
-      have: Object.fromEntries(mine.want.map(w => [w.k, 0])), sack: [], flying: 0, charge: 1, flash: 0, foundAt: 0, guide: null, guideAt: -9, cam: { x: 0, y: -4 }, shake: 0, bonks: 0, pinched: 0, falls: 0, slow: [], dpr: 1, started: performance.now() };
+      have: Object.fromEntries(mine.want.map(w => [w.k, 0])), sack: [], flying: 0, charge: 1, flash: 0, foundAt: 0, rev: 0, stolen: 0, stoleAt: -1e9, got: 0, away: 0, todo: [], guide: null, guideAt: -9, cam: { x: 0, y: -4 }, shake: 0, bonks: 0, pinched: 0, falls: 0, slow: [], dpr: 1, started: performance.now() };
     s.goblins = o.goblins === false ? [] : s.homes.map((h, i) => ({ x: h.x, y: h.y, cx: h.x, cy: h.y, to: null, k: 0, home: h, state: 'sleep', t: 0, rest: 0, face: 1, look: i, carry: null, move: 0 }));
     s.glows = glowsOf(s);
     s.onSize = new ResizeObserver(() => { if (st === s) layout(s); }); s.onSize.observe(wrap);
     wrap.addEventListener('pointerdown', e => down(s, e)); wrap.addEventListener('pointermove', e => moved(s, e)); wrap.addEventListener('pointerup', e => up(s, e)); wrap.addEventListener('pointercancel', e => s.fingers.delete(e.pointerId) && let_go(s, e.pointerId));
     wrap.addEventListener('contextmenu', e => e.preventDefault());
-    button(s.lamp, () => shine(s)); button(s.lift, () => ride(s));
+    button(s.lamp, () => s.todo.push(() => shine(s))); button(s.lift, () => s.todo.push(() => ride(s)));
     layout(s); s.cam = camGoal(s);
     say(s, 'start');
     if (level > 1) s.want.forEach((w, i) => s.script.push({ after: i ? 0.5 : 0.3, quiet: true, run: () => order(s, w) }));   // what to fetch, and that row lights up: "Red gems!", or "Two! Red gems!" on level 3
@@ -237,24 +259,25 @@
   function frame(s) {
     if (st !== s || s.paused) return; s.raf = requestAnimationFrame(() => frame(s));
     const now = performance.now(), gone = now - s.last; s.last = now;
-    if (document.hidden || !s.wrap.offsetParent || !s.cs) return;   // nobody can see it: time stands still
+    if (now > (s.lookAt || 0)) { s.lookAt = now + 120; s.unseen = !s.wrap.offsetParent; }
+    if (document.hidden || s.unseen || !s.cs) return;   // nobody can see it: time stands still
     // a tablet that can't keep up draws fewer dots
     if (s.dpr > 1 && gone < 200) { s.slow.push(gone); if (s.slow.length === 90) { s.slow.sort((a, b) => a - b); if (s.slow[45] > 27) { s.coarse = true; layout(s); } s.slow = []; } }
     // a slow moment is made up in small steps, so the game keeps its pace on a busy tablet; after a long gap it just carries on
     for (let left = Math.min(gone, 250); left > 0 && st === s; left -= 50) tick(s, Math.min(left, 50) / 1000);
-    if (st === s) draw(s);
+    if (st === s) { draw(s); if (!s.painting && s.warm.length) s.warm.shift()(); }
   }
 
   /* ---------- sizes ---------- */
   function layout(s) {
     const W = s.wrap.clientWidth, H = s.wrap.clientHeight; if (!W || !H) return;
-    const sw = Math.round(clamp(W * 0.17, 120, 240)), dpr = s.coarse ? 1 : Math.min(1.5, devicePixelRatio || 1), vw = W - sw, cs = Math.round(clamp(H / 7.6, vw / (s.cols - 1), 200));
+    const sw = Math.round(clamp(W * 0.17, 120, 240)), dpr = s.coarse ? 1 : Math.min(1.25, devicePixelRatio || 1), vw = W - sw, cs = Math.round(clamp(H / 7.6, vw / (s.cols - 1), 200));
     const same = s.cs === cs && s.dpr === dpr; Object.assign(s, { W, H, sw, vw, vh: H, dpr, cs });
     size(s.view, vw, H, dpr); s.view.style.left = sw + 'px'; size(s.shelf, sw, H, dpr);
-    if (!same) { for (const k of s.chunks.values()) k.cv.width = 0; s.chunks.clear(); s.spareChunks = []; s.sprites = {}; }
+    if (!same) { for (const k of s.chunks.values()) k.cv.width = 0; s.chunks.clear(); s.spareChunks = []; s.sprites = {}; warmUp(s); }
     const b = Math.round(clamp(H * 0.155, 76, 130));
     for (const [el, left] of [[s.lift, sw + 26], [s.lamp, W - b - 26]]) Object.assign(el.style, { width: b + 'px', height: b + 'px', left: left + 'px', top: H - b - 26 + 'px' });
-    paintShelf(s);
+    s.box = s.wrap.getBoundingClientRect(); paintShelf(s);
   }
   function size(cv, w, h, dpr) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
   const screenOf = (s, x, y) => ({ x: s.sw + (x + 0.5 - s.cam.x) * s.cs, y: (y + 0.5 - s.cam.y) * s.cs });
@@ -264,25 +287,26 @@
   const palm = f => f.size > 120, resting = (s, f) => { const now = performance.now(); return palm(f) || now - f.movedAt > 6000 || (now - f.movedAt > 600 && !s.p.to && !s.hitting); };
   function down(s, e) {
     if (st !== s || s.paused || e.target.closest('.diggerButton')) return;
-    const r = s.wrap.getBoundingClientRect(), now = performance.now(), f = { x: e.clientX - r.left, y: e.clientY - r.top, at: now, movedAt: now, size: Math.max(e.width || 0, e.height || 0) }; f.x0 = f.x; f.y0 = f.y;
-    if (f.x < s.sw) { pokeShelf(s, f.y); return; }
+    const r = s.box, now = performance.now(), f = { x: e.clientX - r.left, y: e.clientY - r.top, at: now, movedAt: now, size: Math.max(e.width || 0, e.height || 0) }; f.x0 = f.x; f.y0 = f.y;
+    if (f.x < s.sw) { s.todo.push(() => pokeShelf(s, f.y)); return; }
     s.fingers.set(e.pointerId, f); s.touched = true; const other = s.fingers.get(s.steer);
     if (!other || (!palm(f) && resting(s, other))) { s.steer = e.pointerId; s.aim = null; } else if (!palm(f)) f.takeAt = now + 250;
   }
   function moved(s, e) {
-    const f = s.fingers.get(e.pointerId); if (!f) return; const r = s.wrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const f = s.fingers.get(e.pointerId); if (!f) return; const r = s.box, x = e.clientX - r.left, y = e.clientY - r.top;
     if (Math.hypot(x - f.x0, y - f.y0) > 12) { f.movedAt = performance.now(); f.x0 = x; f.y0 = y; f.slid = true; if (s.steer == null && !palm(f)) { s.steer = e.pointerId; s.aim = null; } }
     f.x = x; f.y = y; f.size = Math.max(e.width || 0, e.height || 0);
   }
   function up(s, e) {
     const f = s.fingers.get(e.pointerId); if (!f) return; s.fingers.delete(e.pointerId); const was = s.steer === e.pointerId; let_go(s, e.pointerId);
-    if (was && performance.now() - f.at < TAP_TIME && !f.slid) goTo(s, f.x, f.y);
+    if (was && performance.now() - f.at < TAP_TIME && !f.slid) s.todo.push(() => goTo(s, f.x, f.y));
   }
   function let_go(s, id) { if (s.steer === id) s.steer = null; }
   const placeOf = (s, x, y) => ({ x: (x - s.sw) / s.cs + s.cam.x - 0.5, y: y / s.cs + s.cam.y - 0.5 });
   function goTo(s, sx, sy) {
     if (s.mode !== 'play') return; const q = placeOf(s, sx, sy), x = clamp(Math.round(q.x), 0, s.cols - 1), y = clamp(Math.round(q.y), -1, s.rows - 1);
     const sleeper = s.goblins.find(g => g.state === 'sleep' && Math.hypot(g.x - q.x, g.y - q.y) < 0.8); if (sleeper) sleeper.poke = s.t;
+    const thief = s.goblins.find(g => g.carry && !g.small && (Math.hypot(g.x - q.x, g.y - q.y) < 1.3 || (g.sign && Math.hypot(g.sign.x - q.x, g.sign.y - q.y) < 1))); if (thief) { s.aim = { thief, goals: [] }; s.ping = { x: q.x, y: q.y, t: s.t }; return; }   // a tap on the thief: after it!
     const r = rockAt(s, x, y); s.aim = { x, y, rock: r, goals: r ? [0, 1, 2, 3].map(i => ({ x: x + DX[i], y: y + DY[i] })).filter(g => inMine(s, g.x, g.y) && !rockAt(s, g.x, g.y)) : [{ x, y }] }; s.ping = { x: q.x, y: q.y, t: s.t };
   }
 
@@ -300,21 +324,23 @@
       const gx = clamp(Math.round(q.x), 0, s.cols - 1), gy = clamp(Math.round(q.y), -1, s.rows - 1), r = rockAt(s, gx, gy);
       if (r && Math.abs(gx - p.cx) + Math.abs(gy - p.cy) === 1) { knock(s, r, first); return -1; }
       if (left > 0.5 && free(s, p.cx + DX[second], p.cy + DY[second])) return second;
-      const way = !r && wayTo(s, p.cx, p.cy, [{ x: gx, y: gy }]); return way && way.length ? dirOf(p, way[0]) : -1;   // round the boulder
+      return r ? -1 : Math.max(-1, firstStep(s, [{ x: gx, y: gy }], gx + '/' + gy));   // round the boulder
     }
     if (!s.aim) return -1;
-    const way = s.aim.goals.length ? wayTo(s, p.cx, p.cy, s.aim.goals) : null;
-    if (way && way.length) return dirOf(p, way[0]);
-    if (way && p.to) return (p.dir + 2) % 4;   // it's the place he's just leaving: back he goes
-    if (s.aim.rock && way && rockAt(s, s.aim.x, s.aim.y)) { p.face = s.aim.x > p.cx ? 1 : s.aim.x < p.cx ? -1 : p.face; knock(s, s.aim.rock, -1); }
+    const a = s.aim, g = a.thief; if (g) { if (!g.carry || g.small) { s.aim = null; return -1; } a.x = g.to ? g.to.x : g.cx; a.y = g.to ? g.to.y : g.cy; a.goals = [{ x: a.x, y: a.y }]; }
+    const way = a.goals.length ? firstStep(s, a.goals, 'a' + a.x + '/' + a.y) : -2;
+    if (way >= 0) return way;
+    if (g) return -1;   // right behind it
+    if (way === -1 && p.to) return (p.dir + 2) % 4;   // it's the place he's just leaving: back he goes
+    if (a.rock && way === -1 && rockAt(s, a.x, a.y)) { p.face = a.x > p.cx ? 1 : a.x < p.cx ? -1 : p.face; knock(s, a.rock, -1); }
     s.aim = null; return -1;
   }
   const dirOf = (p, q) => q.x > p.cx ? 1 : q.x < p.cx ? 3 : q.y > p.cy ? 2 : 0;
   function knock(s, r, d) { if (s.t < (s.knockAt || 0)) return; s.knockAt = s.t + 0.5; s.p.swing = 1; s.p.hit = d; r.jolt = s.t; play(s, 'clink'); say(s, 'rock', 8); sparks(s, (r.x + s.p.cx) / 2, (r.y + s.p.cy) / 2, 6, ['#fff3b0', '#ffd34d', '#ddd']); }
 
   function walk(s, dt) {
-    const p = s.p; p.swing = Math.max(0, p.swing - dt * 4); p.dazed = Math.max(0, p.dazed - dt); p.safe = Math.max(0, p.safe - dt); p.happy = Math.max(0, p.happy - dt); p.digging = false; s.hitting = false;
-    if (p.dazed || s.mode !== 'play') { p.move = 0; return; }
+    const p = s.p; p.swing = Math.max(0, p.swing - dt * 4); p.dazed = Math.max(0, p.dazed - dt); p.still = Math.max(0, (p.still || 0) - dt); p.safe = Math.max(0, p.safe - dt); p.happy = Math.max(0, p.happy - dt); p.digging = false; s.hitting = false;
+    if (p.dazed || p.still || s.mode !== 'play') { p.move = 0; return; }
     let left = dt;
     for (let go = 0; go < 3 && left > 0; go++) {
       const want = wish(s);
@@ -347,7 +373,7 @@
   // a place has just been dug out
   function dug(s, x, y, ladder, top) {
     const i = y * s.cols + x; s.open[i] = 1; s.part.delete(i); if (ladder && top >= 0) s.ladder[top * s.cols + x] = 1;
-    const it = s.item[i]; s.item[i] = null; s.fieldAt = -1; recut(s, x, y);
+    const it = s.item[i]; s.item[i] = null; s.rev++; recut(s, x, y);
     if (!it) return;
     if (it.t === 'gem') gather(s, it.k, x, y);
     else if (it.t === 'chest') { play(s, 'hooray'); say(s, 'chest'); s.pets.push({ t: 'chest', x, y, at: s.t }); sparks(s, x, y, 18, ['#ffd34d', '#fff3b0', '#ffb300']); later(s, 0.7, () => gather(s, it.k, x, y - 0.3)); }
@@ -355,16 +381,16 @@
     else if (it.t === 'mole') { say(s, 'mole'); play(s, 'giggle', 0.5); s.pets.push({ t: 'mole', x, y, at: s.t }); }
   }
   function crack(s, it, x, y, dt) {
-    if (s.t < (s.crackAt || 0)) return; s.crackAt = s.t + 0.45; s.p.swing = 1; it.hits++; it.jolt = s.t; play(s, 'clink'); sparks(s, x, y, 5 + it.hits * 3, ['#e1bee7', '#fff', '#b39ddb']);
+    if (s.t < (s.crackAt || 0)) return; s.crackAt = s.t + 0.45; s.p.swing = 1; it.hits++; recut(s, x, y); play(s, 'clink'); sparks(s, x, y, 5 + it.hits * 3, ['#e1bee7', '#fff', '#b39ddb']);
     if (s.aim && s.aim.x === x && s.aim.y === y) s.aim = null;   // one tap, one hit; holding carries on
     if (it.hits < 3) return;
-    s.item[y * s.cols + x] = null; s.open[y * s.cols + x] = 1; s.fieldAt = -1; recut(s, x, y); play(s, 'crash', 0.5); say(s, 'geode'); sparks(s, x, y, 24, ['#e1bee7', '#fff', '#9575cd', '#ffd34d']); gather(s, it.k, x, y);
+    s.item[y * s.cols + x] = null; s.open[y * s.cols + x] = 1; s.rev++; recut(s, x, y); play(s, 'crash', 0.5); say(s, 'geode'); sparks(s, x, y, 24, ['#e1bee7', '#fff', '#9575cd', '#ffd34d']); gather(s, it.k, x, y);
   }
 
   /* ---------- gems and the shelf ---------- */
   const total = s => s.want.reduce((n, w) => n + s.have[w.k], 0), needed = s => s.want.reduce((n, w) => n + w.need, 0), wants = (s, k) => s.want.some(w => w.k === k && s.have[k] < w.need);
-  function gather(s, k, x, y) {
-    play(s, 'gem' + k); say(s, k, 0, true); sparks(s, x, y, 14, [GEMS[k].light, '#fff', GEMS[k].base]); s.p.happy = 0.7; s.foundAt = s.t; s.guide = null;
+  function gather(s, k, x, y, line = k) {
+    play(s, 'gem' + k); say(s, line, 0, true); sparks(s, x, y, 14, [GEMS[k].light, '#fff', GEMS[k].base]); s.p.happy = 0.7; s.foundAt = s.t; s.guide = null;
     const from = screenOf(s, x, y);
     if (!wants(s, k)) { s.sack.push(k); fly(s, k, from, sackSpot(s)); return; }
     const i = s.have[k]++; fly(s, k, from, slotSpot(s, k, i));
@@ -413,7 +439,7 @@
         r.t += dt; if (!canDrop(s, r.x, r.y + 1)) { r.state = 'rest'; continue; }
         if (r.t > r.creak) { r.creak += 0.45; if (near(s, r, 8)) { play(s, 'creak', 0.6 + r.t / 4); play(s, 'trickle'); } }
         if (Math.random() < dt * 22) bit(s, { x: r.x + noise() * 0.35, y: r.y + 0.5, vx: 0, vy: 0.5, g: 7, r: 0.03, life: 0.6, c: '#d9c3a0' });
-        if (r.t >= WOBBLE) { if (Math.abs(s.p.x - r.x) < 0.9 && s.p.y > r.y && s.p.y < r.y + 7 && s.p.move) say(s, 'run', 8); r.state = 'fall'; s.falls++; r.v = 1; r.fell = 0; const i = r.y * s.cols + r.x; if (!s.open[i]) { s.open[i] = 1; recut(s, r.x, r.y); } s.fieldAt = -1; r.fy = r.y; }
+        if (r.t >= WOBBLE) { if (Math.abs(s.p.x - r.x) < 0.9 && s.p.y > r.y && s.p.y < r.y + 7 && s.p.move) say(s, 'run', 8); r.state = 'fall'; s.falls++; r.v = 1; r.fell = 0; const i = r.y * s.cols + r.x; if (!s.open[i]) { s.open[i] = 1; recut(s, r.x, r.y); } s.rev++; r.fy = r.y; }
       } else {
         r.v = Math.min(9, r.v + 16 * dt); r.fy += r.v * dt;
         while (r.state === 'fall' && r.fy >= r.y) { if (canDrop(s, r.x, r.y + 1)) { if (r.fy < r.y + 1) break; r.y++; r.fell++; } else land(s, r); }
@@ -426,10 +452,10 @@
   function land(s, r) {
     r.fy = r.y; for (const g of s.goblins) if (Math.hypot(g.x - r.x, g.y - r.y) < 3) scare(s, g);
     const by = q => Math.hypot(q.x - r.x, q.y - r.y) < 1; if (near(s, r, 7)) s.shake = 0.3;
-    if (r.fell < 3 && s.rnd() < 0.5 && !by(s.p) && !s.goblins.some(by) && !s.loose.some(by) && roomLeft(s, r)) { r.state = 'rest'; play(s, 'crash', 0.5); puff(s, r.x, r.y + 0.4); if (near(s, s.p, 9) && Math.abs(s.p.x - r.x) < 2) say(s, 'phew', 12); s.fieldAt = -1; } else smash(s, r, Math.abs(s.p.x - r.x) < 2.5);
+    if (r.fell < 3 && s.rnd() < 0.5 && !by(s.p) && !s.goblins.some(by) && !s.loose.some(by) && roomLeft(s, r)) { r.state = 'rest'; play(s, 'crash', 0.5); puff(s, r.x, r.y + 0.4); if (near(s, s.p, 9) && Math.abs(s.p.x - r.x) < 2) say(s, 'phew', 12); s.rev++; } else smash(s, r, Math.abs(s.p.x - r.x) < 2.5);
   }
   function smash(s, r, close) {
-    s.rocks.splice(s.rocks.indexOf(r), 1); r.state = 'gone'; s.fieldAt = -1; if (near(s, r, 9)) play(s, 'crash'); puff(s, r.x, r.fy + 0.3);
+    s.rocks.splice(s.rocks.indexOf(r), 1); r.state = 'gone'; s.rev++; if (near(s, r, 9)) play(s, 'crash'); puff(s, r.x, r.fy + 0.3);
     for (let i = 0; i < 14; i++) bit(s, { x: r.x + noise() * 0.3, y: r.fy + noise() * 0.3, vx: noise() * 3, vy: -Math.random() * 3.5, g: 11, r: 0.05 + Math.random() * 0.09, life: 0.9, c: i % 2 ? '#8b8178' : '#aba095', spin: noise() * 8 });
     if (close && !s.p.dazed) say(s, 'phew', 12);
   }
@@ -444,16 +470,16 @@
   function loose(s) { for (const q of s.loose.slice()) if (s.t - q.at > 1 && !s.p.dazed && Math.hypot(q.x - s.p.x, q.y - s.p.y) < 0.6) { s.loose.splice(s.loose.indexOf(q), 1); gather(s, q.k, q.x, q.y); } }
 
   /* ---------- goblins ---------- */
-  const TO_HOME = new Set(['home', 'flee']);
-  function scare(s, g) { if (g.state === 'flee' || (g.state === 'sleep' && !g.carry)) { g.poke = s.t; return; } if (g.carry) letGo(s, g); g.state = 'flee'; g.rest = 10; g.t = 0; play(s, 'eek', near(s, g, 8) ? 1 : 0.3); }
-  function letGo(s, g) { drop(s, g.carry, g.cx, g.cy); s.loose[s.loose.length - 1].from = { x: g.x, y: g.y - 0.6 }; g.carry = null; }
+  const TO_HOME = new Set(['home', 'flee', 'hide']);
+  function scare(s, g) { if (g.state === 'off' && g.carry && !g.small) { letGo(s, g); play(s, 'eek'); return; } if (g.state === 'flee' || g.state === 'off' || g.state === 'gone' || (g.state === 'sleep' && !g.carry)) { g.poke = s.t; return; } if (g.carry) letGo(s, g); g.state = 'flee'; g.rest = 12; g.t = 0; play(s, 'eek', near(s, g, 8) ? 1 : 0.3); }
+  function letGo(s, g) { g.jeer = false; drop(s, g.carry, g.cx, g.cy); s.loose[s.loose.length - 1].from = { x: g.x, y: g.y - 0.6 }; g.carry = null; }
   function goblins(s, dt) {
     if (!s.goblins.length) return; const p = s.p;
-    if (s.fieldAt !== p.cy * s.cols + p.cx) { s.field = steps(s, p.cx, p.cy); s.fieldAt = p.cy * s.cols + p.cx; }   // worked out again when he moves on or something's dug
+    const key = p.cy * s.cols + p.cx + ',' + s.rev; if (s.fieldAt !== key) { s.field = steps(s, p.cx, p.cy); s.fieldAt = key; }   // worked out again when he moves on or something's dug
     for (const g of s.goblins) {
-      g.t += dt; g.rest = Math.max(0, g.rest - dt); g.moving = false; const far = s.field[g.cy * s.cols + g.cx], sees = far >= 0 && far <= s.L.sense && p.cy >= 1 && !p.dazed && !p.safe && s.mode === 'play';
+      g.t += dt; g.rest = Math.max(0, g.rest - dt); g.moving = false; if (g.state === 'off' || g.state === 'gone') { offHill(s, g, dt); continue; } const far = s.field[g.cy * s.cols + g.cx], sees = !s.goblins.some(q => q.carry) && far >= 0 && far <= s.L.sense && p.cy >= 1 && !p.dazed && !p.safe && s.mode === 'play';
       if (g.state === 'sleep') {
-        if (sees && !g.rest && near(s, g, 6)) { g.state = 'peep'; g.t = 0; say(s, 'goblin', 7); play(s, 'giggle', 0.6); }
+        if (sees && !g.rest && near(s, g, 6)) { g.state = 'peep'; g.t = 0; say(s, 'goblin', 7); play(s, 'cackle', 0.5); }
         else if (s.L.roam && far >= 0 && !g.rest && g.t > 6 && s.mode === 'play' && p.cy >= 1) { g.state = 'roam'; g.t = 0; }   // goes looking for him
         continue;
       }
@@ -461,29 +487,54 @@
       if (g.state === 'roam') { if (sees && near(s, g, 6)) { g.state = 'peep'; g.t = 0; say(s, 'goblin', 7); } else if (g.t > 12 || far < 0 || p.cy < 1) { g.state = 'home'; g.rest = 6; } }
       if (g.state === 'chase') {
         if (g.t > s.L.chase || far < 0 || p.cy < 1 || p.safe || s.mode !== 'play') { g.state = 'home'; g.rest = 9; if (near(s, g, 7) && s.mode === 'play' && !p.safe) say(s, 'phew', 12); }
-        else { if (far < 4) say(s, 'run', 9); if (Math.hypot(g.x - p.x, g.y - p.y) < 0.62) { pinch(s, g); continue; } }
+        else { if (far < 4) say(s, 'run', 9); if (Math.hypot(g.x - p.x, g.y - p.y) < 0.62 || (!far && !g.to)) { pinch(s, g); continue; } }
       }
-      if (g.state === 'away' && (g.t > 1.8 || !g.carry)) { if (g.carry) letGo(s, g); g.state = 'home'; g.rest = 12; }
+      if (g.state === 'grab') { if (g.t < 1.1) continue; g.state = 'away'; g.t = 0; g.taunt = 1.8; }   // holds it up and cackles first
+      if (g.carry && g.state !== 'grab') {
+        if (g.t > 0.9 && !p.dazed && s.mode === 'play' && Math.hypot(g.x - p.x, g.y - p.y) < 0.75) { caught(s, g); continue; }
+        // stops now and then to look back, hold it up and cackle, so there's a chance to catch up; longer if he's a long way behind
+        if (!g.to && g.state === 'away' && g.t > g.taunt) { if (!g.jeer) { g.jeer = true; g.face = p.x > g.x ? 1 : -1; play(s, 'cackle', near(s, g, 9) ? 0.8 : 0.4); } if (g.t > g.taunt + s.L.steal.rest * (Math.hypot(g.x - p.x, g.y - p.y) > 5 ? 2 : 1)) { g.taunt = g.t + 1.8; g.jeer = false; } continue; }
+        const up = stepsUp(s)[g.cy * s.cols + g.cx]; if (!g.to && g.state === 'away' && up < 0) { g.state = 'hide'; g.t = 0; } else if (!g.to && g.state === 'hide' && up >= 0) { g.state = 'away'; }   // no way up: off to its cave with it
+      }
       // one step along the tunnels: towards him, away from him, or home
       if (!g.to) {
-        const field = TO_HOME.has(g.state) ? steps(s, g.home.x, g.home.y) : s.field, here = field[g.cy * s.cols + g.cx], sign = g.state === 'away' ? -1 : 1;
-        if (TO_HOME.has(g.state) && !here) { g.state = 'sleep'; g.t = 0; continue; }
-        let best = null, score = sign > 0 ? here : here + 0.1; if (here < 0) { if (g.state !== 'away') { g.state = 'sleep'; g.home = { x: g.cx, y: g.cy }; g.t = 0; } continue; }   // cut off by a boulder: this is home now
-        for (let q = 0; q < 4; q++) { const x = g.cx + DX[q], y = g.cy + DY[q], d = isOpen(s, x, y) && y >= 1 ? field[y * s.cols + x] : -1; if (d >= 0 && d * sign < score * sign) { score = d; best = { x, y }; } }
+        const up = g.state === 'away', field = up ? stepsUp(s) : TO_HOME.has(g.state) ? steps(s, g.home.x, g.home.y) : s.field, here = field[g.cy * s.cols + g.cx], low = up || TO_HOME.has(g.state) ? 0 : 1;
+        if (up && !here) { g.state = 'off'; g.t = 0; g.y0 = g.cy; continue; }
+        if (TO_HOME.has(g.state) && !here) { if (g.carry) letGo(s, g); g.state = 'sleep'; g.t = 0; continue; }
+        let best = null, score = here; if (here < 0) { if (g.carry) letGo(s, g); g.state = 'sleep'; g.home = { x: g.cx, y: Math.max(1, g.cy) }; g.t = 0; continue; }   // cut off by a boulder: this is home now
+        for (let q = 0; q < 4; q++) { const x = g.cx + DX[q], y = g.cy + DY[q], d = isOpen(s, x, y) && y >= low ? field[y * s.cols + x] : -1; if (d >= 0 && d < score) { score = d; best = { x, y }; } }
         if (!best) continue; g.to = best; g.k = 0;
       }
       if (rockAt(s, g.to.x, g.to.y)) { g.to = null; g.x = g.cx; g.y = g.cy; continue; }
-      const speed = g.state === 'flee' ? 3.6 : g.state === 'away' ? 3 : g.state === 'roam' ? s.L.speed * 0.7 : s.L.speed; g.moving = true; g.move += dt * speed; g.k += dt * speed; if (g.to.x !== g.cx) g.face = g.to.x > g.cx ? 1 : -1;
+      const speed = g.state === 'flee' ? 3.6 : g.carry ? s.L.steal.speed : g.state === 'roam' ? s.L.speed * 0.7 : s.L.speed; g.moving = true; g.move += dt * speed; g.k += dt * speed; if (g.to.x !== g.cx) g.face = g.to.x > g.cx ? 1 : -1;
       if (g.k >= 1) { g.cx = g.to.x; g.cy = g.to.y; g.to = null; g.x = g.cx; g.y = g.cy; } else { g.x = g.cx + (g.to.x - g.cx) * g.k; g.y = g.cy + (g.to.y - g.cy) * g.k; }
     }
   }
   function pinch(s, g) {
-    play(s, 'giggle'); say(s, 'cheeky', 6); s.p.safe = 5; s.p.tickled = s.t; g.state = 'away'; g.t = 0; s.pinched++; const from = s.want.find(w => s.have[w.k]) && (() => { const k = lose(s); return { k, at: slotSpot(s, k, s.have[k]) }; })();
-    if (from) { g.carry = from.k; fly(s, from.k, from.at, { ...screenOf(s, g.x, g.y - 0.6), size: s.cs * 0.4 }, true); } else { g.state = 'home'; g.rest = 12; }
+    const { most, gap } = s.L.steal, w = s.stolen < most && s.t - s.stoleAt > gap && lose(s); play(s, 'cackle'); s.p.safe = 6; s.p.tickled = s.t;
+    if (!w) { g.state = 'home'; g.rest = 14; g.t = 0; return; }   // only a tickle this time
+    say(s, 'stop'); s.stolen++; s.stoleAt = s.t; g.carry = w; g.state = 'grab'; g.t = 0; g.to = null; s.p.still = 0.5; s.aim = null; s.guide = null;
+    fly(s, w, slotSpot(s, w, s.have[w]), { ...screenOf(s, g.x, g.y - 0.7), size: s.cs * 0.5 }, true);
+  }
+  function caught(s, g) { const k = g.carry; g.carry = null; g.jeer = false; s.got++; s.stoleAt = s.t; g.state = 'flee'; g.t = 0; g.rest = 18; s.aim = null; play(s, 'eek'); gather(s, k, g.x, g.y - 0.5, 'got'); }
+  // up in the daylight: along the grass, over the hill and away. Until it's on the hill he can still get it
+  function offHill(s, g, dt) {
+    const p = s.p; if (g.state === 'gone') { if (g.t > 16) Object.assign(g, { state: 'sleep', t: 0, rest: 10, x: g.home.x, y: g.home.y, cx: g.home.x, cy: g.home.y, to: null, small: 0, out: 0 }); return; }   // back in its cave, with nothing
+    if (!g.out) g.out = g.cx > s.cols - 6 ? -1 : 1; g.moving = true; g.face = g.out; g.move += dt * 4; if (g.y > -1) { g.y = Math.max(-1, g.y - dt * s.L.steal.speed); g.t = 0; } else g.x += g.out * dt * (g.small ? 0.4 : 1);
+    g.cx = clamp(Math.round(g.x), 0, s.cols - 1); g.cy = Math.round(g.y); g.small = clamp((g.t - 2.8) / 1.5, 0, 1);
+    if (g.carry && !g.small && !p.dazed && s.mode === 'play' && Math.hypot(g.x - p.x, g.y - p.y) < 0.75) { caught(s, g); g.state = 'gone'; g.t = 0; puff(s, g.x, g.y + 0.4); return; }
+    if (g.small === 1) { const k = g.carry; g.carry = null; g.state = 'gone'; g.t = 0; s.away++; s.stoleAt = s.t; if (k) { say(s, 'gone'); restock(s, k); if (s.mode === 'play') lead(s, k); } }
+  }
+  // there have to be as many of that kind left in the mine as the shelf has room for. A new one goes in the dirt, not far from him
+  function restock(s, k) {
+    const w = s.want.find(q => q.k === k), left = s.item.filter(it => it && it.t === 'gem' && it.k === k).length + s.loose.filter(q => q.k === k).length + s.goblins.filter(g => g.carry === k).length; if (left >= w.need - s.have[k]) return;
+    const spots = []; for (let y = 1; y < s.rows; y++) for (let x = 0; x < s.cols; x++) { const i = y * s.cols + x; if (s.item[i] || rockAt(s, x, y) || s.part.has(i) || (x === s.p.cx && y === s.p.cy)) continue; const far = Math.hypot(x - s.p.cx, y - Math.max(3, s.p.cy)); spots.push({ x, y, i, score: (s.open[i] ? 100 : 0) + (s.hard[i] ? 20 : 0) + Math.abs(far - 4) + s.rnd() * 3 }); }
+    const at = spots.sort((a, b) => a.score - b.score)[0]; if (s.open[at.i]) { s.loose.push({ k, x: at.x, y: at.y, at: s.t, from: at }); return; }
+    s.item[at.i] = { t: 'gem', k }; recut(s, at.x, at.y); sparks(s, at.x, at.y, 12, [GEMS[k].light, '#fff']);
   }
   function shine(s) {
     if (s.charge < 1 || s.mode !== 'play' || s.paused) return; s.charge = 0; s.flash = 1; s.foundGlint = s.t; play(s, 'flash'); say(s, 'flash', 6); let scared = false;
-    for (const g of s.goblins) if (Math.hypot(g.x - s.p.x, g.y - s.p.y) < FLASH_REACH && g.state !== 'sleep') { scare(s, g); scared = true; }
+    for (const g of s.goblins) if (Math.hypot(g.x - s.p.x, g.y - s.p.y) < FLASH_REACH && g.state !== 'sleep' && g.state !== 'gone') { scare(s, g); scared = true; }
     if (scared) say(s, 'phew', 5);
   }
 
@@ -496,7 +547,7 @@
   function cart(s, dt) {
     const a = s.cart, p = s.p; if (!a) return; a.k += dt * CART * Math.min(1, 0.25 + a.k / 3); const i = Math.floor(a.k); if (s.t > (a.rollAt || 0)) { a.rollAt = s.t + 0.2; play(s, 'roll'); }
     for (let j = 1; j <= Math.min(i + 1, a.way.length - 1); j++) { const q = a.way[j], r = rockAt(s, q.x, q.y); if (r) { r.fy = r.y; smash(s, r); } if (q.y >= 0 && !isOpen(s, q.x, q.y)) { const it = itemAt(s, q.x, q.y); if (it && it.t === 'geode') { s.item[q.y * s.cols + q.x] = null; s.sack.push(it.k); } dug(s, q.x, q.y, false, 0); } }
-    if (i >= a.way.length - 1) { p.x = p.cx = HOME; p.y = p.cy = -1; s.cart = null; s.fieldAt = -1; puff(s, p.x, p.y + 0.4); if (a.last) finale(s); else s.mode = 'play'; return; }
+    if (i >= a.way.length - 1) { p.x = p.cx = HOME; p.y = p.cy = -1; s.cart = null; s.rev++; puff(s, p.x, p.y + 0.4); if (a.last) finale(s); else s.mode = 'play'; return; }
     const u = a.way[i], v = a.way[i + 1], f = a.k - i; p.x = u.x + (v.x - u.x) * f; p.y = u.y + (v.y - u.y) * f; if (v.x !== u.x) p.face = v.x > u.x ? 1 : -1;
     if (Math.random() < dt * 40) bit(s, { x: p.x, y: p.y + 0.4, vx: noise() * 2, vy: -Math.random(), g: 6, r: 0.03, life: 0.4, c: '#ffd34d' });
   }
@@ -517,7 +568,7 @@
 
   /* ---------- one moment of the game ---------- */
   function tick(s, dt) {
-    s.t += dt; const was = s.glowTill > s.t - dt && s.glowTill <= s.t; if (was) paintShelf(s);
+    s.t += dt; while (s.todo.length && st === s) s.todo.shift()(); const was = s.glowTill > s.t - dt && s.glowTill <= s.t; if (was) paintShelf(s);
     for (const q of (s.timers || []).slice()) if (s.t >= q.at) { s.timers.splice(s.timers.indexOf(q), 1); q.run(); if (st !== s) return; }
     if (s.script.length) { const q = s.script[0]; if (q.quiet && s.talking) s.scriptT = 0; else if ((s.scriptT += dt) >= q.after) { s.script.shift(); s.scriptT = 0; q.run(); if (st !== s) return; } }
     if (s.steer != null) { const now = performance.now(); for (const [id, f] of s.fingers) if (f.takeAt && now > f.takeAt) { f.takeAt = 0; if (id !== s.steer) { s.steer = id; s.aim = null; } } }
@@ -529,12 +580,12 @@
     if (s.silent) return;
     for (const b of s.bits) { b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.grow) b.r += b.grow * dt; } s.bits = s.bits.filter(b => b.life > 0); s.pets = s.pets.filter(q => s.t - q.at < 3.2);
     const goal = camGoal(s), ease = 1 - Math.exp(-dt * (s.mode === 'ride' ? 9 : 4.5)); s.cam.x += (goal.x - s.cam.x) * ease; s.cam.y += (goal.y - s.cam.y) * ease;
-    const full = Math.round(s.charge * 40) / 40; if (full !== s.fullShown) { s.fullShown = full; s.lamp.style.setProperty('--full', full); s.lamp.classList.toggle('diggerReady', full === 1); }
+    const full = Math.floor(s.charge * 12) / 12; if (full !== s.fullShown) { s.fullShown = full; s.lamp.style.setProperty('--full', full); s.lamp.classList.toggle('diggerReady', full === 1); }
     const away = s.mode !== 'play' || s.p.cy < 4; if (away !== s.liftAway) { s.liftAway = away; s.lift.classList.toggle('diggerAway', away); }
   }
   function camGoal(s) {
     const w = s.vw / s.cs, h = s.vh / s.cs, { x, y } = s.p; if (s.mode === 'show') return { x: clamp(x + 0.5 - w / 2, 0, s.cols - w), y: 1 - h };
-    return { x: clamp(x + 0.5 - w / 2, 0, Math.max(0, s.cols - w)), y: clamp(y + 0.9 - h / 2, -3.3, s.rows + 0.8 - h) };
+    return { x: clamp(x + 0.5 - w / 2, 0, Math.max(0, s.cols - w)), y: clamp(y + 0.9 - h / 2, -3.3, s.rows + 1.9 - h) };   // far enough down that the bottom row isn't under the buttons
   }
   const bit = (s, b) => { if (!s.silent && s.bits.length < 130) s.bits.push({ full: b.life, turn: 0, ...b }); };
   function sparks(s, x, y, n, colours) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 1 + Math.random() * 2.5; bit(s, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 1.5, r: 0.06 + Math.random() * 0.06, life: 0.5 + Math.random() * 0.4, c: colours[i % colours.length], star: true }); } }
@@ -613,8 +664,12 @@
   function glowSprite(s, colour) {   // a soft round light
     const id = 'glow' + colour; if (s.sprites[id]) return s.sprites[id]; const cv = s.sprites[id] = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, colour); g.addColorStop(0.35, colour + '88'); g.addColorStop(1, colour + '00'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); return cv;
   }
-  function darkSprite(s) {   // the dark with a hole in it for the lantern
-    if (s.sprites.dark) return s.sprites.dark; const cv = s.sprites.dark = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), g = c.createRadialGradient(128, 128, 30, 128, 128, 127); g.addColorStop(0, 'rgba(12,6,28,0)'); g.addColorStop(0.45, 'rgba(12,6,28,.3)'); g.addColorStop(1, 'rgba(12,6,28,1)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return cv;
+  // the dark with a warm pool of light in it, for how deep he is (0 to 5): one picture, twice as wide and high as the view, so it covers it wherever he is
+  const DIM = 14;
+  function darkSprite(s, deep) {
+    const id = 'dark' + deep; if (s.sprites[id]) return s.sprites[id]; const w = s.vw / s.cs * 2 + 2, h = s.vh / s.cs * 2 + 2, cv = s.sprites[id] = document.createElement('canvas'); cv.width = Math.ceil(w * DIM); cv.height = Math.ceil(h * DIM);
+    const c = cv.getContext('2d'), x = cv.width / 2, y = cv.height / 2, most = deep ? 0.22 + deep * 0.075 : 0.1, R = (5.8 - deep * 0.15) * DIM, g = c.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, `rgba(255,176,74,${deep ? 0.3 : 0.1})`); g.addColorStop(0.2, `rgba(255,160,66,${deep ? 0.17 : 0.06})`); g.addColorStop(0.42, `rgba(70,32,34,${most * 0.3})`); g.addColorStop(1, `rgba(12,6,28,${most})`); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); return cv;
   }
 
   /* ---------- the ground. Measured in places: place (x, y) covers x to x + 1 and y to y + 1, and y 0 is the top of the grass ---------- */
@@ -624,7 +679,7 @@
     if (y1 <= 0) return; const top = Math.max(0, y0);
     for (let l = 0; l < 5; l++) { if (edge(s, l, 0) - 0.5 > y1 || (l < 4 && s.rows * (l + 1) / 5 + 0.5 < top)) continue; c.fillStyle = GROUND[l].base; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x0, y1); for (let x = x0; x <= x1 + 0.01; x += 0.25) c.lineTo(x, Math.min(y1, Math.max(top, edge(s, l, x)))); c.fill(); if (l) { c.strokeStyle = mix(GROUND[l].base, '#1a0c14', 0.35); c.globalAlpha = 0.5; c.lineWidth = 0.07; c.beginPath(); for (let x = x0; x <= x1 + 0.01; x += 0.25) c.lineTo(x, edge(s, l, x)); c.stroke(); c.globalAlpha = 1; } }
     for (let y = Math.floor(top) - 1; y <= y1; y++) for (let x = Math.floor(x0) - 1; x <= x1; x++) if (y >= 0 && y < s.rows) speck(s, c, x, y);
-    if (y1 > s.rows) { c.fillStyle = '#3a1518'; c.fillRect(x0, s.rows, x1 - x0, y1 - s.rows); for (let x = Math.floor(x0) - 1; x <= x1; x++) { dot(c, x + 0.5, s.rows + 0.05, 0.62, 0.2, '#57242a'); dot(c, x + hash(x, 99), s.rows + 0.62, 0.7, 0.16, '#ff7a1f'); dot(c, x + hash(x, 98), s.rows + 0.66, 0.4, 0.08, '#ffc13d'); } }
+    if (y1 > s.rows) { c.fillStyle = '#3a1518'; c.fillRect(x0, s.rows, x1 - x0, y1 - s.rows); if (y1 > s.rows + 0.6) { c.fillStyle = '#e8601a'; c.fillRect(x0, s.rows + 0.62, x1 - x0, y1 - s.rows - 0.62); for (let x = Math.floor(x0) - 1; x <= x1; x++) for (let i = 0; i < 3; i++) dot(c, x + hash(x, 90 + i), s.rows + 1 + i * 0.35, 0.4 + hash(x, 93 + i) * 0.3, 0.06, i % 2 ? '#ffc13d' : '#b93f12'); } for (let x = Math.floor(x0) - 1; x <= x1; x++) { dot(c, x + 0.5, s.rows + 0.05, 0.62, 0.2, '#57242a'); dot(c, x + hash(x, 99), s.rows + 0.62, 0.7, 0.16, '#ff7a1f'); dot(c, x + hash(x, 98), s.rows + 0.66, 0.4, 0.08, '#ffc13d'); } }
     if (y0 < 1) grass(s, c, x0, x1);
   }
   // what's in the dirt at one place: lumps, pebbles, and something that belongs in that layer
@@ -689,34 +744,47 @@
       for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (open(x + dx, y) && open(x, y + dy) && !open(x + dx, y + dy)) { const cx = a + dx * r, cy = b + dy * r, turn = dx * dy > 0; c.moveTo(cx, cy); if (turn) { c.lineTo(cx + dx * f, cy); c.arc(cx + dx * f, cy + dy * f, f, dy > 0 ? -Math.PI / 2 : Math.PI / 2, dx > 0 ? Math.PI : 0, true); } else { c.lineTo(cx, cy + dy * f); c.arc(cx + dx * f, cy + dy * f, f, dx > 0 ? Math.PI : 0, dy > 0 ? -Math.PI / 2 : Math.PI / 2, true); } c.closePath(); }
     }
   }
+  // cut into the ground: a light rim, then the back wall in each layer's own dark. Solid colours, so it can be painted again over itself
+  const WALL = GROUND.map(g => mix(g.base, '#1c0a18', 0.62));
   function cutOut(s, c, x0, y0, x1, y1) {
     c.save(); c.beginPath(); c.rect(x0 - 1, 0, x1 - x0 + 3, s.rows + 2); c.clip();
-    tunnels(s, c, x0, y0, x1, y1, 0.49); c.fillStyle = 'rgba(255,232,190,.3)'; c.fill(); tunnels(s, c, x0, y0, x1, y1, 0.455); c.fillStyle = 'rgba(28,10,24,.66)'; c.fill(); c.restore();
+    tunnels(s, c, x0, y0, x1, y1, 0.49); c.fillStyle = mix(GROUND[layerOf((y0 + y1) / 2, s.rows)].base, '#ffe8be', 0.35); c.fill(); tunnels(s, c, x0, y0, x1, y1, 0.455); c.clip();
+    for (let l = layerOf(y0 - 1, s.rows); l < 5; l++) { if (l && edge(s, l, x0) - 0.6 > y1) break; c.fillStyle = WALL[l]; c.beginPath(); c.moveTo(x1 + 1, y1 + 1); c.lineTo(x0 - 1, y1 + 1); for (let x = x0 - 1; x <= x1 + 1.01; x += 0.25) c.lineTo(x, l ? edge(s, l, x) : -1); c.fill(); }
+    for (let y = Math.max(0, y0); y <= y1; y++) for (let x = x0; x <= x1; x++) if (isOpen(s, x, y)) { c.globalAlpha = 0.2; dot(c, x + hash(x, y, 1), y + hash(x, y, 4), 0.16, 0.09, GROUND[layerOf(y, s.rows)].light, hash(x, y, 7) * 3); dot(c, x + hash(x, y, 2), y + hash(x, y, 5), 0.2, 0.11, '#0c0410', hash(x, y, 8) * 3); c.globalAlpha = 1; }
+    c.restore();
     for (let y = Math.max(0, y0); y < y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && x < s.cols && y < s.rows - 1 && s.ladder[y * s.cols + x]) { const a = x + 0.5; for (const q of [-0.15, 0.15]) line(c, '#8a5a30', 0.05, [a + q, y + 0.55], [a + q, y + 1.45]); for (let i = 0; i < 4; i++) line(c, '#b98049', 0.05, [a - 0.15, y + 0.63 + i * 0.25], [a + 0.15, y + 0.63 + i * 0.25]); }
     for (const q of s.cave) if (q.x > x0 - 1 && q.x < x1 + 2 && q.y > y0 - 1 && q.y < y1 + 2) mushroom(c, q.x, q.y, q.r, q.c);
   }
+  // what's buried, and what shines by itself
+  const BIG = { gem: 0.66, geode: 0.9, chest: 0.84, mole: 0.86, fossil: 0.84 };
+  function buried(s, c, x0, y0, x1, y1) {
+    c.globalCompositeOperation = 'lighter'; for (const g of s.glows) if (g.x > x0 - 1.2 && g.x < x1 + 1.2 && g.y > y0 - 1.2 && g.y < y1 + 1.2 && !(g.in && isOpen(s, ...g.in))) { c.globalAlpha = 0.5; c.drawImage(glowSprite(s, g.c), g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    for (let y = Math.max(0, Math.floor(y0) - 1); y <= Math.min(s.rows - 1, y1); y++) for (let x = Math.max(0, Math.floor(x0) - 1); x <= Math.min(s.cols - 1, x1); x++) { const it = s.item[y * s.cols + x]; if (!it) continue; const d = BIG[it.t]; dot(c, x + 0.5, y + 0.52, 0.42, 0.4, 'rgba(20,8,20,.3)'); c.drawImage(sprite(s, it.t === 'gem' ? it.k : it.t === 'geode' ? 'geode ' + it.hits : it.t === 'fossil' ? 'fossil' + it.v : it.t, d * s.cs), x + 0.5 - d / 2, y + 0.5 - d / 2, d, d); }
+  }
   // one square of the ground, SIDE places each way
-  function chunk(s, a, b, now = true) {
-    const id = a + ',' + b; let k = s.chunks.get(id); if (k) { s.chunks.delete(id); s.chunks.set(id, k); if (now) while (k.todo) quarter(s, k); return k; }
+  function chunk(s, a, b) {
+    const id = a + ',' + b; let k = s.chunks.get(id); if (k) { s.chunks.delete(id); s.chunks.set(id, k); return k; }
     if (s.chunks.size >= KEEP) { const [old, gone] = s.chunks.entries().next().value; s.chunks.delete(old); s.spareChunks.push(gone.cv); }
-    const px = Math.round(SIDE * s.cs * s.dpr), cv = s.spareChunks.pop() || document.createElement('canvas'); if (cv.width !== px) cv.width = cv.height = px; k = { cv, c: cv.getContext('2d', { alpha: false }), a, b, todo: 4 }; s.chunks.set(id, k); s.made = (s.made || 0) + 1;
-    if (now) { k.todo = 0; paintChunk(s, k, a * SIDE, b * SIDE, a * SIDE + SIDE, b * SIDE + SIDE); } return k;
+    const px = Math.round(SIDE * s.cs * s.dpr), cv = s.spareChunks.pop() || document.createElement('canvas'); if (cv.width !== px) cv.width = cv.height = px; k = { cv, c: cv.getContext('2d', { alpha: false }), a, b, todo: 4 }; s.chunks.set(id, k);
+    const c = k.c; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = b < 0 ? '#bfe0ea' : GROUND[layerOf(b * SIDE + 2, s.rows)].base; c.fillRect(0, 0, px, px); return k;   // plain until it's painted, which is only ever seen for a moment
+  }
+  const into = (s, k) => { const q = k.cv.width / SIDE; k.c.setTransform(q, 0, 0, q, -k.a * SIDE * q, -k.b * SIDE * q); return k.c; };
+  function paintChunk(s, k, x0, y0, x1, y1) {
+    const c = into(s, k); c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
+    ground(s, c, x0, y0, x1, y1); if (y1 > 0) { cutOut(s, c, x0 - 1, y0 - 1, x1 + 1, y1 + 1); buried(s, c, x0, y0, x1, y1); } c.restore();
   }
   function quarter(s, k) { k.todo--; const x = k.a * SIDE + k.todo % 2 * SIDE / 2, y = k.b * SIDE + (k.todo >> 1) * SIDE / 2; paintChunk(s, k, x, y, x + SIDE / 2, y + SIDE / 2); }
-  function paintChunk(s, k, x0, y0, x1, y1) {
-    const c = k.c, q = k.cv.width / SIDE; c.setTransform(q, 0, 0, q, -k.a * SIDE * q, -k.b * SIDE * q); c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip();
-    ground(s, c, x0, y0, x1, y1); if (y1 > 0) cutOut(s, c, x0 - 1, y0 - 1, x1 + 1, y1 + 1); c.restore();
-  }
-  // after something's dug: only the places round it are drawn again
+  const pieces = (k, x, y, draw) => { const x0 = Math.max(k.a * SIDE, x - 1), y0 = Math.max(k.b * SIDE, y - 1), x1 = Math.min(k.a * SIDE + SIDE, x + 2), y1 = Math.min(k.b * SIDE + SIDE, y + 2); if (x1 > x0 && y1 > y0 && k.todo < 4) draw(x0, y0, x1, y1); };
+  // after something's dug: only the new bit of tunnel, over what's there
   function recut(s, x, y) {
-    if (s.silent) return; for (const k of s.chunks.values()) { const x0 = Math.max(k.a * SIDE, x - 1), y0 = Math.max(k.b * SIDE, y - 1), x1 = Math.min(k.a * SIDE + SIDE, x + 2), y1 = Math.min(k.b * SIDE + SIDE, y + 2); if (x1 > x0 && y1 > y0) paintChunk(s, k, x0, y0, x1, y1); }
+    if (s.silent) return; const open = isOpen(s, x, y); for (const k of s.chunks.values()) pieces(k, x, y, (x0, y0, x1, y1) => { if (!open) { const a = Math.max(x0, x), b = Math.max(y0, y), e = Math.min(x1, x + 1), f = Math.min(y1, y + 1); if (e > a && f > b) paintChunk(s, k, a, b, e, f); return; }
+      const c = into(s, k); c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); cutOut(s, c, x - 2, y - 2, x + 2, y + 2); c.restore(); });
   }
 
   /* ---------- who's who ---------- */
   // the dwarf, standing at (0, 0), 1 tall at most. Ours: a dented copper pot for a helmet, with a leaf in it, and a ginger beard in two plaits
-  function dwarf(s, c) {
-    const p = s.p, t = s.t, going = p.move && !p.dazed, step = going ? Math.sin(t * 15) : 0, hop = p.happy || s.party ? Math.abs(Math.sin(t * 9)) * 0.1 : going ? Math.abs(Math.cos(t * 15)) * 0.025 : 0, cheer = p.happy || s.party;
-    const tickled = t - (p.tickled ?? -9) < 1; c.save(); c.translate(p.x + 0.5, p.y + 0.94 - hop); if (p.dazed) c.rotate(Math.sin(t * 8) * 0.1); if (tickled) c.rotate(Math.sin(t * 40) * 0.06); c.scale(p.face * 0.98, 0.98);
+  function paintDwarf(c, { step, swing, way, mood }) {
+    const cheer = mood === 'cheer', tickled = mood === 'tickled', dazed = mood === 'dazed';
     for (const q of [-1, 1]) { const lift = Math.max(0, q * step) * 0.07; line(c, '#35496b', 0.13, [q * 0.1, -0.2], [q * 0.1 + q * step * 0.03, -0.1 - lift]); dot(c, q * 0.1 + 0.035 + q * step * 0.04, -0.05 - lift, 0.115, 0.065, '#4a2c19'); }
     // the far arm, with the lantern
     line(c, '#56307a', 0.1, [-0.17, -0.38], [-0.27, -0.27 + step * 0.02]); lantern(c, -0.3, -0.2 + step * 0.02);
@@ -724,35 +792,74 @@
     // head, then the beard over it
     dot(c, 0.01, -0.55, 0.19, 0.175, '#f3bd93'); dot(c, -0.16, -0.54, 0.045, 0.055, '#e9a87b'); c.fillStyle = '#d9692a'; c.beginPath(); c.moveTo(-0.19, -0.57); c.quadraticCurveTo(-0.27, -0.33, -0.14, -0.27); c.lineTo(-0.1, -0.16); c.quadraticCurveTo(-0.05, -0.12, -0.02, -0.25); c.quadraticCurveTo(0.03, -0.27, 0.07, -0.25); c.quadraticCurveTo(0.1, -0.12, 0.15, -0.16); c.lineTo(0.18, -0.28); c.quadraticCurveTo(0.28, -0.36, 0.21, -0.55); c.quadraticCurveTo(0.1, -0.44, 0.01, -0.46); c.quadraticCurveTo(-0.1, -0.44, -0.19, -0.57); c.fill();
     line(c, '#b04f18', 0.02, [-0.13, -0.38], [-0.1, -0.24]); line(c, '#b04f18', 0.02, [0.16, -0.38], [0.13, -0.24]); for (const q of [-0.085, 0.125]) { dot(c, q, -0.2, 0.05, 0.022, '#3fc1b0'); }
-    if (cheer || tickled) { dot(c, 0.04, -0.4, 0.055, 0.045, '#7a2320'); dot(c, 0.04, -0.38, 0.035, 0.02, '#ff8a80'); } else if (p.dazed) dot(c, 0.04, -0.405, 0.03, 0.03, '#7a2320'); else line(c, '#7a2320', 0.022, [0, -0.41], [0.045, -0.395], [0.09, -0.41]);
-    for (const q of [-0.05, 0.11]) { if (p.dazed) { line(c, '#3a2413', 0.022, [q - 0.03, -0.63], [q + 0.03, -0.57]); line(c, '#3a2413', 0.022, [q + 0.03, -0.63], [q - 0.03, -0.57]); } else if (cheer || Math.sin(t * 1.7) > 0.985) line(c, '#3a2413', 0.024, [q - 0.03, -0.59], [q, -0.615], [q + 0.03, -0.59]); else { dot(c, q, -0.595, 0.034, 0.042, '#fff'); dot(c, q + 0.01, -0.59, 0.02, 0.026, '#2b1a10'); } line(c, '#b04f18', 0.03, [q - 0.045, -0.655], [q + 0.04, -0.66]); }
+    if (cheer || tickled) { dot(c, 0.04, -0.4, 0.055, 0.045, '#7a2320'); dot(c, 0.04, -0.38, 0.035, 0.02, '#ff8a80'); } else if (dazed) dot(c, 0.04, -0.405, 0.03, 0.03, '#7a2320'); else line(c, '#7a2320', 0.022, [0, -0.41], [0.045, -0.395], [0.09, -0.41]);
+    for (const q of [-0.05, 0.11]) { if (dazed) { line(c, '#3a2413', 0.022, [q - 0.03, -0.63], [q + 0.03, -0.57]); line(c, '#3a2413', 0.022, [q + 0.03, -0.63], [q - 0.03, -0.57]); } else if (cheer || mood === 'blink') line(c, '#3a2413', 0.024, [q - 0.03, -0.59], [q, -0.615], [q + 0.03, -0.59]); else { dot(c, q, -0.595, 0.034, 0.042, '#fff'); dot(c, q + 0.01, -0.59, 0.02, 0.026, '#2b1a10'); } line(c, '#b04f18', 0.03, [q - 0.045, -0.655], [q + 0.04, -0.66]); }
     dot(c, 0.045, -0.515, 0.062, 0.05, '#ef8f78'); dot(c, 0.03, -0.53, 0.018, 0.013, '#ffd0c0');
     // the pot
     c.fillStyle = '#c8703a'; c.beginPath(); c.moveTo(-0.2, -0.665); c.quadraticCurveTo(-0.22, -0.89, 0, -0.9); c.quadraticCurveTo(0.23, -0.89, 0.22, -0.665); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,225,180,.55)'; c.beginPath(); c.ellipse(-0.09, -0.79, 0.035, 0.07, 0.35, 0, TAU); c.fill(); c.strokeStyle = '#96491e'; c.lineWidth = 0.025; c.beginPath(); c.arc(0.12, -0.8, 0.045, 0.3, 2.6); c.stroke(); round(c, -0.255, -0.695, 0.52, 0.055, 0.025); c.fillStyle = '#a5552a'; c.fill();
-    c.save(); c.translate(-0.13, -0.85); c.rotate(-0.5 + Math.sin(t * 3) * 0.06); dot(c, -0.02, -0.07, 0.045, 0.1, '#58b368'); line(c, '#2f7d3e', 0.014, [0, 0], [-0.02, -0.14]); c.restore();
+    c.save(); c.translate(-0.13, -0.85); c.rotate(-0.5 + step * 0.06); dot(c, -0.02, -0.07, 0.045, 0.1, '#58b368'); line(c, '#2f7d3e', 0.014, [0, 0], [-0.02, -0.14]); c.restore();
     // the near arm and the pick: swings when he digs, points the way he's going
-    const way = s.p.digging || p.swing ? p.dir : -1, lean = way === 0 ? -0.9 : way === 2 ? 1.25 : 0.35, swing = p.swing ? Math.sin(p.swing * Math.PI) * 1.1 : 0, angle = cheer ? -1.1 + Math.sin(t * 9) * 0.25 : lean - swing;
+    const lean = way === 0 ? -0.9 : way === 2 ? 1.25 : 0.35, angle = cheer ? -1.1 + step * 0.25 : lean - Math.sin(swing * Math.PI) * 1.1;
     const hx = 0.2 + Math.cos(angle) * 0.07, hy = cheer ? -0.55 : -0.33 + Math.sin(angle) * 0.07; line(c, '#8d5cc0', 0.1, [0.16, -0.38], [hx, hy]); c.save(); c.translate(hx, hy); c.rotate(angle); line(c, '#9a6433', 0.05, [-0.1, 0], [0.3, 0]); c.strokeStyle = '#aab6c1'; c.lineWidth = 0.065; c.beginPath(); c.arc(0.1, 0, 0.22, -0.85, 0.85); c.stroke(); c.strokeStyle = '#e4ebf0'; c.lineWidth = 0.02; c.beginPath(); c.arc(0.1, 0, 0.235, -0.6, 0.2); c.stroke(); dot(c, 0, 0, 0.055, 0.05, '#f3bd93'); c.restore();
-    c.restore();
+  }
+  const PHASES = 8, round8 = a => Math.floor((a / TAU % 1 + 1) % 1 * PHASES), turnOf = n => Math.sin(n / PHASES * TAU);
+  // one of their poses as a picture, made the first time it's needed. The box it's in: from (-0.7, -1.25) to (0.8, 0.15), feet at (0, 0)
+  function posePic(s, id, paint) {
+    let cv = s.sprites[id]; if (!cv) { const q = s.cs * s.dpr; cv = s.sprites[id] = document.createElement('canvas'); cv.width = Math.ceil(1.5 * q); cv.height = Math.ceil(1.4 * q); const g = cv.getContext('2d'); g.scale(q, q); g.translate(0.7, 1.25); paint(g); } return cv;
+  }
+  function pose(c, cv, x, y, face, tilt, big = 1) {
+    c.save(); c.translate(x, y); if (tilt) c.rotate(tilt); c.scale(face * big, big); c.drawImage(cv, -0.7, -1.25, 1.5, 1.4); c.restore();
+  }
+  function dwarf(s, c, sit = 0) {
+    const p = s.p, t = s.t, cheer = p.happy || s.party, tickled = t - (p.tickled ?? -9) < 1, going = p.move && !p.dazed, n = going ? round8(t * 15) : cheer ? round8(t * 9) : 0, swing = Math.round((p.swing || 0) * 4) / 4, way = p.digging || p.swing ? p.dir : -1, mood = cheer ? 'cheer' : tickled ? 'tickled' : p.dazed ? 'dazed' : Math.sin(t * 1.7) > 0.985 ? 'blink' : '';
+    const hop = cheer ? Math.abs(Math.sin(t * 9)) * 0.1 : going ? Math.abs(Math.cos(t * 15)) * 0.025 : 0, lean = way === 0 || way === 2 ? way : 1;
+    pose(c, posePic(s, ['dwarf', n, swing, lean, mood].join(), g => paintDwarf(g, { step: turnOf(n), swing, way: lean, mood })), p.x + 0.5, p.y + 0.94 - hop - sit, p.face * 0.98, p.dazed ? Math.sin(t * 8) * 0.1 : tickled ? Math.sin(t * 40) * 0.06 : 0);
     if (p.dazed) for (let i = 0; i < 4; i++) { const a = t * 5 + i * TAU / 4; flash4(c, p.x + 0.5 + Math.cos(a) * 0.36, p.y - 0.02 + Math.sin(a) * 0.1, 0.11, '#ffe14a'); }
   }
   function lantern(c, x, y) { line(c, '#4a3526', 0.02, [x + 0.03, y - 0.07], [x, y - 0.1], [x - 0.03, y - 0.07]); round(c, x - 0.055, y - 0.07, 0.11, 0.14, 0.02); c.fillStyle = '#fff3b0'; c.fill(); dot(c, x, y + 0.01, 0.028, 0.045, '#ff9a2e'); c.fillStyle = '#8d5a2c'; c.fillRect(x - 0.065, y - 0.085, 0.13, 0.03); c.fillRect(x - 0.065, y + 0.055, 0.13, 0.03); }
-  // a goblin: minty, all ears, one tooth, and still in striped pyjamas
-  const STRIPES = [['#e85d75', '#fff1e0'], ['#4f8fe0', '#fff6c9'], ['#8a63d2', '#d9f7e5']];
-  function goblin(s, c, g) {
-    const asleep = g.state === 'sleep', t = s.t, step = g.moving ? Math.sin(g.move * 9) : 0, [one, two] = STRIPES[g.look % 3], fright = g.state === 'flee', up = asleep ? 0 : Math.abs(step) * 0.04, peep = g.state === 'peep' ? Math.abs(Math.sin(g.t * 8)) * 0.07 : 0;
-    c.save(); c.translate(g.x + 0.5, g.y + 0.94 - up - peep); c.scale(g.face * 0.92, 0.92 * (asleep ? 0.9 + Math.sin(t * 2) * 0.02 : 1));
-    for (const q of [-1, 1]) { line(c, one, 0.1, [q * 0.08, -0.16], [q * 0.09 + q * step * 0.05, -0.05 - Math.max(0, q * step) * 0.05]); dot(c, q * 0.09 + 0.04 + q * step * 0.05, -0.03 - Math.max(0, q * step) * 0.05, 0.09, 0.04, '#8fd3a8'); }
-    c.save(); c.beginPath(); c.ellipse(0, -0.22, 0.18, 0.17, 0, 0, TAU); c.fillStyle = two; c.fill(); c.clip(); c.fillStyle = one; for (let i = 0; i < 4; i++) c.fillRect(-0.3, -0.37 + i * 0.09, 0.6, 0.045); c.restore(); dot(c, 0.02, -0.25, 0.016, 0.016, '#3a2413'); dot(c, 0.02, -0.17, 0.016, 0.016, '#3a2413');
-    const droop = asleep ? 0.5 : fright ? -0.35 : Math.sin(t * 5 + g.look) * 0.08; for (const q of [-1, 1]) { c.save(); c.translate(q * 0.19, -0.48); c.rotate(q * droop); trace(c, [[0, -0.09], [q * 0.17, -0.15], [q * 0.31, -0.05], [q * 0.2, 0.03], [0, 0.08]]); c.fillStyle = '#8fd3a8'; c.fill(); trace(c, [[q * 0.03, -0.04], [q * 0.16, -0.09], [q * 0.24, -0.04], [q * 0.14, 0]]); c.fillStyle = '#f5a9b8'; c.fill(); c.restore(); }
-    dot(c, 0, -0.48, 0.23, 0.19, '#9fe0b6'); dot(c, 0.13, -0.42, 0.05, 0.035, 'rgba(245,140,160,.5)'); dot(c, -0.13, -0.42, 0.05, 0.035, 'rgba(245,140,160,.5)');
-    for (const q of [-0.08, 0.1]) { if (asleep) line(c, '#2f5b41', 0.022, [q - 0.045, -0.5], [q, -0.48], [q + 0.045, -0.5]); else { dot(c, q, -0.52, fright ? 0.072 : 0.06, fright ? 0.08 : 0.065, '#fffbe0'); dot(c, q + 0.015, -0.515, 0.026, 0.034, '#3a2413'); } }
-    dot(c, 0.02, -0.455, 0.035, 0.028, '#6fbf8d'); if (fright) dot(c, 0.02, -0.37, 0.045, 0.045, '#4a2030'); else { c.strokeStyle = '#2f5b41'; c.lineWidth = 0.022; c.beginPath(); c.arc(0.02, -0.43, 0.095, 0.35, Math.PI - 0.35); c.stroke(); if (!asleep) { trace(c, [[0.05, -0.345], [0.1, -0.36], [0.085, -0.3]]); c.fillStyle = '#fff'; c.fill(); } }
-    if (g.look === 0) { c.fillStyle = one; c.beginPath(); c.moveTo(-0.19, -0.6); c.quadraticCurveTo(-0.02, -0.86, -0.28, -0.84); c.quadraticCurveTo(0.14, -0.94, 0.17, -0.61); c.closePath(); c.fill(); line(c, two, 0.05, [-0.19, -0.6], [0, -0.645], [0.18, -0.605]); dot(c, -0.29, -0.82, 0.05, 0.05, two); } else { line(c, '#5d8a4a', 0.03, [0, -0.66], [-0.04, -0.76]); line(c, '#5d8a4a', 0.03, [0.02, -0.66], [0.06, -0.77]); }
-    const reachOut = g.state === 'chase' ? 1 : 0; for (const q of [-1, 1]) line(c, one, 0.065, [q * 0.14, -0.28], g.carry ? [q * 0.13, -0.66] : reachOut ? [0.24, -0.3 + q * 0.04 + step * 0.03] : [q * 0.2, -0.16]);
+  // a goblin: bent over on its toes, a long crooked nose, eyes like slits, too many teeth in the wrong places, rags held up with rope,
+  // and a sack for what it takes. look: each has its own rags. mood: asleep, sneak, run, grab (holding something up), fright
+  const RAGS = [['#7a5a3a', '#4f3822', '#9c4a3a'], ['#5d4a6b', '#3b2d47', '#8a8f3e'], ['#4c5f63', '#2f3d41', '#a8743a']];
+  function paintGoblin(c, { step, look, mood }) {
+    const [rag, dark, patch] = RAGS[look % 3], skin = '#7f9a4e', shade = '#5b7236', asleep = mood === 'asleep', fright = mood === 'fright', up = mood === 'grab', sneak = mood === 'sneak';
+    // long thin legs, up on the toes
+    for (const q of [-1, 1]) { const lift = Math.max(0, q * step) * (sneak ? 0.13 : 0.08), fx = q * 0.09 + q * step * 0.09; if (asleep) { dot(c, 0.1 + q * 0.07, -0.04, 0.12, 0.045, shade); continue; } line(c, q < 0 ? shade : skin, 0.055, [q * 0.06, -0.22], [fx + 0.05, -0.14 - lift], [fx - 0.02, -0.05 - lift]); trace(c, [[fx - 0.05, -0.07 - lift], [fx + 0.15, -0.035 - lift], [fx + 0.16, 0 - lift], [fx + 0.03, -0.01 - lift]]); c.fillStyle = q < 0 ? shade : skin; c.fill(); }
+    c.save(); if (asleep) { c.translate(0, 0.1); c.scale(1, 0.92); } const bend = asleep ? 0.1 : up ? -0.05 : fright ? -0.12 : 0.26; c.translate(0, -0.2); c.rotate(bend);
+    // the sack on its back, tied with rope
+    c.fillStyle = '#b39a68'; c.beginPath(); c.moveTo(-0.12, -0.27); c.bezierCurveTo(-0.46, -0.34, -0.45, 0.06, -0.14, 0.01); c.closePath(); c.fill(); c.strokeStyle = '#6f5a33'; c.lineWidth = 0.022; c.stroke(); line(c, '#6f5a33', 0.018, [-0.33, -0.17], [-0.27, -0.12]); line(c, '#6f5a33', 0.018, [-0.33, -0.12], [-0.27, -0.17]);
+    // rags: a torn hem, a patch, and a rope for a belt
+    trace(c, [[-0.13, -0.3], [0.12, -0.3], [0.19, 0], [0.14, 0.07], [0.09, 0.01], [0.04, 0.09], [-0.02, 0.02], [-0.08, 0.08], [-0.12, 0.01], [-0.18, 0.05], [-0.17, -0.05]]); c.fillStyle = rag; c.fill(); c.strokeStyle = dark; c.lineWidth = 0.02; c.stroke(); trace(c, [[0.03, -0.24], [0.12, -0.22], [0.1, -0.14], [0.02, -0.15]]); c.fillStyle = patch; c.fill(); line(c, '#e8dcc0', 0.012, [0.01, -0.2], [0.05, -0.2]); line(c, '#e8dcc0', 0.012, [0.07, -0.25], [0.07, -0.2]); line(c, '#d8bf86', 0.032, [-0.175, -0.055], [0, -0.035], [0.18, -0.055]); line(c, '#d8bf86', 0.022, [0.07, -0.04], [0.1, 0.04]);
+    line(c, '#8a7140', 0.025, [-0.15, -0.25], [0.13, -0.16]);
+    // head, pushed forward
+    c.translate(asleep ? 0.06 : 0.07, -0.43); c.rotate(-bend * 0.75 + (asleep ? 0.3 : 0));
+    const droop = asleep ? 0.55 : fright ? -0.35 : 0.12 + step * 0.05; for (const q of [-1, 1]) { c.save(); c.translate(q * 0.15 - 0.03, -0.01); c.rotate(q * droop); trace(c, [[0, -0.08], [q * 0.13, -0.1], [q * 0.36, -0.15], [q * 0.22, -0.02], [q * 0.19, 0.02], [q * 0.15, 0.0], [0, 0.08]]); c.fillStyle = q < 0 ? shade : skin; c.fill(); trace(c, [[q * 0.03, -0.03], [q * 0.24, -0.1], [q * 0.12, 0.0]]); c.fillStyle = '#a8674f'; c.fill(); c.restore(); }
+    c.beginPath(); c.moveTo(-0.19, -0.02); c.bezierCurveTo(-0.2, -0.22, 0.17, -0.25, 0.2, -0.04); c.bezierCurveTo(0.22, 0.06, 0.12, 0.17, 0.05, 0.18); c.bezierCurveTo(-0.08, 0.17, -0.18, 0.1, -0.19, -0.02); c.fillStyle = skin; c.fill();
+    if (look % 3 === 0) { c.beginPath(); c.moveTo(-0.24, 0.02); c.bezierCurveTo(-0.27, -0.27, 0.1, -0.34, 0.2, -0.09); c.quadraticCurveTo(0, -0.18, -0.13, -0.05); c.lineTo(-0.15, 0.04); c.closePath(); c.fillStyle = dark; c.fill(); trace(c, [[-0.2, -0.16], [-0.35, -0.2], [-0.23, -0.05]]); c.fill(); } else if (look % 3 === 1) { for (let i = 0; i < 4; i++) line(c, '#2c2a20', 0.025, [-0.08 + i * 0.05, -0.17], [-0.13 + i * 0.06, -0.3 + (i % 2) * 0.05]); } else { c.save(); c.rotate(-0.1); c.fillStyle = patch; c.fillRect(-0.19, -0.17, 0.38, 0.065); c.restore(); trace(c, [[-0.18, -0.13], [-0.34, -0.16], [-0.28, -0.07], [-0.32, 0]]); c.fillStyle = patch; c.fill(); }
+    for (const q of [-0.045, 0.12]) { const inner = q < 0 ? 1 : -1; if (asleep) { line(c, '#2c3518', 0.022, [q - 0.045, -0.03], [q, -0.015], [q + 0.045, -0.03]); continue; }
+      if (fright) { dot(c, q, -0.05, 0.055, 0.065, '#ffe96b'); dot(c, q, -0.045, 0.018, 0.022, '#25190c'); continue; }
+      c.save(); c.beginPath(); c.moveTo(q - inner * 0.06, -0.085); c.lineTo(q + inner * 0.06, -0.035); c.lineTo(q + 0.07, 0.03); c.lineTo(q - 0.07, 0.03); c.closePath(); c.clip(); dot(c, q, -0.025, 0.058, 0.046, '#ffe14a'); dot(c, q + 0.022, -0.022, 0.014, 0.032, '#25190c'); c.restore(); line(c, '#3d4c22', 0.034, [q - inner * 0.07, -0.095], [q + inner * 0.06, -0.04]); }
+    // the nose, long and bent, with a wart
+    trace(c, [[0.035, -0.03], [0.13, 0.0], [0.27, 0.055], [0.24, 0.1], [0.12, 0.085], [0.04, 0.06]]); c.fillStyle = '#93ad5c'; c.fill(); c.strokeStyle = shade; c.lineWidth = 0.014; c.stroke(); dot(c, 0.17, 0.025, 0.017, 0.015, '#6a4f35');
+    if (fright) dot(c, 0.07, 0.125, 0.04, 0.03, '#3a1a1c'); else if (asleep) line(c, '#3a1a1c', 0.018, [-0.05, 0.11], [0.03, 0.125], [0.1, 0.11]);
+    else { trace(c, [[-0.11, 0.055], [-0.03, 0.095], [0.07, 0.1], [0.15, 0.085], [0.1, 0.15], [0.02, 0.16], [-0.06, 0.13]]); c.fillStyle = '#3a1a1c'; c.fill(); c.fillStyle = '#f2e6b8'; for (const [x, y, h] of [[-0.07, 0.078, 0.035], [-0.015, 0.1, 0.025], [0.045, 0.1, 0.045], [0.1, 0.095, 0.022]]) { c.beginPath(); c.moveTo(x - 0.018, y); c.lineTo(x + 0.02, y); c.lineTo(x + 0.004, y + h); c.fill(); } c.beginPath(); c.moveTo(0, 0.158); c.lineTo(0.03, 0.155); c.lineTo(0.012, 0.118); c.fill(); }
     c.restore();
-    if (g.carry) c.drawImage(sprite(s, g.carry, s.cs * 0.62), g.x + 0.28, g.y - 0.02 - up, 0.44, 0.44);
-    if (asleep && s.t - (g.poke ?? -9) > 1) for (let i = 0; i < 2; i++) { const k = (t * 0.5 + i * 0.5) % 1, x = g.x + 0.75 + k * 0.2, y = g.y + 0.3 - k * 0.5, r = 0.05 + k * 0.05; c.globalAlpha = 1 - k; line(c, '#fff', 0.03, [x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]); c.globalAlpha = 1; }
+    // long arms: creeping fingers in front, or both up with the loot
+    const hand = (x, y, a) => { for (let i = -1; i < 2; i++) line(c, skin, 0.02, [x, y], [x + Math.cos(a + i * 0.5) * 0.07, y + Math.sin(a + i * 0.5) * 0.07]); };
+    for (const q of [-1, 1]) { const from = [0.06 + q * 0.07, -0.44], to = asleep ? [0.16 + q * 0.04, -0.12] : up ? [0.04 + q * 0.13, -0.86] : fright ? [0.05 + q * 0.27, -0.72 + step * 0.04] : [0.3 + q * 0.05, -0.38 - q * step * 0.05], mid = up ? [0.05 + q * 0.2, -0.62] : asleep ? [0.2, -0.3] : [(from[0] + to[0]) / 2, fright ? -0.5 : -0.3]; line(c, q < 0 ? shade : skin, 0.045, from, mid, to); hand(...to, up || fright ? -Math.PI / 2 : asleep ? 1.3 : 0.3 + step * 0.3); }
+  }
+  const goblinPose = (s, look, mood, n) => posePic(s, ['goblin', look % 3, mood, n].join(), q => paintGoblin(q, { step: turnOf(n), look, mood }));
+  function goblin(s, c, g) {
+    if (g.state === 'gone') return; const t = s.t, mood = g.carry ? 'grab' : g.state === 'sleep' ? 'asleep' : g.state === 'flee' ? 'fright' : 'sneak', n = g.moving ? round8(g.move * (mood === 'sneak' ? 5 : 7)) : 0, small = g.small || 0, big = 0.98 * (1 - small * 0.75);
+    const hop = mood === 'asleep' ? 0 : g.state === 'grab' || g.jeer ? Math.abs(Math.sin(t * 9)) * 0.14 : g.state === 'peep' ? Math.abs(Math.sin(g.t * 7)) * 0.05 : Math.abs(turnOf(n)) * 0.04, x = g.x + 0.5, y = g.y + 0.94 - hop - Math.sin(small * Math.PI / 2) * 0.9;
+    pose(c, goblinPose(s, g.look, mood, n), x, y, g.face, 0, big);
+    if (g.carry) { const d = 0.52 * big; c.drawImage(sprite(s, g.carry, s.cs * 0.62), x + 0.04 * g.face - d / 2, y - 1.1 * big - d / 2, d, d); if (!small) flash4(c, x + 0.16, y - 1.22, 0.16 * Math.abs(Math.sin(t * 5)), '#fff'); }
+    if (mood === 'asleep' && t - (g.poke ?? -9) > 1) for (let i = 0; i < 2; i++) { const k = (t * 0.5 + i * 0.5) % 1, a = g.x + 0.75 + k * 0.2, b = g.y + 0.3 - k * 0.5, r = 0.05 + k * 0.05; c.globalAlpha = 1 - k; line(c, '#fff', 0.03, [a - r, b - r], [a + r, b - r], [a - r, b + r], [a + r, b + r]); c.globalAlpha = 1; }
+  }
+  // where the thief is when it's out of sight: what it took, at the edge of the screen on that side. Touching that sends him after it too
+  function sign(s, c, g, ox, oy, w, h) {
+    g.sign = null; if (!g.carry || g.small || (g.x + 0.5 > ox && g.x + 0.5 < ox + w && g.y + 0.5 > oy && g.y + 0.5 < oy + h)) return;
+    const x = clamp(g.x + 0.5, ox + 0.75, ox + w - 0.75), y = clamp(g.y + 0.5, oy + 0.75, oy + h - 1.9), a = Math.atan2(g.y + 0.5 - y, g.x + 0.5 - x), r = 0.46 + Math.abs(Math.sin(s.t * 5)) * 0.05; g.sign = { x: x - 0.5, y: y - 0.5 };
+    trace(c, [[Math.cos(a) * 0.74, Math.sin(a) * 0.74], [Math.cos(a + 0.6) * 0.45, Math.sin(a + 0.6) * 0.45], [Math.cos(a - 0.6) * 0.45, Math.sin(a - 0.6) * 0.45]], 1, x, y); c.fillStyle = '#ffe14a'; c.fill(); dot(c, x, y, r, r, '#ffe14a'); dot(c, x, y, r - 0.06, r - 0.06, '#4b2b12'); c.drawImage(sprite(s, g.carry, s.cs * 0.62), x - 0.28, y - 0.28, 0.56, 0.56);
   }
 
   /* ---------- one picture ---------- */
@@ -760,58 +867,55 @@
     const c = s.c, { cs, dpr, p, t } = s, k = cs * dpr, w = s.vw / cs, h = s.vh / cs, shake = s.shake ? Math.sin(t * 60) * s.shake * 0.12 : 0, ox = s.cam.x, oy = s.cam.y + shake, seen = (x, y, r = 1) => x > ox - r - 1 && x < ox + w + r && y > oy - r - 1 && y < oy + h + r;
     // everything below is measured in places. Whole dots for the corner, so the chunks meet without a line
     const tx = -Math.round(ox * k), ty = -Math.round(oy * k); c.setTransform(1, 0, 0, 1, 0, 0); const a0 = Math.floor(ox / SIDE), b0 = Math.floor(oy / SIDE), a1 = Math.floor((ox + w) / SIDE), b1 = Math.floor((oy + h) / SIDE), px = Math.round(SIDE * k);
-    let fresh = 0; const before = s.made; for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) c.drawImage(chunk(s, a, b).cv, Math.round(tx + a * SIDE * k), Math.round(ty + b * SIDE * k), px + 1, px + 1); fresh = s.made !== before;
-    if (!fresh) ahead(s, a0, b0, a1, b1);   // the next one he'll need, while there's time
+    catchUp(s, a0, b0, a1, b1);
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) c.drawImage(chunk(s, a, b).cv, tx + a * px, ty + b * px);   // dot for dot, which is the quickest: cs and dpr are chosen so a square is a whole number of dots
     c.setTransform(k, 0, 0, k, tx, ty);
     // the bit he's digging now, and ones he left half done
     for (const [i, q] of s.part) {
       const x = i % s.cols, y = Math.floor(i / s.cols); if (!seen(x, y)) continue; const a = x + 0.5 - DX[q.d], b = y + 0.5 - DY[q.d];   // from the middle of the place it was dug from
-      [[0.98, 'rgba(255,232,190,.3)'], [0.91, 'rgba(28,10,24,.66)']].forEach(([wide, col], inner) => {
+      [[0.98, mix(GROUND[layerOf(y, s.rows)].base, '#ffe8be', 0.35)], [0.91, WALL[layerOf(y, s.rows)]]].forEach(([wide, col], inner) => {
         c.save(); c.beginPath(); c.rect(x - 1, 0, 3, s.rows); c.clip(); c.translate(a, b); c.rotate((q.d - 1) * Math.PI / 2); c.beginPath(); c.rect(inner ? 0 : 0.45, -0.6, 2, 1.2); if (inner) { c.moveTo(0, -0.455); c.arc(0, 0, 0.455, -Math.PI / 2, Math.PI / 2); } c.clip('evenodd');
         line(c, col, wide, [0, 0], [Math.max(0.01, q.k), 0]); c.restore(); });
     }
     const pic = (what, x, y, d) => c.drawImage(sprite(s, what, d * cs), x + 0.5 - d / 2, y + 0.5 - d / 2, d, d), y0 = Math.max(0, Math.floor(oy)), y1 = Math.min(s.rows - 1, Math.ceil(oy + h)), x0 = Math.max(0, Math.floor(ox)), x1 = Math.min(s.cols - 1, Math.ceil(ox + w)), gems = [];
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const it = s.item[y * s.cols + x]; if (!it) continue; const jolt = t - (it.jolt ?? -9) < 0.25 ? Math.sin(t * 70) * 0.04 : 0; dot(c, x + 0.5, y + 0.52, 0.42, 0.4, 'rgba(20,8,20,.3)'); if (it.t === 'gem') { pic(it.k, x, y, 0.66); gems.push([x, y, it.k]); } else if (it.t === 'geode') pic('geode ' + it.hits, x + jolt, y, 0.9); else if (it.t === 'chest') pic('chest', x, y, 0.84); else if (it.t === 'mole') pic('mole', x, y, 0.86); else pic('fossil' + it.v, x, y, 0.84); }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const it = s.item[y * s.cols + x]; if (it && it.t === 'gem') gems.push([x, y, it.k]); }
     for (const q of s.pets) { const age = t - q.at; if (q.t === 'chest') { c.globalAlpha = clamp((2.6 - age) * 2, 0, 1); pic('chest 1', q.x, q.y + 0.1, 0.84); } else { c.globalAlpha = clamp((3 - age) * 3, 0, 1); pic('mole 1', q.x + Math.sin(age * 12) * 0.03, q.y + Math.max(0, age - 2.2) * 0.9 - Math.abs(Math.sin(age * 5)) * 0.08, 0.86); } c.globalAlpha = 1; }
     for (const q of s.loose) { const f = Math.min(1, (t - q.at) * 2), x = q.from.x + (q.x - q.from.x) * f, y = q.from.y + (q.y - q.from.y) * f - Math.sin(f * Math.PI) * 0.6 + 0.16; pic(q.k, x, y + Math.abs(Math.sin(t * 4)) * -0.05, 0.56); gems.push([x, y, q.k]); }
-    const lit = g => g.state !== 'sleep' && isNear(g, p, 4.5); for (const g of s.goblins) if (seen(g.x, g.y) && !lit(g)) goblin(s, c, g);
+    const lit = g => g.carry || g.y < 0 || (g.state !== 'sleep' && isNear(g, p, 4.5)); for (const g of s.goblins) if (seen(g.x, g.y) && !lit(g)) goblin(s, c, g);
     const boulders = moving => { for (const r of s.rocks) { if ((r.state !== 'rest') !== moving) continue; const y = r.state === 'fall' ? r.fy : r.y; if (!seen(r.x, y)) continue; const push = r.state === 'wobble' ? Math.sin(t * 38) * 0.03 * (0.5 + r.t) : t - (r.jolt ?? -9) < 0.2 ? Math.sin(t * 80) * 0.03 : 0; c.save(); c.translate(r.x + 0.5 + push, y + 0.5); c.rotate(hash(r.x, 77) * 6 + (r.state === 'wobble' ? Math.sin(t * 19) * 0.09 : r.state === 'fall' ? (r.fy - r.y) * 0.5 : 0)); c.drawImage(sprite(s, 'rock', cs), -0.5, -0.5, 1, 1); c.restore(); } };
     boulders(false);
     dark(s, c, ox, oy, w, h);
     // he and whoever is near his lantern aren't dimmed or washed out by the light
-    for (const g of s.goblins) if (lit(g)) goblin(s, c, g);
+    for (const g of s.goblins) if (lit(g) && seen(g.x, g.y)) goblin(s, c, g);
     if (s.cart) { c.save(); c.translate(p.x + 0.5, p.y + 0.92); dwarfInCart(s, c); c.restore(); } else dwarf(s, c);
     boulders(true);
     // what shines through the dark: gems glint one after another, eyes in the caves, the way to go
     const glint = t - (s.foundGlint ?? -9) < 1.5; for (const [x, y, kind] of gems) { const q = (t * 0.45 + hash(x | 0, y | 0, 70)) % 1; if (q < 0.18 || glint) flash4(c, x + 0.62, y + 0.36, (glint ? 0.26 : 0.24) * Math.sin(glint ? t * 9 % Math.PI : q / 0.18 * Math.PI), '#fff'); if (s.glowRow === kind && t < s.glowTill) ringOf(c, x, y, t, GEMS[kind].light); }
-    for (const g of s.goblins) if (g.state === 'sleep' && seen(g.x, g.y) && !isNear(g, p, 2.5) && isNear(g, p, 7) && Math.sin(t * 1.3 + g.look * 2) > -0.3) for (const q of [-0.1, 0.1]) { dot(c, g.x + 0.5 + q, g.y + 0.46, 0.055, 0.06, '#fff27a'); dot(c, g.x + 0.5 + q + clamp((p.x - g.x) * 0.02, -0.02, 0.02), g.y + 0.47, 0.022, 0.035, '#3a2413'); }
+    for (const g of s.goblins) if (g.state === 'sleep' && seen(g.x, g.y) && !isNear(g, p, 2.5) && isNear(g, p, 7) && Math.sin(t * 1.3 + g.look * 2) > -0.3) for (const q of [0.05, 0.2]) { const x = g.x + 0.5 + g.face * q, y = g.y + 0.6, k = q > 0.1 ? -1 : 1; trace(c, [[-0.06, -0.035 * k], [0.06, 0.02 * k], [0.05, 0.045], [-0.05, 0.045]], 1, x, y); c.fillStyle = '#ffe14a'; c.fill(); dot(c, x + 0.01, y + 0.02, 0.013, 0.026, '#25190c'); }
     for (const g of s.goblins) if (g.state === 'peep') { line(c, '#fff27a', 0.09, [g.x + 0.5, g.y - 0.35], [g.x + 0.5, g.y - 0.12]); dot(c, g.x + 0.5, g.y + 0.04, 0.05, 0.05, '#fff27a'); }
     if (s.guide) { const { way, at } = s.guide, last = way[way.length - 1]; for (let i = 0; i < way.length; i++) { const q = ((t - at) * 5 - i) / 3; if (q > 0 && q % 3 < 1) flash4(c, way[i].x + 0.5, way[i].y + 0.5, 0.2 * Math.sin((q % 3) * Math.PI), '#ffe98a'); } ringOf(c, last.x, last.y, t, '#ffe98a'); }
+    for (const g of s.goblins) sign(s, c, g, ox, oy, w, h);
     if (s.ping && t - s.ping.t < 0.45) { const q = (t - s.ping.t) / 0.45; c.globalAlpha = 1 - q; c.strokeStyle = '#fff7d0'; c.lineWidth = 0.06; c.beginPath(); c.arc(s.ping.x + 0.5, s.ping.y + 0.5, 0.15 + q * 0.4, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     for (const b of s.bits) { c.globalAlpha = clamp(b.life / b.full * 1.6, 0, 1) * (b.soft ? 0.3 : 1); if (b.star) flash4(c, b.x + 0.5, b.y + 0.5, b.r * 1.5, b.c); else if (b.soft) dot(c, b.x + 0.5, b.y + 0.5, b.r, b.r, b.c); else { c.fillStyle = b.c; const a = (b.full - b.life) * (b.spin || 0), m = b.r * Math.abs(Math.cos(a)) + 0.01; c.fillRect(b.x + 0.5 - m, b.y + 0.5 - b.r, m * 2, b.r * 2); } } c.globalAlpha = 1;
     if (!s.touched && s.mode === 'play' && t > 2) hand(s, c);
   }
   const isNear = (a, b, far) => Math.hypot(a.x - b.x, a.y - b.y) < far;
   const ringOf = (c, x, y, t, col) => { const q = (t * 1.1) % 1; c.globalAlpha = 1 - q; c.strokeStyle = col; c.lineWidth = 0.08; c.beginPath(); c.arc(x + 0.5, y + 0.5, 0.38 + q * 0.35, 0, TAU); c.stroke(); c.globalAlpha = 1; };
-  // the squares next to the ones in view, a quarter of one each time, so there's never a big one to do at once
-  function ahead(s, a0, b0, a1, b1) {
-    const last = Math.floor((s.cols - 1) / SIDE), deep = Math.floor(s.rows / SIDE); let done = false;
-    for (let b = b0 - 1; b <= b1 + 1; b++) for (let a = a0 - 1; a <= a1 + 1; a++) { if ((a < a0 || a > a1) && (b < b0 || b > b1) || a < 0 || a > last || b < -1 || b > deep) continue; if (done && !s.chunks.has(a + ',' + b)) continue; const k = chunk(s, a, b, false); if (k.todo && !done) { quarter(s, k); done = true; } }
+  // paint what isn't painted yet: squares in view first, then the ones next to them, for no more than PAINT_MS of a frame
+  function catchUp(s, a0, b0, a1, b1) {
+    const last = Math.floor((s.cols - 1) / SIDE), deep = Math.floor(s.rows / SIDE), from = performance.now(); let did = 0; const spare = () => !did || performance.now() - from < PAINT_MS;
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const k = chunk(s, a, b); while (k.todo && spare()) { quarter(s, k); did++; } }
+    s.painting = did; if (did) return;
+    for (let b = b0 - 1; b <= b1 + 1; b++) for (let a = a0 - 1; a <= a1 + 1; a++) { if ((a < a0 || a > a1) && (b < b0 || b > b1) || a < 0 || a > last || b < -1 || b > deep || (a >= a0 && a <= a1 && b >= b0 && b <= b1)) continue; if (did && !s.chunks.has(a + ',' + b)) continue; const k = chunk(s, a, b); if (k.todo && !did) { quarter(s, k); did++; } }
   }
   function dwarfInCart(s, c) {
-    const p = s.p; c.save(); c.translate(-p.x - 0.5, -p.y - 1.06); dwarf(s, c); c.restore(); c.save(); c.scale(p.face, 1); trace(c, [[-0.4, -0.38], [0.4, -0.38], [0.31, -0.06], [-0.31, -0.06]]); c.fillStyle = '#8d9aa6'; c.fill(); c.strokeStyle = '#3b444c'; c.lineWidth = 0.05; c.lineJoin = 'round'; c.stroke(); line(c, '#5f6b76', 0.04, [-0.36, -0.28], [0.36, -0.28]); for (const q of [-0.19, 0.19]) { dot(c, q, -0.03, 0.09, 0.09, '#3b2413'); dot(c, q, -0.03, 0.035, 0.035, '#b98049'); } c.restore();
+    const p = s.p; c.save(); c.translate(-p.x - 0.5, -p.y - 1.06); dwarf(s, c, 0); c.restore(); c.save(); c.scale(p.face, 1); trace(c, [[-0.4, -0.38], [0.4, -0.38], [0.31, -0.06], [-0.31, -0.06]]); c.fillStyle = '#8d9aa6'; c.fill(); c.strokeStyle = '#3b444c'; c.lineWidth = 0.05; c.lineJoin = 'round'; c.stroke(); line(c, '#5f6b76', 0.04, [-0.36, -0.28], [0.36, -0.28]); for (const q of [-0.19, 0.19]) { dot(c, q, -0.03, 0.09, 0.09, '#3b2413'); dot(c, q, -0.03, 0.035, 0.035, '#b98049'); } c.restore();
   }
   // darker the deeper he is, with a warm pool of light round his lantern. The sky stays bright
   function dark(s, c, ox, oy, w, h) {
-    const k = s.cs * s.dpr, dots = v => Math.round(v * k) / k, p = s.p, lx = dots(p.x + 0.5 - p.face * 0.28), ly = dots(p.y + 0.72), deep = clamp((p.y + 1) / s.rows, 0, 1), much = p.y < 0 ? 0.12 : 0.24 + deep * 0.36, R = dots((5.6 - deep * 0.8) * (1 + Math.sin(s.t * 7) * 0.008) + s.flash * 5), top = Math.max(0, oy), x0 = ox - 0.1, x1 = ox + w + 0.1, y1 = oy + h + 0.1;
-    if (top < y1) {
-      c.save(); c.beginPath(); c.rect(x0, top, x1 - x0, y1 - top); c.clip(); c.globalAlpha = much * (1 - s.flash * 0.7); c.drawImage(darkSprite(s), lx - R, ly - R, R * 2, R * 2); c.fillStyle = 'rgb(12,6,28)';
-      c.fillRect(x0, top, x1 - x0, Math.max(0, ly - R - top)); c.fillRect(x0, ly + R, x1 - x0, Math.max(0, y1 - ly - R)); c.fillRect(x0, ly - R, Math.max(0, lx - R - x0), R * 2); c.fillRect(lx + R, ly - R, Math.max(0, x1 - lx - R), R * 2);
-      c.globalCompositeOperation = 'lighter'; for (const g of s.glows) if (g.x > x0 - 1 && g.x < x1 + 1 && g.y > top - 1 && g.y < y1 + 1 && !(g.in && isOpen(s, ...g.in))) { c.globalAlpha = 0.34 + 0.1 * Math.sin(s.t * 1.6 + g.x * 3); c.drawImage(glowSprite(s, g.c), g.x - g.r, g.y - g.r, g.r * 2, g.r * 2); }
-      if (y1 > s.rows - 2.5) { c.globalAlpha = 0.3 + Math.sin(s.t * 1.3) * 0.05; c.drawImage(glowSprite(s, '#ff5a1f'), x0 - 3, s.rows - 1.8, x1 - x0 + 6, 5); }
-      c.globalAlpha = p.y < 0 ? 0.1 : 0.3; c.drawImage(glowSprite(s, '#ffb04a'), lx - 2.6, ly - 2.6, 5.2, 5.2); c.restore();
-    }
-    if (s.flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = s.flash * 0.85; const r = 1 + (1 - s.flash) * FLASH_REACH * 1.5; c.drawImage(glowSprite(s, '#fff0b0'), lx - r, ly - r, r * 2, r * 2); c.globalAlpha = s.flash; c.strokeStyle = '#fff3c0'; c.lineWidth = 0.12; c.beginPath(); c.arc(lx, ly, r * 0.68, 0, TAU); c.stroke(); c.restore(); }
+    const p = s.p, lx = p.x + 0.5 - p.face * 0.28, ly = p.y + 0.72, top = Math.max(0, oy); s.lampX = s.lampX === undefined ? lx : s.lampX + (lx - s.lampX) * 0.2;
+    if (top < oy + h) { const cv = darkSprite(s, p.y < 0 ? 0 : 1 + Math.min(4, Math.floor((p.y + 1) / s.rows * 5))), x = clamp((ox - s.lampX) * DIM + cv.width / 2, 0, cv.width - w * DIM), y = clamp((top - ly) * DIM + cv.height / 2, 0, cv.height - (oy + h - top) * DIM); c.globalAlpha = 1 - s.flash * 0.7; c.drawImage(cv, x, y, w * DIM, (oy + h - top) * DIM, ox, top, w, oy + h - top); c.globalAlpha = 1; }
+    if (s.flash) { const r = 1 + (1 - s.flash) * FLASH_REACH * 1.5; c.globalAlpha = s.flash * 0.85; c.drawImage(glowSprite(s, '#fff0b0'), lx - r, ly - r, r * 2, r * 2); c.globalAlpha = s.flash; c.strokeStyle = '#fff3c0'; c.lineWidth = 0.12; c.beginPath(); c.arc(lx, ly, r * 0.68, 0, TAU); c.stroke(); c.globalAlpha = 1; }
   }
   function hand(s, c) {   // press here: a finger over the first gem, until he's touched the screen
     const i = s.item.findIndex(it => it && it.t === 'gem'), x = i % s.cols + 0.55, y = Math.floor(i / s.cols) + 0.55, q = (s.t * 0.8) % 1, press = q < 0.5 ? Math.sin(q * TAU) * 0.12 : 0; ringOf(c, x - 0.55, y - 0.55, s.t, '#fff');
