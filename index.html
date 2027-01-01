@@ -497,9 +497,16 @@
 <input type="file" id="fileBundle" accept=".json,application/json" class="hidden">
 
 <script>
-// a file didn't arrive (the Wi-Fi dropped part way): open the copy saved on the tablet, which is complete (sw.js)
+// a file didn't arrive (the Wi-Fi dropped part way): open the copy saved on the tablet, which is complete (sw.js). If that
+// isn't there either, keep trying, the newest and the saved one in turn, until the app opens (the start, below, clears openTries)
 if (location.search.includes('saved')) history.replaceState(null, '', './' + location.hash);   // the next reload looks for the newest again
-else addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') location.replace('./?saved' + location.hash); }, true);
+addEventListener('error', e => {
+  if (e.target.tagName !== 'SCRIPT' || window.openingAgain) return;
+  window.openingAgain = true;
+  let tries = 1; try { tries = (+sessionStorage.getItem('openTries') || 0) + 1; sessionStorage.setItem('openTries', tries); } catch (err) {}
+  if (tries > 1) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:999;background:#16243a;display:grid;place-items:center;font-size:40px">Opening…</div>');
+  setTimeout(() => location.replace((tries % 2 ? './?saved' : './') + location.hash), tries > 1 ? 3000 : 0);
+}, true);
 </script>
 <script src="helpers.js?v=98"></script>
 <script src="glyphs.js?v=98"></script>
@@ -552,6 +559,8 @@ else addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') locatio
 const APP_VERSION = '1 Jan 2027, 2:48 pm';
 addEventListener('resize', () => { if (quiz && quiz.options) renderGrid(); });
 (async () => {
+  if (window.openingAgain) return;
+  try { sessionStorage.removeItem('openTries'); } catch (e) {}
   db = await openDB();
   await loadAll();
   // rebuild miss counts so tricky words come up more

@@ -186,11 +186,15 @@ def new_release(app):
     version = lambda: app.run("[APP_VERSION, GAMES.find(game => game.id === 'piano').name]")
     settled = lambda number: (app.wait("async number => (await caches.keys()).includes('wordbreak-v' + number) && !!navigator.serviceWorker.controller && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated'", 30, number), app.pause(1500))
     try:
-        app.folder = copy_of(9001); app.open(); app.run("navigator.serviceWorker.register('sw.js')"); settled(9001)
+        app.folder = first = copy_of(9001); app.open(); app.run("navigator.serviceWorker.register('sw.js')"); settled(9001)
         app.open(); assert version() == ['test 9001', 'Piano 9001'], version()
         app.folder = copy_of(9002); QuietServer.refuse = ('game-list.js',)   # half of it arrives
         app.open(); app.wait("typeof GAMES !== 'undefined'"); assert version() == ['test 9001', 'Piano 9001'], f'half an update: {version()}'
         assert 'saved' not in app.page.url, app.page.url
+        # and with no saved copy to fall back on, it opens by itself once the files can be had
+        app.run("navigator.serviceWorker.getRegistration().then(r => r.unregister())"); app.page.goto(app.site + 'index.html'); app.pause(1500); QuietServer.refuse = ()
+        app.wait("typeof GAMES !== 'undefined' && typeof S !== 'undefined' && S.v && words.length > 5", 25); assert version() == ['test 9002', 'Piano 9002'], f'on its own: {version()}'
+        app.folder = first; app.open(); app.run("navigator.serviceWorker.register('sw.js')"); settled(9001); app.open(); app.folder = copy_of(9002)
         QuietServer.refuse = ('',)   # no internet
         app.open(); assert version() == ['test 9001', 'Piano 9001'], f'no internet: {version()}'
         app.menu_only(gamePiano=True); app.choose('piano'); players.play_piano(app); app.back_at_menu()
@@ -199,7 +203,7 @@ def new_release(app):
         app.run("navigator.serviceWorker.getRegistration().then(r => r.update())"); settled(9002); app.open()
         QuietServer.refuse = ('',); app.open(); assert version() == ['test 9002', 'Piano 9002'], f'no internet after the update: {version()}'
     finally: QuietServer.refuse = ()
-    app.errors[:] = [error for error in app.errors if 'not defined' not in error]   # the half that arrived complains before the saved copy opens
+    app.errors[:] = [error for error in app.errors if 'not defined' not in error and 'before initialization' not in error]   # the half that arrived complains before the saved copy opens
 
 
 def grown_ups_controls(app):

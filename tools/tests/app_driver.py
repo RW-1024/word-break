@@ -42,6 +42,7 @@ class App:
 
     def __enter__(self):
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), lambda *args: QuietServer(*args, directory=self.folder))
+        self.server.handle_error = lambda *about: None   # a page that closed part way through a file
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.site = f'http://localhost:{self.server.server_address[1]}/'
         self.playwright = sync_playwright().start()
