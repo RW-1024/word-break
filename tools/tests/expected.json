@@ -12401,5 +12401,80 @@
     "world": "string"
    }
   }
+ },
+ "play stack (stackLevel 1)": {
+  "progress line": {
+   "about": "stack",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SleepyTower": {
+    "hint": true,
+    "level": 1,
+    "sounds": true
+   }
+  }
+ },
+ "play stack (stackLevel 2)": {
+  "progress line": {
+   "about": "stack",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SleepyTower": {
+    "hint": true,
+    "level": 2,
+    "sounds": true
+   }
+  }
+ },
+ "play stack (stackLevel 3)": {
+  "progress line": {
+   "about": "stack",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "SleepyTower": {
+    "hint": true,
+    "level": 3,
+    "sounds": true
+   }
+  }
  }
 }
