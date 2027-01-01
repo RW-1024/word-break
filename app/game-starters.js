@@ -206,6 +206,8 @@ async function prepareWood() {
 }
 // marble tower: free play, carrying on with the tower that was kept
 const prepareMarbles = () => ({ about: r => `${r.pieces} pieces`, options: { say: clipSay, sounds: S.sounds, level: +S.marbleLevel || 1, playMs: Math.max(0.5, +S.marbleMins || 4) * 60000 } });
+// caterpillar parade: different pieces every time
+const prepareRows = () => { const level = clamp(+S.rowsLevel || 1, 1, 3); return { about: r => `level ${level}: ${r.rows} caterpillar${r.rows === 1 ? '' : 's'}, ${r.pieces} pieces`, options: { level, speed: S.rowsSpeed, hint: S.rowsHint, sounds: S.sounds, say: clipSay } }; };
 async function preparePipes() {
   const level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
   const extras = Object.fromEntries(['Stars', 'Valve', 'Over', 'Ball', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]]));   // each from the level set for it

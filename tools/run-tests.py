@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tes
 from app_driver import App, QuietServer, REPO, SLOW_STORAGE
 import players
 from bunny_rules import bunny_rules
+from rows_rules import rows_rules
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -470,6 +471,7 @@ def every_test():
     tests['play mouse, the rules'] = (mouse_rules, ())
     tests['play mouse, by touch'] = (mouse_touches, ())
     tests['play bunny, the rules'] = (bunny_rules, ())
+    tests['play rows, the rules'] = (rows_rules, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())
