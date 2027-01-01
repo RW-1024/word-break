@@ -109,6 +109,9 @@ const DEFAULTS = {
   gameSwimmer: true,    // little swimmer: a sea creature that eats, grows and swims away from biters
   swimmerLevel: '1',     //   '1' calm, '2' more biters, an otter and an osprey, '3' some can only be eaten once they're smaller
   swimmerMins: 4,        //   minutes before it ends, if it isn't full size by then
+  gameStack: true,       // Sleepyhead Tower: an owl brings sleepy animals to stack, up to a star
+  stackLevel: '1',       //   '1' wide and friendly, '2' more shapes, and a tap turns them, '3' small stump, awkward shapes, a breeze
+  stackHint: true,       //   after 20 s with nobody touching it, a pale animal shows a good place
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way

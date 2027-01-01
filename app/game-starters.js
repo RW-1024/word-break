@@ -222,6 +222,10 @@ async function prepareDressUp() {
   const level = await turnLevel('dressup', [S.dressL1, S.dressL2, S.dressL3]);
   return { about: () => 'level ' + level, options: { level, hint: S.dressHint, say: clipSay } };
 }
+async function prepareStack() {
+  const level = clamp(+S.stackLevel || 1, 1, 3);
+  return { about: r => `level ${level}: ${r.high} blocks high`, options: { level, hint: S.stackHint, sounds: S.sounds, say: clipSay } };
+}
 async function prepareDigger() {
   const level = +S.diggerLevel || 1;
   return { about: r => `level ${level}: ${r.gems} gems`, options: { level, goblins: S.diggerGoblins, hint: S.diggerHint, sounds: S.sounds, say: clipSay } };

@@ -152,6 +152,34 @@ def play_bunny(app, home=True, seen=lambda step: None):
     if home and app.run('!!BunnyHop._st()'): app.pause(600); app.run('() => { const s = BunnyHop._st(); if (s) s.show.T = Math.max(s.show.T, 9.5); }')   # most of the cuddle
 
 
+# ----- Sleepyhead Tower: carries each animal to the best place its own help knows, three times as fast; then a few more past the star, and done
+def play_stack(app, home=True):
+    app.wait('SleepyTower._st()'); app.run('() => { SleepyTower._st().rate = 3; }'); pieces = 0; more = 2; rules = 'SleepyTower._st().T'
+    for _ in range(4000):
+        step = app.run('SleepyTower._next()')
+        if not step: break
+        if 'press' in step:
+            app.pause(300)
+            if more == 2: app.tap_on('.stackRight'); app.wait(f'{rules}.beyond'); more = 1
+            else: app.tap_on('.stackLeft')
+        elif more <= 0 and app.run(f'{rules}.beyond'): app.tap_on('.stackDone'); app.wait("!SleepyTower._st() || SleepyTower._st().mode === 'end'", 5); break
+        elif 'tap' in step: turns = app.run(f'{rules}.hand.turns'); app.tap(*step['tap']); app.wait(f'turns => !{rules}.hand || {rules}.hand.turns !== turns', 5, turns)
+        elif 'from' in step:
+            (x0, y0), (x1, y1) = step['from'], step['to']; placed = app.run(f'{rules}.placed'); palm = (1240, 770); pieces += 1; more -= more < 2
+            path = [(x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * i / 6) for i in range(7)]
+            if pieces == 2:   # a palm comes down half way through, and stays when the finger lifts
+                app.finger('touchStart', path[0])
+                for at in path[1:4]: app.finger('touchMove', at)
+                app.finger('touchStart', path[3], palm)
+                for at in path[4:]: app.finger('touchMove', at, palm)
+                app.pause(40); assert app.run(f'{rules}.placed') == placed, 'a second finger dropped it'
+                app.finger('touchEnd'); app.pause(30)
+            else: app.trace(path)
+            app.wait(f'placed => !SleepyTower._st() || {rules}.placed > placed', 5, placed)
+        app.pause(40)
+    assert app.run("!SleepyTower._st() || SleepyTower._st().mode === 'end'"), 'the star was never lit'
+
+
 # ----- Memory, spot the match, puzzles
 def play_memory(app):
     app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
@@ -326,6 +354,7 @@ GAMES = {
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
+    'stack': ('gameStack', [{'stackLevel': level} for level in '123'], play_stack, {'stack'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
