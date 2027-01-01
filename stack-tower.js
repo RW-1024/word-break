@@ -24,7 +24,7 @@
      A body is one or more convex shapes that don't move against each other. y goes up, and the top of the base is 0.
      Each step finds what touches, then takes SUBS smaller steps: push apart (a little softly), move, and push again without the softness, so nothing
      gains speed from being pushed. Last step's pushes are the first guess for this one, and touches are worked through from the top down, so the weight of
-     a whole tower gets to the bottom in one go. Groups of pieces that have been still for REST seconds go to sleep and cost nothing until touched. */
+     a whole tower gets to the bottom in one go. Groups of pieces that have been still for REST seconds (or have stayed put for a bit longer) go to sleep and cost nothing until touched. */
   const BLOCK = 80, GRAVITY = 1500, STEP = 1 / 60, SUBS = 12, NEAR = 4, SLOP = .25, REST = .45, MOST = 120;
   function makeSpace(o = {}) {
     return { bodies: [], free: Array.from({ length: MOST }, (_, i) => MOST - 1 - i), touches: [], spare: [], found: new Map(), grip: o.grip || .75, upright: o.upright || 0, wind: 0, t: 0, groups: 0, awake: 0, restless: false };
@@ -35,7 +35,7 @@
     for (const p of parts) for (let i = 0, n = p.length; i < n; i += 2) { const x0 = p[i], y0 = p[i + 1], x1 = p[(i + 2) % n], y1 = p[(i + 3) % n], c = x0 * y1 - x1 * y0; area += c / 2; cx += (x0 + x1) * c / 6; cy += (y0 + y1) * c / 6; round += c * (x0 * x0 + x0 * x1 + x1 * x1 + y0 * y0 + y0 * y1 + y1 * y1) / 12; bottom = min(bottom, y0); }
     cx /= area; cy /= area; round -= area * (cx * cx + cy * cy); cy -= (cy - bottom) * low;
     const m = area / (BLOCK * BLOCK) * heavy, I = round / (BLOCK * BLOCK) * heavy;
-    return { slot: -1, fixed, cx, cy, m, w: fixed ? 0 : 1 / m, wi: fixed ? 0 : 1 / I, x: 0, y: 0, a: 0, c: 1, s: 0, vx: 0, vy: 0, va: 0, dx: 0, dy: 0, da: 0, dc: 1, ds: 0, still: 0, asleep: false, group: 0, root: null, touching: 0, straight: 0, l: 0, r: 0, t: 0, b: 0,
+    return { slot: -1, fixed, cx, cy, m, w: fixed ? 0 : 1 / m, wi: fixed ? 0 : 1 / I, x: 0, y: 0, a: 0, c: 1, s: 0, vx: 0, vy: 0, va: 0, dx: 0, dy: 0, da: 0, dc: 1, ds: 0, still: 0, stayed: 0, sx: 0, sy: 0, sa: 0, asleep: false, group: 0, root: null, touching: 0, straight: 0, l: 0, r: 0, t: 0, b: 0,
       parts: parts.map(p => { const n = p.length / 2, own = new Float64Array(n * 2), edge = new Float64Array(n * 2); for (let i = 0; i < n; i++) { own[i * 2] = p[i * 2] - cx; own[i * 2 + 1] = p[i * 2 + 1] - cy; const ex = p[(i * 2 + 2) % (n * 2)] - p[i * 2], ey = p[(i * 2 + 3) % (n * 2)] - p[i * 2 + 1], d = hypot(ex, ey); edge[i * 2] = ey / d; edge[i * 2 + 1] = -ex / d; } return { n, own, edge, v: new Float64Array(n * 2), e: new Float64Array(n * 2), l: 0, r: 0, t: 0, b: 0 }; }) };
   }
   // where its corners are now
@@ -53,7 +53,7 @@
     for (const t of S.touches) if (t.A === b || t.B === b) { if (!t.A.fixed) wakeGroup(S, t.A); if (!t.B.fixed) wakeGroup(S, t.B); S.found.delete(t.key); S.spare.push(t); } else S.touches[n++] = t;
     S.touches.length = n; S.free.push(b.slot);
   }
-  function wakeGroup(S, b) { if (!b.asleep) { b.still = 0; return; } for (const q of S.bodies) if (q.asleep && q.group === b.group) { q.asleep = false; q.still = 0; } }
+  function wakeGroup(S, b) { if (!b.asleep) { b.still = b.stayed = 0; return; } for (const q of S.bodies) if (q.asleep && q.group === b.group) { q.asleep = false; q.still = q.stayed = 0; } }
 
   // the edge of P that Q is furthest outside of. Answers in EDGE and APART
   let EDGE = 0, APART = 0;
@@ -106,10 +106,11 @@
       solve(S, T, n, inv, rate, massy, keep, false);
     }
     // where they've got to, and who's still
-    for (let i = 0; i < N; i++) { const b = all[i]; b.touching = 0; b.root = b; if (!b.move) continue; b.x += b.dx; b.y += b.dy; b.a += b.da; spread(b); b.still = abs(b.vx) < 3 && abs(b.vy) < 3 && abs(b.va) < .025 ? b.still + STEP : 0; }
+    for (let i = 0; i < N; i++) { const b = all[i]; b.touching = 0; b.root = b; if (!b.move) continue; b.x += b.dx; b.y += b.dy; b.a += b.da; spread(b); b.still = abs(b.vx) < 3 && abs(b.vy) < 3 && abs(b.va) < .025 ? b.still + STEP : 0;
+      if (abs(b.x - b.sx) + abs(b.y - b.sy) + abs(b.a - b.sa) * 60 < .8) b.stayed += STEP; else { b.stayed = 0; b.sx = b.x; b.sy = b.y; b.sa = b.a; } }   // or shivering on the spot
     for (let i = 0; i < n; i++) { const t = T[i]; if (!t.n || min(t.p0.gap, t.n > 1 ? t.p1.gap : 9) > 1) continue; t.A.touching = t.B.touching = 1; if (t.A.fixed || t.B.fixed) continue; const a = rootOf(t.A), b = rootOf(t.B); if (a !== b) a.root = b; }
     for (let i = 0; i < N; i++) all[i].least = 1e9;
-    for (let i = 0; i < N; i++) { const b = all[i]; if (!b.move) continue; const r = rootOf(b); r.least = min(r.least, b.touching ? b.still : 0); if (!r.group || r.root !== r) r.group = 0; }
+    for (let i = 0; i < N; i++) { const b = all[i]; if (!b.move) continue; const r = rootOf(b); r.least = min(r.least, b.touching ? max(b.still, b.stayed - .9) : 0); if (!r.group || r.root !== r) r.group = 0; }
     for (let i = 0; i < N; i++) { const b = all[i]; if (!b.move) continue; const r = rootOf(b); if (r.least < REST || S.restless) continue; if (!r.newGroup) r.newGroup = ++S.groups; b.group = r.newGroup; b.asleep = true; b.vx = b.vy = b.va = 0; }
     for (let i = 0; i < N; i++) all[i].newGroup = 0;
   }
@@ -459,7 +460,7 @@
     const s = st = { o, wrap, cv, g: cv.getContext('2d', { alpha: false }), veil: el('.stackVeil'), doneButton: el('.stackDone'), left: 0, topPx: 0, leftButton: el('.stackLeft'), rightButton: el('.stackRight'), T, level, seed, rnd: random(seed + 99), t: 0, mode: 'show', mt: 0, quality: o.quality || min(1.25, max(1, devicePixelRatio || 1)), fixed: !!o.quality, frames: 0, slow: 0, rate: 1, acc: 0, w: 0, hgt: 0,
       cam: { top: 0, h: 0, k: 1, l: 0, was: -1 }, finger: null, palms: new Set(), carry: { x: 0, y: 900, arrive: 0, tilt: 0, v: 0, turn: 0, snapped: 0, drop: null, rx: 0, ry: 0, free: false, stale: true }, owl: { x: 300, y: 1100, a: 0 }, wait: .3, frog: { b: null, lx: -T.rule.base * BLOCK * .36, ly: 0, x: 0, y: 0, hop: null, goal: 0 },
       swim: [], bits: Array.from({ length: BITS }, () => ({ on: false, kind: '', x: 0, y: 0, vx: 0, vy: 0, life: 1, t: 0, size: 1, up: 0, a: 0, spin: 0 })), nextBit: 0, sway: 0, swayV: 0, edge: 99, words: {}, idle: 0, hint: null, night: 0, lit: 0, lamps: 0, best: readBest(level), bestAtStart: 0, bestSaid: false, peak: 0, highest: 0, placed: 0, falls: 0, still: 0, nextZed: 2, nextNote: 2.5, jobs: [], seen: {}, puffs: 0 };
-    s.bestAtStart = s.best; s.sky = paintSky(); s.stars = paintStars(); s.land = paintLand(); s.stump = stumpPic(T.rule.base * BLOCK); s.reeds = [reedsPic(0), reedsPic(1)]; s.lily = [lilyPic(0), lilyPic(1)]; s.back = canvas(2, 2); s.backG = s.back.getContext('2d', { alpha: false });
+    s.bestAtStart = s.best; s.sky = paintSky(); s.stars = paintStars(); s.land = paintLand(); s.stump = stumpPic(T.rule.base * BLOCK); s.reeds = [reedsPic(0), reedsPic(1)]; s.lily = [lilyPic(0), lilyPic(1)]; for (const k of ['back', 'clear']) { s[k] = canvas(2, 2); s[k].g = s[k].getContext('2d', { alpha: false }); }
     s.tide = pic(4, 130, g => { g.fillStyle = rows(g, 0, 0, 0, 130, '#8f7cc000', '#7d74bcd0', '#565ca4f2', '#454a8c'); g.fillRect(0, 0, 4, 130); }, 0, 0, 1);
     for (const q of T.queue) { animalOf(q.kind, q.coat); shadeOf(q.kind); }
     if (o.sounds !== false && window.readyNow) for (const k in SOUNDS) s.jobs.push(() => readyNow('stack' + k, SOUNDS[k][0], SOUNDS[k][1]));
@@ -473,13 +474,13 @@
   }
   function stop() {
     const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); s.sizer.disconnect(); document.removeEventListener('visibilitychange', s.onHide); removeEventListener('blur', s.onHide); s.wrap.remove(); s.jobs.length = 0;
-    for (const c of [s.cv, s.back, s.sky, s.stars, s.land, s.stump.c]) c.width = c.height = 0;   // gives the memory back straight away
+    for (const c of [s.cv, s.back, s.clear, s.sky, s.stars, s.land, s.stump.c]) c.width = c.height = 0;   // gives the memory back straight away
   }
   function pause() { const s = st; if (!s || s.paused) return; s.paused = true; letGo(s); cancelAnimationFrame(s.raf); }
   function resume() { const s = st; if (!s || !s.paused) return; s.paused = false; s.last = 0; fit(s); s.raf = requestAnimationFrame(loop); }
   function fit(s) {
     const b = s.wrap.getBoundingClientRect(); if (!b.width || !b.height) { s.hidden = true; letGo(s); return; } s.hidden = false; s.left = b.left; s.topPx = b.top; const w = round(b.width), h = round(b.height); if (w === s.w && h === s.hgt && s.cv.width === round(w * s.quality)) return;
-    if (s.w && (w !== s.w || h !== s.hgt)) letGo(s); s.w = w; s.hgt = h; s.cv.width = round(w * s.quality); s.cv.height = round(h * s.quality); s.back.width = round(w * s.quality * SOFT_SKY); s.back.height = round(h * s.quality * SOFT_SKY); s.cam.was = -1; ladderPics(s); if (s.raf) { aim(s, 1); draw(s); }
+    if (s.w && (w !== s.w || h !== s.hgt)) letGo(s); s.w = w; s.hgt = h; for (const c of [s.cv, s.clear]) { c.width = round(w * s.quality); c.height = round(h * s.quality); } s.back.width = round(w * s.quality * SOFT_SKY); s.back.height = round(h * s.quality * SOFT_SKY); s.cam.was = -1; ladderPics(s); if (s.raf) { aim(s, 1); draw(s); }
   }
   function loop(now) {
     const s = st; if (!s || s.paused) return; s.raf = requestAnimationFrame(loop);
@@ -561,7 +562,7 @@
     const c = s.cam, T = s.T, wide = s.w / s.hgt, narrow = max(VIEW, 820 / wide); let h = narrow, top = max(FLOOR + h, (s.mode === 'end' ? T.top : min(T.top, T.high + 2.5 * BLOCK)) + 475);
     if (s.mode === 'win' || s.mode === 'choose') top = max(top, T.goal + 400); if (s.mode === 'show' || s.mode === 'end') { const all = (s.mode === 'show' ? T.goal + 330 : T.top + 300) - FLOOR, u = s.mode === 'show' ? 1 - ease((s.mt - .9) / 1.6) : ease(s.mt / 1.7), wideH = max(h, all); top = lerp(top, FLOOR + wideH, u); h = lerp(h, wideH, u); }
     if (now || s.mode === 'show' || s.mode === 'end' && s.mt > .05 && (s.camGlide = true)) { if (now || s.mode === 'show') { c.top = top; c.h = h; } else { const k = 1 - Math.exp(-dt * 5); c.top += (top - c.top) * k; c.h += (h - c.h) * k; } }
-    else { const k = 1 - Math.exp(-dt * (top < c.top ? 1.9 : 2.8)); c.top += abs(top - c.top) < .4 ? 0 : (top - c.top) * k; c.h += abs(h - c.h) < .4 ? 0 : (h - c.h) * k; }
+    else { const k = 1 - Math.exp(-dt * (top < c.top ? 1.9 : 2.8)); c.top += abs(top - c.top) < 1.2 ? 0 : (top - c.top) * k; c.h += abs(h - c.h) < .4 ? 0 : (h - c.h) * k; }
     c.k = s.hgt / c.h; c.l = -s.w / 2 / c.k;
   }
 
@@ -671,15 +672,17 @@
     G.setTransform(c * sx * k, n * sx * k, -n * sy * k, c * sy * k, (x - L) * k, (U - y + tall) * k); G.drawImage(p.c, -p.ax - b.cx, -p.ay + b.cy, p.w, p.h);
     const f = b.kind.face, e = art.face[mood] || art.face.sleep, m = f[2]; G.drawImage(e.c, f[0] * BLOCK - b.cx - e.ax * m, -f[1] * BLOCK + b.cy - e.ay * m, e.w * m, e.h * m);
   }
-  function paintBack(s) {   // the sky, the stars, and the hills: only when the view has moved
-    const c = s.cam, g = s.backG, W = s.back.width, H = s.back.height, q = s.back.height / s.hgt, k = c.k * q, key = c.top + c.h * 7919 + s.night * 13; if (key === c.was) return; c.was = key; g.globalAlpha = 1;
+  // the sky, the stars, and the hills. While the view moves: a smaller one each time, quickly. Once it's still: one at full size, and that's used until it moves again
+  function backdrop(s) { const c = s.cam, key = c.top + c.h * 7919 + s.night * 13, moved = key !== c.was; c.was = key; if (moved) { paintBack(s, s.back); s.sharp = false; } else if (!s.sharp) { paintBack(s, s.clear); s.sharp = true; } return s.sharp ? s.clear : s.back; }
+  function paintBack(s, to) {
+    const c = s.cam, g = to.g, W = to.width, H = to.height, q = H / s.hgt, k = c.k * q; g.globalAlpha = 1;
     const y = h => lim((SKY_HIGH - h / BLOCK) * 10, 0, 729), y0 = y(c.top), y1 = max(y0 + 1, y(c.top - c.h)); g.drawImage(s.sky, 0, y0, 2, y1 - y0, 0, 0, W, H);
     const shine = lim(max((c.top / BLOCK - 9) / 14, s.night * .8), 0, 1); if (shine > .02) { g.globalAlpha = shine; const t = round(512 * q * 1.1), off = (c.top * .5 * k) % t; for (let Y = off - t; Y < H; Y += t) for (let X = 0; X < W; X += t) g.drawImage(s.stars, X, Y, t, t); g.globalAlpha = 1; }
     const sea = (c.top - (WATER + 50 + (c.top - c.h - FLOOR) * .3)) * k, lw = max(LAND.w * k, W * 1.02), lh = LAND.h * k * lw / (LAND.w * k), at = sea - LAND.sea / LAND.h * lh; if (at < H) { g.drawImage(s.land, (W - lw) / 2, at, lw, lh); if (at + lh < H) { g.fillStyle = '#454a8c'; g.fillRect(0, at + lh - 1, W, H - at - lh + 2); } }
   }
   function draw(s) {
     const T = s.T, c = s.cam, t = s.t, W = s.cv.width, H = s.cv.height; G = s.g; G.now = -1; K = c.k * s.quality; L = c.l; U = c.top; const low = U - c.h, half = s.w / c.k / 2, seen = (y, r) => y < U + r && y > low - r, mix = lim(s.acc / STEP, 0, 1);
-    paintBack(s); flat(); G.drawImage(s.back, 0, 0, W, H);
+    const sky = backdrop(s); flat(); if (sky === s.clear) G.drawImage(sky, 0, 0); else G.drawImage(sky, 0, 0, W, H);
     // things in the sky
     for (let i = 0; i < 3; i++) { const y = 620 + i * 330, x = ((i * 430 + t * (5 + i * 2)) % (half * 2 + 320)) - half - 160; if (seen(y, 90) && abs(x) > 100) put(art['cloud' + i % 2], x, y, 0, .5 + i * .1, undefined, .75); }
     if (U > 1000) for (const q of SIGHTS) { const y = q[0] * BLOCK; if (!seen(y, 180)) continue; const x = lim(q[2], -half + 130, half - 210); if (q[1] === 'moon') put(art.glow.moon, x, y, 0, .9); put(art[q[1]], x, y + (q[3] || 2) * sin(t * .8 + q[0]), .02 * sin(t * .6 + q[0]), .85); }
