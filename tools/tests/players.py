@@ -225,6 +225,24 @@ def play_wood(app):
           return [[w.x + p.x + dx * s.mini, w.y + p.y + dy * s.mini], [w.x + s.bx + p.cx * s.k + dx, w.y + s.by + p.cy * s.k + dy + 14]]; }""", index)); app.pause(200)
 
 
+# ----- Caterpillar Parade: a tap to turn a piece if it needs it, then a drag to the best place, sometimes with a palm resting. Three times as fast
+def play_rows(app):
+    app.wait('CaterpillarParade._st()'); app.pause(300); app.run('() => { CaterpillarParade._st().rate = 3; }'); drags = 0
+    for _ in range(3000):
+        step = app.run('CaterpillarParade._next()')
+        if not step: break
+        if 'tap' in step: app.tap(*step['tap']); app.pause(60)
+        elif 'from' in step:
+            drags += 1; (x, y), (to_x, to_y) = step['from'], step['to']; palm = [(app.screen['width'] - 12, 400)] if drags == 3 else []
+            app.finger('touchStart', (x, y)); app.pause(40)
+            for part in range(1, 6): app.finger('touchMove', (x + (to_x - x) * part / 5, y + (to_y - y) * part / 5), *(palm if part > 1 else [])); app.pause(16)
+            # on a busy computer the page can be late, and the browser can take the touch away: then the piece just floats on, and it's tried again
+            app.wait("place => { const s = CaterpillarParade._st(), h = s && s.hold; return !h && !s.inbox.length && !s.fingers.size || h && h.target && h.target.x === place[0] && h.target.y === place[1]; }", 8, [step['x'], step['y']])
+            app.finger('touchEnd'); app.pause(60)
+        else: app.pause(50)
+    assert drags > 2 and app.run("!CaterpillarParade._st() || CaterpillarParade._st().mode === 'finale'"), 'the branches were never filled'
+
+
 # ----- Mix and match people
 def play_dress_up(app):
     app.wait('DressUp._st() && DressUp._st().ready', 30)
@@ -358,6 +376,7 @@ GAMES = {
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
+    'rows': ('gameRows', [{'rowsLevel': level} for level in '123'], play_rows, {'rows'}),
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'contraptions': ('gameContraptions', [{'contraptionLevel': level} for level in '123'], play_contraptions, {'contraptions'}),

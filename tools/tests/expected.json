@@ -12458,5 +12458,83 @@
     "sounds": true
    }
   }
+ },
+ "play rows (rowsLevel 1)": {
+  "progress line": {
+   "about": "rows",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "CaterpillarParade": {
+    "hint": true,
+    "level": 1,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play rows (rowsLevel 2)": {
+  "progress line": {
+   "about": "rows",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "CaterpillarParade": {
+    "hint": true,
+    "level": 2,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play rows (rowsLevel 3)": {
+  "progress line": {
+   "about": "rows",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "CaterpillarParade": {
+    "hint": true,
+    "level": 3,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
  }
 }

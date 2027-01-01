@@ -129,6 +129,10 @@ const DEFAULTS = {
   woodColours: true,     //   says each piece's colour as it goes in
   woodTurn: true,        //   with just a grid, a tap turns a piece
   woodHint: true,        //   after 20 s with nobody touching it, a piece wiggles and its place glows
+  gameRows: true,        // Caterpillar Parade: garden creatures float down; a full row turns into a caterpillar and walks off
+  rowsLevel: '1',        //   '1' 6 wide, 3 rows, '2' 7 wide, 5 rows, a tap turns a piece, '3' 8 wide, 8 rows, every shape
+  rowsSpeed: 'slow',     //   how fast they float down: 'slow' or 'normal'
+  rowsHint: true,        //   after 15 s with nobody touching it, a hand shows a good place
   gamePiano: false,      // piano: play short tunes on big keys
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
   pianoTunes: 2,         //   tunes in one game
