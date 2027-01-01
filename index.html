@@ -990,13 +990,7 @@ function phrasesInUse() {
   const add = (t, where) => { for (const p of linePieces(t)) if (p.key && !seen.has(p.key)) seen.set(p.key, { text: p.text, key: p.key, where }); };
   for (const [k, where] of [['intro', 'Picture first'], ['redoLine', 'After the red screen'], ['qSimple', 'Question (simple)'], ['template', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap'], ['sayQ', 'Say the word: first'], ['sayHint', 'Say the word: again'], ['sayEnd', 'Say the word: moving on']]) for (const v of variants(S[k])) add(v, where);
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
-  if (window.Playground) for (const t of Object.values(Playground.LINES)) add(t, 'Play at the playground');
-  if (window.MemoryGame) for (const t of Object.values(MemoryGame.LINES)) add(t, 'Memory game');
-  if (window.Puzzle) for (const t of Object.values(Puzzle.LINES)) add(t, 'Jigsaw puzzle');
-  if (window.WoodPuzzle) for (const t of Object.values(WoodPuzzle.LINES)) add(t, 'Wooden shape puzzle');
-  if (window.Piano) for (const t of Object.values(Piano.LINES)) add(t, 'Piano');
-  if (window.SpotMatch) for (const t of Object.values(SpotMatch.LINES)) add(t, 'Spot the match');
-  if (window.Pipes) for (const t of Object.values(Pipes.LINES)) add(t, 'Connect the pipes');
+  for (const { engine, name } of GAMES) for (const t of Object.values((window[engine] || {}).LINES || {})) add(t, name);
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
@@ -1630,7 +1624,6 @@ let choice = null;
 const pickMode = () => S.noMedia && S.pickGames;
 const chosen = () => pickMode() && choice;
 const setChoice = c => { choice = c; return put('kv', c, 'choice'); };
-const QUESTION_GAMES = ['pick', 'say', 'words', 'first'];   // one question is short: a pick of these is a few of them
 const gameOfId = id => GAMES.find(g => g.id === id);
 function gameMenu() {
   const on = gamesOn(); if (choice && !on.includes(choice)) setChoice(null);
@@ -1737,10 +1730,8 @@ async function finishUnlock() {
 }
 // the games that are switched on and ready, and which one this break plays: the ones switched on, taking turns or at random
 function gamesOn() {
-  return [S.gamePick && 'pick', S.gameSay && sayReady('sounds') && 'say', S.gameWords && sayReady('words') && 'words', S.gameNumbers && window.NumberBugs && 'numbers',
-    S.gameLetters && window.NumberBugs && 'letters', S.gameWriting && window.DrawIt && 'writing',
-    S.gameShapes && window.DrawIt && window.PICTURES && 'shapes', S.gameObjects && window.DotIt && window.PICTURES && 'objects', S.gameScenes && window.DrawIt && window.PICTURES && 'scenes', S.gameSceneThings && window.FreeDraw && window.PICTURES && 'scenethings', S.gameSpell && window.SpellIt && 'spell', S.gameFirst && window.FirstIt && 'first', S.gameSlide && window.Playground && 'slide',
-    S.gameMemory && window.MemoryGame && window.PICTURES && 'memory', S.gamePuzzle && window.Puzzle && window.PICTURES && 'puzzle', S.gameWood && window.WoodPuzzle && 'wood', S.gamePiano && window.Piano && 'piano', S.gameSpot && window.SpotMatch && window.PICTURES && 'spot', S.gamePipes && window.Pipes && 'pipes'].filter(Boolean);
+  const ready = g => g.kind ? sayReady(g.kind) : !g.engine || (window[g.engine] && window.PICTURES);
+  return GAMES.filter(g => S[g.key] && ready(g)).map(g => g.id);
 }
 function pickGame() {
   if (chosen()) return choice;   // they picked it themselves
@@ -1749,7 +1740,7 @@ function pickGame() {
   if (on.length === 1) return on[0];
   return S.gameOrder === 'random' ? on[Math.floor(Math.random() * on.length)] : on[gameTurn++ % on.length];
 }
-const roundSize = () => chosen() ? (QUESTION_GAMES.includes(choice) ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
+const roundSize = () => chosen() ? (gameOfId(choice).quick ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
   video.pause();
   leaveGame(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
@@ -1774,7 +1765,7 @@ function nextQuestion() {
   if (trainOverride) { quizGroupOverride = null; trainOverride = false; }   // building up can use a group of its own, for its own questions only
   if (breakGame === 'pick' && S.pickCount === 'learn') { startBuildUp(round); return; }
   if (breakGame === 'say' || breakGame === 'words') { nextSay(breakGame === 'words' ? 'words' : 'sounds', round); return; }
-  if (PLAYED[breakGame]) { playGame(breakGame, round); return; }
+  if (gameOfId(breakGame).engine) { playGame(breakGame, round); return; }
   const pool = quizWords();
   if (pool.length < 2) { endBreak(); return; }
   const n = Math.min(+S.pickCount || 9, pool.length);
@@ -2310,7 +2301,7 @@ const bugSfx = k => {
   else if (k === 'nope') tone([300, 220], 0.12, 'square', 0.12);
 };
 /* ---------- the games with an engine of their own (all but Pick the picture and Say the word) ----------
-   PLAYED has one entry each: its engine, where on the screen it goes, and prepare(), which picks the level and the picture
+   Each one's entry in GAMES has its engine, its place on the screen, and prepare(), which picks the level and the picture
    and returns what the engine needs:
      options   what the engine's start() is given (say, sfx, burst and onDone are added here)
      savedAs   what it's called in Progress, if that isn't the game's id
@@ -2319,7 +2310,7 @@ const bugSfx = k => {
      next      () => the options for another go straight after, or nothing
      endsBreak one of these is the whole break, however many games a break has */
 async function playGame(id, round) {
-  const game = PLAYED[id];
+  const game = gameOfId(id);
   $('#grid').innerHTML = ''; $('#say').classList.add('hidden'); $('#quiz').classList.remove('hidden');
   const plan = await game.prepare();
   if (quiz !== round) return;      // another game started (or a grown-up came in) while this one loaded
@@ -2343,7 +2334,7 @@ function gameFinished(round, plan, result) {
 }
 // whatever is being played stops: every engine, whichever one it was
 function leaveGame() {
-  for (const { engine, place } of Object.values(PLAYED)) { if (window[engine]) window[engine].stop(); $(place).classList.add('hidden'); }
+  for (const { engine, place } of GAMES) if (engine) { if (window[engine]) window[engine].stop(); $(place).classList.add('hidden'); }
 }
 // the ticked levels take turns (none ticked: level 1)
 async function turnLevel(kind, on) {
@@ -2480,14 +2471,6 @@ async function prepareSpot() {
   const level = await turnLevel('spot', [S.spotL1, S.spotL2, S.spotL3]), items = await spotItems(SpotMatch.need(level));
   return { about: () => 'level ' + level, options: { items, level, secs: Math.min(30, Math.max(1, +S.spotSecs || 3)), wins: Math.min(10, Math.max(1, +S.spotWins || 5)), ease: S.spotEase, hint: S.spotHint, say: clipSay } };
 }
-const PLAYED = {
-  numbers: { engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('numbers') }, letters: { engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('letters') },
-  writing: { engine: 'DrawIt', place: '#draw', prepare: prepareWriting }, shapes: { engine: 'DrawIt', place: '#draw', prepare: prepareShapes }, objects: { engine: 'DotIt', place: '#draw', prepare: prepareObjects },
-  scenes: { engine: 'DrawIt', place: '#draw', prepare: prepareScenes }, scenethings: { engine: 'FreeDraw', place: '#draw', prepare: prepareSceneThings },
-  spell: { engine: 'SpellIt', place: '#spell', prepare: prepareSpell }, first: { engine: 'FirstIt', place: '#first', prepare: prepareFirst },
-  slide: { engine: 'Playground', place: '#draw', prepare: preparePlayground }, memory: { engine: 'MemoryGame', place: '#draw', prepare: prepareMemory }, puzzle: { engine: 'Puzzle', place: '#draw', prepare: preparePuzzle },
-  wood: { engine: 'WoodPuzzle', place: '#draw', prepare: prepareWood }, piano: { engine: 'Piano', place: '#draw', prepare: preparePiano }, spot: { engine: 'SpotMatch', place: '#draw', prepare: prepareSpot }, pipes: { engine: 'Pipes', place: '#draw', prepare: preparePipes },
-};
 // a line in the recorded voice if it's been recorded (Words tab, Recorded phrases), otherwise the tablet voice
 const clipSay = t => { const clip = phraseClips[matchKey(t)]; return clip ? playBlob(clip) : picSay(t); };
 /* the first of a word's pictures that loads, as an <img>, or null. The app's own pictures always load; ones from
@@ -2633,10 +2616,10 @@ const abcLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Level
 const drawLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Each drawing goes through every ticked level, easiest first, and counts as one game. Tick the higher ones to move on from sliding; untick the easier ones to skip them.</p>
   ${levelCards(DRAW_LEVELS, 'drawl')}`;
 // none ticked: the first level shows a grey tick, and that's the level used
-function markDrawLevels() {
-  for (const [p, keys] of [['numl', ['numL1', 'numL2', 'numL3']], ['drawl', ['drawL1', 'drawL2', 'drawL3']], ['abcl', ['abcL1', 'abcL2', 'abcL3']], ['shapel', ['shapeL1', 'shapeL2', 'shapeL3']], ['scenel', ['sceneL1', 'sceneL2', 'sceneL3']], ['objl', ['objL1', 'objL2', 'objL3']], ['spelll', ['spellL1', 'spellL2', 'spellL3']], ['firstl', ['firstL1', 'firstL2']], ['puzl', ['puzL1', 'puzL2', 'puzL3']], ['woodl', ['woodL1', 'woodL2', 'woodL3']], ['pianol', ['pianoL1', 'pianoL2', 'pianoL3']], ['spotl', ['spotL1', 'spotL2', 'spotL3']], ['pipesl', ['pipesL1', 'pipesL2', 'pipesL3']]]) {
-    const none = keys.every(k => !S[k]);
-    document.querySelectorAll(`[data-lv="${p}1"]`).forEach(c => { c.classList.toggle('implied', none); if (none) c.checked = true; });
+function markFirstLevels() {
+  for (const cards of document.querySelectorAll('#gameList .lvgrid')) {
+    const boxes = [...cards.querySelectorAll('[data-lv]')], none = boxes.every(c => !S[c.dataset.k]);
+    boxes[0].classList.toggle('implied', none); if (none) boxes[0].checked = true;
   }
 }
 /* Spell the word: one animal's name. The ticked levels take turns; within a level, any word or in order. */
@@ -2850,28 +2833,57 @@ const FREE_FIELDS = [
   ['freeDone', 'Cover this much of the dotted lines before "Great job!" and the play button (%)', 'number', 'e.g. 90. They can keep drawing after that; the play button ends it'],
   ['sceneAnimals', 'Animals: their letters to draw, and they come out', 'check', 'Shared with Draw a scene (there, they come out at the end)'],
   PIC_ORDER];
+/* Every learning game, in the order of the menu (and of taking turns). One entry here is all the app needs to know about it:
+     key       its on/off setting. Its id is the rest of that in small letters: gamePipes is 'pipes'
+     img, icon, name, short, note     its picture (img/games/), and what the menu and the Learning games tab say
+     fields, extra     its settings there, and its levels
+     engine, place, prepare     see playGame(). Not for Pick the picture and Say the word, which have no engine
+     kind      the speech model it waits for
+     quick     over in a moment, so picking it from the menu plays a few
+     progress  what Progress calls each thing it saves (old ones too, so old results still have a name)
+   An engine's LINES go on the list of lines to record by themselves. The rest of a new game: its file's script line near the top of the page and
+   its name in sw.js, its settings in DEFAULTS, and how to play it in tools/tests/players.py. */
 const GAMES = [
-  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture. From 1 to 9 pictures, or building up as he learns.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. "Builds up as he learns" is for getting started: step 1 is one picture to tap, step 2 adds one from a different word group, so it looks nothing like it (a dog and a banana), step 3 adds two, and step 4 is three from the same group. Right first time a few times in a row goes up a step; a few questions with a miss goes back down.', fields: () => PICK_FIELDS(), extra: () => buildUpStepHTML() },
-  { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS },
-  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals home, in order: 0 to 10, the tens, or up to 100.', icon: '🐞', name: 'Line up the numbers', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game. Three levels: 0 to 10, the tens to 100, and eleven in a row up to 100.', fields: () => BUGS_FIELDS, extra: numLevelsHTML },
-  { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()) },
-  { key: 'gameWriting', img: 'writing', short: 'Draw a big number or letter over the guide, stroke by stroke.', icon: '✏️', name: 'Draw numbers and letters', note: 'One big number or letter at a time. It shows where to start and draws it in order, each stroke in its own colour, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML },
-  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '40 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral, octagon, ring, stairs, figure 8 and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML },
-  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML },
-  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. The sky and the big background (hills, grass, sand, water, mountains) are already drawn; it says each part to draw (the sun, a tree, a house, a boat) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML },
-  { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML },
-  { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML },
-  { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS },
-  { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS },
-  { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS },
-  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML },
-  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML },
-  { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML },
-  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML },
-  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML },
-  { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS },
+  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture. From 1 to 9 pictures, or building up as he learns.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. "Builds up as he learns" is for getting started: step 1 is one picture to tap, step 2 adds one from a different word group, so it looks nothing like it (a dog and a banana), step 3 adds two, and step 4 is three from the same group. Right first time a few times in a row goes up a step; a few questions with a miss goes back down.', fields: () => PICK_FIELDS(), extra: () => buildUpStepHTML(),
+    quick: true, progress: { picktrain: 'pick the picture (building up)', pick3: 'pick the picture (3 in a row)' } },
+  { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS,
+    quick: true },
+  { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS,
+    quick: true },
+  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals home, in order: 0 to 10, the tens, or up to 100.', icon: '🐞', name: 'Line up the numbers', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game. Three levels: 0 to 10, the tens to 100, and eleven in a row up to 100.', fields: () => BUGS_FIELDS, extra: numLevelsHTML,
+    engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('numbers'), progress: { numbers: 'line up 0 to 10', hundred: 'line up to 100' } },
+  { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()),
+    engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('letters'), progress: { letters: 'line up the letters' } },
+  { key: 'gameWriting', img: 'writing', short: 'Draw a big number or letter over the guide, stroke by stroke.', icon: '✏️', name: 'Draw numbers and letters', note: 'One big number or letter at a time. It shows where to start and draws it in order, each stroke in its own colour, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML,
+    engine: 'DrawIt', prepare: prepareWriting, progress: { drawnum: 'draw the number', drawlet: 'draw the letter', drawsmall: 'draw the small letter' } },
+  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '40 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral, octagon, ring, stairs, figure 8 and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML,
+    engine: 'DrawIt', prepare: prepareShapes, progress: { shapes: 'draw shapes' } },
+  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML,
+    engine: 'DotIt', prepare: prepareObjects, progress: { objects: 'draw objects' } },
+  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. The sky and the big background (hills, grass, sand, water, mountains) are already drawn; it says each part to draw (the sun, a tree, a house, a boat) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML,
+    engine: 'DrawIt', prepare: prepareScenes, progress: { scenes: 'draw a scene' } },
+  { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS,
+    engine: 'FreeDraw', prepare: prepareSceneThings, progress: { scenethings: 'draw a scene (your colours)', freescenes: 'draw a scene (free)' } },
+  { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML,
+    engine: 'SpellIt', place: '#spell', prepare: prepareSpell, progress: { spell: 'spell the word' } },
+  { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML,
+    quick: true, engine: 'FirstIt', place: '#first', prepare: prepareFirst, progress: { first: 'match the first letter' } },
+  { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS,
+    engine: 'Playground', prepare: preparePlayground, progress: { slide: 'play at the playground' } },
+  { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS,
+    engine: 'MemoryGame', prepare: prepareMemory, progress: { memory: 'memory game' } },
+  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML,
+    engine: 'Puzzle', prepare: preparePuzzle, progress: { puzzle: 'jigsaw puzzle' } },
+  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML,
+    engine: 'WoodPuzzle', prepare: prepareWood, progress: { wood: 'wooden shape puzzle' } },
+  { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML,
+    engine: 'Piano', prepare: preparePiano, progress: { piano: 'piano' } },
+  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML,
+    engine: 'SpotMatch', prepare: prepareSpot, progress: { spot: 'spot the match' } },
+  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
+    engine: 'Pipes', prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
 ];
-for (const game of GAMES) game.id = game.key.slice(4).toLowerCase();   // what each one is called when it's played: gamePipes is 'pipes'
+for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }
 function modelLine(kind) {
   const m = modelStates[kind], mb = LE ? LE.MODELS[kind].mb : '';
   return m.state === 'ready' ? `✓ Model ready on this tablet, ${m.device === 'webgpu' ? 'on the graphics chip (fast)' : 'on the processor'}, ${m.workers} of ${m.wanted} cop${m.wanted === 1 ? 'y' : 'ies'} running.${m.note ? ' ' + esc(m.note) : ''}`
@@ -2898,7 +2910,7 @@ async function renderGames() {
       <details class="gset"><summary>More about it, and ⚙ settings</summary><p class="note">${esc(g.note)}</p><div class="settings">${fieldsHTML(g.fields())}</div>${g.extra ? await g.extra() : ''}</details></div>`))).join('');
   $('#gamesForm').innerHTML = fieldsHTML(GAME_FIELDS);
   renderSayState();
-  markDrawLevels();
+  markFirstLevels();
   warmSay();
   // words speech therapy can't check yet
   try {
@@ -2920,7 +2932,7 @@ async function setGame(key, on) {
   const g = GAMES.find(x => x.key === key);
   if (g && g.kind && on) { const e = await engine(); if (await e.modelSaved(g.kind)) e.loadModel(g.kind).catch(() => {}); }
 }
-$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (/^(drawL|abcL)/.test(e.target.dataset.k || '')) markDrawLevels(); }); });
+$('#gameList').addEventListener('change', e => { const c = e.target.closest('[data-game]'); if (c) setGame(c.dataset.game, c.checked); else onSettingChange(e).then(() => { if (/^(bugs|big|abc)/.test(e.target.dataset.k || '')) refreshHints(); if (e.target.dataset.lv) markFirstLevels(); }); });
 $('#gameList').addEventListener('click', async e => {
   const pv = e.target.closest('[data-prev]');
   if (pv) { e.preventDefault(); const [a, c] = sampleNames(activeGroup); sayLine(pickLine('preview', pv.closest('label').querySelector('[data-k]').value) || '', a, c); return; }
@@ -2978,7 +2990,7 @@ function openPin(from) {
   if (from === 'player') video.pause();
   if (playOnly) stopPlayOnly();
   // a break whose game was still loading, or only just started (it can't measure the screen while it's hidden): started again after ✕, not under the PIN
-  const fresh = !quiz || !quiz.ready || (PLAYED[breakGame] && Date.now() - quiz.start < 4000);
+  const fresh = !quiz || !quiz.ready || (gameOfId(breakGame).engine && Date.now() - quiz.start < 4000);
   pinWaiting = fresh && breakLeft > 0 && (from === 'player' || from === 'game');
   if (pinWaiting) { leaveGame(); quiz = null; $('#quiz').classList.add('hidden'); }
   if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
@@ -3854,7 +3866,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const avg = (xs, f) => xs.length ? (xs.reduce((n, x) => n + f(x), 0) / xs.length) : 0;
 const fmtWhen = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const fmtMins = ms => ms < 60000 ? '<1 min' : Math.round(ms / 60000) + ' min';
-const GAME_LABEL = { numbers: 'line up 0 to 10', hundred: 'line up to 100', letters: 'line up the letters', drawnum: 'draw the number', drawlet: 'draw the letter', drawsmall: 'draw the small letter', shapes: 'draw shapes', objects: 'draw objects', scenes: 'draw a scene', spell: 'spell the word', pick3: 'pick the picture (3 in a row)', picktrain: 'pick the picture (building up)', first: 'match the first letter', slide: 'play at the playground', memory: 'memory game', puzzle: 'jigsaw puzzle', wood: 'wooden shape puzzle', piano: 'piano', spot: 'spot the match', pipes: 'connect the pipes', freescenes: 'draw a scene (free)', scenethings: 'draw a scene (your colours)' };
+const GAME_LABEL = Object.assign({}, ...GAMES.map(g => g.progress));
 const groupName = id => GAME_LABEL[id] ? GAME_LABEL[id][0].toUpperCase() + GAME_LABEL[id].slice(1) : (groupById(id) || {}).name || '';
 let progData = null;
 async function renderProgress() {
