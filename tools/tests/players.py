@@ -152,6 +152,23 @@ def play_bunny(app, home=True, seen=lambda step: None):
     if home and app.run('!!BunnyHop._st()'): app.pause(600); app.run('() => { const s = BunnyHop._st(); if (s) s.show.T = Math.max(s.show.T, 9.5); }')   # most of the cuddle
 
 
+# ----- Block Crew: drags each friend where its own help would, three times as fast, with a palm resting on the glass half the time
+def play_crew(app):
+    app.wait('BlockCrew._st()'); app.run('() => { BlockCrew._st().rate = 3; }'); palm = (1262, 786)
+    for turn in range(3000):
+        step = app.run('BlockCrew._next()')
+        if not step: break
+        if 'from' not in step: app.pause(40); continue
+        (x0, y0), (x1, y1) = step['from'], step['to']; path = [(x0 + (x1 - x0) * i / 7, y0 + (y1 - y0) * i / 7) for i in range(8)]
+        if turn % 2:
+            app.finger('touchStart', palm); app.finger('touchStart', palm, path[0])
+            for at in path[1:]: app.finger('touchMove', palm, at)
+            app.pause(30); app.finger('touchEnd', palm); app.finger('touchEnd')
+        else: app.drag(path[0], path[-1], 7)
+        app.pause(60)
+    assert app.run("!BlockCrew._st() || BlockCrew._st().tries === 1"), "the help's own moves didn't work first time"
+
+
 # ----- Sleepyhead Tower: carries each animal to the best place its own help knows, three times as fast; then a few more past the star, and done
 def play_stack(app, home=True):
     app.wait('SleepyTower._st()'); app.run('() => { SleepyTower._st().rate = 3; }'); pieces = 0; more = 2; rules = 'SleepyTower._st().T'
@@ -355,6 +372,7 @@ GAMES = {
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
     'stack': ('gameStack', [{'stackLevel': level} for level in '123'], play_stack, {'stack'}),
+    'crew': ('gameCrew', [{'crewLevel': level} for level in '123'], play_crew, {'crew'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),

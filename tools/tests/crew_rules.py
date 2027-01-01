@@ -1,0 +1,37 @@
+"""Block Crew: what fingers do, what it does when an arrangement is wrong or nobody helps, and that it stops. Used by run-tests.py. (Its puzzles: tools/crew-journeys.js.)"""
+
+def crew_rules(app):
+    wrong = app.run("""() => {
+      const wrong = [], P = BlockCrew, R = P._rules, root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0'; document.body.append(root); let ended = null, s, said = [];
+      const begin = (level, seed = 1) => { ended = null; P.start({ root, level, seed, sounds: false, say: t => { said.push(t); return Promise.resolve(); }, onDone: r => { ended = r; } }); s = P._st(); cancelAnimationFrame(s.raf); s.manual = true; ready(); };
+      const go = ms => P._stepOnly(ms), ready = () => { for (let i = 0; i < 1500; i++) { const n = P._next(); if (!n || !n.wait) return; go(17); } wrong.push('it was never ready'); }, X = x => s.left + (x - s.cam.x) * s.cam.k + s.w / 2, Y = y => s.top + s.cam.base - y * s.cam.k;
+      const q = () => s.stops[s.at], on = n => [X(s.friends[n - 1].x), Y(s.friends[n - 1].y)], gap = (n, before = 0) => { const job = q().jobs[0]; return [X(q().X + job.x + (job.side < 0 ? job.given : 0) + before + n / 2), Y(-.4)]; }, crew = () => q().p.crew[0].join();
+      const carry = (n, to, id = 1, up = true) => { const from = on(n); P._touch('down', ...from, id); for (let i = 1; i <= 8; i++) { P._touch('move', from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8, id); go(17); } if (up) P._touch('up', ...to, id); };
+      const seedFor = (level, test) => { for (let i = 1; i < 9000; i++) if (test(R.makeJourney(level, i))) return i; }, size = n => j => j.stops[0].jobs[0].size === n;
+      // it's under the finger in the next picture, wherever it's taken hold of
+      begin(2, seedFor(2, size(5))); { const [x, y] = on(3), k = s.cam.k; P._touch('down', x, y + k); P._touch('move', x - 60, y + k - 90); go(17); const [a, b] = on(3); if (Math.abs(a - x + 60) > 6 || Math.abs(b - y + 90) > 6) wrong.push('it was not under the finger in the next picture'); P._touch('up', x - 60, y + k - 90); go(900); if (crew()) wrong.push('let go of by itself, it went in'); }
+      // it snaps in, can be taken out again, and a tap leaves it where it is
+      carry(3, gap(3)); go(300); if (crew() !== '3') wrong.push('it did not go in'); P._touch('down', ...on(3)); go(80); P._touch('up', ...on(3)); go(600); if (crew() !== '3') wrong.push('a tap took it out'); carry(3, [X(q().X + 1.5), Y(3)]); go(900); if (crew()) wrong.push('it would not come out'); if (s.tries !== 1) wrong.push('that was counted as a go');
+      // too long: back it comes, and the other one stays
+      carry(3, gap(3)); go(300); carry(1, gap(1, 3)); go(300); carry(2, gap(2, 4)); go(3000); if (crew() !== '3,1' && crew() !== '' || s.tries < 2) wrong.push('too long did not boing back: ' + crew());
+      // too short, and nobody else fits: they all come down and can go again
+      ready(); if (crew()) wrong.push('too short did not tumble: ' + crew()); if (s.tries !== 3) wrong.push(`${s.tries} tries, not 3`);
+      // a friend that's falling can be caught
+      carry(3, gap(3)); go(300); carry(1, gap(1, 3)); go(2100); carry(1, [X(q().X + 2), Y(2)], 1, false); if (!s.friends[0].finger) wrong.push('it could not be caught'); P._touch('up', X(q().X + 2), Y(2)); ready();
+      // two fingers, two friends; a cancelled touch and a hidden page put them back; a resting palm is ignored
+      P._touch('down', s.left + s.w - 5, s.top + s.h - 5, 9); carry(3, gap(3), 1, false); carry(2, gap(2, 3), 2, false); if (!s.friends[2].finger || !s.friends[1].finger) wrong.push('two fingers could not carry two friends'); P._touch('up', ...gap(3), 1); P._touch('up', ...gap(2, 3), 2, 'pointercancel'); go(900); if (crew() !== '3') wrong.push('a cancelled touch was a drop: ' + crew()); carry(2, gap(2, 3), 2, false); dispatchEvent(new Event('blur')); go(900); if (crew() !== '3' || s.friends[1].finger) wrong.push('a hidden page dropped it');
+      // off the edge, and the window changing shape part way: nobody's lost
+      carry(1, [s.left - 400, s.top + s.h + 500], 3, false); go(50); { const [a, b] = on(1); if (a < 0 || b > s.top + s.h || a > s.w) wrong.push('it went off the screen'); } root.style.inset = '0 300px 200px 0'; P.pause(); P.resume(); cancelAnimationFrame(s.raf); s.manual = true; go(900); for (const n of [1, 2, 3]) { const [a, b] = on(n); if (!(a > s.left && a < s.left + s.w && b > s.top && b < s.top + s.h)) wrong.push('a friend was off the screen after it changed shape'); } root.style.inset = '0'; P.pause(); P.resume(); cancelAnimationFrame(s.raf); s.manual = true;
+      // it's tried by itself
+      ready(); carry(2, gap(2, 3)); for (let i = 0; i < 600 && s.mode === 'play'; i++) go(17); if (s.mode === 'play') wrong.push('a finished bridge was not used'); P.stop();
+      // help: on the first screen soon, after that only after 20 seconds, and never with hints off
+      begin(2, 3); go(3500); if (!s.hint) wrong.push('no hand on the first screen'); P._touch('down', ...on(1)); go(50); P._touch('up', ...on(1)); go(15000); if (s.hint) wrong.push('help came too soon'); go(7000); if (!s.hint) wrong.push('no help after 20 seconds'); P._draw(); P.stop();
+      // a child who puts anybody anywhere for three minutes: nothing breaks, and then the help gets them home
+      for (const level of [1, 2, 3]) for (const seed of [4, 11, 23, 31]) { begin(level, seed); let n = seed; const r = () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648;
+        for (let i = 0; i < 90 && P._st() === s && s.mode !== 'home'; i++) { const id = 1 + Math.floor(r() * 2), from = on(1 + Math.floor(r() * 3)), to = [s.left + r() * s.w, s.top + s.h * (.3 + r() * .6)]; P._touch('down', ...from, id); go(r() * 60); P._touch('move', ...to, id); go(r() * 200); P._touch('up', ...to, id, r() < .1 ? 'pointercancel' : 'pointerup'); go(r() * 1800); const all = q().p.crew.flat(); if (new Set(all).size !== all.length) wrong.push('a friend in two places'); if (s.friends.some(f => !Number.isFinite(f.x + f.y + f.r + f.bend + f.squash)) || !Number.isFinite(s.pet.x + s.pet.y + s.cam.x + s.cam.k)) { wrong.push('something went nowhere'); break; } }
+        P._draw(); for (const id of [1, 2]) P._touch('up', 0, 0, id, 'pointercancel'); for (let i = 0; i < 60; i++) { ready(); const step = P._next(); if (!step) break; P._touch('down', ...step.from); go(20); P._touch('move', ...step.to); go(60); P._touch('up', ...step.to); go(100); }
+        for (let i = 0; i < 900 && !ended; i++) go(17); if (!ended || P._st() || root.childElementCount) { wrong.push(`level ${level}, seed ${seed}: it did not end`); P.stop(); } else if (ended.solved !== [0, 4, 5, 6][level] || !(ended.tries >= 1) || !R.ANIMALS[ended.animal]) wrong.push('the result is wrong: ' + JSON.stringify(ended)); }
+      // stopped at any moment, it's gone
+      for (const ms of [0, 900, 4000]) { P.start({ root, level: 3, seed: 2, sounds: false, say: () => Promise.resolve(), onDone() { wrong.push('it ended after it was stopped'); } }); P._stepOnly(ms); P.stop(); if (P._st() || root.childElementCount) wrong.push('something was left after stop'); }
+      const known = Object.values(P.LINES); for (const line of said) if (!known.includes(line)) wrong.push('it said something that is not in LINES: ' + line); root.remove(); return [...new Set(wrong)]; }""")
+    assert not wrong, '; '.join(wrong[:8])
