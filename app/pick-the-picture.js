@@ -223,6 +223,7 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', endSession);
 async function logAnswer() {
+  roundScores.push({ mistakes: quiz.wrong, ms: Date.now() - quiz.start });
   if (!playing && !playOnly && !funPlaying) return;   // grown-up test questions aren't logged
   if (!session) beginSession();
   const now = Date.now();
@@ -241,8 +242,10 @@ function endBreak() {
   $('#intro').classList.add('hidden');
   leaveGame();
   if (unlockRun && unlockLeft <= 0) { finishUnlock(); return; }
-  if (playOnly && chosen() && current === 'home') {   // finished: back to the menu to pick the next one
-    setChoice(null); playOnly = false; endSay(); quizGroupOverride = null; quiz = null; $('#quiz').classList.add('hidden'); renderHome(); scrollTo(0, 0); return;
+  if (playOnly && chosen() && current === 'home') {   // finished: how it went, then the same again or back to the menu
+    const played = gameOfId(choice);
+    setChoice(null); playOnly = false; endSay(); quizGroupOverride = null; quiz = null; $('#quiz').classList.add('hidden'); renderHome(); scrollTo(0, 0);
+    showScorePage(played, roundScores); return;
   }
   if (playOnly && current === 'home' && quizWords().length >= 2) {   // next round straight away (the game can change)
     $('#say').classList.add('hidden');

@@ -42,6 +42,7 @@ const bugSfx = k => {
    and returns what the engine needs:
      options   what the engine's start() is given (say, sfx, burst and onDone are added here)
      savedAs   what it's called in Progress, if that isn't the game's id
+     mistakes  () => how many, if the engine's result doesn't say
      about     r => what was played, for Progress; leave it out if it saves its own progress as it goes along
      ending    r => something extra at the end (not waited for)
      next      () => the options for another go straight after, or nothing
@@ -63,7 +64,9 @@ async function playGame(id, round) {
 }
 // an engine counts its goes (tries) or its mistakes (wrong), and may have timed itself (ms)
 function gameFinished(round, plan, result) {
-  if (plan.about) logItem(round.game, plan.about(result), result.wrong ?? Math.max(0, result.tries - 1), [], result.ms ?? Date.now() - round.start);
+  const mistakes = plan.mistakes ? plan.mistakes() : result.wrong ?? Math.max(0, result.tries - 1), ms = result.ms ?? Date.now() - round.start;
+  if (plan.about) logItem(round.game, plan.about(result), mistakes, [], ms);
+  roundScores.push({ mistakes, ms, result });
   if (plan.ending) plan.ending(result);
   if (plan.endsBreak) breakLeft = 0; else breakLeft--;
   gameItemDone();
@@ -94,10 +97,10 @@ async function prepareLineup(id) {
   const options = i => ({
     items: phases[i], roam: S[p + 'Roam'], avoid: i ? phases[i - 1] : [], homes: L.homes && L.homes(lower), layout: L.layout, alt: { U: S.abcUrchin ? 'urchin' : '' },
     order: S[p + 'Order'], movement: S[p + 'Move'], quickEnd: kind === 'letters', runners: kind === 'letters' && S.abcRunners, hint: lineHint(kind), sounds: S.sounds && S[p + 'Sounds'], ending: S[p + 'End'],
-    onPlace: (n, r) => logItem(kind, n, r.wrong, r.picks, r.ms),
+    onPlace: (n, r) => { mistakes += r.wrong; logItem(kind, n, r.wrong, r.picks, r.ms); },
   });
-  let at = 0;
-  return { savedAs: kind, options: options(0), endsBreak: true,
+  let at = 0, mistakes = 0;
+  return { savedAs: kind, options: options(0), endsBreak: true, mistakes: () => mistakes,
     next: () => ++at < phases.length && options(at),                             // next level: they break free and more join
     ending: () => { if (playing || playOnly) { lineupRounds[kind] = (lineupRounds[kind] || 0) + 1; put('kv', lineupRounds[kind], kind + 'Rounds'); } } };
 }
@@ -194,7 +197,7 @@ async function prepareWood() {
 }
 async function preparePipes() {
   const level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
-  const extras = Object.fromEntries(['Stars', 'Valve', 'Over', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]]));   // each from the level set for it
+  const extras = Object.fromEntries(['Stars', 'Valve', 'Over', 'Ball', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]]));   // each from the level set for it
   return { about: r => `level ${level}, ${Pipes.SIZES[S.pipesSize].join(' x ')}${r.stars === null ? '' : `, ${r.stars} star${r.stars === 1 ? '' : 's'}`}`,
     options: { level, size: S.pipesSize, speed: +S.pipesSpeed, show: S.pipesShow, hint: S.pipesHint, ...extras, say: clipSay } };
 }

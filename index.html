@@ -32,6 +32,20 @@
   #playBtn { width: min(46vh, 60vw); height: min(46vh, 60vw); border-radius: 50%; border: 0; background: var(--accent); color: #fff;
     font-size: min(20vh, 26vw); box-shadow: 0 10px 0 rgba(0,0,0,.25); padding-left: 3%; }
   #playBtn:active { transform: translateY(6px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  /* after a game they picked: how it went, and what next */
+  #scorePage { position: fixed; inset: 0; z-index: 5; background: radial-gradient(120% 100% at 50% 0%, #2c4a7c, var(--bg, #16243a)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vmin; padding: 24px; touch-action: none; }
+  .scoreTop { display: flex; align-items: center; justify-content: center; gap: 5vmin; flex-wrap: wrap; text-align: center; }
+  .scoreTop img { width: min(64vmin, 44vw); border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  #scorePage h1 { font-size: 9vmin; margin: 0; }
+  #scorePage p { font-size: 4.2vmin; line-height: 1.6; margin: 1vmin 0 0; }
+  .scoreStars i { font-style: normal; font-size: 13vmin; line-height: 1.15; color: rgba(255,255,255,.16); display: inline-block; }
+  .scoreStars i.won { color: #ffd54f; text-shadow: 0 4px 0 rgba(0,0,0,.25); animation: scoreStarIn .5s calc(var(--n) * .3s) backwards cubic-bezier(.3, 1.7, .5, 1); }
+  @keyframes scoreStarIn { from { transform: scale(0) rotate(-60deg); } }
+  .scoreButtons { display: flex; gap: 4vmin; flex-wrap: wrap; justify-content: center; }
+  .scoreButtons button { background: #43a047; color: #fff; border-radius: 28px; padding: 3vmin 5vmin; font-size: 5vmin; font-weight: 700; display: flex; align-items: center; gap: 2.5vmin; box-shadow: 0 8px 0 rgba(0,0,0,.28); min-width: min(44vw, 62vmin); justify-content: center; }
+  .scoreButtons button[data-score="new"] { background: #1e88e5; }
+  .scoreButtons button:active { transform: translateY(5px); box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+  .scoreButtons b { font-size: 8vmin; line-height: 1; }
   #home h1 { margin: 6px 0 22px; font-size: 34px; letter-spacing: .5px; text-align: center; }
   #episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; }
   .ep { background: var(--bg2); border-radius: var(--radius); overflow: hidden; padding: 0; text-align: left;
@@ -328,6 +342,7 @@
     No shows on this device yet.<br><span style="font-size:15px">Videos are kept on each device separately, so a computer or another tablet starts empty.</span><br>Grown-ups: hold two opposite corners of the screen at the same time for 2 seconds<br><span class="cornerslot"></span><br>or
     <br><button id="setupBtn">Set up</button>
   </div>
+  <div id="scorePage" class="hidden"></div>
 </section>
 
 <!-- Player -->
@@ -515,6 +530,7 @@ else addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') locatio
 <script src="app/fun-games.js?v=97"></script>
 <script src="app/sound.js?v=97"></script>
 <script src="app/game-flow.js?v=97"></script>
+<script src="app/score-page.js?v=97"></script>
 <script src="app/pick-the-picture.js?v=97"></script>
 <script src="app/say-the-word.js?v=97"></script>
 <script src="app/game-starters.js?v=97"></script>

@@ -195,5 +195,5 @@ GAMES = {
     'wood': ('gameWood', THREE('wood'), play_wood, {'wood'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [dict(level, spotWins=2, spotSecs=2) for level in THREE('spot')], play_spot, {'spot'}),
-    'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
+    'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }

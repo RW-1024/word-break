@@ -132,6 +132,27 @@ def carries_on_after_games(app):
     assert order == ['pick', 'numbers', 'objects', 'pick'], f'the order was {order}'
 
 
+def play_again(app):
+    """The page after a game: a tap left over from the game does nothing, then the same game again, and the PIN screen over it"""
+    app.menu_only(gameObjects=True, gamePiano=True, objL1=True, objL2=False, objL3=False); app.choose('objects'); players.play_dots(app)
+    app.wait("!document.getElementById('scorePage').classList.contains('hidden')", 20); app.tap_on('[data-score="again"]'); app.pause(300)
+    assert app.run('!quiz'), 'a tap as the page came up started a game'
+    app.pause(700); app.tap_on('[data-score="again"]'); app.wait('DotIt.state && !DotIt.state.busy', 10)
+    assert app.run("choice === 'objects' && document.getElementById('scorePage').classList.contains('hidden')"); players.play_dots(app)
+    app.wait("!document.getElementById('scorePage').classList.contains('hidden')", 20); app.run("openPin('home')"); app.pause(300); app.cancel_pin(); app.pause(200)
+    assert app.run("document.getElementById('scorePage').classList.contains('hidden') && document.querySelectorAll('.lgame:not(.locked)').length === 2"), 'the menu is not back after the PIN screen'
+
+
+def quick_cards(app):
+    """Memory game: a third card straight away covers the last two"""
+    app.menu_only(gameMemory=True, memPairs=3); app.choose('memory'); app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
+    app.wait("MemoryGame._st().cards.length && !MemoryGame._st().busy", 20)
+    at = app.run("""() => { const all = MemoryGame._st().cards, one = all[0], two = all.find(c => c.p !== one.p), three = all.find(c => c !== one && c !== two);
+      return [one, two, three].map(c => { const r = c.el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }""")
+    for card in at: app.tap(*card); app.pause(60)
+    assert app.run("MemoryGame._st().open.length === 1 && document.querySelectorAll('.mcard.up').length === 1"), 'the last two are still up'
+
+
 def one_at_a_time(app):
     """Starting any engine stops every other"""
     app.menu_only(gameNumbers=True); app.choose('numbers'); app.wait('NumberBugs.state')
@@ -243,6 +264,8 @@ def every_test():
     tests['places games during a show'] = (show_with_games, ())
     tests['places taking turns'] = (carries_on_after_games, ())
     tests['places an update, half an update and no internet'] = (new_release, ())
+    tests['play again'] = (play_again, ())
+    tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())
     tests["settings grown-ups' controls"] = (grown_ups_controls, ())

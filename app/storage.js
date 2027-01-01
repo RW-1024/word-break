@@ -130,7 +130,7 @@ const DEFAULTS = {
   pipesSize: 'm',        //   the board: 's' 4 x 3, 'm' 5 x 4, 'l' 6 x 5, 'x' 8 x 6
   pipesSpeed: '3',       //   the water, '1' slowest to '5' fastest
   pipesShow: true,       //   colours: yellow, joined up but with an open end; green, joined up with no leaks
-  pipesStars: '2', pipesValve: '2', pipesOver: '3', pipesTwo: '3',   //   extras, from which level up ('0' off): three stars, one-way valves, crossings, two ways out
+  pipesStars: '2', pipesValve: '2', pipesOver: '3', pipesBall: '2', pipesTwo: '3',   //   extras, from which level up ('0' off): three stars, one-way valves, crossings, ball valves, two ways out
   pipesHint: true,       //   after 20 s with nobody touching it, a piece wiggles
   gameSpot: false,       // spot the match: round cards of pictures; press STOP when the two have one in common
   spotL1: true, spotL2: false, spotL3: false,   //   levels, taking turns: 5, 8 or 11 pictures on a card

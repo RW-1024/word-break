@@ -17,6 +17,7 @@ function stopGames() {
 }
 
 let breakGame = 'pick', gameTurn = 0;
+let roundScores = [];      // one for each game or question since the break began: { mistakes, ms, result }, for the page at the end
 // just the games: rounds of S.perBreak questions one after another, until a grown-up opens the corners
 let playOnly = false;
 /* They pick each game (S.pickGames, with S.noMedia): the home screen is a menu of the games that are on. choice is the
@@ -143,7 +144,7 @@ function pickGame() {
 }
 const roundSize = () => chosen() ? (gameOfId(choice).quick ? Math.max(3, curCfg().perBreak) : 1) : curCfg().perBreak;
 function startBreak() {
-  video.pause();
+  video.pause(); hideScorePage(); roundScores = [];
   leaveGame(); $('#intro').classList.add('hidden');   // nothing left over from an earlier game
   breakLeft = roundSize();
   if (unlockRun) breakLeft = Math.min(breakLeft, unlockLeft); else extraGames = 0;

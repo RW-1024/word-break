@@ -1,10 +1,10 @@
 /* Memory game (matching pairs). They pick a deck first (animals, vehicles ...), then the cards are dealt face down,
    two of each. Tap one and it turns over and says its name; tap another. The same: "Match!", and the two fly up to
    the row at the top, side by side, where the pairs line up. Different: "Not a match." and both turn back over.
-   While two are face up the other cards don't react, so quick tapping doesn't get anywhere. The row at the top
+   Tapping another card straight away turns the last two back over (or sends the pair up) at once. The row at the top
    has an empty space for every pair, so they can see how many are left.
    LINES are the words it says; each can be recorded on the Words tab (phrases), and the recording is used.
-   MemoryGame.start({ root, pairs, decks, say(text), sfx(kind), burst(el), onDone({ tries, deck }) })
+   MemoryGame.start({ root, pairs, decks, say(text), sfx(kind), burst(el), onDone({ tries, deck, pairs }) })
      decks: [{ id, name, cards: [{ name, mount(el), say() }] }]   mount puts the picture in el; say says the name
    MemoryGame.stop() */
 (() => {
@@ -128,37 +128,37 @@
     const p = st.slotAt[k.slot];
     k.el.style.transform = `translate(${p.x + k.side * k.sw * 0.62}px, ${p.y}px) scale(${k.small})`;
   }
-  async function tap(s, k) {
+  // the next card can be tapped straight away: the two that are up are settled at once, without waiting for the voice
+  function tap(s, k) {
     if (st !== s || s.busy || !k || k.slot >= 0 || s.open.includes(k)) return;
+    if (s.open.length === 2) settle(s);
+    if (st !== s || s.busy) return;
     s.open.push(k); k.el.classList.add('up'); s.o.sfx('pop');
     const said = k.p.say();
-    if (s.open.length < 2) return;
-    s.busy = true; s.tries++;
-    const [a, b] = s.open;
-    await spoken(said, 850, 1900); if (st !== s) return;
-    if (a.p === b.p) {
-      a.el.classList.add('yes'); b.el.classList.add('yes');
-      s.o.sfx('home'); s.o.burst(a.el); s.o.burst(b.el);
-      await spoken(s.o.say(LINES.match), 750, 1500); if (st !== s) return;
-      const n = s.found++;
-      [a, b].forEach((c, i) => { c.el.classList.remove('yes'); c.el.classList.add('home'); c.slot = n; c.side = i; c.el.style.zIndex = 20 + i; place(c); });
-      s.open = [];
-      if (s.found === s.n) { await sleep(900); if (st === s) finish(s); return; }
-      await sleep(350); if (st !== s) return;
-    } else {
-      a.el.classList.add('no'); b.el.classList.add('no');
-      await spoken(s.o.say(LINES.nope), 1000, 2000); if (st !== s) return;
-      [a, b].forEach(c => c.el.classList.remove('up', 'no'));
-      s.open = [];
-      await sleep(300); if (st !== s) return;
-    }
-    s.busy = false;
+    if (s.open.length === 2) compare(s, s.open, said);
+  }
+  async function compare(s, pair, said) {
+    s.tries++;
+    const [a, b] = pair, same = a.p === b.p, waiting = () => st === s && s.open === pair;   // not settled by another tap
+    await spoken(said, 600, 1400); if (!waiting()) return;
+    for (const c of pair) { c.el.classList.add(same ? 'yes' : 'no'); if (same) s.o.burst(c.el); }
+    if (same) s.o.sfx('home');
+    await spoken(s.o.say(same ? LINES.match : LINES.nope), 700, 1500); if (waiting()) settle(s);
+  }
+  // a pair goes up to its place in the row; two that don't match turn back over
+  function settle(s) {
+    const pair = s.open; s.open = [];
+    pair.forEach(c => c.el.classList.remove('yes', 'no'));
+    if (pair[0].p !== pair[1].p) { pair.forEach(c => c.el.classList.remove('up')); return; }
+    const n = s.found++;
+    pair.forEach((c, i) => { c.el.classList.add('home'); c.slot = n; c.side = i; c.el.style.zIndex = 20 + i; place(c); });
+    if (s.found === s.n) { s.busy = true; sleep(900).then(() => { if (st === s) finish(s); }); }
   }
   async function finish(s) {
     s.cards.forEach(c => { c.el.style.setProperty('--i', c.slot); c.el.classList.add('party'); });
     s.o.sfx('home'); s.slots.forEach((e, i) => setTimeout(() => st === s && s.o.burst(e), i * 120));
     await spoken(s.o.say(LINES.done), 2600, 3500); if (st !== s) return;
-    const o = s.o, r = { tries: 1 + s.tries - s.n, deck: s.deck.name }; stop(); o.onDone(r);
+    const o = s.o, r = { tries: 1 + s.tries - s.n, deck: s.deck.name, pairs: s.n }; stop(); o.onDone(r);
   }
   function stop() {
     if (!st) return;

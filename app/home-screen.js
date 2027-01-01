@@ -25,6 +25,7 @@ document.addEventListener('contextmenu', e => { if (current !== 'parent') e.prev
 
 /* ---------------- child home ---------------- */
 function renderHome() {
+  hideScorePage();
   // just the games: one big play button, no shows
   const menu = pickMode() ? gameMenu() : '';
   $('#playOnly').classList.toggle('hidden', !S.noMedia || !!menu);

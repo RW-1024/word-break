@@ -104,7 +104,10 @@ class App:
 
     def choose(self, game): self.tap_on(f'[data-game-id="{game}"]')
 
-    def back_at_menu(self, seconds=40): self.wait("current === 'home' && !quiz && !choice && !document.querySelector('.lgame.locked')", seconds)
+    def back_at_menu(self, seconds=40):
+        """The page that says how it went, then the menu"""
+        self.wait("current === 'home' && !quiz && !choice && !document.querySelector('.lgame.locked') && !document.getElementById('scorePage').classList.contains('hidden')", seconds)
+        self.pause(900); self.tap_on('[data-score="new"]'); self.wait("document.getElementById('scorePage').classList.contains('hidden')", 3)
 
     def cancel_pin(self): self.run("[...document.querySelectorAll('#pinPad button')].find(key => key.textContent === '✕').click()")
 
