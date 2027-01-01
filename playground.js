@@ -52,8 +52,6 @@
   const HOMES = [150, 200, 250];
   const BUSY = new Set(['climb', 'slide', 'crawl']);   // can't be picked up, and the game waits for them to finish
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const el = (tag, attrs, html) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
   // one line at a time: a new one waits for the one being said (only the newest waits, and not for long), so nothing is cut off
   function say(t) {

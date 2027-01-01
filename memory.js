@@ -51,10 +51,6 @@
   `;
   const BACK = `<svg viewBox="0 0 100 100"><g fill="#ffca28">${[[18, 18], [82, 18], [18, 82], [82, 82]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8"/>`).join('')}</g><path d="M50 20 L58.5 40 L80 41.5 L63.5 55.5 L69 77 L50 65 L31 77 L36.5 55.5 L20 41.5 L41.5 40 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>`;
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // say something, waiting for it to finish, but between lo and hi ms whatever the voice does
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
 
   function start(o) {
     stop();

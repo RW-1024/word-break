@@ -564,7 +564,6 @@
     setTimeout(() => active--, dur * 1000 + 60);
   }
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const rnd = (a, b) => a + Math.random() * (b - a);
   function start(o) {
     stop();
@@ -618,8 +617,7 @@
        o.avoid (done in an earlier level) stay home first */
     const roam = +o.roam || 0;
     if (roam > 0 && roam < st.bugs.length) {
-      const shuffle = a => a.map(b => [Math.random(), b]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-      const avoid = new Set((o.avoid || []).map(String)), fresh = shuffle(st.bugs.filter(b => !avoid.has(String(b.n)))), old = shuffle(st.bugs.filter(b => avoid.has(String(b.n))));
+          const avoid = new Set((o.avoid || []).map(String)), fresh = shuffle(st.bugs.filter(b => !avoid.has(String(b.n)))), old = shuffle(st.bugs.filter(b => avoid.has(String(b.n))));
       const out = new Set([...fresh, ...old].slice(0, roam));
       for (const b of st.bugs) if (!out.has(b)) {
         b.placed = true; b.el.classList.add('athome');

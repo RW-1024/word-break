@@ -89,7 +89,6 @@
   `;
 
   /* ---------- small helpers ---------- */
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
   const rnd = (a, b) => a + Math.random() * (b - a);
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };

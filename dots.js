@@ -60,7 +60,6 @@
   @keyframes aWin { to { fill: #ffeb3b; } }`;
   function ensureCss() { if (!document.getElementById('ddCss')) { const s = document.createElement('style'); s.id = 'ddCss'; s.textContent = CSS; document.head.appendChild(s); } }
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   /* where each number goes: outward from the middle of the picture, beside its dot. Two numbers on one dot go on

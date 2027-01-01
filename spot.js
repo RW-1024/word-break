@@ -58,9 +58,6 @@
   const STOP = `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1c1645" stroke="rgba(255,255,255,.2)" stroke-width="8"/><circle class="left" cx="60" cy="60" r="56" fill="none" stroke="#ffeb3b" stroke-width="8" stroke-linecap="round" stroke-dasharray="${LONG}" transform="rotate(-90 60 60)"/>
     <g class="sign"><polygon points="${oct(47)}" fill="#fff"/><polygon points="${oct(43)}" fill="#e0262d"/><text x="60" y="61" text-anchor="middle" font-size="27" font-weight="800" fill="#fff" font-family="system-ui, sans-serif">STOP</text><text class="num" x="60" y="87" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="system-ui, sans-serif"></text></g>
     <g class="go"><circle cx="60" cy="60" r="46" fill="#43a047"/><path d="M47 36 L86 60 L47 84 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></g></svg>`;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
   const need = level => (LEVELS[level] || LEVELS[1]).n * 2 + 2;
   let st = null;
 

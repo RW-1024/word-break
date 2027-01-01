@@ -74,8 +74,6 @@
   let st = null;
   const ensureCss = () => { if (!document.getElementById('flCss')) { const c = document.createElement('style'); c.id = 'flCss'; c.textContent = CSS; document.head.appendChild(c); } };
   const glyph = (ch, w, h) => { const d = (window.GLYPHS && GLYPHS.write[ch]) || []; return `<svg viewBox="-12 -10 124 160" style="width:${w}px;height:${h}px">${d.map(p => `<path d="${p}" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`; };
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function start(o) {
     stop(); ensureCss();

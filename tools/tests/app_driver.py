@@ -1,7 +1,7 @@
 """Opens Word Break in a hidden browser and touches it the way a child does. Used by run-tests.py and players.py.
 
 Nothing leaves the computer: a small web server shows the folder, and requests to anywhere else are blocked."""
-import functools, http.server, os, threading
+import http.server, os, threading
 from playwright.sync_api import sync_playwright
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -22,7 +22,13 @@ SLOW_STORAGE = """() => {
 
 
 class QuietServer(http.server.SimpleHTTPRequestHandler):
+    refuse = ()   # files that don't arrive
+
     def log_message(self, *args): pass
+
+    def do_GET(self):
+        if any(name in self.path for name in self.refuse): self.send_error(503); return
+        super().do_GET()
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store'); super().end_headers()
@@ -35,7 +41,7 @@ class App:
         self.folder, self.screen, self.errors = folder, screen, []
 
     def __enter__(self):
-        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietServer, directory=self.folder))
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), lambda *args: QuietServer(*args, directory=self.folder))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.site = f'http://localhost:{self.server.server_address[1]}/'
         self.playwright = sync_playwright().start()

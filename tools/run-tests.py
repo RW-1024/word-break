@@ -16,9 +16,9 @@ What it does:
 
 It can't check: listening (Say the word is played with the grown-up's Accept button), how it sounds, how fast it feels, or web photos.
 Needs Python Playwright with Chromium. Nothing is sent anywhere. A new game goes in tools/tests/players.py."""
-import concurrent.futures, json, os, re, sys, time, traceback
+import concurrent.futures, json, os, re, shutil, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests'))
-from app_driver import App, REPO, SLOW_STORAGE
+from app_driver import App, QuietServer, REPO, SLOW_STORAGE
 import players
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
@@ -154,6 +154,33 @@ def two_corners(app):
     assert not app.left_running() and app.run('choice') == 'piano'
 
 
+def new_release(app):
+    """An update arrives on the next open, works with no internet, and half an update opens the last complete one"""
+    def copy_of(name, **changes):
+        folder = tempfile.mkdtemp() + '/app'; shutil.copytree(FOLDER, folder, ignore=shutil.ignore_patterns('.git', 'tools', 'packs'))
+        def change(file, find, put):
+            text = open(f'{folder}/{file}').read(); changed = re.sub(find, put, text, flags=re.M); assert changed != text, file; open(f'{folder}/{file}', 'w').write(changed)
+        change('sw.js', r'const V = \d+', f'const V = {name}'); change('index.html', r'\.js\?v=\d+', f'.js?v={name}'); change('index.html', r"^const APP_VERSION = '.*'", f"const APP_VERSION = 'test {name}'")
+        change('app/game-list.js', "name: 'Piano'", f"name: 'Piano {name}'"); return folder
+    version = lambda: app.run("[APP_VERSION, GAMES.find(game => game.id === 'piano').name]")
+    settled = lambda number: (app.wait("async number => (await caches.keys()).includes('wordbreak-v' + number) && !!navigator.serviceWorker.controller && (await navigator.serviceWorker.getRegistration()).active?.state === 'activated'", 30, number), app.pause(1500))
+    try:
+        app.folder = copy_of(9001); app.open(); app.run("navigator.serviceWorker.register('sw.js')"); settled(9001)
+        app.open(); assert version() == ['test 9001', 'Piano 9001'], version()
+        app.folder = copy_of(9002); QuietServer.refuse = ('game-list.js',)   # half of it arrives
+        app.open(); app.wait("typeof GAMES !== 'undefined'"); assert version() == ['test 9001', 'Piano 9001'], f'half an update: {version()}'
+        assert 'saved' not in app.page.url, app.page.url
+        QuietServer.refuse = ('',)   # no internet
+        app.open(); assert version() == ['test 9001', 'Piano 9001'], f'no internet: {version()}'
+        app.menu_only(gamePiano=True); app.choose('piano'); players.play_piano(app); app.back_at_menu()
+        QuietServer.refuse = ()
+        app.open(); assert version() == ['test 9002', 'Piano 9002'], f"the update didn't come: {version()}"
+        app.run("navigator.serviceWorker.getRegistration().then(r => r.update())"); settled(9002); app.open()
+        QuietServer.refuse = ('',); app.open(); assert version() == ['test 9002', 'Piano 9002'], f'no internet after the update: {version()}'
+    finally: QuietServer.refuse = ()
+    app.errors[:] = [error for error in app.errors if 'not defined' not in error]   # the half that arrived complains before the saved copy opens
+
+
 def grown_ups_controls(app):
     """Ticks and boxes on the Learning games tab are kept"""
     app.run("openParent('games')"); app.wait("document.querySelectorAll('.gcard').length === GAMES.length && !!document.querySelector('.gcard .gset .settings')")
@@ -215,6 +242,7 @@ def every_test():
         tests[f'places {game} before games first'] = (games_first, (game,))
     tests['places games during a show'] = (show_with_games, ())
     tests['places taking turns'] = (carries_on_after_games, ())
+    tests['places an update, half an update and no internet'] = (new_release, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())
     tests["settings grown-ups' controls"] = (grown_ups_controls, ())

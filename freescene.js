@@ -36,7 +36,6 @@
   @keyframes fdPulse { 50% { transform: translateX(-50%) scale(1.08); } }
   `;
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pd = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
   // a shape done: filled in their colour, out to their own line (where they drew it, not the dotted one; where
   // they missed a bit, the dotted line), with no outline of ours. A line done gets nothing drawn over it: their line is it

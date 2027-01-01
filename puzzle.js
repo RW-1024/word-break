@@ -49,7 +49,6 @@
   .pz.done .piece { opacity: 0; transition: opacity .5s; }
   @keyframes pzDone { 0%, 100% { transform: none; } 40% { transform: scale(1.04) rotate(-.6deg); } 70% { transform: scale(1.02) rotate(.6deg); } }
   `;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let st = null;
   const W0 = 1600, H0 = 1200;   // the picture, 4:3
   const canvas = () => { const c = document.createElement('canvas'); c.width = W0; c.height = H0; return c; };
@@ -90,9 +89,6 @@
     g.drawImage(img, (W0 - z) / 2, y, z, z);
     return c;
   }
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
 
   /* ---------- the shapes of the pieces ---------- */
   // half of an edge's knob, across (from its middle) and out, in units of the smaller side of a piece

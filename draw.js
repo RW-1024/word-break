@@ -62,7 +62,6 @@
   .dw .lvl i.on { background: #ffd54f; }
   @keyframes dwPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }`;
   let st = null;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   function start(o) {
     stop();

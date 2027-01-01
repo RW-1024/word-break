@@ -5,7 +5,7 @@
     python3 tools/check-names.py --list   every shared name in use, to check before choosing a new one
 
 "Shared" means anything another file can bump into: CSS classes index.html styles on their own, animation names, window
-globals, top-level names in index.html, settings and element ids. Names inside a game's own file aren't shared.
+globals, top-level names in the app's files (app/, helpers.js), settings and element ids. Names inside a game's own file aren't shared.
 Ends with an error if there's a problem that isn't in KNOWN."""
 import glob, os, re, subprocess, sys
 
@@ -14,8 +14,12 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 KNOWN = {('first.js', 'row'), ('spell.js', 'shake'), ('spell.js', 'tile'), ('spot.js', 'go')}
 NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'readyNow', 'playNow', 'readyMade', 'playMade'}   # window globals that aren't learning games
 
-page = open('index.html').read()
-engines = {f: open(f).read() for f in sorted(glob.glob('*.js'))}
+def app_text(read, files): return '\n'.join(read(file) for file in ['index.html', *files])
+
+
+APP = ['helpers.js', *sorted(glob.glob('app/*.js'))]   # the app's own files: their top-level names are shared by them all
+page = app_text(lambda file: open(file).read(), APP)
+engines = {f: open(f).read() for f in sorted(glob.glob('*.js')) if f != 'helpers.js'}
 
 
 def shared_names(page_text, engine_text):
@@ -26,7 +30,7 @@ def shared_names(page_text, engine_text):
         for selector in selectors.split(','):
             alone = re.fullmatch(r'\.([a-zA-Z][\w-]*)(:[\w-]+(\([^)]*\))?)*', selector.strip())
             if alone: classes.add(alone[1])
-    script = page_text[page_text.rindex('<script>'):]
+    script = page_text[page_text.index('</style>'):]
     defaults = script[script.index('const DEFAULTS = {'):]; defaults = re.sub(r'//.*', '', defaults[:defaults.index('\n};')])
     return {
         'css class': classes,
@@ -60,12 +64,12 @@ for file, text in {'index.html': page, **engines}.items():
     if file != 'index.html':
         for name in set(re.findall(r'window\.(\w+)\s*=[^=]', text)): owners.setdefault(('window global', name), []).append(file)
 problems += [f'the {kind} "{name}" is in {" and ".join(files)}' for (kind, name), files in owners.items() if len(files) > 1]
-problems += [f'"{name}" is both a window global and a top-level name in index.html' for name in sorted(names['window global'] & names['top-level name'])]
+problems += [f'"{name}" is both a window global and a top-level name in the app' for name in sorted(names['window global'] & names['top-level name'])]
 
 # release number, files saved for offline, and every engine belonging to a game
 worker = engines['sw.js']; release = re.search(r'const V = (\d+)', worker)[1]; marked = set(re.findall(r'\.js\?v=(\d+)', page))
 if marked != {release}: problems.append(f'release {release} in sw.js, but {", ".join(sorted(marked))} in index.html')
-for file in re.findall(r'<script src="([\w.-]+)\?', page):
+for file in re.findall(r'<script src="([\w./-]+)\?', page):
     if f"'{file}'" not in worker: problems.append(f"{file} isn't in the list of files sw.js saves for offline")
 for path in re.findall(r"'([\w./-]+\.(?:js|jpg|png|svg|html))'", worker[worker.index('const SHELL'):worker.index('];', worker.index('const SHELL'))]):
     if not os.path.exists(path): problems.append(f"sw.js saves {path}, which doesn't exist (the whole offline copy fails)")
@@ -81,7 +85,7 @@ def last_pushed(path):
     got = subprocess.run(['git', 'show', f'origin/main:{path}'], capture_output=True, text=True); return got.stdout if got.returncode == 0 else ''
 
 
-old_page = last_pushed('index.html')
+old_page = app_text(last_pushed, APP)
 if old_page:
     old = shared_names(old_page, {file: last_pushed(file) for file in engines}); vague = lambda name: len(name) < 4 or not re.search(r'[a-z][A-Z]|[-_\d]', name)
     for kind, found in names.items():

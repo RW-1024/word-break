@@ -73,10 +73,6 @@
   @keyframes wdDone { 0%, 100% { transform: none; } 40% { transform: scale(1.05) rotate(-2deg); } 70% { transform: scale(1.02) rotate(2deg); } }
   `;
   const GOOD = 0.78;   // how big the pieces beside the board should be, compared with on it
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
   const path = (pts, k = 1, dx = 0, dy = 0) => { let d = ''; for (let i = 0; i < pts.length; i += 2) d += (i ? 'L' : 'M') + ((pts[i] - dx) * k).toFixed(1) + ' ' + ((pts[i + 1] - dy) * k).toFixed(1); return d + 'Z'; };
   let st = null, uid = 0;
 

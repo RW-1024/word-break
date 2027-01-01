@@ -1,0 +1,232 @@
+/* The list of learning games, and the settings and levels each one shows on the Learning games tab. */
+'use strict';
+
+const GAME_FIELDS = [
+  ['#', 'When more than one game is on'],
+  ['gameOrder', 'Which game each break', 'select', '', [['turns', 'Take turns'], ['random', 'At random']]],
+];
+const SAY_SHARED_FIELDS = [
+  ['#', 'Talking and timing', 'Shared by both Say the word games. While it waits for a try it only says the word, so it is talking as little as possible. Touching the picture says the word too.'],
+  ['sayRemind', 'Say the word again after this many seconds of quiet', 'number', 'Then after twice and three times this. Any sound from them restarts the count'],
+  ['sayGiveUp', 'Say the word and move on after (seconds)', 'number', ''],
+  ['sayListenTalk', 'Keep listening while the tablet talks (test)', 'check', 'Pieces heard meanwhile are marked 🔈 in the live list. If it catches its own voice, turn this off'],
+  ['#', 'What it hears', 'Shared by both Say the word games. The live list shows each piece it hears: the sounds in plain letters and IPA (speech therapy) or the words it wrote (dictation), the match against the word, the words it sounds most like, and how long it took.'],
+  ['sayDebug', 'Show what it hears, live', 'check', 'On the right of the picture. Just to look at: nothing in it can be tapped unless the buttons below are on'],
+  ['sayButtons', 'Show ✓ Accept and Skip buttons', 'check', 'Above the live list, for a grown-up to accept a try or move on. Off when children play alone, since they can tap them'],
+  ['sayWorkers', 'Copies of each speech model (1 to 3)', 'number', 'More copies check pieces side by side, so less waiting, but each uses a few hundred MB of memory'],
+  ['#', 'Voice lines', 'Shared by both Say the word games. One version per line. They can be recorded in pieces like the other lines (Words tab).'],
+  ['sayQ', 'First, when the picture shows', 'lines', ''],
+  ['sayHint', 'Again, after the quiet above', 'lines', ''],
+  ['sayEnd', 'Moving on', 'lines', ''],
+];
+const SOUNDS_FIELDS = [
+  ['#', 'How close is close enough', 'It compares the sounds it hears with the word and gives a match from 0 to 100%. Each miss lowers what it needs, so a try that gets near the word is caught; it goes back to the start for the next word.'],
+  ['sayStart', 'Match needed at first (%)', 'number', 'e.g. 75'],
+  ['sayStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['sayFloor', 'Never below (%)', 'number', 'e.g. 55. Lower catches more, including other words'],
+  ...SAY_SHARED_FIELDS,
+];
+const WORDS_FIELDS = [
+  ['#', 'How close is close enough', 'It writes down the words it hears and checks them against the word, by spelling and by sound (\"bandana\" for banana scores 86%). Stricter to start with than speech therapy, since older children say whole words.'],
+  ['wordsStart', 'Match needed at first (%)', 'number', 'e.g. 90'],
+  ['wordsStep', 'Lower it by (%) each miss', 'number', 'e.g. 5'],
+  ['wordsFloor', 'Never below (%)', 'number', 'e.g. 75'],
+  ...SAY_SHARED_FIELDS,
+];
+// settings every line-up game has (p = its settings prefix)
+const lineupFields = (p, what, first) => [
+  ['#', 'The round'], ...first,
+  [p + 'Roam', `How many ${what}s come out`, 'number', `The rest stay asleep in their homes, spread through the line, so there are only this many to carry home. 0 = all of them${p === 'abc' ? '. For the whole alphabet; A to C and A to F have fewer anyway, and the whole alphabet leaves the ones just done in A to F at home' : ''}`],
+  [p + 'Order', 'Which order', 'select', `Counting order: only the next ${what} can go home, and it stays awake and bounces`, [['any', 'Any order'], ['count', 'Counting order']]],
+  [p + 'Move', 'How much they move', 'select', 'Out of their homes they each sleep about half the time; awake, they move about or play on the spot', [['lots', 'Lots'], ['little', 'A little'], ['still', 'Play on the spot only']]],
+  [p + 'End', 'When they\'re all home', 'select', `Counting is good while they're learning the ${what}s; once they know them, a quick "Great job!" saves the wait`, [['count', `Count them all out loud`], ['praise', 'Just say well done (Great job!, You did it! ...)']]],
+  [p + 'Sounds', 'Animal sounds', 'check', 'Short sounds as they move and play: buzzing, splashing, boings. Made by the app, so no recordings needed'],
+  ['#', 'Hints in the homes', `Each home can show its ${what} faintly. Round by round it fades into the box until there are just empty boxes, so they have to remember the order.`],
+  [p + 'HintFade', 'Fade the hints away', 'check', `Off: the faint ${what}s always show`],
+  [p + 'FadeRounds', 'Fade them out over (rounds)', 'number', '0 = no hints from the start'],
+];
+const BUGS_FIELDS = lineupFields('bugs', 'number', [['bugsRange', 'Level 1 numbers', 'select', '', [['0-10', '0 to 10'], ['1-10', '1 to 10'], ['0-5', '0 to 5'], ['1-5', '1 to 5'], ['0-9', '0 to 9']]]]);
+const NUM_LEVELS = [
+  ['numL1', 1, '0 to 10', 'The first numbers. Which ones is set below.', 'numbers'],
+  ['numL2', 2, 'Tens to 100', '0, 10, 20 and so on. Two-digit numbers are two animals together, and 100 is a centipede.', 'hundred'],
+  ['numL3', 3, 'Eleven in a row', 'From any ten: 30 to 40, 40 to 50, up to 90 to 100.', 'hundred'],
+];
+const numLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one round each. The settings here are for all of them.</p>${levelCards(NUM_LEVELS, 'numl')}<p class="secnote">Level 1 hints</p>${await lineHintHTML('numbers')()}<p class="secnote">Levels 2 and 3 hints</p>${await lineHintHTML('hundred')()}`;
+const ABC_FIELDS = lineupFields('abc', 'letter', [['abcCase', 'Capitals or lower case', 'select', 'Each game is all capitals or all lower case, with the same animal for each letter', [['alternate', 'Take turns: capitals, then lower case'], ['random', 'Either, at random'], ['upper', 'Capitals only'], ['lower', 'Lower case only']]], ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'For families who\'d rather not have a fantasy animal'], ['abcRunners', 'The real animal runs off', 'check', 'Each letter put in its home sends its animal (a little picture: an alligator for A) running off the far side of the screen']]);
+const DRAW_FIELDS = [
+  ['#', 'What to draw', 'The ticked ones take turns, one each. Each carries on from where it got to.'],
+  ['writeNumbers', 'Numbers, 0 to 9', 'check', ''], ['writeCapitals', 'Capital letters', 'check', ''], ['writeSmall', 'Small letters', 'check', ''],
+  ['#', 'Drawing'],
+  ['drawOrder', 'Which one next', 'select', 'In order carries on from where it got to', [['order', 'In order'], ['random', 'Any']]],
+  ['drawStart', 'Show where to start (level 2)', 'check', 'A dot at the start of each stroke, numbered when there is more than one'],
+  ['drawDemo', 'Draw it for them first', 'check', 'Each stroke in order, in its own colour (A: up and down, then across)'],
+  ['drawNeat', 'How neat it has to be', 'select', 'Easy: most of it covered and most of the drawing on the shape. It doesn\'t check the order or direction', [['easy', 'Easy'], ['normal', 'Tidier']]],
+];
+
+const PIC_ORDER = ['picOrder', 'Which one next', 'select', 'Shared by the three picture games. Any: a different one each time', [['random', 'Any'], ['order', 'In order']]];
+const SHAPE_FIELDS = [['#', 'Drawing', 'Shapes use the same "show where to start", "draw it for them first" and "how neat" settings as the numbers and letters.'], PIC_ORDER];
+const OBJ_FIELDS = [['#', 'Dot to dot', 'Joining the dots in any order counts; the numbers show the way round.'], PIC_ORDER];   // levels below
+const SCENE_FIELDS = [
+  ['#', 'Scenes', 'The parts are drawn one at a time; each colours in as it is finished. Uses the same "how neat" setting as the letters.'],
+  ['sceneAnimals', 'Animals come out to play at the end', 'check', 'Two or three letter animals that suit the place (penguins on the ice, a lion on the savanna), for about five seconds'],
+  PIC_ORDER];
+const SPELL_FIELDS = [
+  ['#', 'Spelling', 'One word is one game.'],
+  ['spellCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
+  ['spellOrder', 'Which order', 'select', 'Left to right: only the next space takes a letter, and it glows. A second miss on a space says the letter it needs', [['order', 'Left to right'], ['any', 'Any order']]],
+  ['spellExtra', 'Letters that aren\'t in the word', 'select', 'Extra tiles to choose from', [['same', 'As many as the word has'], ['half', 'Half as many'], ['few', 'Three'], ['none', 'None']]],
+  ['spellFaint', 'Show the word faintly in the spaces', 'check', 'Off: just empty spaces, so they have to know the spelling'],
+  ['spellWhich', 'Which word next', 'select', 'Within the level', [['random', 'Any'], ['order', 'In order']]],
+  ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'Shared with Line up the letters'],
+];
+const SPELL_LEVELS = [
+  ['spellL1', 1, 'Short words', '3 or 4 letters: cat, dog, owl, yak, bear, lion.'],
+  ['spellL2', 2, '5 or 6 letters', 'hippo, mouse, snake, tiger, whale, zebra, quail, rabbit.'],
+  ['spellL3', 3, 'Long words', 'alligator, elephant, flamingo, giraffe, iguana, jellyfish, kangaroo, narwhal, penguin, unicorn, vulture, X-ray fish.'],
+];
+const spellLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one word each.</p>${levelCards(SPELL_LEVELS, 'spelll')}`;
+const SLIDE_FIELDS = [
+  ['#', 'Play at the playground', 'Free play: no goal and no wrong answers. One go is one game.'],
+  ['slideMins', 'Minutes of play', 'number', 'How long one go lasts before it\'s time to go home: mum and dad come with the stroller, the kids get in and they leave (anyone mid-slide finishes first). The stroller button does the same at any time. Default 2.'],
+];
+const MEMORY_FIELDS = [
+  ['#', 'Memory game', 'They pick a deck, then find the pairs. One deck is one game.'],
+  ['memPairs', 'Pairs to find', 'select', '6 pairs (12 cards) suits most 4-year-olds. A deck with fewer pictures than this uses all it has', [['3', '3 (6 cards)'], ['4', '4 (8 cards)'], ['5', '5 (10 cards)'], ['6', '6 (12 cards)'], ['8', '8 (16 cards)'], ['10', '10 (20 cards)']]],
+];
+const PUZZLE_FIELDS = [
+  ['#', 'Jigsaw puzzle', 'One puzzle is one game.'],
+  ['puzPics', 'Pictures', 'select', 'The photos are the ones in Animals (photos) on the Words tab, so your own photos there are used too. With no signal and no saved copy, it uses a cartoon', [['both', 'Photos and cartoons, taking turns'], ['photos', 'Animal photos'], ['cartoons', 'Cartoon animals']]],
+  ['puzFaint', 'Show the picture faintly on the board', 'check', 'Fainter on the harder levels. Off: an empty board they can work on. Loose pieces stay where they\'re put, pieces that belong together join up, and a button puts the loose ones back at the side'],
+  ['puzTurned', 'Turn the pieces', 'check', 'They spin as they come off and land any way round. A tap turns a piece a quarter turn. They can work on the board here too, as above'],
+  ['puzHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles and its place glows'],
+];
+const PUZZLE_LEVELS = [
+  ['puzL1', 1, 'About 3 years: 12 pieces', 'Big pieces, a clear faint picture with the outlines of the pieces, and close is close enough.'],
+  ['puzL2', 2, 'About 4 years: 24 pieces', 'A fainter picture and no outlines.'],
+  ['puzL3', 3, 'About 5 years: 40 pieces', 'Small pieces and a very faint picture; they have to be closer to the right place.'],
+];
+const puzzleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one puzzle each.</p>${levelCards(PUZZLE_LEVELS, 'puzl')}`;
+const WOOD_FIELDS = [
+  ['#', 'Wooden shape puzzle', 'One shape is one game.'],
+  ['woodColours', 'Say each piece\'s colour as it goes in', 'check', '"Red!", "Blue!"'],
+  ['woodTurn', 'Hard level: tap a piece to turn it', 'check', 'A quarter turn, or a sixth on a triangle grid. Pieces start the right way up, so it can be done without turning any'],
+  ['woodHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a piece wiggles. If the pieces in so far allow it, a place for it glows too'],
+];
+const WOOD_LEVELS = [
+  ['woodL1', 1, 'Coloured places', '4 to 6 big pieces. One way to fill it is shown in faint colours: a T, a tree, an ice cream, a house, a boat, a heart.'],
+  ['woodL2', 2, 'Outlines only', '6 to 9 pieces. One way to fill it is shown as outlines: a heart, an egg, a circle, a fish, a rocket, a butterfly, a square.'],
+  ['woodL3', 3, 'Just a grid', '7 to 13 pieces to fit together any way that works. Squares and a grid of triangles to snap to, where the shapes sit on one: an egg, a circle, a butterfly, a square, a star, and a big square of blocks. The big square is hard, so it starts with one piece\'s place shaded. When there are 3 pieces left to go in, a button offers to start again with one more.'],
+];
+const woodLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one shape each.</p>${levelCards(WOOD_LEVELS, 'woodl')}`;
+const PIANO_FIELDS = [
+  ['#', 'Piano', 'The keys sound even if the app\'s other sounds are off.'],
+  ['pianoTunes', 'Tunes in one game', 'number', 'Default 3'],
+  ['pianoKeys', 'Keys on the screen', 'select', '', [['0', 'As many as fit'], ['1', 'One octave (C to C), bigger keys'], ['2', 'Two octaves']]],
+  ['pianoSound', 'Sound', 'select', 'Only change this if the keys go silent', [['now', 'Instant'], ['safe', 'Backup (a little slower)']]],
+  ['pianoLetters', 'Easy level: say each letter as its key lights up', 'check', 'Off to start with, so the notes can be heard'],
+];
+const PIANO_LEVELS = [
+  ['pianoL1', 1, 'Easy: three notes', 'One after another. The next key lights up and its letter is said.'],
+  ['pianoL2', 2, 'Medium: three harmonies', 'Two keys light up at a time, three times.'],
+  ['pianoL3', 3, 'Hard: five harmonies', 'The same, five times.'],
+];
+const pianoTest = async backup => { const r = await Piano.play(60, 1, backup); $('#pianoTestSays').textContent = (r === 'played' ? 'Played.' : r) + ' Version ' + APP_VERSION; };
+const pianoLevelsHTML = async () => `<p style="margin-top:12px"><button class="btn" onclick="pianoTest(false)">🔊 Test instant sound</button> <button class="btn light" onclick="pianoTest(true)">🔊 Test backup sound</button> <span class="small" id="pianoTestSays"></span></p><h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(PIANO_LEVELS, 'pianol')}`;
+const PIPES_FROM = [['0', 'Off'], ['3', 'Level 3 only'], ['2', 'Levels 2 and 3']];
+const PIPES_FIELDS = [
+  ['#', 'Connect the pipes', 'One board is one game. The level, the size and the speed are separate, so any of them can be made harder on its own.'],
+  ['pipesSize', 'Size of the board', 'select', 'More places, more pipes to work out', [['s', 'Small: 4 x 3'], ['m', 'Medium: 5 x 4'], ['l', 'Large: 6 x 5'], ['x', 'Extra large: 8 x 6']]],
+  ['pipesSpeed', 'Speed of the water', 'select', 'How long they have before it gets to the board is worked out from how many pipes there are to turn and bring over', [['1', '1: very slow'], ['2', '2: slow'], ['3', '3: medium'], ['4', '4: fast'], ['5', '5: very fast']]],
+  ['pipesShow', 'Colour the pipes that are joined up', 'check', 'Yellow: joined to the water, but water would leak out of that pipe. Green: joined up and not leaking. Orange: not joined up yet. Off: they stay orange. A pipe that\'s leaking always goes red'],
+  ['pipesHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, a pipe wiggles or an open end glows'],
+  ['#', 'Extra pieces and challenges', 'Each can be off, on level 3 only, or on levels 2 and 3.'],
+  ['pipesStars', 'Three stars to collect', 'select', 'Three places worth a star if the water goes through them. They don\'t need them to finish, and all three can always be got', PIPES_FROM],
+  ['pipesValve', 'One-way valves', 'select', 'Two flaps in a straight pipe. Water goes through the way they point and is stopped the other way, so it can close an end too', PIPES_FROM],
+  ['pipesOver', 'Crossovers', 'select', 'Two pipes that cross without mixing', PIPES_FROM],
+  ['pipesTwo', 'Two ways out', 'select', 'The water has to reach both', PIPES_FROM],
+];
+const PIPES_LEVELS = [
+  ['pipesL1', 1, 'Turn the pipes', 'Every pipe is already in the right place on a silver disc. Tap to turn them until the water can get through.'],
+  ['pipesL2', 2, 'Bring the pipes', 'About half the pipes wait at the side, with a few spare. Some on the board are bolted down, some only turn. More rocks. Any way through counts.'],
+  ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
+];
+const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
+const SPOT_FIELDS = [
+  ['#', 'Spot the match', 'Uses the ticked words in Animals, Foods, Vehicles, Clothing, Household items and Dinosaurs, plus some shapes. Your own photos on those words are used too.'],
+  ['spotSecs', 'Seconds before the next card', 'number', 'Default 3'],
+  ['spotWins', 'Matches to win', 'number', 'Default 5'],
+  ['spotEase', 'More time when it\'s too fast', 'check', 'After 3 missed matches in a row the timer gets a second longer each time (5 at most). Each win takes a second off again'],
+  ['spotHint', 'Help when they\'re stuck', 'check', 'After STOP, if nobody taps for 9 seconds, the match wiggles'],
+];
+const SPOT_LEVELS = [
+  ['spotL1', 1, '5 pictures on a card', 'All different sizes and turned any way up.'],
+  ['spotL2', 2, '8 pictures', 'A couple of big ones, with smaller ones fitted in round them.'],
+  ['spotL3', 3, '11 pictures', 'The same, fuller, with more small ones.'],
+];
+const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one game each.</p>${levelCards(SPOT_LEVELS, 'spotl')}`;
+const FIRST_FIELDS = [
+  ['#', 'First letters', 'Three animals is one game.'],
+  ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
+  ['abcUrchin', 'Sea urchin instead of the unicorn (U)', 'check', 'Shared with Line up the letters'],
+];
+const FIRST_LEVELS = [
+  ['firstL1', 1, 'Outlines', 'Each space shows its letter faintly, and 3 letter animals that don\'t fit bounce about with the 3 that do.'],
+  ['firstL2', 2, 'No outlines, more letters', 'Empty spaces, and 9 that don\'t fit with the 3 that do (12 in all).'],
+];
+const firstCreditsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, three animals each.</p>${levelCards(FIRST_LEVELS, 'firstl')}<details class="credits" style="margin-top:12px"><summary>Photo credits (Wikimedia Commons)</summary><p class="secnote">${FirstIt.CREDITS().map(esc).join('<br>')}</p></details>`;
+const FREE_FIELDS = [
+  ['#', 'Your colours', 'No levels: every line of the picture is dotted, and any colour goes. Only strokes that run along a dotted line count, so a scribble across the picture doesn\'t finish it. With "animals" on, the letters of the animals that live there are dotted on the ground too: drawing one brings its animal out to wander about the picture.'],
+  ['freeDone', 'Cover this much of the dotted lines before "Great job!" and the play button (%)', 'number', 'e.g. 90. They can keep drawing after that; the play button ends it'],
+  ['sceneAnimals', 'Animals: their letters to draw, and they come out', 'check', 'Shared with Draw a scene (there, they come out at the end)'],
+  PIC_ORDER];
+/* Every learning game, in the order of the menu (and of taking turns). One entry here is all the app needs to know about it:
+     key       its on/off setting. Its id is the rest of that in small letters: gamePipes is 'pipes'
+     img, icon, name, short, note     its picture (img/games/), and what the menu and the Learning games tab say
+     fields, extra     its settings there, and its levels
+     engine, place, prepare     see playGame(). Not for Pick the picture and Say the word, which have no engine
+     kind      the speech model it waits for
+     quick     over in a moment, so picking it from the menu plays a few
+     progress  what Progress calls each thing it saves (old ones too, so old results still have a name)
+   An engine's LINES go on the list of lines to record by themselves. The rest of a new game: its file's script line near the top of the page and
+   its name in sw.js, its settings in DEFAULTS, and how to play it in tools/tests/players.py. */
+const GAMES = [
+  { key: 'gamePick', img: 'pick', short: 'Hear a word, tap its picture. From 1 to 9 pictures, or building up as he learns.', icon: '🖼', name: 'Pick the picture', note: 'Hears the question and taps the right picture. "Builds up as he learns" is for getting started: step 1 is one picture to tap, step 2 adds one from a different word group, so it looks nothing like it (a dog and a banana), step 3 adds two, and step 4 is three from the same group. Right first time a few times in a row goes up a step; a few questions with a miss goes back down.', fields: () => PICK_FIELDS(), extra: () => buildUpStepHTML(),
+    quick: true, progress: { picktrain: 'pick the picture (building up)', pick3: 'pick the picture (3 in a row)' } },
+  { key: 'gameSay', img: 'say', short: 'See a picture, say it. Listens for the speech sounds; for younger children.', kind: 'sounds', icon: '🗣', name: 'Say the word (speech therapy)', note: 'For younger children. One big picture; the tablet says the word and listens. It checks the speech sounds, so a close try ("nana" for banana) can count. Each miss makes it a bit easier.', fields: () => SOUNDS_FIELDS,
+    quick: true },
+  { key: 'gameWords', img: 'words', short: 'See a picture, say it. Listens for the real word; for older children.', kind: 'words', icon: '💬', name: 'Say the word (dictation)', note: 'For older children. Same game, but it writes down the words it hears, like dictation, and checks them against the word. Stricter: it needs the real word.', fields: () => WORDS_FIELDS,
+    quick: true },
+  { key: 'gameNumbers', img: 'numbers', short: 'Carry the number animals home, in order: 0 to 10, the tens, or up to 100.', icon: '🐞', name: 'Line up the numbers', note: 'The numbers wake up into little animals (a ladybird 0, a caterpillar 1, a swan 2...) and scatter. They carry each one back to its home in the middle, in order; then they all count out loud. One round is one game. Three levels: 0 to 10, the tens to 100, and eleven in a row up to 100.', fields: () => BUGS_FIELDS, extra: numLevelsHTML,
+    engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('numbers'), progress: { numbers: 'line up 0 to 10', hundred: 'line up to 100' } },
+  { key: 'gameLetters', img: 'letters', short: 'Line up the alphabet: A to C, then A to F, then all 26.', icon: '🔤', name: 'Line up the letters', note: 'The whole alphabet has homes along the top and bottom of the screen, and the letters turn into animals that start with them (alligator, bear, cat...). One game goes through the ticked levels: A to C, then they break free and D to F join, then the whole alphabet. Hints are off to start.', fields: () => ABC_FIELDS, extra: async () => (await abcLevelsHTML()) + (await lineHintHTML('letters')()),
+    engine: 'NumberBugs', place: '#bugs', prepare: () => prepareLineup('letters'), progress: { letters: 'line up the letters' } },
+  { key: 'gameWriting', img: 'writing', short: 'Draw a big number or letter over the guide, stroke by stroke.', icon: '✏️', name: 'Draw numbers and letters', note: 'One big number or letter at a time. It shows where to start and draws it in order, each stroke in its own colour, then they draw over it with a finger or pen. Done when most of it is covered and the drawing is mostly on the lines.', fields: () => DRAW_FIELDS, extra: drawLevelsHTML,
+    engine: 'DrawIt', prepare: prepareWriting, progress: { drawnum: 'draw the number', drawlet: 'draw the letter', drawsmall: 'draw the small letter' } },
+  { key: 'gameShapes', img: 'shapes', short: 'Draw a shape, then it fills in with colour.', icon: '⭐', name: 'Draw shapes', note: '40 shapes: circle, square, triangle, star, heart, moon, zigzag, spiral, octagon, ring, stairs, figure 8 and more. Each goes through the ticked levels like the letters (slide, then draw with a boundary, then just the lines), then fills in with colour and does a little move.', fields: () => SHAPE_FIELDS, extra: shapeLevelsHTML,
+    engine: 'DrawIt', prepare: prepareShapes, progress: { shapes: 'draw shapes' } },
+  { key: 'gameObjects', img: 'objects', short: 'Dot to dot: join the numbers, and it turns into the real thing.', icon: '🔢', name: 'Draw objects (dot to dot)', note: '52 things: a ball, a kite, a house, a snowman, a sunflower, a cactus, a strawberry, a train, a rocket, a turtle, a lighthouse... Numbered dots to join with a finger, in one go or a bit at a time: about 9, 20 or 45 dots (three levels, taking turns). Wandering well away from the dots says "Oh!" and that bit goes. When every line is joined it turns into the picture, which bounces, flies, swims or drives off.', fields: () => OBJ_FIELDS, extra: objLevelsHTML,
+    engine: 'DotIt', prepare: prepareObjects, progress: { objects: 'draw objects' } },
+  { key: 'gameScenes', img: 'scenes', short: 'Draw a whole picture, part by part; then animals come out to play.', icon: '🏞', name: 'Draw a scene', note: '15 places: a sunny meadow, a rainbow after rain, an icy sea, the beach, under the sea, the savanna, the jungle, the outback, snowy mountains, a forest at night, the farm, a flower garden, the pond and more. The sky and the big background (hills, grass, sand, water, mountains) are already drawn; it says each part to draw (the sun, a tree, a house, a boat) and each colours in when it\'s drawn. Three levels take turns: the main shapes, then every line, then every line without the boundary. At the end two or three letter animals that live there come out to play for a few seconds.', fields: () => SCENE_FIELDS, extra: sceneLevelsHTML,
+    engine: 'DrawIt', prepare: prepareScenes, progress: { scenes: 'draw a scene' } },
+  { key: 'gameSceneThings', img: 'scenethings', short: 'The same scenes with a palette: colour any part, any colour, any order.', icon: '🖍', name: 'Draw a scene (your colours)', note: 'The same 15 scenes as Draw a scene, with the sky and background already there and the rest as dotted lines. They pick a colour from the palette at the bottom and draw on the lines in any order. Only strokes that run along a line count (a scribble across doesn\'t). When most of a line is covered, that part fills in with the colour they used and its name is said ("A house!"); dotted lines on top, like a door or a window, stay until they\'re drawn too. When 90% of the lines are covered it says "Great job!" and a play button shows at the top: they can keep drawing as long as they like, and the button ends it (then the animals come out).', fields: () => FREE_FIELDS,
+    engine: 'FreeDraw', prepare: prepareSceneThings, progress: { scenethings: 'draw a scene (your colours)', freescenes: 'draw a scene (free)' } },
+  { key: 'gameSpell', img: 'spell', short: 'Spell the animal\'s name with letter tiles.', icon: '🔡', name: 'Spell the word', note: 'The letter animals (alligator, bear, cat ... zebra) one at a time: the animal on the left, its name as spaces on the right, and letter tiles underneath, with some that aren\'t in the word. They drag each letter to its space (or tap it), left to right; each one is said as it goes in. When it\'s spelled it says the letters, then the word. Three levels take turns: short words, 5 or 6 letters, long words.', fields: () => SPELL_FIELDS, extra: spellLevelsHTML,
+    engine: 'SpellIt', place: '#spell', prepare: prepareSpell, progress: { spell: 'spell the word' } },
+  { key: 'gameFirst', img: 'first', short: 'Three animal photos: match each to the letter it starts with.', icon: '🔠', name: 'Match the first letter', note: 'Three animals at a time, each a photo with its name written next to it, the first letter missing ("_at"). The letter animals bounce about underneath: the three that fit and some that don\'t. Level 1 (the default) shows each letter faintly in its space with 3 that don\'t fit; level 2 has empty spaces and 9 that don\'t fit. They drag one to a name: the right one goes in ("C is for cat!") and the photo moves; a wrong one says its letter and goes back. When all three are in, the others run away and the photos all move. The photos come from the internet the first time, then are kept on the tablet.', fields: () => FIRST_FIELDS, extra: firstCreditsHTML,
+    quick: true, engine: 'FirstIt', place: '#first', prepare: prepareFirst, progress: { first: 'match the first letter' } },
+  { key: 'gameSlide', img: 'playslide', short: 'Drag the kids onto the playground equipment and watch them play.', icon: '🛝', name: 'Play at the playground', note: 'Free play in a playground, with no goal and no wrong answers. Three kids wait on the path at the bottom; drag one onto the equipment and they do what fits where they were put, with a word or two said about it. The arrows at the sides change the equipment: the slide (climb the ladder and slide down; the others line up for the ladder), the swings, the seesaw (one kid and that side goes down, two and it goes up and down), the fort (ladder up, monkey bars across to the other fort, down the fireman\'s pole), the roundabout, the bouncy ducks, the tunnel (in one end, out the other) and the sandpit (sit and dig). Let go in the sky or on the grass and they hop down. Birds fly past now and then; tapping one says "Bird!". Every line it says is in the Recorded phrases list on the Words tab, so it can say them in your voice. It hands back after the minutes set below.', fields: () => SLIDE_FIELDS,
+    engine: 'Playground', prepare: preparePlayground, progress: { slide: 'play at the playground' } },
+  { key: 'gameMemory', img: 'memory', short: 'Pick a deck, then turn over cards to find the matching pairs.', icon: '🃏', name: 'Memory game', note: 'They pick a deck (animals, vehicles, food or dinosaurs), and two of each card are dealt face down. Tap one and it turns over and says its name, then another. A match goes "Match!" and the pair flies up to line up at the top of the screen; otherwise "Not a match." and both turn back over. While two are showing the rest don\'t react, so tapping everything quickly doesn\'t help. Shapes take the place of a deck whose pictures can\'t load.', fields: () => MEMORY_FIELDS,
+    engine: 'MemoryGame', prepare: prepareMemory, progress: { memory: 'memory game' } },
+  { key: 'gamePuzzle', img: 'puzzle', short: 'Put a picture of an animal back together. 12, 24 or 40 pieces.', icon: '🧩', name: 'Jigsaw puzzle', note: 'A picture of an animal shows whole, then breaks into jigsaw pieces that jumble up at the side. They drag each piece to its place; near enough and it clicks in. On the wrong place it slides back. Three levels: about 3, 4 and 5 years old. To make any level harder, take the picture off the board, turn the pieces, or both.', fields: () => PUZZLE_FIELDS, extra: puzzleLevelsHTML,
+    engine: 'Puzzle', prepare: preparePuzzle, progress: { puzzle: 'jigsaw puzzle' } },
+  { key: 'gameWood', img: 'wood', short: 'Fit painted wooden pieces back into a shape: a T, an egg, a house, a heart.', icon: '🔶', name: 'Wooden shape puzzle', note: 'Like the wooden four-in-one boards. A shape made of painted pieces shows whole, then the pieces lift out and wait at the side, already the right way up. They fill the hollow again, any way that fits. A piece can go anywhere there is room and be moved again later; it is only sent back if it overlaps another piece or the edge. Pieces snap to a grid on the boards that have one, and to corners on the rest. On the hard level a tap turns a piece. It is finished when they are all in. 14 shapes over three levels.', fields: () => WOOD_FIELDS, extra: woodLevelsHTML,
+    engine: 'WoodPuzzle', prepare: prepareWood, progress: { wood: 'wooden shape puzzle' } },
+  { key: 'gamePiano', img: 'piano', short: 'Big piano keys with their letters on: play three notes, or two-note harmonies.', icon: '🎹', name: 'Piano', note: 'Big keys that play real notes, each white key with its letter. Easy lights up three keys, one after another. Medium and hard light up two keys at a time, to play as a harmony (three or five of them). The two can go down together or one after the other. Every key sounds the moment it is hit, and notes ring on over each other. A wrong key still sounds, and the right ones stay lit. A right letter counts in either octave. Some of the tunes are bits of nursery rhymes.', fields: () => PIANO_FIELDS, extra: pianoLevelsHTML,
+    engine: 'Piano', prepare: preparePiano, progress: { piano: 'piano' } },
+  { key: 'gameSpot', img: 'spot', short: 'Two round cards of pictures: press STOP when they have one the same, before the next card.', icon: '🛑', name: 'Spot the match', note: 'Two round cards, one on the deck and one on the pile, each with a mix of animals, food, vehicles, things at home and shapes. The pictures are all different sizes and turned any way up, so a match might be a small dog on one card and a big dog on the other. Sometimes the two have a picture in common, sometimes not. A 3 second timer runs down, then the next card comes. When they see a match they press STOP, then tap that picture on both cards, and it goes in the row at the top. Tapping the matching picture without pressing STOP works too. STOP with no match just says "No match!" and carries on. After two wrong tries the match shows itself and isn\'t scored. If nobody touches it for a while it waits.', fields: () => SPOT_FIELDS, extra: spotLevelsHTML,
+    engine: 'SpotMatch', prepare: prepareSpot, progress: { spot: 'spot the match' } },
+  { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
+    engine: 'Pipes', prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
+];
+for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }

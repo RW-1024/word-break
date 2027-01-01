@@ -47,9 +47,7 @@
   .pn .note { position: absolute; z-index: 6; pointer-events: none; font-size: 40px; color: #fff; animation: pnNote 1.1s ease-out forwards; }
   @keyframes pnNote { to { transform: translate(var(--x), -130px) rotate(14deg); opacity: 0; } }
   `;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const spoken = (p, lo, hi) => Promise.all([Promise.race([Promise.resolve(p), sleep(hi)]), sleep(lo)]);
   let st = null;
 
   /* ---------- the sound: a struck string, a few overtones that die away faster the higher they are ---------- */
