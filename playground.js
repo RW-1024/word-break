@@ -29,13 +29,12 @@
   .pg { position: absolute; inset: 0; background: #8fd3f7; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; }
   .pg svg { position: absolute; display: block; overflow: visible; pointer-events: none; }
   .pg .place { inset: 0; width: 100%; height: 100%; }
-  .pg .part { left: 0; top: 0; will-change: transform; }
-  .pg .place.part { will-change: transform; }
+  .pg .part { left: 0; top: 0; will-change: transform; } .pg .flat { will-change: auto; }
   .pg .button { pointer-events: auto; cursor: pointer; z-index: 100; } .pg .button:active circle { opacity: .6; }
   .pg.going .button { display: none; }
   .pg .wave { animation: pgWave .35s ease-in-out infinite alternate; transform-origin: -10px -67px; }
   @keyframes pgWave { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
-  .pg .wing { animation: pgFlap .3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+  .pg .wing { animation: pgFlap .3s steps(3, jump-none) infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
   .pg .flee .wing { animation-duration: .12s; }
   @keyframes pgFlap { from { transform: scaleY(1); } to { transform: scaleY(-.7); } }
   `;
@@ -46,7 +45,7 @@
   const ARROW_Y = 72;     // the arrows are up where kids never are, so a tap on a kid is never a tap on an arrow
   const HOLD = 26;        // how far above their feet the finger has them
   // what's in front of what. Kids who aren't on anything go by where their feet are
-  const Z = { hills: 1, clouds: 2, back: 10, backKids: 20, backFront: 30, between: 35, front: 40, frontKids: 50, frontFront: 60, birds: 61, family: 62, path: 65, stroller: 68, held: 90 };
+  const Z = { clouds: 1, hills: 2, back: 10, backKids: 20, backFront: 30, between: 35, front: 40, frontKids: 50, frontFront: 60, birds: 61, family: 62, path: 65, stroller: 68, held: 90 };
   // two things to a page: [which, { x, y, s }]. gaps: where there's room to walk between the back and the path.
   // tall: how high above its ground the one in front counts, where it's in front of the other one (a number, or worked out from x)
   const PAGES = [
@@ -86,7 +85,8 @@
 
   /* ---------- things in layers of their own ----------
      A part is a small drawing with its own place on the screen: box is the bit of its own units it shows, and (0, 0) in those
-     units goes wherever it's put. Moving it, turning it and making it bigger draws nothing again. */
+     units goes wherever it's put. Moving it, turning it and making it bigger draws nothing again. What hardly moves is 'flat': it
+     shares a layer, as every layer takes a little time in every frame. */
   function part(box, html, z, cls = '') {
     const [x, y, w, h] = box, e = el('svg', { viewBox: box.join(' '), class: 'part ' + cls }, html);
     const p = { e, box, at: '', z: null }; layerOf(p, z); sizePart(p);
@@ -96,7 +96,7 @@
   function sizePart(p) { const u = st.unit, [x, y, w, h] = p.box, css = p.e.style; css.width = w * u + 'px'; css.height = h * u + 'px'; css.left = x * u + 'px'; css.top = y * u + 'px'; css.transformOrigin = `${-x * u}px ${-y * u}px`; p.at = ''; }
   function layerOf(p, z) { if (p.z !== z) { p.z = z; p.e.style.zIndex = z; } }
   function put(p, x, y, more = '') {
-    const at = `translate3d(${(st.left + x * st.unit).toFixed(1)}px,${(st.top + y * st.unit).toFixed(1)}px,0)${more}`;
+    const at = `translate(${(st.left + x * st.unit).toFixed(1)}px,${(st.top + y * st.unit).toFixed(1)}px)${more}`;
     if (at !== p.at) { p.at = at; p.e.style.transform = at; }
   }
   const gone = p => { p.e.remove(); st.parts.delete(p); };
@@ -220,7 +220,7 @@
     for (const k of st.kids) if (k.state === 'ride' && k.ride && !k.tok) { const p = k.ride(); k.x = p.x; k.y = p.y; k.rot = p.rot || 0; k.face = p.face; place(k); }
   }
   const KIT = { el, set, say, sfx, tween, move, walk, fall, walkHome, getOn, place, sleep, clamp, rot, sitDrop, both, G, kids: () => (st ? st.kids : []) };
-  for (const make of Object.values(window.PlaygroundThings)) { const thing = make({ ...KIT, front: nothing }, { x: 200, y: G, s: 1 }); Object.assign(LINES, { [make.name]: thing.name }, thing.lines); }
+  for (const [name, at] of PAGES.flatMap(page => [page.back, page.front])) { const thing = window.PlaygroundThings[name]({ ...KIT, front: nothing }, at); Object.assign(LINES, { [name]: thing.name }, thing.lines); }
 
   /* ---------- the scene ---------- */
   function start(o) {
@@ -238,11 +238,11 @@
       <line x1="-600" y1="212" x2="1000" y2="212" stroke="#d7a86e" stroke-width="1.5"/>`));
     const tree = (x, r) => `<path d="M${x} 153 v${-r * 1.4}" stroke="#8d6e63" stroke-width="3"/><circle cx="${x}" cy="${153 - r * 1.9}" r="${r}" fill="#66a84f"/>`;
     s.hills = part([-500, 120, 1400, 34], [-1, 0, 1, 2].map(i => `<path transform="translate(${i * 400} 0)" d="M0 154 V146 q90 -24 190 -2 q100 -18 210 2 V154 Z" fill="#81c784"/>`).join('') + [-1, 0, 1, 2].map(i => tree(i * 400 + 22, 8) + tree(i * 400 + 36, 6) + tree(i * 400 + 378, 9)).join(''), Z.hills);
-    s.clouds = [[60, 26, 1], [230, 16, 0.8], [420, 40, 0.9]].map(([x, y, size]) => ({ x, y, size, v: 3 + size * 2, part: part([-24, -19, 48, 30], '<ellipse cx="0" cy="0" rx="22" ry="9" fill="#fff"/><ellipse cx="-11" cy="-5" rx="11" ry="8" fill="#fff"/><ellipse cx="9" cy="-7" rx="13" ry="10" fill="#fff"/>', Z.clouds) }));
+    s.clouds = [[60, 26, 1], [230, 16, 0.8], [420, 40, 0.9]].map(([x, y, size]) => ({ x, y, size, v: 3 + size * 2, part: part([-24, -19, 48, 30], '<ellipse cx="0" cy="0" rx="22" ry="9" fill="#fff"/><ellipse cx="-11" cy="-5" rx="11" ry="8" fill="#fff"/><ellipse cx="9" cy="-7" rx="13" ry="10" fill="#fff"/>', Z.clouds, 'flat') }));
     const arrow = dir => `<circle r="20" fill="#ffffff" opacity=".9"/><path d="M${-4 * dir} -10 L${6 * dir} 0 L${-4 * dir} 10" stroke="#455a64" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     s.buttons = [
-      { x: 24, y: ARROW_Y, dir: -1, part: part([-22, -22, 44, 44], arrow(-1), 100, 'button') }, { x: 376, y: ARROW_Y, dir: 1, part: part([-22, -22, 44, 44], arrow(1), 100, 'button') },
-      { x: 322, y: 228, dir: 0, part: part([-20, -20, 40, 40], '<circle r="18" fill="#ffffff" opacity=".95" stroke="#00897b" stroke-width="2"/><g transform="translate(0 8) scale(.62)" stroke-linecap="round"><path d="M-14 -22 A15 15 0 0 1 14 -14 L-14 -14 Z" fill="#26a69a"/><path d="M-14 -14 H14 L9 -2 H-9 Z" fill="#00796b"/><path d="M14 -16 L22 -26" stroke="#455a64" stroke-width="3.5"/><circle cx="-8" cy="4" r="4.5" fill="#37474f"/><circle cx="8" cy="4" r="4.5" fill="#37474f"/></g>', 100, 'button') },
+      { x: 24, y: ARROW_Y, dir: -1, part: part([-22, -22, 44, 44], arrow(-1), 100, 'button flat') }, { x: 376, y: ARROW_Y, dir: 1, part: part([-22, -22, 44, 44], arrow(1), 100, 'button flat') },
+      { x: 322, y: 228, dir: 0, part: part([-20, -20, 40, 40], '<circle r="18" fill="#ffffff" opacity=".95" stroke="#00897b" stroke-width="2"/><g transform="translate(0 8) scale(.62)" stroke-linecap="round"><path d="M-14 -22 A15 15 0 0 1 14 -14 L-14 -14 Z" fill="#26a69a"/><path d="M-14 -14 H14 L9 -2 H-9 Z" fill="#00796b"/><path d="M14 -16 L22 -26" stroke="#455a64" stroke-width="3.5"/><circle cx="-8" cy="4" r="4.5" fill="#37474f"/><circle cx="8" cy="4" r="4.5" fill="#37474f"/></g>', 100, 'button flat') },
     ];
     s.kids = KIDS.map((c, i) => {
       const p = part([-40, -84, 80, 100], kidSVG(c), Z.path), q = cls => p.e.querySelector('.' + cls);
@@ -252,11 +252,11 @@
     wrap.addEventListener('pointerdown', down); wrap.addEventListener('pointermove', dragged);
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) wrap.addEventListener(end, letGo);
     s.watch = new ResizeObserver(resized); s.watch.observe(wrap);
-    let last = now;
+    let last = now, cloudT = 0;
     (function loop(t) {
       if (st !== s) return;
       const dt = clamp(t - last, 0, 100); last = t;
-      for (const c of s.clouds) { c.x += c.v * dt / 1000; if (c.x > 460) c.x = -60; put(c.part, c.x, c.y, ` scale(${c.size})`); }
+      if (t - cloudT > 120) { const gone = Math.min(400, t - cloudT); cloudT = t; for (const c of s.clouds) { c.x += c.v * gone / 1000; if (c.x > 460) c.x = -60; put(c.part, c.x, c.y, ` scale(${c.size})`); } }   // they drift so slowly that eight times a second is plenty
       if (t > s.nextBird) { addBird(); s.nextBird = t + 7000 + Math.random() * 9000; }
       for (const b of s.birds.slice()) {
         b.x += b.vx * dt / 1000; b.y += (b.flee ? -40 : 0) * dt / 1000;
