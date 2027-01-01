@@ -136,7 +136,7 @@
         g.innerHTML = f.art(`<g stroke="#546e7a" stroke-width="5" stroke-linecap="round">${aFrame(30)}${aFrame(143)}${aFrame(257)}${aFrame(372)}<line x1="22" y1="${TOP}" x2="380" y2="${TOP}" stroke="#e53935" stroke-width="7"/></g>`
           + all.map(w => `<g class="swing">${art[w.kind](w)}</g>`).join(''));
         g.querySelectorAll('.swing').forEach((e, i) => { all[i].g = e; });
-        for (const w of all) if (near[w.kind]) w.front = over(kit, f, `<g>${near[w.kind](w)}</g>`).querySelector('g g');
+        for (const w of all) if (near[w.kind]) w.front = over(kit, f, `<g class="near">${near[w.kind](w)}</g>`).querySelector('.near');
       },
       reset: clear,
       take(k) { for (const s of places) if (s.kid === k) s.kid = null; },
@@ -378,11 +378,11 @@
       const a = X(dir > 0 ? X0 : X1), b = X(dir > 0 ? X1 : X0), long = (k.c.head + k.c.r) * S, low = Y(MID + 5);
       k.state = 'crawl'; k.pose = 'stand'; k.rot = 0;
       if (k.y < at.y - 1 && !await kit.fall(k, at.y)) return;
-      if (!await kit.walk(k, a - dir * (long * 0.8 + 6 * S), at.y)) return;
+      if (!await kit.walk(k, a - dir * (long * 0.85 + 8 * S), at.y)) return;
       k.face = dir; k.pose = 'tunnelCrawl'; k.anim = 0;
       if (!await kit.tween(k, 400, u => { k.rot = dir * 90 * u; k.y = at.y + (low - at.y) * u; })) return;
       kit.say(lines.in); inside.add(k);
-      const from = k.x, to = b + dir * 2 * S;
+      const from = k.x, to = b + dir * 24 * S;   // far enough out to stand up beside it
       const ok = await kit.tween(k, Math.abs(to - from) * 14 / S, u => { k.x = from + (to - from) * u; k.anim = u * 34; k.y = low + Math.sin(u * 34) * 1.2 * S; });
       inside.delete(k); if (!ok) return;
       kit.say(lines.out); kit.sfx('pop'); k.face = dir;

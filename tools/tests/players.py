@@ -92,29 +92,53 @@ def one_first_letter(app):
 
 
 # ----- Playground
+# Every page, and each thing on it with the kids; then home from a page in the middle. Each kid is checked while they're on something
 def play_playground(app, seen=lambda step: None):
     app.wait('Playground._st()'); app.pause(400)
-    at = lambda x, y: app.run("([x, y]) => { const s = Playground._st().svg, p = s.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }", [x, y])
-    app.drag(at(150, 216), at(123, 150)); app.pause(1200)
-    assert app.run("Playground._st().kids[0].state") == 'climb', "the kid isn't climbing"
-    app.tap(*at(376, 128)); app.pause(900)
-    assert app.run("Playground._st().eqI") == 1, "the arrow didn't change the equipment"
-    kids = lambda: app.run("Playground._st().kids.map(k => ({ x: k.x, y: k.y, pose: k.pose, state: k.state, rot: k.rot }))")
-    def put(which, x, y): k = kids()[which]; app.drag(at(k['x'], k['y'] - 20), at(x, y)); app.pause(600)
-    all_in = "Playground._st().kids.every(k => k.state === 'idle')"
-    app.wait(all_in); put(0, 222, 150); put(1, 92, 130); put(2, 92, 130)   # the smallest on a big swing, and two for the same baby swing
-    assert [k['pose'] for k in kids()] == ['swing', 'babySwing', 'babySwing'], f'on the swings: {kids()}'
-    seen(1)
-    app.tap(*at(376, 128)); app.pause(900); app.wait(all_in); put(0, 92, 170); put(1, 130, 170)   # two on one side of the seesaw
-    assert all(k['pose'] == 'seesaw' and k['rot'] < -5 for k in kids()[:2]), f"that side isn't down: {kids()}"
-    put(2, 300, 170); app.pause(1500); assert kids()[2]['pose'] == 'seesaw', f'on the seesaw: {kids()}'
-    seen(2)
-    for _ in range(3): app.tap(*at(376, 128)); app.pause(900)
-    app.wait(all_in)   # a duck each
-    for which, x in enumerate((88, 196, 304)): put(which, x, 150)
-    assert [k['pose'] for k in kids()] == ['duck'] * 3, f'on the ducks: {kids()}'
-    seen(3)
-    app.tap(*at(322, 228))   # time to go home
+    state = lambda what: app.run(f"(() => {{ const s = Playground._st(); return {what}; }})()")
+    at = lambda x, y: app.run("([x, y]) => { const s = Playground._st(), r = s.wrap.getBoundingClientRect(); return [r.left + s.left + x * s.unit, r.top + s.top + y * s.unit]; }", [x, y])
+    kids = lambda: state("s.kids.map(k => ({ x: k.x, y: k.y, pose: k.pose, state: k.state, rot: k.rot, size: k.size, on: k.on && k.on.id, held: !!k.held }))")
+    def middle(which):   # of a kid, whichever way up they are
+        return at(*state(f"(k => {{ const r = k.rot * Math.PI / 180, h = k.c.hip * k.size; return [k.x + h * Math.sin(r), k.y - h * Math.cos(r)]; }})(s.kids[{which}])"))
+    def put(which, x, y): app.drag(middle(which), at(x, y)); app.pause(60)
+    def page(number):
+        while state('s.pageI') != number: was = state('s.pageI'); app.tap(*at(376, 72)); app.pause(650); assert state('s.pageI') == (was + 1) % 7, "the arrow didn't change the page"
+        app.wait("Playground._st().kids.every(k => k.state === 'idle' && k.size === 1)")
+    def doing(thing, poses, seconds=8):   # each kid (or as many as there are poses) gets to their pose on this thing
+        for which, pose in enumerate(poses):
+            if pose: app.wait(f"(k => k.on && k.on.id === '{thing}' && k.pose === '{pose}' && Math.abs(k.size - k.on.at.s) < .01)(Playground._st().kids[{which}])", seconds)
+    def grab(which):   # picked up straight away, in the middle of something, and followed; then put back on the path
+        app.finger('touchStart', middle(which)); app.pause(50); held = kids()[which]
+        app.finger('touchMove', at(200, 30)); app.pause(80); moved = kids()[which]; app.finger('touchMove', at(200, 236)); app.pause(50); app.finger('touchEnd')
+        assert held['held'] and moved['held'] and abs(moved['y'] - 56) < 3, f"kid {which} wasn't picked up: {held}, {moved}"
+        app.wait(f"Playground._st().kids[{which}].state === 'idle'", 6)
+
+    put(0, 120, 120); doing('slide', ['slideLadder']); grab(0)                  # picked up half way up the ladder
+    put(0, 120, 120); put(1, 120, 120); put(2, 235, 75); doing('slide', [None, None, 'slideSit']); doing('slide', ['slideSit'], 12); seen(1)
+    page(1); [put(which, 200, 110) for which in range(3)]                       # all three in the basket
+    doing('swings', ['swingBasket'] * 3); app.pause(1500); seen(2); grab(2)
+    put(0, 290, 120); put(1, 80, 90); put(2, 80, 90)                            # the smallest on a big swing, and two for the same baby swing
+    doing('swings', ['swingBig', 'swingBaby', 'swingBaby']); [grab(which) for which in range(3)]
+    [put(which, 90 + 20 * which, 180) for which in range(3)]                    # all three in line, and across the logs
+    doing('balanceLogs', ['logsBalance'] * 3, 15); seen(3); grab(1)
+    page(2); [put(which, 85 + 33 * which, 160) for which in range(3)]
+    doing('trampoline', ['bounce'] * 3); app.wait("Playground._st().kids.some(k => k.y < 140)", 8); seen(4); [grab(which) for which in range(3)]
+    put(1, 255, 80); doing('grassyMound', [None, 'moundRoll']); grab(1)
+    put(0, 200, 140); doing('grassyMound', ['moundRun']); doing('grassyMound', ['moundRoll'], 10); seen(5)
+    page(3); put(0, 200, 70); doing('fort', ['fortHang']); grab(0)
+    put(0, 82, 110); put(1, 200, 70); put(2, 318, 100); doing('fort', [None, None, 'fortPole']); doing('fort', ['fortLadder', 'fortHang']); [grab(which) for which in range(3)]
+    [put(which, x, 165) for which, x in enumerate((97, 200, 299))]; doing('ducks', ['duckSit'] * 3); seen(6)
+    page(4); put(0, 105, 100); doing('flyingFox', ['zipHang']); app.pause(1300); grab(0); put(1, 62, 130); doing('flyingFox', [None, 'gripOn']); grab(1)
+    put(0, 245, 180); put(1, 315, 160); put(2, 355, 180); doing('waterPlay', ['waterPump', 'waterWait', 'waterJump']); seen(7); app.wait("Playground._st().kids[1].pose === 'waterWet'", 12)
+    page(5); put(0, 175, 145); doing('climbingNet', ['gripOn']); doing('climbingNet', ['topWave'], 12); grab(0)
+    put(0, 92, 175); put(1, 134, 175); doing('seesaw', ['seesawSit'] * 2); app.wait("Playground._st().kids.slice(0, 2).every(k => k.rot < -5)", 3)   # two on one side: down it goes
+    put(2, 308, 170); doing('seesaw', ['seesawSit'] * 3); app.wait("Playground._st().kids[0].rot > 5", 6); seen(8)
+    page(6); put(0, 200, 140); put(1, 370, 140); doing('tunnel', ['tunnelCrawl', 'tunnelCrawl']); app.pause(700); grab(0)   # from inside the tunnel
+    [put(which, 90 + 34 * which, 165) for which in range(3)]; doing('roundabout', ['stand'] * 3); seen(9)
+    app.tap(*at(24, 72)); app.pause(650); app.tap(*at(24, 72)); app.pause(650); app.tap(*at(24, 72)); app.pause(650)                                        # back the other way
+    page(3); put(0, 82, 110); put(1, 200, 70); put(2, 200, 165); app.pause(300)
+    app.tap(*at(322, 228))   # time to go home, with one climbing, one hanging and one on a duck
+    app.wait("Playground._st().kids.every(k => k.state === 'walk' || k.pose === 'stroller')", 6)
 
 
 # ----- Little Swimmer: hold a finger towards the nearest food, with a palm resting in the corner; a few bites, then time is nearly up

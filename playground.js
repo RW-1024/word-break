@@ -43,6 +43,7 @@
   const FAR = 166;        // and further back
   const PATH_Y = 246;     // where the kids wait at the bottom
   const SMALL = 0.8;      // how big they are further back
+  const ARROW_Y = 72;     // the arrows are up where kids never are, so a tap on a kid is never a tap on an arrow
   const HOLD = 26;        // how far above their feet the finger has them
   // what's in front of what. Kids who aren't on anything go by where their feet are
   const Z = { hills: 1, clouds: 2, back: 10, backKids: 20, backFront: 30, between: 35, front: 40, frontKids: 50, frontFront: 60, birds: 61, family: 62, path: 65, stroller: 68, held: 90 };
@@ -53,9 +54,9 @@
     { back: ['swings', { x: 200, y: FAR, s: 0.84 }], front: ['balanceLogs', { x: 226, y: G, s: 1 }], tall: 62, gaps: [46, 356] },
     { back: ['grassyMound', { x: 250, y: FAR, s: 0.95 }], front: ['trampoline', { x: 118, y: G, s: 1.1 }], tall: 110, gaps: [200, 356] },
     { back: ['fort', { x: 200, y: FAR, s: 0.84 }], front: ['ducks', { x: 200, y: G, s: 0.9 }], tall: 58, gaps: [54, 151, 249, 346] },
-    { back: ['flyingFox', { x: 165, y: FAR, s: 0.95 }], front: ['waterPlay', { x: 290, y: G, s: 0.95 }], tall: 110, gaps: [60, 196] },
+    { back: ['flyingFox', { x: 150, y: FAR, s: 0.95 }], front: ['waterPlay', { x: 300, y: G, s: 0.95 }], tall: 110, gaps: [40, 206] },
     { back: ['climbingNet', { x: 200, y: FAR, s: 1 }], front: ['seesaw', { x: 200, y: G, s: 1 }], tall: 62, gaps: [56, 344] },
-    { back: ['tunnel', { x: 284, y: FAR, s: 0.9 }], front: ['roundabout', { x: 122, y: G, s: 1 }], tall: 80, gaps: [214, 356] },
+    { back: ['tunnel', { x: 284, y: FAR, s: 0.9 }], front: ['roundabout', { x: 124, y: G, s: 1.1 }], tall: 90, gaps: [222, 364] },
   ];
   const REACH = 36;       // how near to something counts as meant for it
   // Smallest first. Their sizes are in the scene's units, measured up from the feet: hip (where the legs turn), bottom and top
@@ -240,7 +241,7 @@
     s.clouds = [[60, 26, 1], [230, 16, 0.8], [420, 40, 0.9]].map(([x, y, size]) => ({ x, y, size, v: 3 + size * 2, part: part([-24, -19, 48, 30], '<ellipse cx="0" cy="0" rx="22" ry="9" fill="#fff"/><ellipse cx="-11" cy="-5" rx="11" ry="8" fill="#fff"/><ellipse cx="9" cy="-7" rx="13" ry="10" fill="#fff"/>', Z.clouds) }));
     const arrow = dir => `<circle r="20" fill="#ffffff" opacity=".9"/><path d="M${-4 * dir} -10 L${6 * dir} 0 L${-4 * dir} 10" stroke="#455a64" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     s.buttons = [
-      { x: 24, y: 128, dir: -1, part: part([-22, -22, 44, 44], arrow(-1), 100, 'button') }, { x: 376, y: 128, dir: 1, part: part([-22, -22, 44, 44], arrow(1), 100, 'button') },
+      { x: 24, y: ARROW_Y, dir: -1, part: part([-22, -22, 44, 44], arrow(-1), 100, 'button') }, { x: 376, y: ARROW_Y, dir: 1, part: part([-22, -22, 44, 44], arrow(1), 100, 'button') },
       { x: 322, y: 228, dir: 0, part: part([-20, -20, 40, 40], '<circle r="18" fill="#ffffff" opacity=".95" stroke="#00897b" stroke-width="2"/><g transform="translate(0 8) scale(.62)" stroke-linecap="round"><path d="M-14 -22 A15 15 0 0 1 14 -14 L-14 -14 Z" fill="#26a69a"/><path d="M-14 -14 H14 L9 -2 H-9 Z" fill="#00796b"/><path d="M14 -16 L22 -26" stroke="#455a64" stroke-width="3.5"/><circle cx="-8" cy="4" r="4.5" fill="#37474f"/><circle cx="8" cy="4" r="4.5" fill="#37474f"/></g>', 100, 'button') },
     ];
     s.kids = KIDS.map((c, i) => {
