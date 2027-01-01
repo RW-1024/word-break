@@ -204,6 +204,20 @@ def play_pipes(app):
     app.tap_on('.ppGo')
 
 
+def play_marbles(app):
+    app.wait('MarbleTower._st() && MarbleTower._st().seen'); app.pause(400)
+    count = lambda: app.run('MarbleTower._st().W.pieces.length')
+    at = lambda x, y: app.run("([x, y]) => { const s = MarbleTower._st(), r = s.wrap.getBoundingClientRect(), lab = MarbleTower._lab; return [r.x + lab.toX(s, x), r.y + lab.toY(s, y)]; }", [x, y])
+    before = count()
+    app.drag(app.middle('.mtCell'), at(2.5, app.run('MarbleTower._st().W.height()') + .7)); app.pause(500)
+    assert count() == before + 1, "the piece that was dragged over isn't in the tower"
+    app.tap_on('.mtCell'); app.pause(500); assert count() == before + 2, "a tap didn't put the piece on top"
+    app.tap_on('.mtUndo'); app.pause(200); assert count() == before + 1, "undo didn't take it off"
+    for _ in range(3): app.tap_on('.mtAdd'); app.pause(200)
+    assert app.run('MarbleTower._st().W.ms.length') == 3, 'three taps are not three marbles'
+    app.wait("!document.querySelector('.mtDone').hidden", 20); app.tap_on('.mtDone')
+
+
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
 # id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
 GAMES = {
@@ -227,5 +241,6 @@ GAMES = {
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
+    'marbles': ('gameMarbles', [{'marbleLevel': level, 'marbleMins': 0.5} for level in '123'], play_marbles, {'marbles'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }
