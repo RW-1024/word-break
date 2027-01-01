@@ -30,6 +30,7 @@
   function toFront(r, all) { for (const o of all) if (o !== r && r.k.g.compareDocumentPosition(o.k.g) & Node.DOCUMENT_POSITION_FOLLOWING) o.k.g.after(r.k.g); }
   // the same line isn't said again for a while
   function speaker(kit) { const last = {}; return (line, gap = 5000) => { const t = performance.now(); if (t - (last[line] || -1e9) > gap) { last[line] = t; kit.say(line); } }; }
+  const inBox = (b, p) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
   const group = (kit, html) => kit.el('g', { 'pointer-events': 'none', display: 'none' }, html);
 
   /* Getting to the ground, and walking along it. floor(x) is how high the ground is there.
@@ -70,7 +71,7 @@
         seated: false, legs: k => TUCK * (k.tuck || 0),
         hands: k => { const c = k.c, h = c.hip; return mix(both(6, -c.head - c.r - 5, c.r + 2, -c.head), [[h * 0.5, -h * 1.38, -c.half + 2, -c.shoulder + 7], [h * 0.66, -h * 1.5, c.half + 3, -c.shoulder + 6]], k.tuck || 0); },
       },
-      moundDizzy: { seated: true, legs: () => -75, hands: k => { const c = k.c, d = sitDrop(c); return [[-c.r + 1, d - c.head - 1, -c.r - 4, d - c.shoulder + 1], [c.half + c.arm * 0.45, d - c.shoulder + c.arm * 0.6, c.half + 3, d - c.shoulder + 5]]; } },
+      moundDizzy: { seated: true, legs: () => -86, hands: k => { const c = k.c, d = sitDrop(c); return [[-c.r + 1, d - c.head - 1, -c.r - 4, d - c.shoulder + 1], [c.half + c.arm * 0.45, d - c.shoulder + c.arm * 0.6, c.half + 3, d - c.shoulder + 5]]; } },
     };
 
     // where to put a turning kid so they just touch the hill: the lowest they can go with no part of them inside it
@@ -88,7 +89,11 @@
       r.x = middle + mid * sin * z; r.y = y - mid * cos * z; r.rot = rot;
     }
     const go = (r, mode) => { r.mode = mode; r.t = 0; };
-    function startRoll(r) { r.from = r.x; r.turns = Math.max(1, Math.round(3 * (at.x + END * s - r.x) / (END * s))); r.k.pose = 'moundRoll'; r.k.tuck = 0; r.face = 1; go(r, 'lie'); }
+    function startRoll(r) {   // and where they'll stop: clear of whoever is still sitting there
+      const taken = on.filter(o => o !== r && ['lie', 'roll', 'dizzy'].includes(o.mode)).map(o => o.end);
+      r.end = [END, END + 24, END - 24].find(x => !taken.includes(x)) || END;
+      r.from = r.x; r.turns = Math.max(1, Math.round(3 * (at.x + r.end * s - r.x) / (END * s))); r.k.pose = 'moundRoll'; r.k.tuck = 0; r.face = 1; go(r, 'lie');
+    }
     const leave = r => { on = on.filter(o => o !== r); line = line.filter(o => o !== r); };
 
     return {
@@ -111,7 +116,8 @@
       },
       reset() { on = []; line = []; if (front) { show(front, false); for (const three of stars) for (const e of three) show(e, false); } },
       take(k) { const r = on.find(o => o.k === k); if (r) leave(r); },
-      drop(k) {
+      drop(k, p) {
+        if (!inBox(this.box, p)) return false;
         if (on.some(r => r.k === k)) return true;
         const r = { k, x: kit.clamp(k.x, spot(2), at.x + END * s), y: k.y, rot: 0, face: 1, rolls: 0 };
         on.push(r); hold(k, r); k.pose = 'stand'; go(r, 'fall');
@@ -137,7 +143,7 @@
             r.x = Math.min(at.x, r.x + (78 - 22 * Math.max(0, 1 + x / WIDE)) * s * dt / 1000);
             k.anim = (k.anim || 0) % 1000 + dt / 55;
             const slope = (floor(r.x + s) - floor(r.x - s)) / (2 * s);   // leaning into the hill, feet on the slope
-            r.rot = Math.atan(slope) * 180 / Math.PI * 0.35 + 6 * Math.min(1, r.t / 200); r.face = 1;
+            r.rot = Math.atan(slope) * 180 / Math.PI * 0.15 + 6 * Math.min(1, r.t / 200); r.face = 1;
             r.y = floor(r.x) + 1.5 * s - Math.abs(Math.sin(k.anim)) * 3 * s;
             if (r.x === at.x) { r.rot = 0; k.pose = 'moundCheer'; k.anim = 0; tell(lines.top); go(r, 'cheer'); }
           } else if (r.mode === 'cheer') {
@@ -150,9 +156,9 @@
             if (r.t > 1100) { kit.sfx('squeak'); go(r, 'roll'); }
           } else if (r.mode === 'roll') {
             const u = Math.min(1, r.t / (r.turns * 720 + 150)), e = u < 0.3 ? u * u / 0.42 : u < 0.7 ? (u - 0.15) / 0.7 : 1 - (1 - u) * (1 - u) / 0.42;   // off gently, and slowing at the end
-            const x0 = r.from + 12 * s, far = Math.max(r.from + 30 * s, at.x + END * s);
+            const x0 = r.from + 12 * s, far = Math.max(r.from + 30 * s, at.x + r.end * s);
             k.tuck = 1; rest(r, x0 + (far - x0) * e, 90 + (r.turns * 360 - 90) * e, 1);
-            if (u === 1) { r.rot = 0; r.x = far; r.y = at.y; k.pose = 'moundDizzy'; r.rolls++; kit.sfx('pop'); go(r, 'dizzy'); }
+            if (u === 1) { r.rot = 0; r.x = far; r.y = floor(far); k.pose = 'moundDizzy'; r.rolls++; kit.sfx('pop'); go(r, 'dizzy'); }
           } else if (r.mode === 'dizzy') {
             const calm = 1 - r.t / 1700; r.rot = Math.sin(r.t / 130) * 9 * calm;
             const z = sizeOf(k), up = (k.c.head - sitDrop(k.c) + k.c.r + 3) * z, tip = r.rot * Math.PI / 180;
@@ -177,7 +183,7 @@
     const lines = { pump: 'Pump, pump!', splash: 'Splash!', wet: 'All wet!' }, tell = speaker(kit);
     const spots = [{ name: 'pump', x: -62 }, { name: 'bucket', x: UNDER }, { name: 'puddle', x: PUDDLE }];
     const ride = name => { const sp = spots.find(o => o.name === name); return sp.k && sp.k.ride && !sp.k.tok && sp.k.state === 'ride' ? sp : null; };
-    let front = null, lever, flow, stream, water, bucket, sheet, ripple, drops = [];
+    let front = null, lever, flow, stream, water, bucket, sheet, gleam, ripple, drops = [];
     let turn = 0, beat = 0, level = 0.35, run = 0, tip = 0, tipT = -1, hit = false, rippleT = 1e9;
     const grip = () => kit.rot(X(PIVOT.x), Y(PIVOT.y), X(PIVOT.x - LEVER), Y(PIVOT.y), turn);
 
@@ -209,8 +215,8 @@
         const q = c => g.querySelector('.' + c);
         lever = q('lever'); flow = q('flow'); stream = q('stream'); water = q('water'); bucket = q('bucket');
         if (!front) {
-          front = group(kit, `<g transform="translate(${at.x} ${at.y}) scale(${s})"><rect class="sheet" x="${UNDER - 9}" width="19" rx="7" fill="#4fc3f7" opacity=".9"/><path d="M-8 2.5 Q-6 9.5 38 9.5 Q82 9.5 84 2.5 Q60 5 38 5 Q14 5 -8 2.5Z" fill="#4fc3f7"/><ellipse class="ripple" cx="${PUDDLE}" cy="4" rx="10" ry="2.4" fill="none" stroke="#e1f5fe" stroke-width="1.6"/></g>`);
-          sheet = front.querySelector('.sheet'); ripple = front.querySelector('.ripple'); kit.front(front);
+          front = group(kit, `<g transform="translate(${at.x} ${at.y}) scale(${s})"><rect class="sheet" x="${UNDER - 9}" width="19" rx="7" fill="#4fc3f7" opacity=".9"/><rect class="gleam" x="${UNDER - 4}" width="4" rx="2" fill="#e1f5fe" opacity=".8"/><path d="M-8 2.5 Q-6 9.5 38 9.5 Q82 9.5 84 2.5 Q60 5 38 5 Q14 5 -8 2.5Z" fill="#4fc3f7"/><ellipse class="ripple" cx="${PUDDLE}" cy="4" rx="10" ry="2.4" fill="none" stroke="#e1f5fe" stroke-width="1.6"/></g>`);
+          sheet = front.querySelector('.sheet'); gleam = front.querySelector('.gleam'); ripple = front.querySelector('.ripple'); kit.front(front);
           for (let i = 0; i < 18; i++) { const e = kit.el('path', { d: 'M0 -4 Q3 0 2.2 1.8 A2.5 2.5 0 0 1 -2.2 1.8 Q-3 0 0 -4Z', fill: i % 3 ? '#4fc3f7' : '#b3e5fc', stroke: '#0288d1', 'stroke-width': 0.5 }); front.appendChild(e); drops.push({ e, on: false }); }
         }
         this.reset();
@@ -223,6 +229,7 @@
       },
       take(k) { for (const sp of spots) if (sp.k === k) { sp.k = null; k.shock = false; } },
       drop(k, p) {
+        if (!inBox(this.box, p)) return false;
         if (spots.some(sp => sp.k === k)) return true;
         const sp = spots.filter(o => !o.k).sort((a, b) => Math.abs(X(a.x) - p.x) - Math.abs(X(b.x) - p.x))[0];
         if (!sp) return false;
@@ -252,13 +259,13 @@
           if (tipT > 250) level = Math.max(0, 1 - (tipT - 250) / 500);
           const top = under ? -(under.k.c.head + under.k.c.r) * sizeOf(under.k) / s + 2 : 3, y0 = BUCKET.y + 1, fall = (tipT - 230) / 260, tail = (tipT - 880) / 240, len = top - y0;
           const a = y0 + len * kit.clamp(tail, 0, 1) ** 2, b = y0 + len * kit.clamp(fall, 0, 1) ** 2;
-          show(sheet, b - a > 8); set(sheet, 'y', a.toFixed(1)); set(sheet, 'height', Math.max(0, b - a).toFixed(1));
+          show(sheet, b - a > 8); show(gleam, b - a > 14); set(gleam, 'y', (a + 4).toFixed(1)); set(gleam, 'height', Math.max(0, b - a - 10).toFixed(1)); set(sheet, 'y', a.toFixed(1)); set(sheet, 'height', Math.max(0, b - a).toFixed(1));
           if (!hit && fall >= 1) {
             hit = true; kit.sfx('pop'); burst(X(UNDER), Y(top), 12, 0.13);
             if (under) { const k = under.k; k.pose = 'waterWet'; k.shock = true; under.r.t = 0; kit.sfx('squeak'); tell(lines.wet, 1000); } else tell(lines.splash);
           }
           if (tipT > 1600) { tipT = -1; tip = 0; level = 0; }
-        } else show(sheet, false);
+        } else { show(sheet, false); show(gleam, false); }
         set(bucket, 'transform', `rotate(${(tip * 118).toFixed(1)} ${BUCKET.x} ${BUCKET.y})`);
         const h = Math.round(level * FULL * 2) / 2, w = 10 + h * 0.15, y = BUCKET.y + 8;
         set(water, 'd', h ? `M${BUCKET.x - 10} ${y} H${BUCKET.x + 10} L${BUCKET.x + w} ${y - h} H${BUCKET.x - w} Z` : '');
@@ -327,7 +334,8 @@
       },
       reset() { all = []; line = []; going = false; ready = beatT = 0; },
       take(k) { all = all.filter(r => r.k !== k); line = line.filter(r => r.k !== k); },
-      drop(k) {
+      drop(k, p) {
+        if (!inBox(this.box, p)) return false;
         if (all.some(r => r.k === k)) return true;
         const r = { k, x: kit.clamp(k.x, spot(2), STOPS[LAST].x), y: k.y, rot: 0, face: 1, mode: 'fall', t: 0 }, feet = k.y;
         // put on a log, they start from there, if that leaves room for whoever is crossing
