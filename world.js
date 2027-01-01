@@ -27,12 +27,18 @@
    - The smash button (a sledgehammer) lets him take one down: tap it (the buildings wobble), then tap a building; he
      walks over and smashes it, and it bursts into the things it was built from, which fly back into the bag. So he
      can always get out if he builds himself in.
-   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 10 seconds of play. What they make
+   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 6 seconds of play. What they make
      comes out on the building's own bit of belt. At the end of a belt is an arrow: drag it, and belt appears along the way
      the finger goes, square by square (free, as many as he likes). Dragging back along the belt makes it shorter. Straight
      over another belt makes a crossing, ending on one joins it. The smash button takes pieces up. Belts can be walked on.
    - What reaches a storehouse by belt goes into the bag. At the end of a belt that goes nowhere things wait, and the belt
      backs up to the mill, which stops. A tap takes something off a belt, and dropping something from the bag puts it on.
+   - Farms grow wheat, a combiner ties bundles together, a splitter halves them, a taker takes one off, and the bakery turns
+     a bundle of exactly three wheat into a loaf. Later an orchard, and a kitchen: two apples and a loaf make a pie.
+   - A family moves into each house and would like some loaves: a place for each shows over the roof, and fills as they come by
+     belt or are dragged from the bag. When it's full they come out and eat, the house gets something nice, another family
+     comes along looking for a house, and something new comes into the build menu. They never go hungry or get sad.
+   - A small picture at the side shows something worth doing next. A tap on it opens the menu there.
    - Walking is on a finer grid than the tiles (3 x 3 steps a tile): a tree or stump only blocks its trunk, so he
      (and the wolves) can slip between trees and walk behind them. Rocks, buildings and mountains block their tile.
    - Stay by the mountains too long (a random 6 to 12 s; each hit on a mountain takes 2 s off) and a troll comes
@@ -47,7 +53,8 @@
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
     build: 'Build!', boom: 'Boom!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
-    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', farm: 'Farm!', bakery: 'Bakery!', belt: 'Belt!',
+    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', farm: 'Farm!', bakery: 'Bakery!', combiner: 'Combiner!', splitter: 'Splitter!', taker: 'Taker!', please1: 'One, please!', please2: 'Two, please!', please3: 'Three, please!',
+    orchard: 'Orchard!', pies: 'Pies!', hello: 'Hello!', yum: 'Yum yum!', fresh: 'Something new!', guest: 'A house, please!', wish1: 'One loaf, please!', wish2: 'Two loaves, please!', wish3: 'Three loaves, please!', wish4: 'Four loaves, please!', wishPie: 'And a pie, please!', belt: 'Belt!',
     wayTree: 'A tree is in the way!', waySapling: 'A little tree is in the way!', wayStump: 'A stump is in the way!', wayRock: 'A rock is in the way!', wayMount: 'The mountain is in the way!', wayBelt: 'A belt is in the way!', wayBuild: 'A building is in the way!', tooMany: 'Too many!', made: 'Ta-da!',
   };
   /* things to build. A saved world keeps each building as its place in this list, so new ones only go at the end.
@@ -55,10 +62,11 @@
      foot: the squares it stands on, across and down (one square if it isn't there)
      size: how wide and tall the picture is, in tiles
      spots: where each piece goes on the blueprint, as parts of its width and height from the top left
-     makes: for one that works by itself: inputs (what it needs from belts each time, or none), output (what it makes) and
-       seconds (how long it takes). To add one that turns things into other things, this line and a picture in drawBuild are
-       all it needs, for example makes: { inputs: { log: 2 }, output: 'stone', seconds: 8 }
-     stores: what comes to it by belt goes into the bag */
+     makes: for one that works by itself: inputs (the bundle it needs of each thing, or none: 3 means one bundle of exactly
+       three), output (what it makes), amount (how many in a bundle, 1 if it isn't there) and seconds (how long it takes). To add
+       one that turns things into other things, this line and a picture in ART are all it needs
+     works: for a machine that changes the amounts in bundles: 'combine', 'split' or 'take'
+     stores: what comes to it by belt goes into the bag. home: a family lives there */
   const BUILDS = [
     { id: 'firepit', name: 'Fire pit', line: 'fire', cost: { stone: 3, log: 1 }, size: [0.95, 0.62], spots: { stone: [[0.2, 0.82], [0.5, 0.9], [0.8, 0.82]], log: [[0.5, 0.5]] } },
     { id: 'bench', name: 'Bench', line: 'bench', cost: { log: 2 }, size: [0.98, 0.72], spots: { log: [[0.5, 0.25], [0.5, 0.62]] } },
@@ -67,27 +75,37 @@
     { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 }, size: [1, 0.66], spots: { flower: [[0.2, 0.25], [0.5, 0.25], [0.8, 0.25]], log: [[0.28, 0.8], [0.72, 0.8]] } },
     { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 }, size: [1.05, 1.35], spots: { log: [[0.5, 0.18]], stone: [[0.32, 0.74], [0.68, 0.74], [0.32, 0.92], [0.68, 0.92]] } },
     { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 }, size: [1.16, 1.1], spots: { pelt: [[0.38, 0.45], [0.62, 0.45]], log: [[0.24, 0.88], [0.76, 0.88]] } },
-    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, foot: [2, 2], size: [2.1, 2.28], spots: { fiber: [[0.38, 0.32], [0.64, 0.32]], log: [[0.2, 0.6], [0.5, 0.6], [0.8, 0.6], [0.2, 0.74], [0.5, 0.74], [0.8, 0.74]], stone: [[0.17, 0.92], [0.39, 0.92], [0.61, 0.92], [0.83, 0.92]] } },
-    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.86], spots: { log: [[0.5, 0.3], [0.2, 0.55], [0.8, 0.55]], stone: [[0.32, 0.86], [0.68, 0.86]] }, makes: { output: 'log', seconds: 10 } },
-    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, foot: [2, 2], size: [2.05, 1.98], spots: { log: [[0.26, 0.5], [0.74, 0.5]], stone: [[0.2, 0.84], [0.5, 0.84], [0.8, 0.84]] }, makes: { output: 'stone', seconds: 10 } },
+    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, home: true, foot: [2, 2], size: [2.1, 2.28], spots: { fiber: [[0.38, 0.32], [0.64, 0.32]], log: [[0.2, 0.6], [0.5, 0.6], [0.8, 0.6], [0.2, 0.74], [0.5, 0.74], [0.8, 0.74]], stone: [[0.17, 0.92], [0.39, 0.92], [0.61, 0.92], [0.83, 0.92]] } },
+    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.86], spots: { log: [[0.5, 0.3], [0.2, 0.55], [0.8, 0.55]], stone: [[0.32, 0.86], [0.68, 0.86]] }, makes: { output: 'log', seconds: 6 } },
+    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, foot: [2, 2], size: [2.05, 1.98], spots: { log: [[0.26, 0.5], [0.74, 0.5]], stone: [[0.2, 0.84], [0.5, 0.84], [0.8, 0.84]] }, makes: { output: 'stone', seconds: 6 } },
     { id: 'storehouse', name: 'Storehouse', line: 'storehouse', cost: { log: 4, fiber: 2 }, foot: [2, 2], size: [2.06, 1.9], spots: { fiber: [[0.34, 0.24], [0.66, 0.24]], log: [[0.24, 0.62], [0.76, 0.62], [0.24, 0.84], [0.76, 0.84]] }, stores: true },
-    // soon: drawn and ready, but not in the build menu until there's something to do with what they make
-    { id: 'farm', name: 'Farm', line: 'farm', cost: { log: 2, fiber: 3 }, foot: [3, 2], size: [3, 2.44], spots: { log: [[0.2, 0.2], [0.8, 0.2]], fiber: [[0.2, 0.75], [0.5, 0.75], [0.8, 0.75]] }, soon: true },
-    { id: 'bakery', name: 'Bakery', line: 'bakery', cost: { log: 2, stone: 4 }, foot: [2, 2], size: [2.05, 2.12], spots: { log: [[0.3, 0.44], [0.7, 0.44]], stone: [[0.2, 0.72], [0.6, 0.72], [0.2, 0.9], [0.6, 0.9]] }, soon: true },
+    { id: 'farm', name: 'Farm', line: 'farm', cost: { log: 2, fiber: 3 }, foot: [3, 2], size: [3, 2.44], spots: { log: [[0.2, 0.2], [0.8, 0.2]], fiber: [[0.2, 0.75], [0.5, 0.75], [0.8, 0.75]] }, makes: { output: 'wheat', seconds: 6 } },
+    { id: 'bakery', name: 'Bakery', line: 'bakery', cost: { log: 2, stone: 4 }, foot: [2, 2], size: [2.05, 2.12], spots: { log: [[0.3, 0.44], [0.7, 0.44]], stone: [[0.2, 0.72], [0.6, 0.72], [0.2, 0.9], [0.6, 0.9]] }, makes: { inputs: { wheat: 3 }, output: 'loaf', seconds: 3 } },
+    { id: 'combiner', name: 'Combiner', line: 'combiner', cost: { log: 1, stone: 2 }, foot: [2, 2], size: [2.05, 1.88], spots: { log: [[0.5, 0.2]], stone: [[0.26, 0.75], [0.74, 0.75]] }, works: 'combine' },
+    { id: 'splitter', name: 'Splitter', line: 'splitter', cost: { log: 2, stone: 2 }, foot: [2, 2], size: [2.05, 2.16], spots: { stone: [[0.38, 0.2], [0.62, 0.2]], log: [[0.26, 0.72], [0.74, 0.72]] }, works: 'split' },
+    { id: 'taker', name: 'Taker', line: 'taker', cost: { log: 1, stone: 2 }, foot: [2, 2], size: [1.96, 2.34], spots: { log: [[0.62, 0.24]], stone: [[0.28, 0.76], [0.72, 0.76]] }, works: 'take' },
+    { id: 'orchard', name: 'Orchard', line: 'orchard', cost: { sapling: 2, log: 1 }, foot: [2, 2], size: [2.1, 2.05], spots: { sapling: [[0.28, 0.4], [0.72, 0.4]], log: [[0.5, 0.86]] }, makes: { output: 'apple', seconds: 6 } },
+    { id: 'pies', name: 'Pie kitchen', line: 'pies', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.95], spots: { log: [[0.22, 0.25], [0.5, 0.2], [0.78, 0.25]], stone: [[0.25, 0.75], [0.75, 0.75]] }, makes: { inputs: { apple: 2, loaf: 1 }, output: 'pie', seconds: 3 } },
   ];
   const footOf = b => BUILDS[b].foot || [1, 1];
   // the build menu, a picture to press for each group
-  const GROUPS = [{ id: 'homes', name: 'Homes', icon: 'house', has: ['house', 'tent', 'firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well'] }, { id: 'makers', name: 'Makers', icon: 'sawmill', has: ['sawmill', 'quarry', 'farm', 'bakery', 'storehouse'] }, { id: 'belts', name: 'Belt machines', icon: 'belt', has: [] }].map(g => ({ ...g, has: g.has.map(id => BUILDS.findIndex(b => b.id === id)).filter(i => !BUILDS[i].soon) })).filter(g => g.has.length);
+  const GROUPS = [{ id: 'homes', name: 'Homes', icon: 'house', has: ['house', 'tent', 'firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well'] }, { id: 'makers', name: 'Makers', icon: 'sawmill', has: ['sawmill', 'quarry', 'farm', 'bakery', 'orchard', 'pies', 'storehouse'] }, { id: 'belts', name: 'Belt machines', icon: 'combiner', has: ['combiner', 'splitter', 'taker'] }].map(g => ({ ...g, has: g.has.map(id => BUILDS.findIndex(b => b.id === id)) })).filter(g => g.has.length);
   // what the voice says as the pieces go in: "Three!", then "Three and two... five!"
   const BUNDLE = 4;                     // the biggest bundle on the building table
   const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], capital = word => word[0].toUpperCase() + word.slice(1);
+  const HOUSE = BUILDS.findIndex(b => b.id === 'house');
   const sumKey = (had, more) => `sum${had}and${more}`;
   for (let most = Math.max(...BUILDS.flatMap(b => Object.values(b.cost))), all = 1; all <= most; all++) for (let more = Math.min(BUNDLE, all); more >= 1; more--) {
     const had = all - more; LINES[sumKey(had, more)] = had ? `${capital(NUMBERS[had])} and ${NUMBERS[more]}... ${NUMBERS[all]}!` : capital(NUMBERS[all]) + '!';
   }
+  // the machines: amounts put together ("Two and one... three!"), halved and with one taken off
+  const partsKey = parts => 'tie' + parts.join('and'), some = (n, most) => n ? Array.from({ length: Math.min(n, most) }, (_, i) => some(n - i - 1, i + 1).map(rest => [i + 1, ...rest])).flat() : [[]];   // every way to make n out of parts, the biggest first
+  for (let all = 2; all <= 6; all++) for (const parts of some(all, all)) { if (parts.length === 1) continue; LINES[partsKey(parts)] = parts.length < 4 ? `${capital(NUMBERS[parts[0]])} and ${parts.slice(1).map(n => NUMBERS[n]).join(' and ')}... ${NUMBERS[all]}!` : capital(NUMBERS[all]) + '!'; }
+  for (let n = 2; n <= 6; n++) { LINES['split' + n] = `${capital(NUMBERS[n])}... ${NUMBERS[Math.ceil(n / 2)]} and ${NUMBERS[Math.floor(n / 2)]}!`; LINES['take' + n] = `${capital(NUMBERS[n])}, take one... ${NUMBERS[n - 1]}!`; }
   const ITEMS = [
-    ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'],
+    ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'], ['wheat', 'Wheat'], ['loaf', 'Loaf'], ['apple', 'Apple'], ['pie', 'Pie'],
   ];
+  const SHOWN_LATER = { wheat: 1, loaf: 1, apple: 1, pie: 1 };   // these only get a place in the bag once he's had one
   const SAVE_KEY = 'littleWorld1';
   const W = 64, H = 48;                 // world size in tiles
   const SPEED = 3.4, WOLF_SPEED = 2.5, TROLL_SPEED = 1.7;   // tiles a second
@@ -120,7 +138,14 @@
   .lw .groupTab { width: 150px; height: 84px; border-radius: 14px; border: 3px solid rgba(255,230,190,.35); background: rgba(255,240,210,.12); display: grid; place-items: center; cursor: pointer; touch-action: none; }
   .lw .groupTab img { width: 78px; height: 78px; pointer-events: none; }
   .lw .groupTab.on { background: #ffe27a; border-color: #fff; }
-  .lw .bcard.off { display: none; }
+  .lw .bcard.off, .lw .shut { display: none; }
+  .lw .fresh { animation: lwFresh 1s ease-in-out infinite alternate; }
+  @keyframes lwFresh { from { box-shadow: 0 0 0 0 rgba(255,226,122,.9); } to { box-shadow: 0 0 0 9px rgba(255,226,122,.45); } }
+  .lw .goalPic { position: absolute; left: 14px; top: 96px; width: 84px; height: 84px; border-radius: 50%; background: rgba(255,250,232,.82); border: 4px solid #a87a45; display: none; place-items: center; z-index: 2; cursor: pointer; touch-action: none; }
+  .lw .goalPic.on { display: grid; }
+  .lw .goalPic canvas { position: static; width: 72px; height: 72px; pointer-events: none; }
+  .lw .newGift { position: absolute; left: 50%; top: 30%; display: flex; gap: 20px; padding: 18px 26px; border-radius: 26px; background: #fff6dc; border: 6px solid #f0b83a; z-index: 3; pointer-events: none; }
+  .lw .newGift img { width: 150px; height: 150px; }
   .lw .bcard { width: 160px; box-sizing: border-box; background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.3); border-radius: 12px; padding: 5px 4px 7px; text-align: center; color: #fff;
     font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; }
   .lw .bcard.can { border-color: #ffe27a; background: rgba(255,226,122,.3); }
@@ -134,7 +159,7 @@
   .lw .madeSlot.full { border-style: solid; background: rgba(255,226,122,.42); }
   .lw .madeSlot img { width: 58px; height: 58px; }
   .lw .madeSlot:not(.full) img { opacity: .22; filter: grayscale(1) brightness(1.8); }
-  .lw .madeSlot.gone { display: none; }
+  .lw .slot.gone { display: none; }
   .lw .bag .gap { width: 2px; margin: 6px 2px; border-radius: 2px; background: rgba(255,230,190,.4); }
   .lw .planBtn { position: absolute; left: 0; top: 0; display: none; place-items: center; border-radius: 50%; border: 4px solid #fff; z-index: 3; touch-action: none; cursor: pointer; }
   .lw .planBtn.on { display: grid; }
@@ -373,19 +398,23 @@
     for (let i = 0; i < 3; i++) for (const side of [-1, 1]) ellipse(c, tx + side * 0.04 - lean * i * 0.12, ty + i * 0.075, 0.035, 0.055, i % 2 ? '#e8b02e' : '#f6cb4a'); ellipse(c, tx + lean * 0.1, ty - 0.06, 0.035, 0.06, '#f6cb4a');
   }
   const ART = {
-    house(c, o, now) {   // a storybook house with a droopy thatched hat
-      shadow(c, 0, -0.03, 1.02, 0.16); puffs(c, 0.63, -2.2, now);
+    house(c, o, now) {   // a storybook house with a droopy thatched hat, and what the family has made of it
+      const h = o.home, nice = h ? h.nice : 0, lived = !h || !/none|walk/.test(h.phase), seed = o.w ? hash(o.x, o.y) % 4 : 0, door = nice > 1 ? ['#e8503f', '#9a7be0', '#f0832e', '#3f78d0'][seed] : '#3f9a8a';
+      shadow(c, 0, -0.03, 1.02, 0.16); if (lived) puffs(c, 0.63, -2.2, now);
+      if (nice > 2) { stroke(c, OUTLINE, 0.06, [-0.5, -1.5], [-0.5, -2.42]); const f = Math.sin(now * 4) * 0.05; shape(c, `M-.5 -2.4 C-.3 ${-2.5 + f} -.16 ${-2.3 - f} .06 ${-2.38 + f} V${-2.06 + f} C-.16 ${-1.98 - f} -.3 ${-2.18 + f} -.5 -2.08 Z`, ['#ffd84a', '#ef7fb3', '#35b3a6', '#e8503f'][seed], OUTLINE, 0.035); }
       shape(c, 'M.44 -1.5 L.48 -2.14 L.78 -2.1 L.76 -1.3 Z', '#c9654a'); shape(c, 'M.42 -2.1 L.43 -2.22 L.84 -2.17 L.83 -2.05 Z', '#e9dcc4');
       shape(c, 'M-.78 -.05 C-.92 -.45 -.9 -.85 -.76 -1.2 L.76 -1.2 C.9 -.85 .92 -.45 .78 -.05 Z', '#fbe9c6');
       for (const [x, y, r] of [[-0.7, -0.1, 0.12], [-0.48, -0.08, 0.1], [0.5, -0.08, 0.11], [0.71, -0.11, 0.12]]) { ellipse(c, x, y, r, r * 0.75, '#8b857c'); ellipse(c, x - 0.02, y - 0.02, r * 0.7, r * 0.45, '#b6b0a6'); }
-      shape(c, 'M-.27 -.05 V-.5 C-.27 -.86 .27 -.86 .27 -.5 V-.05 Z', '#3f9a8a'); stroke(c, '#2f7a6d', 0.025, [0, -0.06], [0, -0.74]); circle(c, 0.17, -0.38, 0.04, '#ffd84a');
-      for (const x of [-0.55, 0.55]) { circle(c, x, -0.66, 0.2, OUTLINE); circle(c, x, -0.66, 0.16, `rgba(255,220,120,${0.9 + Math.sin(now * 2 + x) * 0.1})`); stroke(c, OUTLINE, 0.03, [x - 0.16, -0.66], [x + 0.16, -0.66]); stroke(c, OUTLINE, 0.03, [x, -0.82], [x, -0.5]); }
+      shape(c, 'M-.27 -.05 V-.5 C-.27 -.86 .27 -.86 .27 -.5 V-.05 Z', door); stroke(c, 'rgba(0,0,0,.22)', 0.025, [0, -0.06], [0, -0.74]); circle(c, 0.17, -0.38, 0.04, '#ffd84a'); if (nice > 1) { c.save(); c.translate(0, -0.56); c.scale(0.08, 0.08); shape(c, 'M0 .9 C-1.3 0 -.9 -.9 -.4 -.8 C-.15 -.78 0 -.5 0 -.35 C0 -.5 .15 -.78 .4 -.8 C.9 -.9 1.3 0 0 .9 Z', '#fff', null); c.restore(); }
+      for (const x of [-0.55, 0.55]) { circle(c, x, -0.66, 0.2, OUTLINE); circle(c, x, -0.66, 0.16, lived ? `rgba(255,220,120,${0.9 + Math.sin(now * 2 + x) * 0.1})` : '#7f93a6'); stroke(c, OUTLINE, 0.03, [x - 0.16, -0.66], [x + 0.16, -0.66]); stroke(c, OUTLINE, 0.03, [x, -0.82], [x, -0.5]); }
       shape(c, 'M-1.04 -.98 C-.72 -1.1 -.5 -1.6 -.16 -2.06 C-.08 -2.2 .1 -2.22 .18 -2.08 C.5 -1.6 .72 -1.1 1.04 -.98 C1.02 -.84 .82 -.82 .72 -.94 C.62 -.78 .42 -.78 .34 -.92 C.24 -.76 .04 -.76 -.02 -.92 C-.1 -.76 -.3 -.76 -.38 -.92 C-.46 -.78 -.66 -.78 -.74 -.94 C-.84 -.82 -1.02 -.84 -1.04 -.98 Z', '#e0ad3c');
       for (const [x, y, w] of [[-0.42, -1.3, 0.3], [0.12, -1.3, 0.36], [-0.2, -1.62, 0.34], [-0.06, -1.9, 0.14], [0.48, -1.16, 0.2], [-0.72, -1.1, 0.16]]) stroke(c, '#b9832a', 0.03, [x, y], [x + w, y + 0.02]);
-      circle(c, 0.02, -1.42, 0.15, OUTLINE); circle(c, 0.02, -1.42, 0.11, '#ffe08a');
+      circle(c, 0.02, -1.42, 0.15, OUTLINE); circle(c, 0.02, -1.42, 0.11, lived ? '#ffe08a' : '#7f93a6');
+      if (nice > 0) for (const side of [-1, 1]) { shape(c, `M${side * 0.55 - 0.26} -.4 H${side * 0.55 + 0.26} L${side * 0.55 + 0.21} -.25 H${side * 0.55 - 0.21} Z`, '#a86e3a', OUTLINE, 0.03); for (let i = 0; i < 3; i++) { const fx = side * 0.55 + (i - 1) * 0.16; for (let k = 0; k < 5; k++) circle(c, fx + Math.cos(k * 1.257) * 0.055, -0.46 + Math.sin(k * 1.257) * 0.055, 0.045, FLOWER_COLS[(i + seed + (side > 0 ? 3 : 0)) % 6]); circle(c, fx, -0.46, 0.035, '#f7d33a'); } }   // flowers at the windows
+      if (nice > 3) { c.save(); c.translate(0.6, -0.02); const wag = Math.sin(now * 7) * 0.25, coat = ['#d99a3a', '#8b8f96', '#f2f2f2', '#6b4424'][seed]; stroke(c, OUTLINE, 0.1, [0.14, -0.14], [0.28, -0.26 - wag * 0.2]); stroke(c, coat, 0.055, [0.14, -0.14], [0.28, -0.26 - wag * 0.2]); shape(c, 'M-.14 0 C-.18 -.24 .16 -.26 .18 0 Z', coat, OUTLINE, 0.03); circle(c, -0.07, -0.29, 0.15, OUTLINE); circle(c, -0.07, -0.29, 0.125, coat); shape(c, 'M-.19 -.36 L-.19 -.5 L-.09 -.41 Z', coat, OUTLINE, 0.025); shape(c, 'M.05 -.36 L.05 -.5 L-.05 -.41 Z', coat, OUTLINE, 0.025); circle(c, -0.12, -0.3, 0.02, OUTLINE); circle(c, -0.02, -0.3, 0.02, OUTLINE); circle(c, -0.07, -0.25, 0.018, '#e8503f'); c.restore(); }   // a pet on the step
     },
     sawmill(c, o, now) {   // a huge toothy saw coming up out of a stack of logs
-      const turn = now * (o.busy ? 7 : 0.35), along = o.busy ? (o.done || 0) / 10 : 0.1, shake = o.busy ? Math.sin(now * 40) * 0.012 : 0;
+      const turn = now * (o.busy ? 7 : 0.35), along = o.busy ? (o.done || 0) / 6 : 0.1, shake = o.busy ? Math.sin(now * 40) * 0.012 : 0;
       shadow(c, 0, -0.03, 1, 0.16);
       for (const x of [-0.82, 0.82]) shape(c, `M${x - 0.08} -.1 V-1.02 H${x + 0.08} V-.1 Z`, '#8a5a2e');
       turnedAt(c, 0.02, -0.98 + shake, turn, () => {
@@ -438,6 +467,48 @@
         shape(c, 'M-.36 -1.34 C-.2 -1.42 -.18 -1.42 -.16 -1.44 C-.12 -1.66 .04 -1.78 .14 -1.72 C.16 -1.6 .18 -1.5 .2 -1.42 C.24 -1.42 .3 -1.38 .36 -1.32 C.16 -1.26 -.16 -1.26 -.36 -1.34 Z', '#c8793a'); });
       row(-0.78, false); row(-0.28, false);
     },
+    orchard(c, o, now) {   // two apple trees and a basket
+      shadow(c, 0, -0.03, 1.02, 0.16); const ripe = 0.45 + 0.55 * clamp((o.done || 0) / 5, 0, 1);
+      for (const [x, y, r, k] of [[-0.46, -0.28, 0.56, 0], [0.46, -0.12, 0.6, 1]]) { const sway = Math.sin(now * 1.3 + k * 2) * 0.03 + (o.busy ? Math.sin(now * 9 + k) * 0.012 : 0);
+        shape(c, `M${x - 0.1} ${y} L${x - 0.07} ${y - 0.7} H${x + 0.07} L${x + 0.1} ${y} Z`, '#a86e3a'); turnedAt(c, x, y - 0.5, sway, () => { for (const [a, b, q] of [[-0.3, -0.38, 0.72], [0.3, -0.38, 0.72], [0, -0.68, 0.84], [0, -0.3, 0.8]]) circle(c, a * r / 0.56, b, r * q * 0.62 + 0.04, OUTLINE); for (const [a, b, q] of [[-0.3, -0.38, 0.72], [0.3, -0.38, 0.72], [0, -0.68, 0.84], [0, -0.3, 0.8]]) circle(c, a * r / 0.56, b, r * q * 0.62, k ? '#58b04a' : '#49a24a');
+          for (const [a, b] of [[-0.34, -0.5], [0.34, -0.42], [0.02, -0.86], [-0.16, -0.16], [0.2, -0.14]]) { circle(c, a, b, 0.1 * ripe + 0.02, OUTLINE); circle(c, a, b, 0.1 * ripe, '#e8402f'); circle(c, a - 0.03, b - 0.03, 0.028 * ripe, '#ffb0a0'); } if (k) { eyes(c, 0, -0.5, 0.11, now); smile(c, 0, -0.36, 0.09); } }); }
+      shape(c, 'M-.3 -.3 H.22 L.14 -.02 H-.22 Z', '#d8a85a'); stroke(c, '#a87a34', 0.03, [-0.27, -0.2], [0.19, -0.2]); stroke(c, '#a87a34', 0.03, [-0.24, -0.11], [0.16, -0.11]); for (const x of [-0.18, -0.04, 0.1]) { circle(c, x, -0.32, 0.085, OUTLINE); circle(c, x, -0.32, 0.065, '#e8402f'); }
+      if (o.busy) { const k = (now * 0.7) % 1; c.globalAlpha = k < 0.9 ? 1 : 0; circle(c, 0.28 - k * 0.3, -0.95 + k * k * 0.62, 0.075, '#e8402f'); c.globalAlpha = 1; }
+    },
+    pies(c, o, now) {   // a round kitchen with a steaming pie for a roof
+      const bob = o.busy ? Math.abs(Math.sin(now * 4)) * 0.06 : 0; shadow(c, 0, -0.03, 1.02, 0.16);
+      shape(c, 'M-.8 -.05 C-.94 -.5 -.92 -.9 -.8 -1.16 H.8 C.92 -.9 .94 -.5 .8 -.05 Z', '#bfe3f2'); for (const x of [-0.58, 0.02, 0.6]) stroke(c, '#9dcfe4', 0.05, [x, -0.12], [x, -1.08]);
+      shape(c, 'M-.28 -.05 V-.5 C-.28 -.78 .28 -.78 .28 -.5 V-.05 Z', '#e8503f'); circle(c, 0.17, -0.32, 0.04, '#ffd84a'); for (const x of [-0.56, 0.56]) { circle(c, x, -0.62, 0.18, OUTLINE); circle(c, x, -0.62, 0.145, o.busy ? '#ffb84a' : '#ffe08a'); }
+      c.save(); c.translate(0, -1.14 - bob); shape(c, 'M-.98 -.1 C-.98 .16 .98 .16 .98 -.1 L.78 .2 C.5 .34 -.5 .34 -.78 .2 Z', '#dfe5ec'); shape(c, 'M-.96 -.1 C-.9 -.72 .9 -.72 .96 -.1 C.7 .06 -.7 .06 -.96 -.1 Z', '#e39a40'); for (const x of [-0.45, 0, 0.45]) stroke(c, '#b9441f', 0.09, [x - 0.06, -0.46], [x + 0.06, -0.28]);
+      for (let i = 0; i < 9; i++) { const a = i / 8, x = -0.9 + a * 1.8; circle(c, x, -0.06 + Math.sin(a * Math.PI) * 0.08, 0.13, OUTLINE); circle(c, x, -0.06 + Math.sin(a * Math.PI) * 0.08, 0.1, '#f2b65a'); } eyes(c, 0, -0.16, 0.1, now, 1.4); c.restore(); puffs(c, -0.2, -1.72, now, o.busy ? 1.5 : 0.9, '#fff6e6'); puffs(c, 0.3, -1.7, now + 1.3, o.busy ? 1.5 : 0.9, '#fff6e6');
+    },
+    combiner(c, o, now) {   // hugs bundles together and ties them with its bow
+      const hug = o.busy ? Math.max(0, Math.sin(Math.min(1, (o.done || 0) / 0.8) * Math.PI)) : 0.1 + Math.sin(now * 1.5) * 0.06, flat = 1 - hug * 0.07;
+      shadow(c, 0, -0.03, 1, 0.16); c.save(); c.scale(2 - flat, flat);
+      shape(c, 'M-.82 -.05 C-1.02 -.6 -.84 -1.34 0 -1.38 C.84 -1.34 1.02 -.6 .82 -.05 Z', '#9a7be0'); shape(c, 'M-.66 -.72 C-.62 -1.06 -.4 -1.22 -.14 -1.26 C-.4 -1.1 -.5 -.94 -.52 -.72 Z', '#bda7f0', null);
+      shape(c, 'M-.44 -.05 V-.36 C-.44 -.66 .44 -.66 .44 -.36 V-.05 Z', '#5c43a0'); eyes(c, 0, -0.96, 0.15, now); smile(c, 0, -0.78, 0.13);
+      for (const side of [-1, 1]) { c.save(); c.translate(side * 0.84, -0.62); c.scale(side, 1); c.rotate(0.5 + hug * 1.1); shape(c, 'M-.08 -.1 C.02 -.02 .04 .3 -.02 .46 C-.1 .6 -.3 .56 -.28 .42 C-.24 .3 -.24 .1 -.26 -.04 Z', '#8567d0'); c.restore(); }
+      c.restore();
+      turnedAt(c, 0, -1.42 * flat, Math.sin(now * (o.busy ? 18 : 1.6)) * (o.busy ? 0.1 : 0.03), () => { shape(c, 'M0 0 C-.2 -.36 -.62 -.42 -.66 -.14 C-.68 .16 -.24 .2 0 0 Z', '#e8503f'); shape(c, 'M0 0 C.2 -.36 .62 -.42 .66 -.14 C.68 .16 .24 .2 0 0 Z', '#e8503f'); shape(c, 'M-.14 -.1 C-.14 -.2 .14 -.2 .14 -.1 V.08 C.14 .18 -.14 .18 -.14 .08 Z', '#ff7a66'); });
+    },
+    splitter(c, o, now) {   // a crab-ish thing with a great pair of scissors
+      const snip = o.busy ? Math.abs(Math.sin((o.done || 0) * 7)) * 0.5 : 0.28 + Math.sin(now * 1.3) * 0.06;
+      shadow(c, 0, -0.03, 1, 0.16);
+      for (const side of [-1, 1]) turnedAt(c, 0, -1.2, side * (0.12 + snip * 0.5), () => { shape(c, `M${side * -0.03} .12 L${side * 0.13} .05 L${side * 0.12} -.86 C${side * 0.1} -.98 ${side * 0.02} -.98 ${side * -0.02} -.86 Z`, '#dfe7ef'); });
+      circle(c, 0, -1.2, 0.09, OUTLINE); circle(c, 0, -1.2, 0.055, '#ffd84a');
+      shape(c, 'M-.88 -.05 C-1.02 -.5 -.92 -1.08 -.4 -1.14 C-.2 -1.16 -.1 -1 0 -.98 C.1 -1 .2 -1.16 .4 -1.14 C.92 -1.08 1.02 -.5 .88 -.05 Z', '#35b3a6'); shape(c, 'M-.74 -.6 C-.74 -.88 -.6 -1 -.4 -1.02 C-.54 -.92 -.6 -.78 -.6 -.6 Z', '#7ad8cd', null);
+      stroke(c, OUTLINE, 0.03, [0, -0.96], [0, -0.06]); for (let i = 0; i < 4; i++) stroke(c, '#fff', 0.045, [-0.07, -0.16 - i * 0.2], [0.07, -0.16 - i * 0.2]);
+      eyes(c, 0, -0.74, 0.14, now, 2); for (const side of [-1, 1]) smile(c, side * 0.3, -0.5, 0.09);
+    },
+    taker(c, o, now) {   // a big glove that picks one off
+      const grab = o.busy ? Math.sin(clamp((o.done || 0) / 1.1, 0, 1) * Math.PI) : 0, wave = Math.sin(now * 1.7) * 0.08;
+      shadow(c, 0, -0.03, 1, 0.16);
+      turnedAt(c, 0.3, -1.05, wave * 0.6 + grab * 0.9, () => {
+        stroke(c, OUTLINE, 0.27, [0, 0.1], [0, -0.34]); stroke(c, '#ffb52e', 0.19, [0, 0.1], [0, -0.34]); shape(c, 'M-.2 -.36 H.2 V-.24 H-.2 Z', '#e8503f');
+        shape(c, 'M-.2 -.36 C-.32 -.56 -.3 -.72 -.2 -.76 L-.14 -.72 V-1.14 C-.14 -1.28 .06 -1.28 .06 -1.14 V-.78 C.2 -.84 .32 -.76 .3 -.6 C.3 -.5 .26 -.42 .2 -.36 Z', '#fff'); stroke(c, OUTLINE, 0.03, [0.06, -0.78], [0.06, -0.62]); stroke(c, OUTLINE, 0.03, [0.18, -0.8], [0.17, -0.64]); });   // one finger up
+      shape(c, 'M-.84 -.05 C-.96 -.4 -.94 -.92 -.72 -1.08 C-.4 -1.22 .4 -1.22 .72 -1.08 C.94 -.92 .96 -.4 .84 -.05 Z', '#ff9a3c'); shape(c, 'M-.74 -.6 C-.76 -.84 -.66 -1 -.5 -1.04 C-.6 -.92 -.62 -.78 -.62 -.6 Z', '#ffc27e', null);
+      eyes(c, -0.12, -0.8, 0.16, now); smile(c, -0.08, -0.56, 0.14); shape(c, 'M-.4 -.05 V-.24 C-.4 -.44 .26 -.44 .26 -.24 V-.05 Z', '#b4561a');
+    },
     bakery(c, o, now) {   // a plump bakery with a giant loaf on top
       const warm = 0.8 + Math.sin(now * (o.busy ? 11 : 3)) * 0.12, rise = 1 + (o.busy ? Math.abs(Math.sin(now * 3.5)) * 0.07 : Math.sin(now * 1.4) * 0.012);
       shadow(c, 0, -0.03, 1.02, 0.16); puffs(c, 0.7, -2.02, now, o.busy ? 1.6 : 1, '#fff6e6');
@@ -445,7 +516,10 @@
       shape(c, 'M-.84 -.05 C-.98 -.5 -.96 -.95 -.84 -1.36 H.84 C.96 -.95 .98 -.5 .84 -.05 Z', '#f8cfa0');
       shape(c, 'M-.76 -.05 V-.5 C-.76 -.98 -.02 -.98 -.02 -.5 V-.05 Z', '#b5573c'); for (let i = 0; i < 5; i++) { const a = Math.PI + (i + 0.5) / 5 * Math.PI; stroke(c, '#8a3c28', 0.025, [-0.39 + Math.cos(a) * 0.27, -0.5 + Math.sin(a) * 0.26], [-0.39 + Math.cos(a) * 0.36, -0.5 + Math.sin(a) * 0.35]); }
       shape(c, 'M-.64 -.18 V-.48 C-.64 -.82 -.14 -.82 -.14 -.48 V-.18 Z', '#3a1c10', null); c.globalAlpha = warm; ellipse(c, -0.39, -0.3, 0.24, 0.22, '#ff9a2c'); ellipse(c, -0.39, -0.25, 0.15, 0.14, '#ffe27a'); c.globalAlpha = 1;
-      shape(c, 'M.16 -.05 V-.74 C.16 -.86 .7 -.86 .7 -.74 V-.05 Z', '#7fb9a8'); circle(c, 0.26, -0.36, 0.035, '#ffd84a');
+      const no = o.no && st && st.w.t - o.no.at < 2.4 ? Math.sin((st.w.t - o.no.at) * 14) : null;
+      shape(c, 'M.1 -.05 V-.8 C.1 -.92 .78 -.92 .78 -.8 V-.05 Z', no == null ? '#7fb9a8' : '#3a2416');
+      if (no != null) turnedAt(c, 0.44, -0.3, no * 0.16, () => { circle(c, 0, -0.16, 0.22, OUTLINE); circle(c, 0, -0.16, 0.185, '#f6cfa0'); circle(c, -0.07 + no * 0.04, -0.19, 0.03, OUTLINE); circle(c, 0.07 + no * 0.04, -0.19, 0.03, OUTLINE); ellipse(c, no * 0.04, -0.09, 0.09, 0.028, '#6b4424'); shape(c, 'M-.19 -.3 C-.34 -.46 -.16 -.62 -.06 -.52 C0 -.66 .16 -.6 .14 -.5 C.34 -.54 .3 -.36 .19 -.3 Z', '#fff'); });   // the baker leans out and shakes his head
+      else IN_BUNDLE[3].forEach(([dx, dy]) => { const x = 0.44 + dx * 0.3, y = -0.44 + dy * 0.38, full = o.got && o.got.wheat || o.busy; circle(c, x, y, 0.15, full ? '#fff6dc' : 'rgba(255,255,255,.35)'); if (full) drawItem(c, 'wheat', x, y, 0.27); else { c.globalAlpha = 0.5; drawItem(c, 'wheat', x, y, 0.25); c.globalAlpha = 1; c.setLineDash([0.05, 0.04]); c.strokeStyle = '#fff'; c.lineWidth = 0.025; c.beginPath(); c.arc(x, y, 0.15, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); } });   // three wheat, please
       for (let i = 0; i < 6; i++) shape(c, `M${-0.96 + i * 0.32} -1.2 H${-0.64 + i * 0.32} V-.98 C${-0.66 + i * 0.32} -.84 ${-0.94 + i * 0.32} -.84 ${-0.96 + i * 0.32} -.98 Z`, i % 2 ? '#fff6e6' : '#e0503f', OUTLINE, 0.03);
       shape(c, 'M-.98 -1.34 H.98 V-1.18 H-.98 Z', '#a86e3a');
       c.save(); c.translate(-0.16, -1.33); c.scale(2 - rise, rise); shape(c, 'M-.7 0 C-.86 -.3 -.66 -.66 -.3 -.66 C-.1 -.76 .12 -.76 .3 -.66 C.68 -.66 .86 -.3 .7 0 Z', '#dd9136'); shape(c, 'M-.58 -.3 C-.52 -.5 -.3 -.58 0 -.6 C.3 -.58 .5 -.5 .56 -.34 C.3 -.44 -.3 -.44 -.58 -.3 Z', '#f0b45a', null);
@@ -476,6 +550,18 @@
       ellipse(c, cx, cy + s * 0.28, s * 0.26, s * 0.1, '#8a5a2e');
       c.strokeStyle = '#6b4a25'; c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(cx, cy + s * 0.26); c.lineTo(cx, cy - s * 0.1); c.stroke();
       ellipse(c, cx - s * 0.14, cy - s * 0.12, s * 0.16, s * 0.08, '#5cb954'); ellipse(c, cx + s * 0.14, cy - s * 0.2, s * 0.16, s * 0.08, '#46a044');
+    } else if (item === 'wheat') {
+      c.strokeStyle = '#a87a1c'; c.lineWidth = s * 0.07; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, cy + s * 0.46); c.lineTo(cx, cy - s * 0.1); c.stroke();
+      for (let i = 0; i < 3; i++) for (const side of [-1, 1]) { c.fillStyle = i % 2 ? '#eeb52c' : '#f8d050'; c.beginPath(); c.ellipse(cx + side * s * 0.12, cy + s * 0.08 - i * s * 0.17, s * 0.085, s * 0.14, side * 0.5, 0, Math.PI * 2); c.fill(); } ellipse(c, cx, cy - s * 0.38, s * 0.08, s * 0.13, '#f8d050');
+    } else if (item === 'loaf') {
+      ellipse(c, cx, cy + s * 0.05, s * 0.45, s * 0.29, '#8a4f1c'); ellipse(c, cx, cy + s * 0.02, s * 0.41, s * 0.26, '#dd9136'); ellipse(c, cx, cy - s * 0.05, s * 0.3, s * 0.13, '#f0b45a');
+      c.strokeStyle = '#fbe3b4'; c.lineWidth = s * 0.06; c.lineCap = 'round'; for (const dx of [-0.2, 0, 0.2]) { c.beginPath(); c.moveTo(cx + (dx - 0.05) * s, cy - s * 0.13); c.lineTo(cx + (dx + 0.05) * s, cy + s * 0.07); c.stroke(); }
+    } else if (item === 'apple') {
+      circle(c, cx - s * 0.13, cy + s * 0.06, s * 0.25, '#e03a2c'); circle(c, cx + s * 0.13, cy + s * 0.06, s * 0.25, '#e03a2c'); circle(c, cx - s * 0.16, cy - s * 0.04, s * 0.08, '#ff9a8c');
+      c.strokeStyle = '#6b4424'; c.lineWidth = s * 0.06; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, cy - s * 0.12); c.lineTo(cx + s * 0.04, cy - s * 0.34); c.stroke(); ellipse(c, cx + s * 0.16, cy - s * 0.28, s * 0.13, s * 0.065, '#58b04a');
+    } else if (item === 'pie') {
+      ellipse(c, cx, cy + s * 0.14, s * 0.46, s * 0.2, '#aeb8c4'); ellipse(c, cx, cy + s * 0.02, s * 0.44, s * 0.25, '#b9701f'); ellipse(c, cx, cy - s * 0.02, s * 0.39, s * 0.21, '#eeb052');
+      c.strokeStyle = '#b9441f'; c.lineWidth = s * 0.065; c.lineCap = 'round'; for (const dx of [-0.17, 0, 0.17]) { c.beginPath(); c.moveTo(cx + (dx - 0.03) * s, cy - s * 0.1); c.lineTo(cx + (dx + 0.03) * s, cy + s * 0.05); c.stroke(); }
     } else if (item === 'pelt') {
       c.fillStyle = '#8b8f96'; c.beginPath(); c.moveTo(cx - s * 0.36, cy - s * 0.2); c.lineTo(cx - s * 0.18, cy - s * 0.34); c.lineTo(cx + s * 0.18, cy - s * 0.34);
       c.lineTo(cx + s * 0.36, cy - s * 0.2); c.lineTo(cx + s * 0.26, cy + s * 0.3); c.lineTo(cx, cy + s * 0.4); c.lineTo(cx - s * 0.26, cy + s * 0.3); c.closePath(); c.fill();
@@ -604,22 +690,22 @@
       else if (q < 0.1) cells[i] = { k: 'grass', x, y, born: -rnd(0, 1000), life: rnd(1050, 1350) };
       else if (m > 0.6 && q < 0.25) cells[i] = { k: 'flower', x, y, v: Math.floor(r() * 6), born: -9 };
     }
-    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0 }, waiting: [], tableSeen: false, player: { x: midX + 0.5, y: midY + 0.5 } };
+    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0, wheat: 0, loaf: 0, apple: 0, pie: 0 }, waiting: [], tableSeen: false, saidSums: {}, met: {}, open: [...START], fresh: [], fed: 0, guest: null, player: { x: midX + 0.5, y: midY + 0.5 } };
   }
   function save() {
     if (!st) return;
     const w = st.w, objs = [];
-    const tenth = v => Math.round(v * 10) / 10, kept = q => [q.item, Math.round(q.at * 100) / 100, q.d];
-    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt' && o.k !== 'part') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(o.k === 'build' ? [{ w: o.w, h: o.h, ...(o.stub ? { port: [o.stub.x, o.stub.y, o.stub.v], on: o.stub.on.map(kept), got: o.got, done: tenth(o.done), busy: o.busy } : {}) }] : [])]);
+    const tenth = v => Math.round(v * 10) / 10, kept = q => [q.item, Math.round(q.at * 100) / 100, q.d, q.n];
+    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt' && o.k !== 'part') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(o.k === 'build' ? [{ w: o.w, h: o.h, ...(o.stubs ? { outs: o.stubs.map(s => [s.x, s.y, s.v, s.on.map(kept)]), got: o.got, held: o.held, load: o.load, give: o.give, turn: o.turn || 0, done: tenth(o.done), busy: o.busy } : {}), ...(o.home ? { home: { ...o.home, news: undefined, since: tenth(o.home.since - w.t) } } : {}) }] : [])]);
     const belts = w.belts.filter(o => !o.owner).map(o => [o.x, o.y, o.v, o.cross, o.on.map(kept)]);
     // what's on its way to the bag counts as there already (pieces of a smashed building or a rock, a tree coming down)
     const inv = { ...w.inv };
     for (const f of st.fx) for (const it of f.gives || []) inv[it]++;
     for (const o of w.cells) if (o && o.fall != null) { inv.log++; inv.sapling++; objs.push(['stump', o.x, o.y, 0, 0, Math.round(w.t), 0]); }
     const drops = st.drops.map(d => [d.item, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100]);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, belts, inv, waiting: w.waiting, tableSeen: w.tableSeen, player: [st.p.x, st.p.y] })); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, belts, inv, waiting: w.waiting, tableSeen: w.tableSeen, beltDrawn: !!w.beltDrawn, saidSums: w.saidSums, met: w.met, open: w.open, fresh: w.fresh, fed: w.fed, guest: w.guest, player: [st.p.x, st.p.y] })); } catch (e) {}
   }
-  const unkept = ([item, at, way]) => ({ item, at, d: way, step: -1 });
+  const unkept = ([item, at, way, n = 1]) => ({ item, n, at, d: way, step: -1 });   // (before bundles there was no amount)
   // squares a building stands on. Its first (top left) holds it, the others hold a part that points to it
   const squares = r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)]);
   function standOn(w, o) { for (const [x, y] of squares(o)) w.cells[y * W + x] = x === o.x && y === o.y ? o : { k: 'part', x, y, of: o }; }
@@ -644,9 +730,12 @@
     const w = genWorld(d.seed); w.t = d.t || 0; w.cells.fill(null);
     for (const [k, x, y, hp, v, born, life, more] of d.objs) w.cells[y * W + x] = { k, x, y, hp, v, born, life, ...more };
     for (const [x, y, v, cross, on] of d.belts || []) if (!w.cells[y * W + x]) w.cells[y * W + x] = { k: 'belt', x, y, v, cross, on: on.map(unkept) };
+    for (const o of w.cells) if (o && o.home) o.home.since += w.t;
     settle(w, d.player, d.drops || []);
     w.inv = Object.assign(w.inv, d.inv || {});
-    w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen;   // built, not put down yet
+    w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen; w.beltDrawn = !!d.beltDrawn; w.saidSums = d.saidSums || {}; w.met = d.met || {}; w.fed = d.fed || 0; w.guest = d.guest || null; w.fresh = d.fresh || [];
+    // a world from before the menu grew bit by bit keeps all it had then, and whatever's in it
+    w.open = d.open || BUILDS.slice(0, d.all ? 16 : 12).map(b => b.id); for (const v of [...w.waiting, ...w.cells.filter(o => o && o.k === 'build').map(o => o.v)]) if (!w.open.includes(BUILDS[v].id)) w.open.push(BUILDS[v].id);   // built, not put down yet
     if (d.player) w.player = { x: d.player[0], y: d.player[1] };
     return { w, drops: (d.drops || []).map(([item, x, y]) => ({ item, x, y, born: -9 })) };
   }
@@ -669,14 +758,16 @@
   const blockedAt = (x, y) => fblocked(Math.floor(x * F), Math.floor(y * F));
 
   /* ---------- belts and the buildings that make things ----------
-     Each building that makes something has a bit of belt of its own inside it, its stub: a belt like any other, with
-     owner: the building, and its end at the edge. A belt is a tile, { k: 'belt', v: the way it goes, cross: a second way across it (or null), on: what's on it }. A thing
-     on a belt is { item, at: how far along the tile (0 to 1), d: the way it was going when it came in }, furthest along
-     first. Ways are 0 right, 1 down, 2 left, 3 up. Nothing in this part draws: the checks play it without a screen.
-     A building with makes: { inputs, output, seconds } in BUILDS works by itself: it takes its inputs from belts that
-     run into it, and puts what it makes onto a belt that leads away. One with stores: true puts all that comes into the bag. */
+     Each building that puts things out has a bit of belt of its own inside it for each way out, its stubs: belts like any
+     other, with owner: the building, and their end at the edge. A belt is a square, { k: 'belt', v: the way it goes, cross: a
+     second way across it (or null), on: what's on it }. On belts are bundles: { item, n: how many, at: how far along the
+     square (0 to 1), d: the way it was going when it came in }, furthest along first. Ways are 0 right, 1 down, 2 left, 3 up.
+     Nothing in this part draws: the checks play it without a screen. Amounts are never lost or made up: a building has
+       got: bundles that came in for its recipe    held: a combiner's, by the belt they came from: [item, n]
+       load: what it's working on                  give: what's finished and waiting for room on a stub: { to, item, n }
+       ins: the belts that run into it             no: a bundle that won't do: { why, item, n, at } */
   const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]], turned = way => (way + 2) % 4;
-  const BELT_SPEED = 1.1, BELT_GAP = 0.5, BELT_REST = 0.85;   // tiles a second; how far apart things keep; where the first one waits when it can't go on
+  const BELT_SPEED = 1.1, BELT_GAP = 0.66, BELT_REST = 0.7;   // tiles a second; how far apart things keep; where the first one waits when it can't go on
   const MOST_ON_BELTS = 400;            // with this many out, the mills wait, so the game stays quick
   // what's on a square. Any square of a building gives the building
   const cellAt = (w, x, y) => { const o = inWorld(x, y) ? w.cells[y * W + x] : null; return o && o.k === 'part' ? o.of : o; };
@@ -685,16 +776,31 @@
   const leadsIn = (o, way) => o.cross != null ? way === o.v || way === o.cross : way !== turned(o.v);   // can things come onto this belt going this way? Not head on
   const wayOut = (o, q) => o.cross != null ? q.d : o.v;
   const sameLane = (o, way) => q => o.cross == null || q.d % 2 === way % 2;
-  // is there somewhere for a thing to go: a belt with room, a storehouse, or a building that needs it
-  function canTake(o, item, way) {
-    if (!o) return false; if (o.k === 'belt') return leadsIn(o, way) && o.on.every(q => !sameLane(o, way)(q) || q.at >= BELT_GAP);
-    const { stores, makes } = kindOfBuild(o); return !!stores || !!(makes && makes.inputs && (o.got[item] || 0) < (makes.inputs[item] || 0) * 2);
+  const MOST_IN_BUNDLE = 6;
+  // how many belts a building puts things out on, and how much is waiting in a machine that ties bundles together
+  const outsOf = o => { const b = kindOfBuild(o); return b.makes || b.works === 'combine' ? 1 : b.works ? 2 : 0; }, heldIn = o => Object.values(o.held).reduce((all, [, n]) => all + n, 0);
+  const sideKey = (x, y, way) => [x, y, way].join();
+  /* is there somewhere for a bundle to go: a belt with room, a storehouse, or a machine that can use it. q: { item, n }, going
+     this way from square x, y */
+  function canTake(o, q, way, x, y) {
+    if (!o) return false; if (o.k === 'belt') return leadsIn(o, way) && hasRoom(o, way);
+    const { stores, makes, works, home } = kindOfBuild(o); if (stores) return true; if (home) return o.home.phase === 'want' && q.n <= leftToEat(o, q.item);
+    if (makes) return !!makes.inputs && makes.inputs[q.item] === q.n && !o.got[q.item];
+    if (works === 'combine') return !o.held[sideKey(x, y, way)] && !whyNot(o, q);
+    return !!works && !o.load;
   }
-  function handOn(o, item, way, at, store) {
-    if (o.k === 'belt') o.on.push({ item, at, d: way, step: -1 }); else if (kindOfBuild(o).stores) store(item, o); else o.got[item] = (o.got[item] || 0) + 1;
+  // a bundle that will never do here, however long it waits: 'amount' (not what the recipe says), 'item', or 'much' (more than six). Otherwise null
+  function whyNot(o, q) {
+    const { makes, works, home } = kindOfBuild(o); if (home) { const left = leftToEat(o, q.item); return o.home.phase !== 'want' ? null : !o.home.want[q.item] ? 'item' : left > 0 && q.n > left ? 'much' : null; }   // (a full house just has it wait)
+    if (makes && makes.inputs) return !makes.inputs[q.item] ? 'item' : makes.inputs[q.item] !== q.n ? 'amount' : null;
+    if (works !== 'combine') return null; const held = Object.values(o.held); return held.some(([it]) => it !== q.item) ? 'item' : heldIn(o) + q.n > MOST_IN_BUNDLE ? 'much' : null;
+  }
+  function handOn(o, q, way, at, store, x, y) {
+    if (o.k === 'belt') { o.on.push({ item: q.item, n: q.n, at, d: way, step: -1 }); return; }
+    const { stores, works, home } = kindOfBuild(o); if (stores) store(q, o); else if (home) { o.home.have[q.item] = (o.home.have[q.item] || 0) + q.n; o.home.got = q.n; } else if (works === 'combine') o.held[sideKey(x, y, way)] = [q.item, q.n]; else if (works) o.load = { item: q.item, parts: [q.n] }; else o.got[q.item] = q.n;
   }
   // could belts run into this, going this way? (whether or not there's room just now)
-  const runsInto = (o, way) => !!o && (o.k === 'belt' ? leadsIn(o, way) : isStop(o)), isStop = o => { const { stores, makes } = kindOfBuild(o); return !!(stores || (makes && makes.inputs)); };
+  const runsInto = (o, way) => !!o && (o.k === 'belt' ? leadsIn(o, way) : isStop(o)), isStop = o => { const { stores, makes, works } = kindOfBuild(o); return !!(stores || works || kindOfBuild(o).home || (makes && makes.inputs)); };
   // every way out of a building: [x, y, way], the ones at the front right first
   function waysOut(o) {
     const list = [], right = o.x + o.w - 1, front = o.y + o.h - 1;
@@ -702,17 +808,26 @@
   }
   const beyond = ([x, y, way]) => [x + WAYS[way][0], y + WAYS[way][1]];
   const openGround = (w, x, y) => inWorld(x, y) && !w.mount[y * W + x] && soft(w.cells[y * W + x]);
-  const putStub = (o, [x, y, way]) => Object.assign(o.stub, { x, y, v: way, bend: way });
+  const putStub = (stub, [x, y, way]) => { Object.assign(stub, { x, y, v: way, bend: way }); for (const q of stub.on) q.d = way; };
   // after a belt or building comes or goes: the lists of them, where the stubs come out, which way round each belt is drawn, and where belts end
   function lookOver(w) {
-    w.builds = w.cells.filter(o => o && o.k === 'build'); w.makers = w.builds.filter(o => kindOfBuild(o).makes);
+    w.builds = w.cells.filter(o => o && o.k === 'build'); w.makers = w.builds.filter(o => outsOf(o));
+    w.homes = w.builds.filter(o => kindOfBuild(o).home); for (const o of w.homes) { o.home ??= { phase: 'none', since: w.t, want: null, have: {}, fed: 0, nice: 0 }; if (!o.home.have) o.home.have = {}; }
     for (const o of w.makers) {
-      o.got ??= {}; o.done ??= 0; o.busy ??= false; const outs = waysOut(o);
-      if (!o.stub) { o.stub = { k: 'belt', owner: o, cross: null, on: (o.on || []).map(unkept), joins: [] }; putStub(o, o.port || outs.find(out => openGround(w, ...beyond(out))) || outs[0]); delete o.port; delete o.on; }
-      if (!runsInto(nextTo(w, o.stub, o.stub.v), o.stub.v)) { const other = outs.find(out => { const q = cellAt(w, ...beyond(out)); return q && q.k === 'belt' && q.cross == null && q.v === out[2]; }); if (other) putStub(o, other); }   // a belt starts at one of its other sides
-      for (const q of o.stub.on) q.d = o.stub.v;
+      o.got ??= {}; o.held ??= {}; o.load ??= null; o.give ??= []; o.done ??= 0; o.busy ??= false; o.stubs ??= [];
+      if (o.port) { o.outs = [[...o.port, o.on || []]]; delete o.port; delete o.on; }   // saved when a building only had one
+      const all = waysOut(o), taken = but => all.filter(out => !o.stubs.some(s => s !== but && s.x === out[0] && s.y === out[1] && s.v === out[2])), free = out => openGround(w, ...beyond(out));
+      for (let slot = o.stubs.length; slot < outsOf(o); slot++) {   // the second one comes out of another side if it can
+        const stub = { k: 'belt', owner: o, slot, cross: null, on: [], joins: [] }, kept = o.outs && o.outs[slot], left = taken(null), other = o.stubs[0] ? left.filter(out => out[2] !== o.stubs[0].v) : left; if (kept) stub.on = kept[3].map(unkept);
+        putStub(stub, kept || other.find(out => free(out) && (out[0] !== o.stubs[0]?.x || out[1] !== o.stubs[0]?.y)) || other.find(free) || left.find(free) || left[0]); o.stubs.push(stub);   // and from another square
+      }
+      delete o.outs;
+      for (const stub of o.stubs) {
+        if (runsInto(nextTo(w, stub, stub.v), stub.v)) continue; const left = taken(stub);
+        const to = left.find(out => { const q = cellAt(w, ...beyond(out)); return q && q.k === 'belt' && q.cross == null && q.v === out[2]; }) || (!free([stub.x, stub.y, stub.v]) && left.find(free)); if (to) putStub(stub, to);   // a belt starts at another side, or this side is shut in
+      }
     }
-    w.belts = [...w.cells.filter(o => o && o.k === 'belt'), ...w.makers.map(o => o.stub)];
+    w.belts = [...w.cells.filter(o => o && o.k === 'belt'), ...w.makers.flatMap(o => o.stubs)];
     for (const o of w.belts) {
       if (o.owner) continue;
       const sides = [0, 1, 2, 3].filter(way => way !== turned(o.v) && way !== o.v && feeder(w, o, way)); o.bend = o.cross == null && !feeder(w, o, o.v) && sides.length === 1 ? sides[0] : o.v;   // the way in
@@ -722,31 +837,82 @@
     }
     // an end: nothing after it ('open'), or it runs into a building or into another belt's side ('met')
     for (const o of w.belts) { const q = nextTo(w, o, o.v); o.end = o.cross != null ? null : !runsInto(q, o.v) ? 'open' : q.k !== 'belt' || (q.cross == null && q.bend !== o.v) ? 'met' : null; }
+    for (const o of w.makers) o.ins = w.belts.flatMap(b => (b.cross != null ? [b.v, b.cross] : [b.v]).filter(way => nextTo(w, b, way) === o).map(way => sideKey(b.x, b.y, way)));   // the belts that run into it
   }
   // the belt that comes onto this one going this way
-  function feeder(w, o, way) { const q = nextTo(w, o, turned(way)); if (!q) return null; if (q.k === 'belt') return q.v === way || q.cross === way ? q : null; const s = q.stub; return s && s.v === way && s.x === o.x - WAYS[way][0] && s.y === o.y - WAYS[way][1] ? s : null; }
-  const hasRoom = (o, way) => o.on.every(q => !sameLane(o, way)(q) || q.at >= BELT_GAP);
-  // everything that moves, once a frame. store(item, storehouse) is told of each thing that arrives in one
+  function feeder(w, o, way) { const q = nextTo(w, o, turned(way)); if (!q) return null; if (q.k === 'belt') return q.v === way || q.cross === way ? q : null; return (q.stubs || []).find(s => s.v === way && s.x === o.x - WAYS[way][0] && s.y === o.y - WAYS[way][1]) || null; }
+  const hasRoom = (o, way) => { const q = lastOn(o, way); return !q || q.at >= BELT_GAP; };
+  const lastOn = (o, way) => { const lane = sameLane(o, way); for (let i = o.on.length - 1; i >= 0; i--) if (lane(o.on[i])) return o.on[i]; return null; };
+  // everything that moves, once a frame. store(bundle, storehouse) is told of each thing that arrives in one
   function runBelts(w, dt, store) {
     const step = w.beltStep = (w.beltStep || 0) + 1; let out = 0;
     for (const o of w.belts) for (let i = 0; i < o.on.length; i++) {
       const q = o.on[i]; out++; if (q.step === step) continue; q.step = step;
       const way = wayOut(o, q), want = q.at + BELT_SPEED * dt, lane = sameLane(o, q.d); let ahead = null; for (let k = i - 1; k >= 0 && !ahead; k--) if (lane(o.on[k])) ahead = o.on[k];
       if (ahead) { q.at = Math.max(q.at, Math.min(want, ahead.at - BELT_GAP, 0.99)); continue; }
-      const next = nextTo(w, o, way), free = canTake(next, q.item, way);
-      if (!free) q.at = Math.max(q.at, Math.min(want, BELT_REST)); else if (want < 1) q.at = want;
-      else { o.on.splice(i--, 1); handOn(next, q.item, way, want - 1, store); if (next.k === 'belt') next.on[next.on.length - 1].step = step; }
+      const next = nextTo(w, o, way), free = canTake(next, q, way, o.x, o.y);
+      if (!free) {
+        const last = next && next.k === 'belt' && leadsIn(next, way) ? lastOn(next, way) : null; q.at = Math.max(q.at, Math.min(want, last ? Math.min(0.99, 1 + last.at - BELT_GAP) : BELT_REST));   // it keeps its distance from the one on the next square
+        if (q.at >= BELT_REST - 0.02 && next && next.k === 'build' && !(next.noUntil > w.t) && isStop(next) && !next.held?.[sideKey(o.x, o.y, way)]) { const why = whyNot(next, q); if (why) { next.no = { why, item: q.item, n: q.n, at: w.t, first: !q.told }; next.noUntil = w.t + 6; q.told = true; } }   // it will never do: the machine shows why, every few seconds
+      } else if (want < 1) q.at = want;
+      else { o.on.splice(i--, 1); handOn(next, q, way, want - 1, store, o.x, o.y); if (next.k === 'belt') next.on[next.on.length - 1].step = step; }
     }
     for (const o of w.makers) {
-      const { inputs = {}, output, seconds } = kindOfBuild(o).makes;
-      if (!o.busy && Object.entries(inputs).every(([it, n]) => (o.got[it] || 0) >= n)) { o.busy = true; for (const [it, n] of Object.entries(inputs)) o.got[it] -= n; }
-      o.full = !hasRoom(o.stub, o.stub.v) || out >= MOST_ON_BELTS;      // its belt is backed up: it stops
-      if (!o.busy || o.full) continue;
-      if ((o.done += dt) >= seconds) { o.done = 0; o.busy = false; o.made = true; out++; handOn(o.stub, output, o.stub.v, 0, store); }
+      const { makes, works, seconds = 1.3 } = kindOfBuild(o), give = (to, item, n) => o.give.push({ to, item, n });
+      o.give = o.give.filter(g => { const stub = o.stubs[g.to]; if (out >= MOST_ON_BELTS || !hasRoom(stub, stub.v)) return true; handOn(stub, g, stub.v, 0); out++; o.made = true; return false; });
+      o.full = o.give.length > 0; if (o.full) continue;                       // its belt is backed up: it stops
+      if (!o.busy) {
+        if (makes) { const needs = Object.keys(makes.inputs || {}); if (needs.every(it => o.got[it])) { o.busy = true; if (needs.length) { o.load = needs.map(it => [it, o.got[it]]); o.got = {}; } } }
+        else if (works === 'combine') { const held = Object.keys(o.held); if (held.length && o.ins.every(key => o.held[key])) { o.busy = true; o.load = { item: o.held[held[0]][0], parts: held.map(key => o.held[key][1]) }; o.held = {}; } }
+        else if (o.load) o.busy = true;
+        if (o.busy && works) o.began = true;
+      }
+      if (!o.busy || (o.done += dt) < (makes ? makes.seconds : seconds)) continue;
+      o.done = 0; o.busy = false;
+      if (makes) give(0, makes.output, makes.amount || 1);
+      else {
+        const { item, parts } = o.load, n = parts.reduce((a, b) => a + b, 0);
+        if (works === 'combine') give(0, item, n);
+        else if (works === 'take') { if (n > 1) give(0, item, n - 1); give(1, item, 1); }
+        else if (n === 1) { o.turn = o.turn ? 0 : 1; give(1 - o.turn, item, 1); } else { give(0, item, Math.ceil(n / 2)); give(1, item, Math.floor(n / 2)); }   // half each way; the bigger half first; a single one to each side in turn
+      }
+      o.load = null;
     }
   }
   // what's inside a building that makes things, if it's taken down
-  const inside = o => !o.stub ? [] : [...o.stub.on.map(q => q.item), ...Object.entries(o.got).flatMap(([it, n]) => Array(n).fill(it)), ...(o.busy ? Object.entries(kindOfBuild(o).makes.inputs || {}).flatMap(([it, n]) => Array(n).fill(it)) : [])];
+  const inside = o => { if (o.home) return o.home.phase === 'want' ? Object.entries(o.home.have).flatMap(([it, n]) => Array(n).fill(it)) : []; if (!o.stubs) return []; const list = (it, n) => Array(n).fill(it); return [...o.stubs.flatMap(s => s.on.flatMap(q => list(q.item, q.n))), ...Object.entries(o.got).flatMap(([it, n]) => list(it, n)), ...Object.values(o.held).flatMap(([it, n]) => list(it, n)), ...o.give.flatMap(g => list(g.item, g.n)),
+    ...(!o.load ? [] : Array.isArray(o.load) ? o.load.flatMap(([it, n]) => list(it, n)) : o.load.parts.flatMap(n => list(o.load.item, n)))]; };
+
+  /* ---------- the people ----------
+     A house has home: { phase, since: when that began, want: how many of each thing they'd like, have: what has come, fed: how
+     often they've eaten, nice: how many nice things the house has got }. Phases: 'none' (just built), 'walk' (a family
+     arrives with its suitcases), 'want', 'eat', 'happy' (content for a while, then they'd like something again). Wanting is
+     only an invitation: nothing happens if it waits. Unlike the bakery, a house adds up what comes.
+     w.open: what's in the build menu, by id. w.fed: how many meals there have been. w.guest: a family waiting for a house. */
+  const START = ['house', 'sawmill', 'quarry', 'farm'], MEALS = [1, 2, 3, 2, 3, 4], EAT = 5.5, WALK = 3.6, CONTENT = 14, NICE = 4, MOST_HOMES = 8;
+  const standing = (w, id) => w.builds.filter(o => BUILDS[o.v].id === id).length, settled = w => w.homes.filter(o => !/none|walk/.test(o.home.phase)).length;
+  // what comes into the menu next, a little at a time, and when
+  const STEPS = [[['bakery', 'combiner'], w => standing(w, 'farm') && settled(w)], [['splitter', 'taker'], w => w.fed >= 1], [['storehouse', 'bench'], w => w.fed >= 2], [['orchard', 'pies'], w => w.fed >= 3], [['flowerbox', 'fence'], w => w.fed >= 4], [['firepit', 'well'], w => w.fed >= 5], [['scarecrow', 'tent'], w => w.fed >= 6]];
+  const leftToEat = (o, item) => (o.home.want?.[item] || 0) - (o.home.have[item] || 0);
+  function liveOn(w, dt) {
+    for (const o of w.homes) {
+      const h = o.home, since = w.t - h.since, go = phase => { h.phase = phase; h.since = w.t; h.news = true; };
+      if (h.phase === 'none' && since > 1.2) { h.from = w.guest ? [w.guest.x, w.guest.y] : null; w.guest = null; go('walk'); }
+      else if ((h.phase === 'walk' && since > WALK) || (h.phase === 'happy' && since > CONTENT)) { h.want = { loaf: MEALS[h.fed % MEALS.length] }; if (standing(w, 'pies') && h.fed >= 2 && h.fed % 2) h.want.pie = 1; h.have = {}; go('want'); }
+      else if (h.phase === 'want' && Object.keys(h.want).every(it => leftToEat(o, it) <= 0)) go('eat');
+      else if (h.phase === 'eat' && since > EAT) {
+        h.fed++; h.nice = Math.min(NICE, h.nice + 1); h.want = null; h.have = {}; w.fed++; go('happy');
+        if (!w.guest && w.homes.length < MOST_HOMES && w.homes.length <= w.fed) w.guest = { x: o.x + o.w + 1, y: o.y + o.h + 0.6, since: w.t, news: true };   // word gets round: another family would like a house
+      }
+    }
+    for (const [ids, when] of STEPS) { const fresh = ids.filter(id => !w.open.includes(id)); if (fresh.length) { if (when(w)) { w.open.push(...fresh); w.fresh = [...new Set([...(w.fresh || []), ...fresh])]; w.opened = fresh; } break; } }   // one step at a time
+  }
+  // the next thing worth doing, for the little picture: { build: id } or { feed: a house }, or nothing
+  function nextGoal(w) {
+    const has = id => standing(w, id) + w.waiting.filter(b => BUILDS[b].id === id).length, want = (id, n = 1) => w.open.includes(id) && has(id) < n ? { build: id } : null;
+    return (!w.homes.length && want('sawmill')) || want('house') || want('farm') || (w.open.includes('bakery') && (want('farm', 3) || want('combiner') || want('bakery'))) || (w.guest ? { build: 'house' } : null) || (w.fed >= 3 && (want('orchard', 2) || want('pies')))
+      || (o => o ? { feed: o } : null)(w.homes.find(o => o.home.phase === 'want'));
+  }
 
   // distance (in tiles) from every tile to the nearest mountain, for the troll and for running away
   function mountDist() {
@@ -844,8 +1010,9 @@
     const bb = document.createElement('div'); bb.className = 'slot bld'; bb.title = 'Build'; bb.innerHTML = `<img alt="Build" src="${toolIcon('build')}">`; bag.appendChild(bb); st.bldBtn = bb;
     const sb = document.createElement('div'); sb.className = 'slot smash'; sb.title = 'Smash a building'; sb.innerHTML = `<img alt="Smash" src="${toolIcon('smash')}">`; bag.appendChild(sb); st.smashBtn = sb;
     const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
-    menu.innerHTML = `<div class="groupTabs">${GROUPS.map((g, i) => `<div class="groupTab" data-g="${i}" title="${g.name}"><img src="${g.icon === 'belt' ? toolIcon('belt') : buildIcon(BUILDS.findIndex(b => b.id === g.icon))}" alt="${g.name}"></div>`).join('')}</div>` + GROUPS.flatMap((g, at) => g.has.map(i => `<div class="bcard" data-b="${i}" data-in="${at}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${BUILDS[i].name}</div>${
+    menu.innerHTML = `<div class="groupTabs">${GROUPS.map((g, i) => `<div class="groupTab" data-g="${i}" title="${g.name}"><img src="${buildIcon(BUILDS.findIndex(b => b.id === g.icon))}" alt="${g.name}"></div>`).join('')}</div>` + GROUPS.flatMap((g, at) => g.has.map(i => `<div class="bcard" data-b="${i}" data-in="${at}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${BUILDS[i].name}</div>${
       Object.entries(BUILDS[i].cost).map(([it, n]) => `<div class="cost" data-it="${it}">${`<img src="${icon(it)}" alt="">`.repeat(n)}</div>`).join('')}</div>`)).join(''); showGroup(0);
+    const goal = document.createElement('div'); goal.className = 'goalPic'; goal.innerHTML = '<canvas width="168" height="168"></canvas>'; box.appendChild(goal); st.goalEl = goal; goal.addEventListener('pointerdown', onGoalDown);
     st.yes = planButton('planYes', drawTick, planBuild); st.back = planButton('planBack', drawIntoBag, planBack);
     menu.addEventListener('pointerdown', onMenuDown);
     for (const [item, name] of ITEMS) {
@@ -892,9 +1059,9 @@
   function showInv(bumpItem) {
     for (const [item] of ITEMS) {
       const n = have(item), sl = st.slots[item];
-      sl.classList.toggle('zero', n <= 0); sl.querySelector('b').textContent = n > 0 ? n : '';
+      if (n > 0) st.w.met[item] = 1; sl.classList.toggle('gone', !!SHOWN_LATER[item] && !st.w.met[item]); sl.classList.toggle('zero', n <= 0); sl.querySelector('b').textContent = n > 0 ? n : '';
     }
-    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => {   // one little picture for each piece: in colour if it's in the bag
+    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => { const id = BUILDS[+cd.dataset.b].id; cd.classList.toggle('shut', !st.w.open.includes(id)); cd.classList.toggle('fresh', st.w.fresh.includes(id));   // one little picture for each piece: in colour if it's in the bag
       cd.classList.toggle('can', enough(BUILDS[+cd.dataset.b]));
       cd.querySelectorAll('.cost').forEach(row => [...row.children].forEach((img, n) => img.classList.toggle('short', have(row.dataset.it) <= n)));
     });
@@ -926,6 +1093,7 @@
 
   /* ---------- the bag: items fly in, and can be dragged out ---------- */
   function fly(item, wx, wy, delay = 0) {
+    if (!st.w.met[item]) { st.w.met[item] = 1; st.slots[item].classList.remove('gone'); }
     st.pending = st.pending || {}; st.w.inv[item]++; st.pending[item] = (st.pending[item] || 0) + 1;
     const el = document.createElement('img'); el.className = 'fly'; el.src = icon(item); st.box.appendChild(el);
     const br = st.box.getBoundingClientRect(), sr = st.slots[item].getBoundingClientRect();
@@ -945,9 +1113,6 @@
     if (kind === 'build') {
       drawBuild(c, 40, 88, 36, { v: BUILDS.findIndex(b => b.id === 'house') }, 0.6);
       c.save(); c.translate(80, 94); c.rotate(0.45); TOOLS.hammer(c, 72); c.restore();
-    } else if (kind === 'belt') {   // a corner of belt with a log on it
-      const s = 64; c.lineCap = 'butt'; for (const [wide, col] of [[40, '#8a5a2e'], [33, '#b98a52'], [26, '#59616d']]) { c.strokeStyle = col; c.lineWidth = wide; c.beginPath(); c.moveTo(2, 64); c.lineTo(36, 64); c.quadraticCurveTo(64, 64, 64, 36); c.lineTo(64, 4); c.stroke(); }
-      c.strokeStyle = '#ffd25a'; c.lineWidth = 6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(55, 24); c.lineTo(64, 14); c.lineTo(73, 24); c.stroke(); drawItem(c, 'log', 28, 60, s * 0.74);
     } else {
       for (const [x, y, r] of [[12, 22, 8], [30, 10, 6], [10, 42, 5]]) star(c, x, y, r, '#ffd23a');
       c.save(); c.translate(66, 88); c.rotate(-0.75); TOOLS.sledge(c, 84); c.restore();
@@ -960,7 +1125,9 @@
     const t = document.createElement('canvas'), [w, h] = BUILDS[i].size; t.width = t.height = 208; const c = t.getContext('2d'), s = Math.min(196 / w, 186 / h, 150);
     drawBuild(c, 104, 104 + h * s / 2, s, { v: i }, 0.3); return (buildIcons[i] = t.toDataURL());
   }
-  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); } };
+  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); showGroups(); smashMode(false); st.bldBtn.classList.remove('fresh'); } };
+  // a group with nothing in it yet isn't shown
+  const showGroups = () => st.menu.querySelectorAll('.groupTab').forEach((el, i) => { const ids = GROUPS[i].has.map(b => BUILDS[b].id); el.classList.toggle('shut', !ids.some(id => st.w.open.includes(id))); el.classList.toggle('fresh', ids.some(id => st.w.fresh.includes(id))); });
   function showGroup(at) { st.menuGroup = at; st.menu.querySelectorAll('.groupTab').forEach((el, i) => el.classList.toggle('on', i === at)); st.menu.querySelectorAll('.bcard').forEach(el => el.classList.toggle('off', +el.dataset.in !== at)); }
   // smash mode: the buildings wobble, and tapping one takes it down; tapping anything else goes back to normal
   const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) { st.menu.classList.remove('on'); st.bldBtn.classList.remove('on'); } };
@@ -970,7 +1137,7 @@
     const tab = e.target.closest('.groupTab'); if (tab) { e.preventDefault(); showGroup(+tab.dataset.g); SFX.pick(); return; }
     const cd = e.target.closest('.bcard'); if (!cd) return;
     e.preventDefault(); e.stopPropagation(); cd.classList.add('down');
-    track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { menuOpen(false); openTable(+cd.dataset.b); } });
+    track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { const id = BUILDS[+cd.dataset.b].id; st.w.fresh = st.w.fresh.filter(x => x !== id); menuOpen(false); openTable(+cd.dataset.b); } });
   }
 
   /* ---------- just built, and putting it down ---------- */
@@ -1293,8 +1460,14 @@
     moveTo(e);
     track(e.pointerId, moveTo, ev => {
       ghost.remove(); if (!ev || overBag(ev.clientX, ev.clientY)) return;   // let go over the bag: nothing
-      placeAt(item, (ev.clientX - br.left + st.cam.x) / st.ts, (ev.clientY - br.top + st.cam.y) / st.ts);
+      const wx = (ev.clientX - br.left + st.cam.x) / st.ts, wy = (ev.clientY - br.top + st.cam.y) / st.ts; if (!feed(item, wx, wy)) placeAt(item, wx, wy);
     });
+  }
+  // let go over a house: into its dinner, if it would like one of those just now
+  function feed(item, wx, wy) {
+    const o = st.w.homes.find(o => wx > o.x - 0.3 && wx < o.x + o.w + 0.3 && wy > o.y - 1.1 && wy < o.y + o.h + 0.3); if (!o || have(item) <= 0) return false;
+    if (!canTake(o, { item, n: 1 })) { SFX.boing(); o.wiggle = 0.5; return true; }
+    st.w.inv[item]--; handOn(o, { item, n: 1 }); showInv(); save(); return true;
   }
   // where a sapling can go near (tx, ty)
   const saplingSpot = (tx, ty, notHim = true) => freeNear(tx, ty, 2, (x, y) => !isMount(x, y) && (!st.w.cells[y * W + x] || /grass|flower/.test(st.w.cells[y * W + x].k)) && !(notHim && Math.floor(st.p.x) === x && Math.floor(st.p.y) === y));
@@ -1327,7 +1500,7 @@
         if (inWorld(x, y) && dist(x, y, tx, ty) <= 2 && emptyGround(x, y) && Math.random() < 0.7) { w.cells[y * W + x] = { k: 'flower', x, y, v: Math.floor(Math.random() * 6), born: w.t + Math.random() * 0.4 }; n++; }
     } else {
       if (isMount(tx, ty)) return;
-      const belt = cellAt(w, tx, ty); if (belt && belt.k === 'belt' && canTake(belt, item, belt.v)) { w.inv[item]--; showInv(); SFX.pop(0); handOn(belt, item, belt.v, 0); save(); return; }   // onto a belt
+      const belt = cellAt(w, tx, ty); if (belt && belt.k === 'belt' && canTake(belt, { item, n: 1 }, belt.v)) { w.inv[item]--; showInv(); SFX.pop(0); handOn(belt, { item, n: 1 }, belt.v, 0); save(); return; }   // onto a belt
       if (belt && belt.k === 'build') { if (kindOfBuild(belt).stores) { belt.shake = 1; SFX.pop(2); return; } const free = freeNear(tx, ty, 4, (x, y) => !blocked(x, y)); if (!free) return; wx = free[0] + 0.5; wy = free[1] + 0.5; }   // not under a building
       w.inv[item]--; showInv(); SFX.pop(0);
       st.drops.push({ item, x: wx, y: wy, born: w.t });
@@ -1372,6 +1545,7 @@
       if (h && h.build) { p.task = { kind: 'smash', obj: h.build, hits: 0 }; p.path = null; p.repath = 0; say('smash'); return; }
       smashMode(false);   // tapped something else: back to normal
     }
+    const g = st.w.guest; if (fresh && g && Math.abs(wx - g.x) < 1 && wy > g.y - 1.9 && wy < g.y + 0.2) { say('guest', true); goToMenu('house'); return; }
     if (h && h.build) {   // a wiggle and its name, no more
       if (fresh) { h.build.wiggle = 0.7; SFX.pop(2); say(kindOfBuild(h.build).line, true); if (st.held) st.held.on = h.build; p.task = p.task && p.task.kind === 'build' ? p.task : null; return; }
       if (st.held && st.held.on === h.build) return;
@@ -1435,13 +1609,13 @@
   }
   // everything the belt with this end is made of
   function wholeBelt(end) {
-    const w = st.w, path = [[end.x, end.y]], was = new Map(), mine = new Map(), seen = new Set(); let o = end, way = end.bend, from = end.owner || null;
+    const w = st.w, path = [[end.x, end.y]], was = new Map(), mine = new Map(), seen = new Set(); let o = end, way = end.bend, from = end.owner || null, stub = end.owner ? end : null;
     while (o && !o.owner && !seen.has(o)) {
       seen.add(o); const key = tileKey(o.x, o.y), over = o.cross != null; if (over) was.set(key, { o, v: way === o.v ? o.cross : o.v, cross: null }); else mine.set(key, o);
-      const q = feeder(w, o, way); if (!q || seen.has(q)) break; path.unshift([q.x, q.y]); if (q.owner) from = q.owner; else if (q.cross == null) way = q.bend; o = q;
+      const q = feeder(w, o, way); if (!q || seen.has(q)) break; path.unshift([q.x, q.y]); if (q.owner) { from = q.owner; stub = q; } else if (q.cross == null) way = q.bend; o = q;
     }
     if (end.end === 'met') { const [x, y] = [end.x + WAYS[end.v][0], end.y + WAYS[end.v][1]], q = cellAt(w, x, y); path.push([x, y]); if (q.k === 'belt') was.set(tileKey(x, y), { o: q, v: q.v, cross: q.cross }); }
-    return { path, was, mine, from, laid: 0 };
+    return { path, was, mine, from, stub, laid: 0 };
   }
   // where the finger is, in squares. It may have taken hold a bit to the side of the arrow: that's made up for, less and less as it moves off
   function lineHere() {
@@ -1462,7 +1636,7 @@
   function beltRoute(L, x, y) {
     const w = st.w, goal = cellAt(w, x, y), stop = goal && goal.k === 'build' ? goal : null; if (stop && !isStop(stop)) return null;
     const last = L.path[L.path.length - 1], outside = L.from && L.path.length === 1, seen = new Set(L.path.slice(outside ? 1 : 0).map(p => tileKey(...p))), came = new Map();
-    const starts = outside ? waysOut(L.from) : [0, 1, 2, 3].map(way => [...last, way]); starts.sort((a, b) => dist(...beyond(a), x, y) - dist(...beyond(b), x, y));
+    const starts = outside ? waysOut(L.from).filter(out => !L.from.stubs.some(s => s !== L.stub && s.x === out[0] && s.y === out[1] && s.v === out[2])) : [0, 1, 2, 3].map(way => [...last, way]); starts.sort((a, b) => dist(...beyond(a), x, y) - dist(...beyond(b), x, y));
     const far = Math.abs(x - last[0]) + Math.abs(y - last[1]) + 12; let edge = starts.map(([sx, sy, way]) => ({ x: sx, y: sy, way, prev: null }));
     for (let n = 0; n < far && edge.length; n++) {
       const next = [];
@@ -1488,7 +1662,7 @@
     for (const [key, piece] of L.mine) if (!on.has(key)) { if (w.cells[key] === piece) w.cells[key] = null; emptyBelt(piece); L.mine.delete(key); }
     L.path.forEach(([x, y], i) => {
       const key = tileKey(x, y), a = i ? wayFrom(L.path[i - 1], [x, y]) : null, b = i < L.path.length - 1 ? wayFrom([x, y], L.path[i + 1]) : null;
-      if (!i && L.from) { if (b != null && L.from.stub) putStub(L.from, [x, y, b]); return; }
+      if (!i && L.from) { if (b != null) putStub(L.stub, [x, y, b]); return; }
       if (i === L.path.length - 1 && !canBelt(x, y)) return;                                   // the building it runs into
       if (!L.mine.has(key)) {
         if (!L.was.has(key)) { const o = w.cells[key] || null; L.was.set(key, { o, v: o?.v, cross: o?.cross }); }
@@ -1504,7 +1678,8 @@
     for (const [key, was] of L.was) if (was.o && was.o.k !== 'belt' && L.mine.has(key)) gain(was.o.k === 'grass' ? 'fiber' : 'flower', key % W + 0.5, Math.floor(key / W) + 0.4);   // it was laid over grass or a flower
     lookOver(st.w); if (L.laid) { say('belt', true); st.w.beltDrawn = true; } if (L.moved) save();
   }
-  const emptyBelt = o => { o.on.forEach((q, i) => gain(q.item, o.x + 0.5, o.y + 0.5, i * 90)); o.on = []; };
+  const gainAll = (q, x, y, delay = 0) => { for (let i = 0; i < q.n; i++) gain(q.item, x, y, delay + i * 90); };   // a bundle into the bag, one by one
+  const emptyBelt = o => { o.on.forEach(q => gainAll(q, o.x + 0.5, o.y + 0.5)); o.on = []; };
   // a piece of belt taken up: what's on it goes into the bag
   function pullUp(x, y) {
     const o = cellAt(st.w, x, y); if (!o || o.k !== 'belt') return false;
@@ -1518,7 +1693,7 @@
   function takeOffBelt(wx, wy) {
     let best = null, near = 0.48; const w = st.w;
     for (const o of w.belts) if (Math.abs(o.x + 0.5 - wx) < 1.6 && Math.abs(o.y + 0.5 - wy) < 1.6) for (const q of o.on) { const [x, y] = onBelt(o, q), d = dist(x, y - 0.1, wx, wy); if (d < near) { near = d; best = { q, x, y, take: () => o.on.splice(o.on.indexOf(q), 1) }; } }
-    if (!best) return false; best.take(); SFX.pick(); fly(best.q.item, best.x, best.y - 0.1); return true;
+    if (!best) return false; best.take(); SFX.pick(); gainAll(best.q, best.x, best.y - 0.1); return true;
   }
 
   /* ---------- the world going on by itself ---------- */
@@ -1554,8 +1729,14 @@
     if ((tm.tree -= dt) <= 0) { tm.tree = 30; if (count('tree') + count('sapling') < 80) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'sapling', x: s[0], y: s[1], born: t }; } }
     // picking up things put down, by walking over them
     for (let i = st.drops.length - 1; i >= 0; i--) { const d = st.drops[i]; if (t - d.born > 1.5 && dist(d.x, d.y, p.x, p.y) < 0.5) { st.drops.splice(i, 1); fly(d.item, d.x, d.y - 0.2); SFX.pick(); } }
-    runBelts(w, dt, (item, o) => { o.shake = 1; if (inView(o.x + o.w / 2, o.y)) fly(item, o.x + o.w / 2, o.y + 0.4); else { w.inv[item]++; showInv(); } });
-    for (const o of w.makers) if (o.made) { o.made = false; if (inView(o.x + 0.5, o.y)) { SFX.pop(0); burst(o.stub.x + 0.5, o.stub.y + 0.4, 5, ['#fff6c8', '#c9a06a'], 1.6); } }
+    runBelts(w, dt, (q, o) => { o.shake = 1; gainAll(q, o.x + o.w / 2, o.y + 0.4); });
+    liveOn(w, dt); peopleNews();
+    for (const o of w.makers) {
+      const seen = inView(o.x + o.w / 2, o.y + o.h / 2);
+      if (o.made) { o.made = false; if (seen) { SFX.pop(0); burst(o.stubs[0].x + 0.5, o.stubs[0].y + 0.4, 5, ['#fff6c8', '#c9a06a'], 1.6); } }
+      if (o.began) { o.began = false; if (seen) { const { works } = kindOfBuild(o), parts = [...o.load.parts].sort((a, b) => b - a), key = works === 'combine' ? partsKey(parts) : works + parts[0]; SFX.pick(); if (LINES[key] && (w.saidSums[key] || 0) < 3) { w.saidSums[key] = (w.saidSums[key] || 0) + 1; say(key, true); } } }   // the amounts, out loud the first few times
+      if (o.no && o.no.at === w.t) { if (seen) { SFX.boing(); if (o.no.first) { const makes = kindOfBuild(o).makes; if (o.no.why === 'much') say('tooMany', true); else if (makes && makes.inputs[o.no.item]) say('please' + makes.inputs[o.no.item], true); } } }
+    }
     updateMan(dt);
     if (st.o.wolves !== false) updateWolves(dt); else st.wolves = [];
     if (st.o.troll !== false) updateTroll(dt);
@@ -1566,6 +1747,37 @@
     if (st.shake > 0) st.shake = Math.max(0, st.shake - dt);
     if ((st.saveT += dt) > 10) { st.saveT = 0; save(); }
   }
+
+  // what has just happened to the people, seen and heard
+  function peopleNews() {
+    const w = st.w; for (const o of w.homes) {
+      const h = o.home, x = o.x + o.w / 2, y = o.y + o.h, seen = inView(x, y - 1);
+      if (h.got) { if (seen) { SFX.pop(2); SFX.pop(4); burst(x, o.y + 0.4, 6 * h.got, ['#ffe27a', '#dd9136'], 2); } o.wiggle = 0.35; h.got = 0; }
+      if (o.no && o.no.at === w.t && seen) { SFX.boing(); o.wiggle = 0.5; if (o.no.first && o.no.why === 'much') say('tooMany', true); }   // a bundle with more than they'd like
+      if (!h.news) continue; h.news = false; if (!seen) continue;
+      if (h.phase === 'walk') say('hello', true); else if (h.phase === 'want') { if (h.want.pie) say('wishPie', true); else say('wish' + h.want.loaf, true); SFX.pop(3); }
+      else if (h.phase === 'eat') { say('yum', true); SFX.tada(); burst(x, y - 0.6, 26, FLOWER_COLS, 4, 'petal'); } else if (h.phase === 'happy') { SFX.pop(5); burst(x, y - 1, 18, ['#ffe27a', '#fff6c8', '#ffb347'], 3, 'spark'); save(); }
+    }
+    const g = w.guest; if (g) { const spot = blocked(Math.floor(g.x), Math.floor(g.y)) ? freeNear(Math.floor(g.x), Math.floor(g.y), 9, (x, y) => !blocked(x, y) && !blocked(x - 1, y) && !blocked(x + 1, y)) : null; if (spot) { g.x = spot[0] + 0.5; g.y = spot[1] + 0.6; } if (g.news) { g.news = false; if (inView(g.x, g.y)) say('guest'); } }
+    if (w.opened) { giveNew(w.opened); w.opened = null; }
+  }
+  // something new for the build menu: its picture pops up, then goes down into the build button, which beats until it's looked at
+  function giveNew(ids) {
+    const mine = st, el = document.createElement('div'), sl = st.bldBtn.getBoundingClientRect(), br = st.box.getBoundingClientRect(); el.className = 'newGift'; el.innerHTML = ids.map(id => `<img alt="" src="${buildIcon(BUILDS.findIndex(b => b.id === id))}">`).join(''); st.box.appendChild(el); SFX.tada(); say('fresh', true); showInv(); save();
+    const done = () => { el.remove(); if (st === mine) { st.bldBtn.classList.add('fresh'); SFX.pop(3); } }, to = `translate(${sl.left - br.left + sl.width / 2 - br.width / 2}px,${sl.top - br.top - br.height * 0.3}px) translate(-50%,-30%) scale(.12)`;
+    try { el.animate([{ transform: 'translate(-50%,0) scale(0)' }, { transform: 'translate(-50%,0) scale(1.15)', offset: 0.1 }, { transform: 'translate(-50%,0) scale(1)', offset: 0.16 }, { transform: 'translate(-50%,0) scale(1)', offset: 0.78 }, { transform: to }], { duration: 3000, easing: 'ease-in-out', fill: 'both' }).onfinish = done; } catch (e) { setTimeout(done, 2500); }
+  }
+  // the small picture of something worth doing next
+  function showGoal() {
+    if (st.goalAt > st.w.t && st.goalAt - st.w.t < 1) return; st.goalAt = st.w.t + 0.7; const goal = nextGoal(st.w), key = !goal ? '' : goal.build || 'feed' + goal.feed.x + ',' + goal.feed.y; st.goal = goal; st.goalEl.classList.toggle('on', !!goal); if (!goal || key === st.goalKey) return; st.goalKey = key;
+    const c = st.goalEl.firstChild.getContext('2d'); c.clearRect(0, 0, 168, 168); if (goal.build) { const v = BUILDS.findIndex(b => b.id === goal.build), [w, h] = BUILDS[v].size, k = Math.min(140 / w, 140 / h); drawBuild(c, 84, 84 + h * k / 2, k, { v }, 0.3); } else { drawBuild(c, 62, 150, 48, { v: HOUSE }, 0.3); drawItem(c, 'loaf', 122, 62, 84); }
+  }
+  function onGoalDown(e) {
+    if (!st || st.paused || !st.goal) return; e.preventDefault(); const el = st.goalEl; el.style.scale = 0.9;
+    track(e.pointerId, () => {}, ev => { el.style.scale = ''; if (!ev || st.paused || !st.goal) return; if (st.goal.build) goToMenu(st.goal.build); else { const h = st.goal.feed.home; st.goal.feed.wiggle = 0.7; SFX.pop(3); if (h.want) say(h.want.loaf > (h.have.loaf || 0) ? 'wish' + h.want.loaf : 'wishPie', true); } });
+  }
+  // the build menu, open at one of its cards
+  function goToMenu(id) { planBack(); const b = BUILDS.findIndex(x => x.id === id), at = GROUPS.findIndex(g => g.has.includes(b)); SFX.pick(); menuOpen(true); showGroup(at); const cd = st.menu.querySelector(`.bcard[data-b="${b}"]`); cd.classList.add('fresh'); }
 
   function walkPath(dt, speed) {
     const p = st.p; if (!p.path || !p.path.length) return false;
@@ -1880,8 +2092,8 @@
   // no belts yet: a hand shows how one's drawn, from a mill if there's one on the screen
   // no belt drawn yet: a hand shows how, on a building that's waiting for one
   function beltHint(c, s, now) {
-    const w = st.w; if (w.beltDrawn || st.line || st.smashing || now % 7 > 2.6) return; const o = w.makers.find(o => o.stub.end === 'open' && inView(o.stub.x, o.stub.y) && inView(o.stub.x + WAYS[o.stub.v][0] * 4, o.stub.y + WAYS[o.stub.v][1] * 4)); if (!o) return;
-    const q = o.stub, [dx, dy] = WAYS[q.v], k = (now % 7) / 2.6, along = EASE(clamp((k - 0.12) / 0.6, 0, 1)) * 2.6, fade = Math.min(1, k * 8, (1 - k) * 6);
+    const w = st.w; if (w.beltDrawn || st.line || st.smashing || now % 7 > 2.6) return; const q = w.makers.flatMap(o => o.stubs).find(q => q.end === 'open' && inView(q.x, q.y) && inView(q.x + WAYS[q.v][0] * 4, q.y + WAYS[q.v][1] * 4)); if (!q) return;
+    const [dx, dy] = WAYS[q.v], k = (now % 7) / 2.6, along = EASE(clamp((k - 0.12) / 0.6, 0, 1)) * 2.6, fade = Math.min(1, k * 8, (1 - k) * 6);
     c.globalAlpha = 0.7 * fade; for (let i = 1; i <= Math.ceil(along); i++) c.drawImage(beltPicture(q.v, q.v, 0), (q.x + dx * i) * s, (q.y + dy * i) * s, s + 0.5, s + 0.5); c.globalAlpha = fade; drawHand(c, (q.x + 0.5 + dx * (0.86 + along)) * s, (q.y + 0.5 + dy * (0.86 + along)) * s, s * 1.1); c.globalAlpha = 1;
   }
   // the end of a belt: a big arrow that beats, to take hold of. One that has arrived somewhere only has a small dot
@@ -1889,16 +2101,87 @@
     const L = st.line && st.line.moved ? st.line.path[st.line.path.length - 1] : null;
     for (const o of st.w.belts) {
       if (!o.end || o.x < x0 || o.x >= x1 || o.y < y0 || o.y >= y1) continue; const [x, y] = handleAt(o);
-      if (o.end === 'met') { circle(c, x * s, y * s, s * 0.13, OUTLINE); circle(c, x * s, y * s, s * 0.095, '#ffd84a'); continue; }
+      if (o.end === 'met') { if (o.on.some(q => q.at > 0.25)) continue; circle(c, x * s, y * s, s * 0.13, OUTLINE); circle(c, x * s, y * s, s * 0.095, '#ffd84a'); continue; }
       const held = L && L[0] === o.x && L[1] === o.y, k = held ? 1.15 : 1 + Math.sin(now * 4.5) * 0.1; c.save(); c.translate(x * s, y * s); c.rotate(Math.PI / 2 * o.v); c.scale(k * s, k * s);
       circle(c, 0, 0, 0.35, OUTLINE); circle(c, 0, 0, 0.31, held ? '#fff' : '#ffd84a'); shape(c, 'M-.16 -.07 H.01 V-.18 L.21 0 L.01 .18 V.07 H-.16 Z', '#e2572e', OUTLINE, 0.035); c.restore();
     }
   }
+  /* ---------- bundles and bubbles ---------- */
+  // where each thing in a bundle lies, and how big they are, so that they can be counted
+  const IN_BUNDLE = { 1: [[0, 0]], 2: [[-0.5, 0], [0.5, 0]], 3: [[-0.5, 0.42], [0.5, 0.42], [0, -0.42]], 4: [[-0.5, 0.45], [0.5, 0.45], [-0.5, -0.45], [0.5, -0.45]], 5: [[-0.55, 0.5], [0.55, 0.5], [0, 0], [-0.55, -0.5], [0.55, -0.5]], 6: [[-1, 0.45], [0, 0.45], [1, 0.45], [-1, -0.45], [0, -0.45], [1, -0.45]] }, BUNDLE_SIZE = [0, 0.48, 0.38, 0.36, 0.34, 0.32, 0.28];
+  // a bundle with its middle at (x, y), in tiles of size s: the things, tied with a ribbon, and how many there are. ghost: only outlines
+  function drawBundle(c, item, n, x, y, s, ghost = 0) {
+    const size = BUNDLE_SIZE[n] * s, gap = size * 0.84, spots = IN_BUNDLE[n]; if (!ghost) {
+      if (n > 1) { const wide = (Math.max(...spots.map(p => p[0])) * gap + size * 0.44), high = Math.max(...spots.map(p => p[1])) * gap + size * 0.44; c.fillStyle = 'rgba(255,244,214,.92)'; rounded(c, x - wide, y - high, wide * 2, high * 2, size * 0.3); c.fill(); c.strokeStyle = '#d2483a'; c.lineWidth = s * 0.035; c.stroke(); }
+      for (const [dx, dy] of spots) drawItem(c, item, x + dx * gap, y + dy * gap, size);
+      if (n > 1) { const high = Math.max(...spots.map(p => p[1])) * gap + size * 0.44; for (const side of [-1, 1]) ellipse(c, x + side * s * 0.055, y - high, s * 0.06, s * 0.038, '#d2483a'); circle(c, x, y - high, s * 0.028, '#8f2b20'); numeral(c, n, x + Math.max(...spots.map(p => p[0])) * gap + size * 0.44, y - high, s * 0.105); }
+    } else spots.forEach(([dx, dy], i) => { c.globalAlpha = i < ghost - 1 ? 1 : 0.42; drawItem(c, item, x + dx * gap, y + dy * gap, size); c.globalAlpha = 1; if (i >= ghost - 1) { c.strokeStyle = '#2f6f9f'; c.lineWidth = s * 0.03; c.setLineDash([s * 0.06, s * 0.045]); c.beginPath(); c.ellipse(x + dx * gap, y + dy * gap, size * 0.44, size * 0.48, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); } });
+  }
+  // a white bubble with its point at (x, y), for a picture w by h tiles; draw is given its middle
+  function bubble(c, s, x, y, w, h, draw) {
+    const left = clamp(x - w * s / 2, st.cam.x + 6, st.cam.x + st.vw - w * s - 6), under = Math.abs(x - st.cam.x - st.vw / 2) < 90 + w * s / 2 ? 92 : 6, top = Math.max(y - (h + 0.22) * s, st.cam.y + under);   // clear of the home and pause buttons
+    c.fillStyle = '#fff'; c.strokeStyle = OUTLINE; c.lineWidth = s * 0.045; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x - s * 0.13, top + h * s - 2); c.lineTo(x, top + (h + 0.2) * s); c.lineTo(x + s * 0.13, top + h * s - 2); c.fill(); c.stroke(); rounded(c, left, top, w * s, h * s, s * 0.22); c.fill(); c.stroke(); c.fillRect(x - s * 0.11, top + h * s - s * 0.06, s * 0.22, s * 0.07);
+    draw(left + w * s / 2, top + h * s / 2);
+  }
+  /* ---------- the people, drawn ---------- */
+  const SHIRTS = ['#e8503f', '#35b3a6', '#f0b83a', '#9a7be0', '#4f8fd0', '#ef7fb3'], HAIR = ['#6b3d1c', '#2a1c10', '#d99a3a', '#a8482a'], SKIN = ['#f2c79b', '#c98d5e', '#8d5a3a', '#f6d7b8'];
+  // one person, feet at (x, y) in px. big: 1 for a grown-up; step: how far through a stride; bag: a suitcase
+  function drawPerson(c, x, y, s, n, big, step, bag, joy = 0) {
+    c.save(); c.translate(x, y - Math.abs(Math.sin(joy)) * s * 0.22); c.scale(s * big, s * big); const swing = Math.sin(step) * 0.07;
+    ellipse(c, 0, 0, 0.2, 0.06, 'rgba(20,40,10,.25)'); stroke(c, '#3d4a6b', 0.1, [-0.07, -0.26], [-0.07 + swing, -0.03]); stroke(c, '#3d4a6b', 0.1, [0.07, -0.26], [0.07 - swing, -0.03]);
+    const up = joy ? -0.34 : 0.16; stroke(c, SKIN[n % 4], 0.07, [-0.15, -0.5], [-0.27, -0.5 + up - swing]); stroke(c, SKIN[n % 4], 0.07, [0.15, -0.5], [0.27, -0.5 + up + swing]);
+    shape(c, 'M-.17 -.24 C-.19 -.44 -.17 -.58 -.1 -.6 H.1 C.17 -.58 .19 -.44 .17 -.24 Z', SHIRTS[n % 6], OUTLINE, 0.03);
+    circle(c, 0, -0.76, 0.2, OUTLINE); circle(c, 0, -0.76, 0.175, SKIN[n % 4]); c.fillStyle = HAIR[(n >> 1) % 4]; c.beginPath(); c.arc(0, -0.79, 0.18, Math.PI, 0); c.quadraticCurveTo(0, -0.84, -0.18, -0.79); c.fill(); if (n % 2) { circle(c, -0.17, -0.74, 0.06, HAIR[(n >> 1) % 4]); circle(c, 0.17, -0.74, 0.06, HAIR[(n >> 1) % 4]); }
+    circle(c, -0.065, -0.75, 0.023, OUTLINE); circle(c, 0.065, -0.75, 0.023, OUTLINE); smile(c, 0, -0.71, 0.06);
+    if (bag) { shape(c, 'M.2 -.3 H.44 V-.08 H.2 Z', '#a86e3a', OUTLINE, 0.03); stroke(c, OUTLINE, 0.025, [0.27, -0.3], [0.27, -0.36], [0.37, -0.36], [0.37, -0.3]); } c.restore();
+  }
+  const FAMILY = [[0, 1], [1, 0.95], [2, 0.62]];   // two grown-ups and a child: which, and how big
+  function heart(c, x, y, r) { c.save(); c.translate(x, y); c.scale(r, r); shape(c, 'M0 .9 C-1.3 0 -.9 -.9 -.4 -.8 C-.15 -.78 0 -.5 0 -.35 C0 -.5 .15 -.78 .4 -.8 C.9 -.9 1.3 0 0 .9 Z', '#f0506a', '#fff', 0.16); c.restore(); }
+  const houseSeed = o => hash(o.x, o.y) % 24, doorOf = o => [o.x + o.w / 2, o.y + o.h - 0.02];
+  // the family of a house, when it's out of doors: arriving with suitcases, or having their dinner
+  function drawFamily(c, s, o, now) {
+    const h = o.home, since = st.w.t - h.since, [dx, dy] = doorOf(o), seed = houseSeed(o);
+    if (h.phase === 'walk') {
+      const [fx, fy] = h.from || [dx + (seed % 2 ? 4.5 : -4.5), dy + 0.9]; FAMILY.forEach(([n, big], i) => { const k = clamp((since - i * 0.35) / (WALK - 1), 0, 1); if (k < 1) drawPerson(c, (fx + (dx - fx) * k) * s, (fy + (dy + 0.1 - fy) * k) * s, s * (k > 0.93 ? (1 - k) / 0.07 : 1), seed + n, big, now * 11 + i, n < 2); });
+    } else if (h.phase === 'eat') {
+      const out = clamp(since / 0.6, 0, 1) * clamp((EAT - since) / 0.6, 0, 1); FAMILY.forEach(([n, big], i) => { const px = (dx + (i - 1) * 0.78 * out) * s, py = (dy + 0.55 * out) * s; drawPerson(c, px, py, s * Math.max(0.05, out), seed + n, big, 0, false, since * 7 + i); if (out === 1) drawItem(c, h.want.pie && i === 1 ? 'pie' : 'loaf', px, py - s * (0.5 * big + 0.1 * Math.sin(now * 12 + i)), s * 0.34 * clamp((EAT - since) / 3.5, 0, 1)); });
+      for (let i = 0; i < 5; i++) { const k = (since * 0.55 + i / 5) % 1; c.globalAlpha = Math.sin(k * Math.PI) * out; heart(c, (dx + Math.sin(i * 2.4 + k * 2) * 1.1) * s, (dy - 0.6 - k * 1.9) * s, s * 0.13 * (1 + (i % 2) * 0.5)); } c.globalAlpha = 1;
+    }
+  }
+  function drawGuest(c, s, g, now) { const walk = clamp((st.w.t - g.since) / 2, 0, 1); FAMILY.forEach(([n, big], i) => drawPerson(c, (g.x + (1 - walk) * 4 + (i - 1) * 0.55) * s, g.y * s, s, 7 + n, big, walk < 1 ? now * 11 + i : 0, n < 2, 0)); }
+  // what a house would like, over its roof: a place for each, filling up as they come
+  function drawWish(c, s, o, now) {
+    const h = o.home, x = (o.x + o.w / 2) * s, y = (o.y - 0.3) * s; if (h.phase !== 'want') return;
+    const places = Object.entries(h.want).flatMap(([it, n]) => Array.from({ length: n }, (_, i) => [it, i < (h.have[it] || 0)])), since = o.no ? st.w.t - o.no.at : 9, over = since < 4 && o.no.why === 'much' ? o.no.n - Math.max(0, leftToEat(o, o.no.item)) : 0, shake = since < 1.6 ? Math.sin(since * 22) * s * 0.07 * (1.6 - since) : 0;
+    const all = [...places, ...Array(Math.max(0, over)).fill(null)]; bubble(c, s, x, y + Math.sin(now * 2 + o.x) * s * 0.03, all.length * 0.56 + 0.2, 0.78, (mx, my) => all.forEach((p, i) => {
+      const px = mx + (i - (all.length - 1) / 2) * s * 0.56 + (p ? 0 : shake); c.fillStyle = !p ? '#f6b0a6' : p[1] ? '#fff0c4' : '#eef4f9'; rounded(c, px - s * 0.25, my - s * 0.27, s * 0.5, s * 0.54, s * 0.1); c.fill(); if (!p || p[1]) { drawItem(c, p ? p[0] : o.no.item, px, my, s * 0.48); return; }
+      c.strokeStyle = '#2f6f9f'; c.lineWidth = s * 0.03; c.setLineDash([s * 0.07, s * 0.05]); c.stroke(); c.setLineDash([]); c.globalAlpha = 0.42; drawItem(c, p[0], px, my, s * 0.44); c.globalAlpha = 1; }));
+  }
+  // what a machine is doing or waiting for, over its head
+  function drawThinking(c, s, o, now) {
+    const { makes, works } = kindOfBuild(o), x = (o.x + o.w / 2) * s, y = (o.y - 0.12) * s, since = o.no ? st.w.t - o.no.at : 9, shake = since < 1.6 ? Math.sin(since * 22) * s * 0.07 * (1.6 - since) : 0;
+    if (since < 4) {
+      if (o.no.why === 'much') {   // six places, and the ones that are too many fall off the end in red
+        const held = heldIn(o), all = held + o.no.n; bubble(c, s, x, y, all * 0.36 + 0.5, 0.72, (mx, my) => { for (let i = 0; i < all; i++) { const px = mx + (i - (all - 1) / 2) * s * 0.36 + (i < held ? 0 : shake), over = i >= MOST_IN_BUNDLE; c.fillStyle = over ? '#f6b0a6' : '#e8f2fb'; rounded(c, px - s * 0.165, my - s * 0.24, s * 0.33, s * 0.48, s * 0.07); c.fill(); drawItem(c, o.no.item, px, my + (over ? Math.abs(shake) : 0), s * 0.34); } }); return;
+      }
+      const wants = makes ? Object.entries(makes.inputs) : Object.values(o.held).slice(0, 1).map(([it, n]) => [it, n]);   // the outlines it does want, and the baker shaking his head
+      bubble(c, s, x, y, wants.length * 0.9 + 0.3, 1.02, (mx, my) => wants.forEach(([it, n], i) => drawBundle(c, it, n, mx + (i - (wants.length - 1) / 2) * s * 0.9 + shake, my, s * 1.05, makes ? 1 : 0))); return;
+    }
+    if (works === 'combine' && (o.busy || heldIn(o))) {   // one place for each belt; when they're all there they slide together
+      const parts = o.busy ? o.load.parts.map(n => [o.load.item, n]) : [...o.ins.map(key => o.held[key] || null), ...Object.keys(o.held).filter(key => !o.ins.includes(key)).map(key => o.held[key])], k = o.busy ? EASE(clamp(o.done / 0.8, 0, 1)) : 0, all = o.busy && o.done > 0.8, wide = parts.length * 0.9;
+      bubble(c, s, x, y, Math.max(1, wide - (wide - 1) * k) + 0.2, 1, (mx, my) => { if (all) { const pop = 1 + Math.max(0, 1.1 - o.done) * 0.8; drawBundle(c, o.load.item, o.load.parts.reduce((a, b) => a + b, 0), mx, my, s * 1.1 * pop); } else parts.forEach((p, i) => { const px = mx + (i - (parts.length - 1) / 2) * s * 0.9 * (1 - k); if (p) drawBundle(c, p[0], p[1], px, my, s * 1.02); else { c.strokeStyle = '#9db8cc'; c.lineWidth = s * 0.03; c.setLineDash([s * 0.08, s * 0.06]); rounded(c, px - s * 0.3, my - s * 0.3, s * 0.6, s * 0.6, s * 0.12); c.stroke(); c.setLineDash([]); } }); }); return;
+    }
+    if (works && works !== 'combine' && o.busy) {   // one bundle comes apart into two
+      const n = o.load.parts[0], [a, b] = n === 1 ? [1, 0] : works === 'take' ? [n - 1, 1] : [Math.ceil(n / 2), Math.floor(n / 2)], k = EASE(clamp((o.done - 0.35) / 0.5, 0, 1));
+      bubble(c, s, x, y, 1.05 + k * (b ? 0.95 : 0), 1, (mx, my) => { if (!b || !k) drawBundle(c, o.load.item, n, mx, my, s * 1.05); else { drawBundle(c, o.load.item, a, mx - k * s * 0.47, my, s * 1.02); drawBundle(c, o.load.item, b, mx + k * s * 0.47, my - Math.sin(k * Math.PI) * s * 0.2, s * 1.02); } });
+    }
+  }
   // what's on a belt
-  function drawLoad(c, s, o, q) { const [x, y] = onBelt(o, q), k = o.owner ? clamp((q.at - 0.2) / 0.3, 0, 1) : 1; if (!k) return; ellipse(c, x * s, y * s + s * 0.09, s * 0.19 * k, s * 0.08 * k, 'rgba(0,0,0,.25)'); drawItem(c, q.item, x * s, y * s - s * 0.04, s * 0.46 * k); }
+  function drawLoad(c, s, o, q) { const [x, y] = onBelt(o, q), k = o.owner ? clamp((q.at - 0.2) / 0.3, 0, 1) : 1; if (!k) return; ellipse(c, x * s, y * s + s * 0.09, s * 0.19 * k, s * 0.08 * k, 'rgba(0,0,0,.25)'); drawBundle(c, q.item, q.n, x * s, y * s - s * 0.04, s * k); }
   // a building's own bit of belt, coming out of a hatch in its wall
-  function drawStub(c, s, o) {
-    const q = o.stub, [dx, dy] = WAYS[q.v], frame = Math.floor(st.w.t * BELT_SPEED * 2 * BELT_FRAMES) % BELT_FRAMES, img = beltPicture(q.v, q.v, frame), n = img.width, cut = 0.3, sx = dx > 0 ? cut : 0, sy = dy > 0 ? cut : 0, w = dx ? 1 - cut : 1, h = dy ? 1 - cut : 1;
+  function drawStub(c, s, q) {
+    const [dx, dy] = WAYS[q.v], frame = Math.floor(st.w.t * BELT_SPEED * 2 * BELT_FRAMES) % BELT_FRAMES, img = beltPicture(q.v, q.v, frame), n = img.width, cut = 0.3, sx = dx > 0 ? cut : 0, sy = dy > 0 ? cut : 0, w = dx ? 1 - cut : 1, h = dy ? 1 - cut : 1;
     c.drawImage(img, sx * n, sy * n, w * n, h * n, (q.x + sx) * s, (q.y + sy) * s, w * s, h * s);
     for (const thing of q.on) drawLoad(c, s, q, thing);
     c.save(); c.translate((q.x + 0.5 - dx * 0.17) * s, (q.y + 0.5 - dy * 0.17) * s); c.scale(s, s);   // the hatch hangs over where it starts
@@ -1909,10 +2192,10 @@
   function drawStanding(c, s, o, now) {
     const [fw] = footOf(o.v), small = o.w < fw, size = s * (small ? 0.64 : 1), cx = (o.x + o.w / 2) * s, by = (o.y + o.h - 0.1) * s, store = kindOfBuild(o).stores, look = { ...o, busy: o.busy && !o.full };
     const lean = (st.smashing ? Math.sin(now * 9 + o.x * 1.7) * 0.05 : 0) + (o.wiggle > 0 ? Math.sin(now * 28) * o.wiggle * 0.12 : 0), hit = o.shake > 0 && !store ? Math.sin(now * 70) * o.shake * s * 0.08 : 0;
-    if (o.stub && o.stub.v === 3) drawStub(c, s, o);
+    for (const q of o.stubs || []) if (q.v === 3) drawStub(c, s, q);
     c.save(); c.translate(cx + hit, by); c.rotate(lean); if (o.wiggle > 0) { const k = 1 + Math.sin(now * 20) * o.wiggle * 0.06; c.scale(k, 2 - k); } drawBuild(c, 0, 0, size, look, now); c.restore();
-    if (o.stub && o.stub.v !== 3) drawStub(c, s, o);
-    if (o.stub && o.full) for (let i = 0; i < 2; i++) { const k = (now * 0.4 + i / 2) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = '#fff'; c.strokeStyle = OUTLINE; c.lineWidth = s * 0.05; c.font = `800 ${Math.round(s * (0.26 + k * 0.2))}px system-ui, sans-serif`; c.textAlign = 'center'; const x = cx + s * (0.45 + k * 0.35), y = (o.y + 0.3 - k * 0.7) * s; c.strokeText('z', x, y); c.fillText('z', x, y); }   // its belt is full: it has a sleep
+    for (const q of o.stubs || []) if (q.v !== 3) drawStub(c, s, q);
+    if (o.full) for (let i = 0; i < 2; i++) { const k = (now * 0.4 + i / 2) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = '#fff'; c.strokeStyle = OUTLINE; c.lineWidth = s * 0.05; c.font = `800 ${Math.round(s * (0.26 + k * 0.2))}px system-ui, sans-serif`; c.textAlign = 'center'; const x = cx + s * (0.45 + k * 0.35), y = (o.y + 0.3 - k * 0.7) * s; c.strokeText('z', x, y); c.fillText('z', x, y); }   // its belt is full: it has a sleep
     c.globalAlpha = 1;
   }
   // flat on the ground, under everything that stands up
@@ -1953,6 +2236,8 @@
       if (w.mount[i]) { const h = hash(x, y); const inner = y + 1 < H && !w.mount[(y + 1) * W + x]; if (inner) list.push([y + 0.9, 1, x, h]); else if (h % 3 === 0) list.push([y + 0.95, 2, x, h]); }
     }
     for (const o of w.builds) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) list.push([o.y + o.h - 0.1, 9, o]);
+    for (const o of w.homes) if (/walk|eat/.test(o.home.phase)) list.push([o.y + o.h + 0.5, 10, o]);
+    if (w.guest) list.push([w.guest.y, 11, w.guest]);
     for (const d of st.drops) list.push([d.y, 3, d]);
     for (const f of st.wolves) list.push([f.y, 4, f]);
     if (st.troll) list.push([st.troll.y, 5, st.troll]);
@@ -1970,6 +2255,8 @@
         else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t);
         }
       else if (kind === 9) drawStanding(c, s, e[2], now);
+      else if (kind === 10) drawFamily(c, s, e[2], now);
+      else if (kind === 11) drawGuest(c, s, e[2], now);
       else if (kind === 1) drawBoulders(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 2) drawPeak(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 3) { const d = e[2], b = Math.sin(now * 3 + d.x) * s * 0.05; shadow(c, d.x * s, d.y * s, s * 0.2, s * 0.06); drawItem(c, d.item, d.x * s, d.y * s - s * 0.25 + b, s * 0.5); }
@@ -1985,6 +2272,8 @@
         else if (f.kind === 'piece') { const k = Math.min(1, (f.max - f.life) / 0.3), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 0.5; drawItem(c, f.item || 'stone', x * s, y * s, s * 0.45); } }
       if (wobbly) c.restore();
     }
+    for (const o of w.builds) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) { if (o.home) drawWish(c, s, o, now); else if (o.stubs) drawThinking(c, s, o, now); }
+    if (w.guest && inView(w.guest.x, w.guest.y) && t - w.guest.since > 2) bubble(c, s, w.guest.x * s, (w.guest.y - 1.05) * s, 0.9, 0.9, (mx, my) => drawBuild(c, mx, my + s * 0.38, s * 0.36, { v: HOUSE }, 0));
     if (st.plan) drawPlan(c, s, now);
     if (!st.smashing && !st.plan) { drawHandles(c, s, now, x0, y0, x1, y1); beltHint(c, s, now); }
     // bits flying about
@@ -2002,7 +2291,7 @@
     if (!st || st.paused) return;
     const dt = clamp((ts - st.last) / 1000, 0, 0.05); st.last = ts;   // never backwards: a frame's time can be from just before a resume
     if (st.table) tableFrame(dt);   // the world waits while he's at the building table
-    else { edgeScroll(dt); tick(dt); showMade(); render(); }
+    else { edgeScroll(dt); tick(dt); showMade(); showGoal(); render(); }
     st.raf = requestAnimationFrame(loop);
   }
 
@@ -2023,5 +2312,5 @@
 
   window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y),
     // for the checks: the world's time going on without waiting for it, and the lists of things
-    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w), handleAt } };
+    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); showGoal(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w), handleAt, inside } };
 })();

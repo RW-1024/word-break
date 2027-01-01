@@ -16,12 +16,12 @@ const folderTile = (f, games) => `
 const gamesInFolder = id => gamesOn().map(gameOfId).filter(g => g.folder === id);
 function gameMenu() {
   const on = gamesOn(); if (choice && !on.includes(choice)) setChoice(null);
-  const games = on.map(gameOfId);
-  if (games.length <= FLAT_MENU) return games.map(g => gameTile(g, choice && choice !== g.id)).join('');
+  const games = on.map(gameOfId), fun = menuFunGames().map(g => funTile(g, !!choice)).join('');
+  if (games.length <= FLAT_MENU) return games.map(g => gameTile(g, choice && choice !== g.id)).join('') + fun;
   if (choice) return gameTile(gameOfId(choice));      // the one to finish first
   // a folder with one game in it is just that game
   return GAME_FOLDERS.map(f => [f, games.filter(g => g.folder === f.id)]).filter(([, inside]) => inside.length)
-    .map(([f, inside]) => inside.length > 1 ? folderTile(f, inside) : gameTile(inside[0])).join('');
+    .map(([f, inside]) => inside.length > 1 ? folderTile(f, inside) : gameTile(inside[0])).join('') + fun;
 }
 function openGameFolder(id) {
   const f = GAME_FOLDERS.find(x => x.id === id), games = gamesInFolder(id); if (!games.length) return;

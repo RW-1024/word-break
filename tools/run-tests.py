@@ -27,6 +27,7 @@ from crew_rules import crew_rules
 from world_rules import world_building, world_old_save, world_interrupted, world_belts, world_belts_by_touch
 from factory_rules import factory_rules
 from robot_rules import robot_rules
+from world_rules import world_building, world_old_save, world_interrupted, world_belts, world_belts_by_touch, world_machines, world_people, world_on_the_menu
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -502,6 +503,9 @@ def every_test():
     tests['play world, building by touch'] = (world_building, ())
     tests['play world, belts and mills'] = (world_belts, ())
     tests['play world, belts by touch'] = (world_belts_by_touch, ())
+    tests['play world, bundles and machines'] = (world_machines, ())
+    tests['play world, the people'] = (world_people, ())
+    tests['places Little World on the menu'] = (world_on_the_menu, ())
     tests['play world, interrupted'] = (world_interrupted, ())
     tests['play factory, the rules'] = (factory_rules, ())
     tests['play robot, the rules'] = (robot_rules, ())

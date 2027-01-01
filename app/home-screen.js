@@ -64,11 +64,7 @@ function renderHome() {
       </div>
       <div class="name">${esc(v.name)}${v.audio && !v.thumb ? '<span class="nothumb">(no thumbnail)</span>' : ''}</div>
     </button>`;
-  }).join('') + fun.map(g => `
-    <button class="ep game ${locked && funGated ? 'locked' : ''}" data-fun="${g.id}">
-      <div class="thumb" style="background-image:url(${g.thumb()})"></div>
-      <div class="name">${esc(g.name)}</div>
-    </button>`).join('');
+  }).join('') + fun.map(g => funTile(g, locked && funGated)).join('');
 }
 onTap($('#unlockBtn'), () => startUnlock($('#unlockBtn').dataset.folder || null));
 onTap($('#episodes'), async target => {
@@ -76,6 +72,7 @@ onTap($('#episodes'), async target => {
   const folder = target.closest('.ep.gameFolder'); if (folder) { openGameFolder(folder.dataset.folderId); return; }
   const fg = target.closest('.ep.game');
   if (fg) {   // a fun game
+    if (pickMode()) { if (choice) tone([330, 262], 0.14, 'sine', 0.15); else startFun(fg.dataset.fun); return; }   // finish that one first
     if (fg.classList.contains('locked')) { startUnlock(funFolder()); return; }
     if (gatedGame()) { unlocked = false; put('kv', false, 'unlocked'); }   // used up: games again after this
     startFun(fg.dataset.fun); return;
