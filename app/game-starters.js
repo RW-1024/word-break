@@ -186,6 +186,12 @@ async function prepareSceneThings() {
 const preparePlayground = () => ({ about: () => 'playground', options: { say: clipSay, playMs: Math.max(0.5, +S.slideMins || 2) * 60000 } });
 // little swimmer: ends at full size, or after the minutes set
 const prepareSwimmer = () => ({ about: r => `level ${+S.swimmerLevel || 1}, ${r.size} pieces`, options: { level: +S.swimmerLevel || 1, playMs: clamp(+S.swimmerMins || 4, 0.5, 30) * 60000, sounds: S.sounds, say: clipSay } });
+// Carrots and Cuddles: any of the level's worlds but the last one played
+async function prepareBunny() {
+  const level = clamp(+S.bunnyLevel || 1, 1, 3), key = 'bunnyLast' + level, names = BunnyHop.worlds(level), last = await get('kv', key), world = shuffle(names.filter(name => name !== last))[0];
+  await put('kv', world, key);
+  return { about: r => `level ${level}: ${world.toLowerCase()}`, options: { level, world, hint: S.bunnyHint, sounds: S.sounds, say: clipSay } };
+}
 // memory game: they pick a deck, then find the pairs
 const prepareMemory = async () => ({ about: r => r.deck.toLowerCase(), options: { pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks: await memoryDecks(), say: clipSay } });
 // the rest: the ticked levels take turns, one picture, board or game each

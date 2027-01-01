@@ -11973,5 +11973,83 @@
     "sounds": true
    }
   }
+ },
+ "play bunny (bunnyLevel 1)": {
+  "progress line": {
+   "about": "bunny",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BunnyHop": {
+    "hint": true,
+    "level": 1,
+    "sounds": true,
+    "world": "string"
+   }
+  }
+ },
+ "play bunny (bunnyLevel 2)": {
+  "progress line": {
+   "about": "bunny",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BunnyHop": {
+    "hint": true,
+    "level": 2,
+    "sounds": true,
+    "world": "string"
+   }
+  }
+ },
+ "play bunny (bunnyLevel 3)": {
+  "progress line": {
+   "about": "bunny",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BunnyHop": {
+    "hint": true,
+    "level": 3,
+    "sounds": true,
+    "world": "string"
+   }
+  }
  }
 }
