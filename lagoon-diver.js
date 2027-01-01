@@ -480,7 +480,7 @@
   };
   const LANDS = BANDS.map(b => { const l = LAND[b]; return { rock: l.rock.map(rgb), cap: l.cap.map(rgb), crust: l.crust.map(rgb) }; });
   const landAt = (W, y, what, i) => { const f = lim(y / BAND - .5, 0, W.bands - 1), b = min(W.bands - 1, floor(f)), t = ease((f - b - .3) / .4); return b < W.bands - 1 ? blend(LANDS[b][what][i], LANDS[b + 1][what][i], t) : LANDS[b][what][i]; };
-  const TILE = 400, SHARP = 1.12;
+  const TILE = 400, SHARP = 1.08;
   function dress(W) {   // what grows where, in lists by tile
     const r = random(W.seed + 99), D = { face: new Map(), behind: new Map(), still: new Map(), sway: new Map(), lit: new Map(), kelp: new Map() }, put = (list, o) => { const k = floor(o.y / TILE) * 1000 + floor(o.x / TILE); if (!D[list].has(k)) D[list].set(k, []); D[list].get(k).push(o); };
     const busy = [...W.clams.map(c => [c.x, c.y, 82]), ...W.things.map(c => [c.x, c.y, 46]), ...W.weeds.map(c => [c.x, c.y, 54]), ...W.vents.map(c => [c.x, c.y, c.giant ? 130 : 74]), ...W.crabs.map(c => [c.x, c.y, 60])], clear = (x, y) => busy.every(b => abs(b[0] - x) > b[2] || abs(b[1] - y) > 120);
@@ -849,11 +849,10 @@
     A.cone = cone(128, 140, 640, .58, (far, side) => { const v = far ** .75 * side; return [255, 238, 204, 255 * v]; }); A.ray = cone(128, 140, 560, .42, (far, side) => { const v = far ** 1.6 * side * side; return [255, 240, 205, 62 * v]; });
     A.pool = glowPic('#fff0d0', 200, .25, 1);
     // the tank with its ring of bubbles, and the woven panels things line up on
-    A.dimple = pic(56, 56, g => { oval(g, 0, 0, 23, 22, 'rgba(6,34,66,.2)'); g.strokeStyle = 'rgba(255,240,205,.28)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 23, 22, 0, 0, TAU); g.stroke(); }, 28, 28, 1.3);
     A.tank = pic(60, 84, g => { g.fillStyle = '#6b7b90'; g.fillRect(-7, -36, 14, 9); line(g, '#55657a', 5, [-13, -35], [13, -35]); g.fillStyle = across(g, -18, 18, '#fff3b4', '#ffc53d', '#cf7c28'); g.beginPath(); g.roundRect(-18, -28, 36, 62, 15); g.fill(); g.fillStyle = '#2b9aa0'; g.fillRect(-18, -6, 36, 11); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.roundRect(-12, -21, 6, 46, 3); g.fill(); }, 30, 42, 2);
     return A;
   }
-  function panel(w, h, scale) { return pic(w, h, g => { g.fillStyle = 'rgba(14,62,96,.26)'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 26); g.fill(); g.strokeStyle = 'rgba(255,240,205,.5)'; g.lineWidth = 2.5; g.stroke(); }, 0, 0, scale); }
+  function panel(w, h, scale) { return pic(w, h, g => { g.fillStyle = 'rgba(14,62,96,.26)'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 26); g.fill(); g.strokeStyle = 'rgba(255,240,205,.5)'; g.lineWidth = 2.5; g.stroke(); if (h > w) for (let i = 0; i < BAG; i++) { oval(g, 40, 14 + SLOT * (i + .5), 23, 22, 'rgba(6,34,66,.2)'); g.strokeStyle = 'rgba(255,240,205,.28)'; g.lineWidth = 1.6; g.stroke(); } }, 0, 0, scale); }
 
   let G = null, V = null, K = 1;   // the canvas, what's in view, and dots to a unit, while drawing
   const put = (p, x, y, a = 0, sx = 1, sy = sx, al = 1) => { if (al <= .01) return; const c = cos(a) * K, q = sin(a) * K; G.globalAlpha = al; G.setTransform(c * sx, q * sx, -q * sy, c * sy, (x - V.l) * K, (y - V.t) * K); G.drawImage(p.c, -p.ax, -p.ay, p.w, p.h); };
@@ -866,11 +865,15 @@
   }
 
   /* ---------- the tiles: those in view, then a few ahead of where he's going, in a limited store ---------- */
-  const MOST = 24;
-  function tileAt(s, i, j) { const k = j * 1000 + i; let t = s.tiles.get(k); if (!t) { const old = s.tiles.size >= MOST ? oldest(s) : s.spares.pop(); const c = paintTile(s.W, s.D, i, j, old); if (!c && old) s.spares.push(old); t = { c, used: 0, lit: paintLights(s.D, i, j) }; s.tiles.set(k, t); } t.used = s.frame; return t; }
-  function oldest(s) { let k = null, u = s.frame - 1; for (const [q, t] of s.tiles) if (t.used < u) { u = t.used; k = q; } if (k === null) return undefined; const q = s.tiles.get(k), c = q.c; if (q.lit) q.lit.width = 0; s.tiles.delete(k); return c || s.spares.pop(); }
+  const MOST = 22;   // tiles with a picture; empty ones cost nothing
+  function tileAt(s, i, j) { const k = j * 1000 + i; let t = s.tiles.get(k); if (!t) { const old = s.painted >= MOST ? oldest(s) : s.spares.pop(), c = paintTile(s.W, s.D, i, j, old); if (c) s.painted++; else if (old) s.spares.push(old); t = { c, used: 0, lit: paintLights(s.D, i, j) }; s.tiles.set(k, t); } t.used = s.frame; return t; }
+  // the canvas of the tile that's been out of sight longest, to paint again. None if they've all just been used
+  function oldest(s) { let k = null, u = s.frame - 1; for (const [q, t] of s.tiles) if (t.c && t.used < u) { u = t.used; k = q; } if (k === null) return s.spares.pop(); const q = s.tiles.get(k); if (q.lit) q.lit.width = 0; s.tiles.delete(k); s.painted--; return q.c; }
   const tilesIn = (s, l, t, r, b) => { const out = [], W = s.W; for (let j = max(-1, floor(t / TILE)); j <= min(floor((W.h + 90) / TILE), floor(b / TILE)); j++) for (let i = max(-1, floor(l / TILE)); i <= min(floor((W.w + 90) / TILE), floor(r / TILE)); i++) out.push([i, j]); return out; };
-  function paintAhead(s) { const v = s.view, m = s.me, dx = lim(m.vx * 1.6, -520, 520), dy = lim(m.vy * 1.6, -520, 520), up = m.mode === 'ride' ? 700 : 150; const q = tilesIn(s, v.l - 140 + min(0, dx), v.t - up + min(0, dy), v.r + 140 + max(0, dx), v.b + 140 + max(0, dy)).find(([i, j]) => !s.tiles.has(j * 1000 + i)); if (q) { tileAt(s, ...q); return true; } return false; }
+  function paintAhead(s) {
+    const v = s.view, m = s.me, dx = lim(m.vx * 1.4, -400, 400), dy = lim(m.vy * 1.4, -400, 400), up = m.mode === 'ride' ? 500 : 110; let first = null, spare2 = s.painted < MOST; for (const [i, j] of tilesIn(s, v.l - 110 + min(0, dx), v.t - up + min(0, dy), v.r + 110 + max(0, dx), v.b + 110 + max(0, dy))) { const t = s.tiles.get(j * 1000 + i); if (t) t.used = s.frame; else first = first || [i, j]; }
+    if (!spare2) for (const t of s.tiles.values()) if (t.c && t.used < s.frame - 1) { spare2 = true; break; } if (first && spare2) tileAt(s, ...first);   // never one that's about to be needed, to make room for another
+  }
 
   function draw(s) {
     s.frame++; G = s.g; V = view(s); if (s.state === 'show') { drawShow(s); return; }
@@ -902,6 +905,7 @@
     if (V.t < 20) boat(s); if (s.led) put(A.guide[floor(t * 9) & 3], s.led.x, s.led.y, .1 * sin(t * 4), (s.led.f < 0 ? -1 : 1) * max(.3, abs(s.led.f)) * 1.1, 1.1, s.led.out);
     drawDiver(s); if (V.t < 20) floats(s); kelp(true); if (V.t < 20) surface(s);
     for (const b of s.bits) { const u = b.t / b.life; if (b.kind === 'bubble') put(A.bubble, b.x, b.y, 0, b.size * min(1, .4 + u * 4), undefined, min(1, (1 - u) * 3)); else if (b.kind === 'leaf') put(A.leaf, b.x, b.y, b.a + b.t * 2, b.size, undefined, 1 - u); else if (b.kind === 'drop') put(A.drop, b.x, b.y, 0, b.size, undefined, 1 - u * .4); }
+    if (s.plain && s.motes.length > 22) s.motes.length = 22;
     for (const m of s.motes) { const wx = V.w + 80, wy = V.h + 80; m.sx = V.l - 40 + (((m.x + t * 7 - s.cam.x * m.d) % wx) + wx) % wx; m.sy = V.t - 40 + (((m.y + sin(t * .5 + m.ph) * 20 - s.cam.y * m.d) % wy) + wy) % wy; if (m.sy > 12) put(A.mote, m.sx, m.sy, 0, m.s, undefined, .3 + .2 * sin(t + m.ph)); }
     light(s); glows(s); flat(); add(false); if (s.plain !== 2) hud(s);
   }
@@ -976,7 +980,7 @@
     // moonlight, or the last of the sun, coming down
     if (top > .03) for (let i = floor((V.l * .85 - 400) / 620); i * 620 < V.l * .85 + V.w + 300; i++) { const x = i * 620 + V.l * .15 + sin(i * 5.1) * 150, al = top * (.7 + .35 * sin(t * .27 + i * 1.9)); if (s.night > .02) put(A.beam.moon, x, 6, -.14 + .04 * sin(t * .15 + i), 1, 1.35, al * s.night * .5); if (s.sunset > .02) put(A.beam.dusk, x, 6, -.3, 1.1, 1.3, al * s.sunset * .8); if (s.dawn + .25 * (1 - s.night) > .05 && s.sunset < .5) put(A.beam.sun, x, 6, -.13 - .05 * sin(t * .2 + i), .8, 1.3, al * (.16 + .45 * s.dawn) * (1 - s.night)); }
     if (any) { G = main; K = k0; flat(); add(true); G.drawImage(B, 0, 0, s.cv.width, s.cv.height); }
-    if (d > .05) for (const j of s.W.jellies) if (seen(j.x, j.y, 100)) { const u = sin(t * 1.7 + j.ph); put(A.jelly[j.kind].bell, j.x, j.y, .05 * sin(t * .6 + j.ph), j.s * (1 + .07 * u), j.s * (1 - .09 * u), d * .3); }
+    if (d > .05 && !s.plain) for (const j of s.W.jellies) if (seen(j.x, j.y, 100)) { const u = sin(t * 1.7 + j.ph); put(A.jelly[j.kind].bell, j.x, j.y, .05 * sin(t * .6 + j.ph), j.s * (1 + .07 * u), j.s * (1 - .09 * u), d * .3); }
     if (V.t < 0 && s.orb) { const [x, y, m2] = s.orb; put(m2 ? A.glow.moon : A.glow.warm, x, y, 0, m2 ? 2.4 : 3.4, undefined, m2 ? .4 : .3 + .6 * s.sunset + .4 * s.dawn); if (m2) put(S2(), x, y, 0, 1.15, undefined, .28); for (let i = 0; i < 7; i++) put(m2 ? A.glow.white : A.glow.warm, x + 26 * sin(i * 2.4 + t * .8), 5 + i * 6, 0, 1 - i * .1, .035, (m2 ? .55 : .7 * max(s.sunset, s.dawn)) * (.6 + .4 * sin(t * 2 + i * 1.7))); }
     // what he can use close by shimmers a little
     for (const u of s.near2) { const k = .5 + .5 * sin(t * 2.6 + u.x); put(A.glow.warm, u.x, u.y, 0, .85, undefined, .22 + .22 * k); const a = t * .9 + u.x; put(A.spark, u.x + cos(a) * 30, u.y + sin(a) * 20, a, .34 + .2 * k, undefined, .85); }
@@ -995,7 +999,7 @@
     // air
     const many = 12, left = s.air * many, low = s.air < .25 && s.me.mode === 'swim'; G.globalAlpha = 1; at(A.glow.aqua, 72, 74, 1.2, 0, .25); at(A.tank, 72, 74, .82 + (low ? .03 * sin(t * 6) : 0)); for (let i = 0; i < many; i++) { const a = -PI / 2 + i / many * TAU, k = lim(left - i, 0, 1), x = 72 + cos(a) * 53, y = 74 + sin(a) * 53; if (k > .02) at(A.bubble, x, y, .52 * (k > .25 ? 1 : .6 + k * 1.6 + (k < .12 ? .4 : 0)) * (1 + .05 * sin(t * 2.3 + i)), 0, k < .12 ? k * 8 : 1); else at(A.mote, x, y, .7, 0, .45); }
     // the bag
-    const shake = s.bagShake > 0 ? sin(t * 38) * 4 * s.bagShake : 0; at(s.panels.bag, 8 + shake, BAG_TOP); for (let i = 0; i < BAG; i++) at(A.dimple, 48 + shake, BAG_TOP + 14 + SLOT * (i + .5)); at(A.me.bag, 48 + shake, BAG_TOP - 2, .62, .1 * shake); for (const q of slots(s)) { const k = ease(q.b.t * 1.7), y = q.y, x = 48, fx = q.b.from[0] * s.quality / u, fy = q.b.from[1] * s.quality / u, over = y > BAG_TOP + BAG * SLOT + 20; q.b.y = lerp(q.b.y ?? y, y, .2); at(A.find[key(q.b)], lerp(fx, x + shake, k), lerp(fy, q.b.y, k) - sin(PI * k) * 60 * (k < 1 ? 1 : 0), (q.size > 1 ? .98 : .8) * (1 + .3 * sin(PI * k)), over ? .2 * sin(t * 12) : .05 * sin(t * 1.4 + q.y)); }
+    const shake = s.bagShake > 0 ? sin(t * 38) * 4 * s.bagShake : 0; at(s.panels.bag, 8 + shake, BAG_TOP); at(A.me.bag, 48 + shake, BAG_TOP - 2, .62, .1 * shake); for (const q of slots(s)) { const k = ease(q.b.t * 1.7), y = q.y, x = 48, fx = q.b.from[0] * s.quality / u, fy = q.b.from[1] * s.quality / u, over = y > BAG_TOP + BAG * SLOT + 20; q.b.y = lerp(q.b.y ?? y, y, .2); at(A.find[key(q.b)], lerp(fx, x + shake, k), lerp(fy, q.b.y, k) - sin(PI * k) * 60 * (k < 1 ? 1 : 0), (q.size > 1 ? .98 : .8) * (1 + .3 * sin(PI * k)), over ? .2 * sin(t * 12) : .05 * sin(t * 1.4 + q.y)); }
     // what the family would like: pale until it's found, and ringed with light once it's in the boat
     let x = s.w * s.quality / u - s.panels.wide - 12; at(s.panels.want, x, 12); x += 34; for (const kind in s.W.want) { const n = s.W.want[kind], boxed = s.boxed[kind] || 0, got = have(s, kind); for (let i = 0; i < n; i++) { if (i < boxed) at(A.glow.warm, x, 45, .5, 0, .8); at(i < got ? A.find[kind] : A.ghost[kind], x, 45, i < got ? .68 : .62); x += 46; } x += 8; }
     // things on their way to the boat's trays
@@ -1050,7 +1054,7 @@
     const level = lim(round(+o.level || 1), 1, 3), seed = o.seed ?? floor(Math.random() * 1e6), shelf = o.shelf || readShelf(), W = makeWorld(level, seed, shelf), cv = wrap.querySelector('canvas'), rnd = random(seed + 5);
     const s = st = { o, wrap, cv, g: cv.getContext('2d', { alpha: false }), veil: wrap.querySelector('.diverVeil'), W, L: W.L, level, rnd, t: 0, state: 'play', frame: 0, quality: o.quality || min(1.25, max(1, devicePixelRatio || 1)), fixed: !!o.quality, frames: 0, slow: 0, w: 0, h2: 0, hgt: 0, lasts: max(30, (o.playMs || 360000) / 1000), plain: 0,
       me: { x: W.start.x, y: 18, vx: 0, vy: 0, v: 0, dir: 1, face: 1, tilt: -1, h: 0, mode: 'swim', kick: 0, reach: 0, blink: 2, breath: 2, puff: 0, spin: 0, ouch: 0 }, cam: { x: W.start.x, y: 74 }, air: 1, bag: [], boxed: {}, got: [], found: 0, shelf: shelf.slice(), fresh: [], flying: [], fingers: new Map(), steer: null, goal: null, quiet: 0, safe: 2, hurts: 0,
-      boat: { x: W.start.x - 190, y: 0, a: 0 }, gran: { cheer: 1 }, lamp: 0, lampOn: false, bits: [], soon: [], later: [], words: {}, jobs: [], tiles: new Map(), spares: [], far: [], wave: [], near2: [], behind: canvas(2, 2), lit: canvas(2, 2), shine: canvas(2, 2), noteAt: 1.8, surfaced: 0 };
+      boat: { x: W.start.x - 190, y: 0, a: 0 }, gran: { cheer: 1 }, lamp: 0, lampOn: false, bits: [], soon: [], later: [], words: {}, jobs: [], tiles: new Map(), painted: 0, spares: [], far: [], wave: [], near2: [], behind: canvas(2, 2), lit: canvas(2, 2), shine: canvas(2, 2), noteAt: 1.8, surfaced: 0 };
     { let a = 0; while (a < W.w && clearance(W, a, 110) < 60) a += 20; let b = W.w; while (b > 0 && clearance(W, b, 110) < 60) b -= 20; W.sea = [a, b]; }
     s.motes = Array.from({ length: 44 }, () => ({ x: rnd() * 2000, y: rnd() * 1400, d: .75 + rnd() * .5, s: .5 + rnd() * .8, ph: rnd() * 9 })); s.D = dress(W); peopled(s); daylight(s);
     if (!art.kelp) { art.kelp = [kelpPic(660, 2), kelpPic(560, 5)]; art.ribbon = weedPic('ribbon'); art.grapes = weedPic('grapes'); } s.kelp = art.kelp; s.ribbon = art.ribbon; s.grapes = art.grapes;
@@ -1082,7 +1086,7 @@
   const after = s => { while (s.later.length) s.later.shift()(); };
   function nearby(s) { if (s.frame % 6) return; s.near2 = s.me.mode === 'swim' ? usable(s).filter(u => hypot(u.x - s.me.x, u.y - s.me.y) < 260 && !(u.t.wait > 0)).slice(0, 6) : []; }
   // most frames late for two seconds: fewer, bigger dots, then less swaying and no nets of light either
-  function tooSlow(s, gap) { if (s.fixed || gap > 700) return; s.frames++; if (gap > 21) s.slow++; if (s.frames < 100) return; if (s.slow > 50) { if (s.quality > .95) { s.quality = .9; fit(s); } else if (!s.plain) s.plain = 1; else if (s.quality > .7) { s.quality = .66; fit(s); } } s.frames = s.slow = 0; }
+  function tooSlow(s, gap) { if (s.fixed || gap > 700) return; s.frames++; s.spent = (s.spent || 0) + gap; if (gap > 21) s.slow++; if (s.spent < 2000) return; if (s.slow > s.frames / 2) { if (s.quality > .95) { s.quality = .9; fit(s); } else if (!s.plain) s.plain = 1; else if (s.quality > .7) { s.quality = .66; fit(s); } } s.frames = s.slow = s.spent = 0; }
 
   /* ---------- for the tests ---------- what to do next: { tap } or { hold } a place on the screen, or { wait } */
   function next() {
