@@ -21,9 +21,12 @@ function stopSpeech() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 function playBlob(blob) { stopSpeech(); return playBlobRaw(blob); }
-function playBlobRaw(blob) {
+// a recording: the quick way (audio.js), or as a file if the tablet can't do that just then
+async function playBlobRaw(blob) {
+  if (document.hidden) return sleep(800);
+  const clip = playClip(blob), gen = speechGen;
+  if (clip) { curAudio = clip; if (await clip.done || gen !== speechGen) return; }
   return new Promise(res => {
-    if (document.hidden) { setTimeout(res, 800); return; }
     const url = URL.createObjectURL(blob);
     const a = new Audio(url); curAudio = a;
     const done = () => { URL.revokeObjectURL(url); res(); };

@@ -141,7 +141,7 @@
   // each press sounds at once and rings on over the others; safe: the slower backup way, for a tablet that keeps the quick one silent
   let safe = false;
   const sound = m => ['piano' + m, LEN, string(m)];
-  const play = (m, vol = 1, backup = safe) => !backup && playNow(...sound(m), vol) ? 'played' : playMade(...sound(m), vol);   // audio.js
+  const play = (m, vol = 1, backup = safe) => backup ? playMade(...sound(m), vol) : playNow(...sound(m), vol) ? 'played' : 'The tablet is not letting sound start just now.';   // audio.js. Never the backup by itself: it freezes an iPad
   const ready = m => (safe ? readyMade : readyNow)(...sound(m));
 
   /* ---------- choosing tunes ---------- */

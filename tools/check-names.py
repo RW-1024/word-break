@@ -12,7 +12,7 @@ import glob, os, re, subprocess, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 # clashes that were there before this check (1 Jan 2027) and do no harm at the moment; take one off when it's renamed
 KNOWN = {('first.js', 'row'), ('spell.js', 'shake'), ('spell.js', 'tile')}
-NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'readyNow', 'playNow', 'readyMade', 'playMade'}   # window globals that aren't learning games
+NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'readyNow', 'playNow', 'readyMade', 'playMade', 'playClip'}   # window globals that aren't learning games
 
 def app_text(read, files): return '\n'.join(read(file) for file in ['index.html', *files])
 
@@ -78,6 +78,11 @@ for path in re.findall(r"'([\w./-]+\.(?:js|jpg|png|svg|html))'", worker[worker.i
     if not os.path.exists(path): problems.append(f"sw.js saves {path}, which doesn't exist (the whole offline copy fails)")
 engines_listed = set(re.findall(r"engine: '(\w+)'", page))
 for name in sorted(names['window global'] - NOT_GAMES - engines_listed): problems.append(f"{name} isn't the engine of any game listed in index.html, so nothing stops it when a game is left")
+
+# a sound started as a file freezes the whole screen of an iPad for 0.8 s (2 Jan 2027, every older game): playNow and playClip in audio.js don't
+SLOW_SOUNDS_OK = {'audio.js', 'piano.js', 'app/sound.js'}   # where they're made, the piano's Backup setting, and a recording the quick way can't play
+for file in sorted(set(glob.glob('*.js')) | set(APP)):
+    if file not in SLOW_SOUNDS_OK and re.search(r'new Audio\(|\b(?:playMade|readyMade)\(', open(file).read()): problems.append(f'{file} starts sounds the slow way, which freezes an iPad: use playNow or playClip (audio.js)')
 
 print(f'Release {release}. {len(problems)} problem(s), {len(known)} already known.')
 for line in problems: print('  PROBLEM', line)

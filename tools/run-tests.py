@@ -329,6 +329,21 @@ def one_after_another(app):
             assert not wrong, f'{game} is laid out differently after the others: {wrong[:5]}'
 
 
+def quick_sounds(app):
+    """The app's little sounds and a recorded voice line all start the quick way: starting one as a file freezes an iPad"""
+    app.run("""() => { window.filesStarted = 0; const real = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { filesStarted++; return real.call(this); }; }""")
+    app.menu_only(gameSlide=True, gameMemory=True); app.tap(5, 400); app.pause(300)
+    took = app.run("""async () => {
+      const rate = 8000, n = rate / 2, v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));   // half a second of a hum
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / 5) * 3000, true);
+      const clip = new Blob([v.buffer], { type: 'audio/wav' }); tone([660, 880]);
+      const t = performance.now(); await playBlob(clip); const whole = performance.now() - t;
+      const t2 = performance.now(), cut = playBlob(clip); await sleep(100); stopSpeech(); await cut; return [whole, performance.now() - t2]; }""")
+    assert 400 < took[0] < 3000 and took[1] < 450, f'a recorded line took {took[0]:.0f} ms, and one that was stopped {took[1]:.0f}'
+    assert app.run('filesStarted') == 0, 'a sound was started as a file'
+
+
 def speed_check(app):
     """The speed check: counts what's running, notes a slow touch with what was on, goes red for a second game or a second copy of the app, and the report says so"""
     app.menu_only(gameObjects=True, gameMemory=True, memPairs=3); app.pause(1200)
@@ -341,6 +356,9 @@ def speed_check(app):
     app.pause(3200); app.open(); assert app.run('speedLog.length') > 0, 'the slow moments are lost when the app is closed'
     app.run("openParent('set')"); app.pause(400); report = app.run("document.getElementById('speedText').value")
     assert 'on: memory' in report and 'Speech models in memory: none' in report and app.run("document.getElementById('speedReadout').classList.contains('hidden')"), report[:600]
+    app.run("document.getElementById('speedPhotoBtn').click()"); app.wait("document.getElementById('speedNewest').textContent === 'NEWEST'", 8)
+    assert app.run("(() => { const p = document.getElementById('speedPage'); return p.scrollHeight <= p.clientHeight && p.scrollWidth <= p.clientWidth; })()"), "the report to photograph doesn't fit on the screen"
+    app.run("document.getElementById('speedPage').click()"); assert app.run("!document.getElementById('speedPage')")
 
 
 def one_at_a_time(app):
@@ -462,6 +480,7 @@ def every_test():
     tests['play piano, yellow after a wrong key'] = (lit_after_wrong_key, ())
     tests['play every game in one sitting'] = (one_after_another, ())
     tests['settings speed check'] = (speed_check, ())
+    tests['settings quick sounds'] = (quick_sounds, ())
     tests['play again'] = (play_again, ())
     tests['play spot, the sand runs out'] = (sand_runs_out, ())
     tests['play marbles, none lost or stuck'] = (marbles_never_stick, ())

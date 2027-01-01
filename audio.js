@@ -5,6 +5,7 @@
      started again, and a dead one (closed, stuck, or its clock stopped) is swapped for a new one.
    playMade(same): as a little sound file in an <audio> element, the way the songs play. Only the backup for the piano:
      starting one holds up the whole screen on an iPad, for about 0.8 s (speed report, 2 Jan 2027). Resolves to 'played' or what went wrong.
+   playClip(blob): a recorded voice line, the quick way.
    readyNow, readyMade(key, secs, wave): make it now so it starts at once later. */
 (() => {
   const RATE = 24000, KEEP = 30, made = new Map();   // key -> { a: Audio, url }
@@ -43,6 +44,19 @@
       if (voices.length > MOST) voices.shift().stop();
       return true;
     } catch (e) { return false; }
+  };
+  // a recording (a Blob), the same quick way: { done: a promise for its end, pause() }. Null if the tablet won't let it sound just now
+  const clips = new WeakMap();   // Blob -> a promise for its buffer, or null if it can't be read
+  window.playClip = blob => {
+    let c; try { c = live(); } catch (e) { return null; } if (c.state !== 'running') return null;
+    let source = null, over = false, end; const done = new Promise(res => { end = ok => { over = true; res(ok); }; });
+    if (!clips.has(blob)) clips.set(blob, blob.arrayBuffer().then(b => c.decodeAudioData(b)).catch(() => null));
+    clips.get(blob).then(b => {
+      if (over) return; if (!b) return end(false);
+      source = c.createBufferSource(); source.buffer = b; source.connect(c.destination); source.onended = () => end(true); source.start();
+      setTimeout(() => end(true), b.duration * 1000 + 1500);   // if the tablet drops the sound part way, nothing waits for it for ever
+    }).catch(() => end(false));
+    return { done, pause() { if (over) return; end(true); try { source && source.stop(); } catch (e) {} } };
   };
   for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, wake, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
