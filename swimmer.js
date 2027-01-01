@@ -378,17 +378,18 @@
   function sound(k) { const s = st; if (!s || s.o.sounds === false || document.hidden || !window.playNow) return; const [secs, wave, vol] = SOUNDS[k]; playNow('swimmer' + k, secs, wave, vol); }
 
   /* ---------- fingers ---------- */
-  // the finger that's moving steers. One that just rests there (a thumb, a palm) gives way to another that comes down or moves
+  // one finger steers, and another coming down doesn't change that, unless the first has never moved (a resting thumb or palm)
+  // or the second starts to drag while the first is still
   const spot = e => { const r = st.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   function onDown(e) {
     const s = st; if (!s || s.paused) return; e.preventDefault(); try { s.cv.setPointerCapture(e.pointerId); } catch (err) {}
     const p = spot(e), f = { id: e.pointerId, ...p, x0: p.x, y0: p.y, at: performance.now(), moved: performance.now() }, old = s.steer; s.fingers.set(f.id, f); s.sinceTouch = 0;
-    if (!old || performance.now() - old.moved > 700) { s.steer = f; s.goal = null; }
+    if (!old || (!old.dragged && performance.now() - old.at > 700)) { s.steer = f; s.goal = null; }
   }
   function onMove(e) {
     const s = st, f = s && s.fingers.get(e.pointerId); if (!f) return; const p = spot(e), now = performance.now();
-    if (hypot(p.x - f.x, p.y - f.y) > 3) f.moved = now; f.x = p.x; f.y = p.y;
-    if (s.steer !== f && hypot(p.x - f.x0, p.y - f.y0) > 24 && (!s.steer || now - s.steer.moved > 300)) { s.steer = f; s.goal = null; }
+    if (hypot(p.x - f.x, p.y - f.y) > 3) f.moved = now; f.x = p.x; f.y = p.y; const far = hypot(p.x - f.x0, p.y - f.y0); if (far > 12) f.dragged = true;
+    if (s.steer !== f && (s.steer ? far > 24 && now - s.steer.moved > 300 : far > 8)) { s.steer = f; s.goal = null; }
   }
   function onUp(e) {
     const s = st, f = s && s.fingers.get(e.pointerId); if (!f) return; s.fingers.delete(f.id); if (s.steer !== f) return;
