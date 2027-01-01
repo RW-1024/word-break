@@ -12,7 +12,8 @@ import glob, os, re, subprocess, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 # clashes that were there before this check (1 Jan 2027) and do no harm at the moment; take one off when it's renamed
 KNOWN = {('first.js', 'row'), ('spell.js', 'shake'), ('spell.js', 'tile')}
-NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'readyNow', 'playNow', 'playClip'}   # window globals that aren't learning games
+NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'PlaygroundThings', 'readyNow', 'playNow', 'playClip'}   # window globals that aren't learning games
+SHARED = {'PlaygroundThings'}   # filled by several files on purpose
 
 def app_text(read, files): return '\n'.join(read(file) for file in ['index.html', *files])
 
@@ -62,7 +63,7 @@ owners = {}
 for file, text in {'index.html': page, **engines}.items():
     for name in set(re.findall(r'@keyframes\s+([\w-]+)', text)): owners.setdefault(('animation', name), []).append(file)
     if file != 'index.html':
-        for name in set(re.findall(r'window\.(\w+)\s*=[^=]', text)): owners.setdefault(('window global', name), []).append(file)
+        for name in set(re.findall(r'window\.(\w+)\s*=[^=]', text)) - SHARED: owners.setdefault(('window global', name), []).append(file)
         # a game puts its styles in once, under an id: a second game with the same id gets none, and one with the same outer class gets both
         for name in set(re.findall(r"\.id = '(\w+Css)'", text)): owners.setdefault(('id for styles', name), []).append(file)
         for name in set(re.findall(r'^\s+\.([\w-]+)[^{}\n]*\{[^}\n]*:', text, re.M)): owners.setdefault(('outer class', name), []).append(file)
