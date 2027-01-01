@@ -190,11 +190,11 @@ def play_pipes(app):
     app.tap_on('.ppGo')
 
 
-# ----- Push and squeak: does what its own help would point to next, three times as fast
+# ----- Push and squeak: does what its own help would point to next, five times as fast
 def play_mouse(app):
-    app.wait('PushAndSqueak._st()'); app.run('() => { PushAndSqueak._st().rate = 3; }')
+    app.wait('PushAndSqueak._st()'); app.run('() => { PushAndSqueak._st().rate = 5; }')
     for _ in range(600):
-        app.wait("!PushAndSqueak._st() || PushAndSqueak._st().feast || (PushAndSqueak._st().begun && PushAndSqueak._next() && PushAndSqueak._st().w.mouse.path.length === 0)", 30)
+        app.wait("!PushAndSqueak._st() || PushAndSqueak._st().feast || (PushAndSqueak._st().begun && PushAndSqueak._next() && PushAndSqueak._st().w.mouse.path.length === 0)", 60)
         step = app.run('PushAndSqueak._next()')
         if not step:
             if app.run('!PushAndSqueak._st() || !!PushAndSqueak._st().feast'): return

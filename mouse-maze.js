@@ -631,7 +631,7 @@
   }
   function follow(s, now) {
     const m = s.w.mouse, place = (at, view, size) => size <= view ? (size - view) / 2 : clamp(at - view / 2, 0, size - view);
-    const x = place((m.px + 1) * s.u, s.W, s.mw), y = place((m.py + 1) * s.u, s.H, s.mh), k = now ? 1 : 0.09; s.cam.x += (x - s.cam.x) * k; s.cam.y += (y - s.cam.y) * k;
+    const x = place((m.px + 1) * s.u, s.W, s.mw), y = place((m.py + 1) * s.u, s.H, s.mh), k = now || Math.hypot(x - s.cam.x, y - s.cam.y) < 0.1 ? 1 : 0.09; s.cam.x += (x - s.cam.x) * k; s.cam.y += (y - s.cam.y) * k;
   }
   function later(s, secs, fn) { s.soon.push({ t: s.t + secs, fn }); }
   function loop(s, now) {
@@ -868,7 +868,9 @@
     c.restore();
   }
   function drawHelp(s, c) {
-    const { u } = s, h = s.help, i = h.crate ? h.crate.i : h.square, a = spot(s, i), k = 0.5 + 0.5 * Math.sin(s.t * 5); c.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * k})`; c.lineWidth = u * 0.16; box(c, a.x - u * (0.56 + k * 0.1), a.y - u * (0.56 + k * 0.1), u * (1.12 + k * 0.2), u * (1.12 + k * 0.2), u * 0.22); c.stroke(); c.strokeStyle = '#ff9d1e'; c.lineWidth = u * 0.08; c.stroke();
+    const { u } = s, h = s.help, i = h.crate ? h.crate.i : h.square, a = spot(s, i), k = 0.5 + 0.5 * Math.sin(s.t * 5);
+    const x = clamp(a.x, s.cam.x + u, s.cam.x + s.W - u), y = clamp(a.y, s.cam.y + u, s.cam.y + s.H - u); if (Math.hypot(x - a.x, y - a.y) > u * 0.8) { arrow(c, x, y, Math.atan2(a.y - y, a.x - x) / (Math.PI / 2), u * (0.9 + k * 0.2), '#ffcf3f'); return; }   // off the screen: that way
+    c.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * k})`; c.lineWidth = u * 0.16; box(c, a.x - u * (0.56 + k * 0.1), a.y - u * (0.56 + k * 0.1), u * (1.12 + k * 0.2), u * (1.12 + k * 0.2), u * 0.22); c.stroke(); c.strokeStyle = '#ff9d1e'; c.lineWidth = u * 0.08; c.stroke();
     if (h.crate) arrow(c, a.x + DX[h.d] * u * (0.75 + k * 0.2), a.y + DY[h.d] * u * (0.75 + k * 0.2), h.d, u * 0.6, '#ffcf3f');
   }
 
@@ -876,6 +878,7 @@
     _rules: { C, R, makeMap, makeWorld, step, goTo, goToCrate, shift, beside, canPush, canPull, sees, wayOut, helpFor, next, spread, random, mouseOpen, catOpen, SMALL, RUN, PUSH, LOAD, CATS },
     // what would help next, as a place to tap or a drag, on the screen: for the tests to play by
     _next: () => { const s = st; if (!s || s.feast || s.w.mouse.state !== 'on' || s.w.mouse.act) return null; const h = helpFor(s.w); if (!h) return null; const q = s.cv.getBoundingClientRect(), on = i => { const a = spot(s, i); return [q.left + a.x - s.cam.x, q.top + a.y - s.cam.y]; };
-      return h.crate ? { from: on(h.crate.i), to: on(next(h.crate.i, h.d)), stand: on(h.stand), near: s.w.mouse.i === h.stand } : { tap: on(h.square) }; },
+      const way = i => on([s.w.mouse.i, ...(wayTo(s.w, s.w.mouse.i, i) || [])].filter(j => { const a = spot(s, j); return a.x - s.cam.x > s.u / 2 && a.y - s.cam.y > s.u / 2 && a.x - s.cam.x < s.W - s.u / 2 && a.y - s.cam.y < s.H - s.u / 2 || s.mw <= s.W + s.u; }).pop() ?? i);   // as far along the way as can be seen
+      return h.crate ? { from: on(h.crate.i), to: on(next(h.crate.i, h.d)), stand: way(h.stand), near: s.w.mouse.i === h.stand } : { tap: way(h.square) }; },
     _sprites: { drawMouse, drawCat, drawCheese, drawCrate, FUR } };
 })();
