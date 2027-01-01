@@ -52,7 +52,7 @@ const DEFAULTS = {
   hintAfter: 0,          // pulse the right picture after this many wrong taps (0 = never)
   idleReprompt: 10,      // repeat the question after this many seconds of no tapping
   maxReprompts: 10,      // stop repeating after this many unanswered repeats
-  v: 17,                 // settings version, for one-off changes to saved settings
+  v: 18,                 // settings version, for one-off changes to saved settings
   resume: true,          // carry on from where a media file was left
   autoNext: false,       // play the next file when one finishes
   episodeLimit: 0,       // files in a row before wind-down or stopping (0 = no limit)
@@ -121,7 +121,7 @@ const DEFAULTS = {
   woodHint: true,        //   after 20 s with nobody touching it, a piece wiggles and its place glows
   gamePiano: false,      // piano: play short tunes on big keys
   pianoL1: true, pianoL2: false, pianoL3: false,   //   levels, taking turns: 1 three notes, each key lights up; 2 three two-note harmonies; 3 five two-note harmonies
-  pianoTunes: 3,         //   tunes in one game
+  pianoTunes: 2,         //   tunes in one game
   pianoKeys: '0',        //   octaves on the screen: '0' as many as fit, '1' or '2'
   pianoSound: 'now',     //   'now' sounds the moment a key is hit; 'safe' is a slightly slower backup
   pianoLetters: false,   //   level 1 says each letter as its key lights up

@@ -86,6 +86,10 @@ async function loadAll() {
     for (const k of ['gridSize', 'gamePick3', 'gamePickTrain', 'trainWrong', 'pick3Miss', 'pick3Max', 'gameDrawNum', 'gameDrawLet']) delete S[k];
     S.v = 17; await put('kv', S, 'settings');
   }
+  if (S.v < 18) {   // the piano's tunes are longer now, so two a game
+    if (+S.pianoTunes === 3) S.pianoTunes = 2;
+    S.v = 18; await put('kv', S, 'settings');
+  }
   let groups = await get('kv', 'wordGroups');
   if (!groups) {
     groups = [];
