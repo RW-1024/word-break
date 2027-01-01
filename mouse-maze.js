@@ -543,7 +543,7 @@
     c.restore();
   }
   function drawBackground(s) {
-    const { u, dpr } = s, { map } = s.w, b = s.back = canvas(s.mw * dpr, s.mh * dpr), c = b.getContext('2d'), cell = map.cell; c.scale(dpr, dpr);
+    s.poses = new Map(); const { u, dpr } = s, { map } = s.w, b = s.back = canvas(s.mw * dpr, s.mh * dpr), c = b.getContext('2d'), cell = map.cell; c.scale(dpr, dpr);
     const X = i => (xOf(i) + 0.5) * u, Y = i => (yOf(i) + 0.5) * u, brickAt = (x, y) => x < 0 || y < 0 || x >= C || y >= R || cell[y * C + x] === BRICK;
     c.fillStyle = '#4b4a78'; c.fillRect(0, 0, s.mw, s.mh);
     for (let i = 0; i < N; i++) {
@@ -788,19 +788,33 @@
   }
 
   /* ---------- drawing a frame ---------- */
-  function animal(s, px, py, flip, size, fn) { const c = s.c, k = s.u * size / 100; c.save(); c.translate((px + 1) * s.u, (py + 1.4) * s.u); c.scale(flip ? -k : k, k); fn(c); c.restore(); }
+  // key: this pose comes round again and again, so it's drawn once and kept (a run is 12 poses). Much less work for the tablet
+  function animal(s, px, py, flip, size, fn, key) {
+    const { c, u, dpr } = s, k = u * size / 100, x = (px + 1) * u, y = (py + 1.4) * u;
+    c.save(); c.translate(x, y); if (flip) c.scale(-1, 1);
+    if (!key) { c.scale(k, k); fn(c); c.restore(); return; }
+    let pose = s.poses.get(key);
+    if (!pose) { if (s.poses.size > 260) s.poses.clear(); pose = canvas(u * 2.6 * dpr, u * 2.9 * dpr); const q = pose.getContext('2d'); q.scale(dpr, dpr); q.translate(u * 1.3, u * 2.45); q.scale(k, k); fn(q); s.poses.set(key, pose); }
+    c.drawImage(pose, -u * 1.3, -u * 2.45, u * 2.6, u * 2.9); c.restore();
+  }
+  const POSES = 12, poseOf = (far, legs) => (((Math.floor(far * legs / TAU * POSES) % POSES) + POSES) % POSES), farOf = (pose, legs) => pose * TAU / POSES / legs;
+  function cheese(s, kind, x, y, size) {   // the same for the cheeses on the floor and the shelf
+    const key = 'cheese' + kind + size; let pose = s.poses.get(key), z = size * 1.2;
+    if (!pose) { pose = canvas(z * s.dpr, z * s.dpr); const q = pose.getContext('2d'); q.scale(s.dpr, s.dpr); drawCheese(q, kind, z / 2, z / 2, size); s.poses.set(key, pose); }
+    s.c.drawImage(pose, x - z / 2, y - z / 2, z, z);
+  }
   function arrow(c, x, y, d, size, col) { c.save(); c.translate(x, y); c.rotate(d * Math.PI / 2); c.scale(size, size); c.lineJoin = 'round'; c.beginPath(); c.moveTo(0.5, 0); c.lineTo(0, -0.46); c.lineTo(0, -0.18); c.lineTo(-0.46, -0.18); c.lineTo(-0.46, 0.18); c.lineTo(0, 0.18); c.lineTo(0, 0.46); c.closePath(); c.lineWidth = 0.2; c.strokeStyle = INK; c.stroke(); c.fillStyle = col; c.fill(); c.restore(); }
   function draw(s) {
     const { c, u, w, dpr, cam } = s, m = w.mouse; c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (s.feast && s.feast.t > 0.5) { drawFeast(s, c); drawBits(s, c); return; }
     if (s.W > s.mw || s.H > s.mh) { c.fillStyle = '#4b4a78'; c.fillRect(0, 0, s.W, s.H); }
     c.translate(-cam.x, -cam.y); c.drawImage(s.back, 0, 0, s.mw, s.mh);
-    for (const kind of s.onShelf) { const q = s.slots[kind]; drawCheese(c, kind, q.x, q.y, q.size); }
+    for (const kind of s.onShelf) { const q = s.slots[kind]; cheese(s, kind, q.x, q.y, q.size); }
     if (s.mark && s.t - s.mark.t < 0.7) { const q = spot(s, s.mark.i), k = (s.t - s.mark.t) / 0.7; c.globalAlpha = 1 - k; c.strokeStyle = '#1f9d8b'; c.lineWidth = u * 0.08; c.beginPath(); c.arc(q.x, q.y, u * (0.18 + 0.28 * k), 0, TAU); c.stroke(); c.globalAlpha = 1; }
     // what each cat can see: a pale beam the way it's facing, that stops at a crate or a wall
     for (const q of w.cats) if (['walk', 'rest', 'look', 'alert', 'chase'].includes(q.state) && w.calm <= 0) beam(s, c, q);
     const hopping = new Set(s.flying.filter(q => q.x1 !== undefined).map(q => q.kind));
-    for (const q of w.loose) if (!hopping.has(q.kind)) { const a = spot(s, q.i), b = Math.sin(s.t * 3 + q.kind) * u * 0.03; c.fillStyle = 'rgba(60,40,70,.2)'; c.beginPath(); c.ellipse(a.x, a.y + u * 0.27, u * 0.26, u * 0.07, 0, 0, TAU); c.fill(); drawCheese(c, q.kind, a.x, a.y - u * 0.02 + b, u * 0.68); }
+    for (const q of w.loose) if (!hopping.has(q.kind)) { const a = spot(s, q.i), b = Math.sin(s.t * 3 + q.kind) * u * 0.03; c.fillStyle = 'rgba(60,40,70,.2)'; c.beginPath(); c.ellipse(a.x, a.y + u * 0.27, u * 0.26, u * 0.07, 0, 0, TAU); c.fill(); cheese(s, q.kind, a.x, a.y - u * 0.02 + b, u * 0.68); }
     // crates, and arrows on the ones it can move now
     for (const q of w.crates) if (!q.gone) { const k = s.shakes.get(q.id), since = k ? s.t - k.t : 1; let x = 0; if (since < 0.4) x = Math.sin(since * 50) * (0.4 - since) * u * 0.16; else if (k) s.shakes.delete(q.id); c.drawImage(s.crateIs, (q.px + 0.5) * u + (k && k.d % 2 ? 0 : x), (q.py + 0.5) * u + (k && k.d % 2 ? x : 0), u, u); }
     const lit = s.drag && s.drag.on ? beside(w).filter(b => b.crate === s.drag.crate) : beside(w), glow = 0.6 + 0.4 * Math.sin(s.t * 6);
@@ -825,13 +839,13 @@
   function cat(s, c, q) {
     if (q.state === 'gulp') return; const { u } = s, F = FUR[q.kind.id], x = (q.px + 1) * u, y = (q.py + 1) * u, going = (q.state === 'walk' || q.state === 'chase') && q.to !== q.i;
     c.fillStyle = 'rgba(60,40,70,.22)'; c.beginPath(); c.ellipse(x, y + u * 0.4, u * 0.42, u * 0.12, 0, 0, TAU); c.fill();
-    const jump = q.state === 'alert' ? Math.abs(Math.sin(Math.min(1, (q.pause - q.t) * 3) * Math.PI)) * 0.25 : 0, blink = (s.t + q.kind.sit) % 3.7 < 0.14;
+    const jump = q.state === 'alert' ? Math.abs(Math.sin(Math.min(1, (q.pause - q.t) * 3) * Math.PI)) * 0.25 : 0, blink = (s.t + q.kind.sit) % 3.7 < 0.14, pose = going ? poseOf(q.far, 5.2) : 0, wide = q.state === 'alert' || q.state === 'chase', shut = blink || q.puffed > 0, still = !['full', 'wake'].includes(q.state);
     animal(s, q.px, q.py - jump, q.dir === 2, 1, c => {
-      if (q.state === 'sleep') drawCat(c, F, { curl: s.t + 1 });
+      if (q.state === 'sleep') drawCat(c, F, { curl: poseOf(s.t, 2) * Math.PI / POSES + 0.01 });
       else if (q.state === 'full') drawCat(c, F, { view: 'front', far: 0, run: 0, belly: 1, shut: true, happy: true, lick: s.t * 8 });
       else if (q.state === 'wake') drawCat(c, F, { view: 'front', far: 0, run: 0, shut: true, mouth: Math.sin(clamp(q.t / 1.3, 0, 1) * Math.PI) * 0.6 });
-      else drawCat(c, F, { view: viewOf(q.dir), far: q.far, run: going ? 1 : 0, wide: q.state === 'alert' || q.state === 'chase', shut: blink || q.puffed > 0 });
-    });
+      else drawCat(c, F, { view: viewOf(q.dir), far: farOf(pose, 5.2), run: going ? 1 : 0, wide, shut });
+    }, still && (q.state === 'sleep' ? q.kind.id + 'asleep' + poseOf(s.t, 2) : [q.kind.id, viewOf(q.dir), going, pose, wide, shut].join()));
     if (q.state === 'alert') { const k = Math.min(1, (q.pause - q.t) * 6), r = u * 0.34 * k, by = y - u * (1.05 + jump); c.beginPath(); c.arc(x, by, r, 0, TAU); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = INK; c.lineWidth = u * 0.06; c.stroke(); c.fillStyle = '#e2503f'; c.beginPath(); c.roundRect(x - r * 0.18, by - r * 0.68, r * 0.36, r * 0.8, r * 0.16); c.fill(); c.beginPath(); c.arc(x, by + r * 0.46, r * 0.2, 0, TAU); c.fill(); }
     if (q.state === 'sleep') for (let k = 0; k < 3; k++) { const p = (s.t * 0.45 + k / 3) % 1, z = u * (0.2 + p * 0.24), zx = x + u * (0.1 + p * 0.35), zy = y - u * (0.3 + p * 0.95); c.globalAlpha = Math.sin(p * Math.PI); c.lineJoin = c.lineCap = 'round'; c.beginPath(); c.moveTo(zx, zy); c.lineTo(zx + z, zy); c.lineTo(zx, zy + z); c.lineTo(zx + z, zy + z); c.strokeStyle = '#fff'; c.lineWidth = u * 0.17; c.stroke(); c.strokeStyle = '#5b4b8a'; c.lineWidth = u * 0.08; c.stroke(); c.globalAlpha = 1; }
   }
@@ -840,8 +854,8 @@
     const pop = m.state === 'pop' ? m.t / POP : 1, out = w.map.left ? -1 : 1, going = m.to !== m.i, strain = m.act && m.act.kind === 'strain', hop = s.hop && s.t - s.hop < 0.3 ? Math.sin((s.t - s.hop) / 0.3 * Math.PI) * 0.25 : 0, size = 1.04 * (pop < 1 ? 0.35 + 0.65 * Math.min(1, pop * 1.5) + Math.sin(pop * Math.PI) * 0.18 : 1);
     const x = m.px + (1 - Math.min(1, pop * 1.5)) * out * 0.6 + (strain ? Math.sin(s.t * 60) * 0.025 : 0);
     c.fillStyle = 'rgba(60,40,70,.22)'; c.beginPath(); c.ellipse((x + 1) * u, (m.py + 1.38) * u, u * 0.36, u * 0.1, 0, 0, TAU); c.fill();
-    const pulling = m.act && m.act.kind === 'pull';
-    animal(s, x, m.py - hop, m.dir === 2, size, c => drawMouse(c, { view: viewOf(m.dir), far: pulling ? -m.far : m.far, run: going ? 1 : 0, held: m.held, strain: strain || (m.act && m.act.n > 1) || pulling, shut: strain || (s.t % 4.1 < 0.13) }));
+    const pulling = m.act && m.act.kind === 'pull', hard = strain || (m.act && m.act.n > 1) || pulling, shut = strain || (s.t % 4.1 < 0.13), pose = going ? poseOf(pulling ? -m.far : m.far, 7.5) : 0;
+    animal(s, x, m.py - hop, m.dir === 2, size, c => drawMouse(c, { view: viewOf(m.dir), far: farOf(pose, 7.5), run: going ? 1 : 0, held: m.held, strain: hard, shut }), pop >= 1 && ['mouse', viewOf(m.dir), going, pose, m.held.join(''), !!hard, !!shut].join());
   }
   // the gulp: a great big cat, mouth open, in goes the mouse, cheeks out, down it goes, and a little burp
   function gulp(s, c, g) {
