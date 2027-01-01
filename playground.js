@@ -52,7 +52,7 @@
   const PAGES = [
     { back: ['slide', { x: 205, y: FAR, s: 0.84 }], front: ['sandpit', { x: 196, y: G, s: 1 }], tall: 62, gaps: [66, 332] },
     { back: ['swings', { x: 200, y: FAR, s: 0.84 }], front: ['balanceLogs', { x: 226, y: G, s: 1 }], tall: 62, gaps: [46, 356] },
-    { back: ['grassyMound', { x: 250, y: FAR, s: 0.95 }], front: ['trampoline', { x: 118, y: G, s: 1.1 }], tall: 110, gaps: [200, 356] },
+    { back: ['grassyMound', { x: 246, y: FAR, s: 0.95 }], front: ['trampoline', { x: 118, y: G, s: 1.1 }], tall: 110, gaps: [200, 356] },
     { back: ['fort', { x: 200, y: FAR, s: 0.84 }], front: ['ducks', { x: 200, y: G, s: 0.9 }], tall: 58, gaps: [54, 151, 249, 346] },
     { back: ['flyingFox', { x: 150, y: FAR, s: 0.95 }], front: ['waterPlay', { x: 300, y: G, s: 0.95 }], tall: 110, gaps: [40, 206] },
     { back: ['climbingNet', { x: 200, y: FAR, s: 1 }], front: ['seesaw', { x: 200, y: G, s: 1 }], tall: 62, gaps: [56, 344] },
@@ -320,8 +320,8 @@
 
   /* ---------- fingers ---------- */
   // the kid nearest the finger, if it's on them or close: how far it is from the line from their feet to the top of their head
-  function kidAt(x, y) {
-    let best = null, nearest = 25;
+  function kidAt(x, y, nearest = 25) {
+    let best = null;
     for (const k of st.kids) {
       const drop = (POSES[k.pose] || POSES.stand).seated ? sitDrop(k.c) : 0, a = rot(k.x, k.y, k.x, k.y + (drop - 4) * k.size, k.rot), b = rot(k.x, k.y, k.x, k.y + (drop - k.c.head) * k.size, k.rot);
       const along = clamp(((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2), 0, 1), d = Math.hypot(x - a.x - (b.x - a.x) * along, y - a.y - (b.y - a.y) * along);
@@ -332,9 +332,12 @@
   function down(e) {
     const s = st; if (!s || s.ending) return;
     e.preventDefault();
-    const button = s.buttons.find(b => b.part.e.contains(e.target));
-    if (button) { sfx('pop'); if (button.dir) showPage(s.pageI + button.dir, true, button.dir); else goHome(); return; }
     const r = s.wrap.getBoundingClientRect(), from = { x: r.left + s.left, y: r.top + s.top }, x = (e.clientX - from.x) / s.unit, y = (e.clientY - from.y) / s.unit;
+    const button = s.buttons.find(b => b.part.e.contains(e.target));
+    if (button && !kidAt(x, y, 12)) {   // a finger right on a kid who's passing a button is for the kid
+      sfx('pop'); if (button.dir) showPage(s.pageI + button.dir, true, button.dir); else goHome();
+      return;
+    }
     const k = kidAt(x, y);
     if (!k) {
       const b = s.birds.find(b => Math.hypot(b.x - x, b.y - y) < 20);
