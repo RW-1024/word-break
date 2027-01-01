@@ -851,34 +851,7 @@
   }
   // how strongly the faint numbers show in the homes, 1 = full, 0 = just the boxes
   function setHint(h) { if (st) st.nb.style.setProperty('--hint', Math.max(0, Math.min(1, h))); }
-  /* Draw a scene's reward: a few animals come out and enjoy the picture for about five seconds, then go.
-     o: { root (an element to put them in), letters, ys (where each one's feet go, px), size (px wide), sounds } */
   function ensureCss() { if (!document.getElementById('nbCss')) { const c = document.createElement('style'); c.id = 'nbCss'; c.textContent = CSS; document.head.appendChild(c); } }
-  async function visit(o) {
-    ensureCss();
-    const box = document.createElement('div'); box.className = 'nb visit'; o.root.appendChild(box);
-    const W = box.clientWidth || innerWidth, w = o.size, h = Math.round(w * 1.19);
-    box.style.setProperty('--w', w + 'px'); box.style.setProperty('--h', h + 'px'); box.style.setProperty('--hint', 0);
-    const go = (el, x, y, t, kind) => { el.style.setProperty('--t', t + 'ms'); el.classList.add('walk', 'tr-' + kind); el.style.transform = `translate(${x}px, ${y}px)`; };
-    const runs = o.letters.map(async (k, i) => {
-      const el = document.createElement('div'); el.className = 'bug'; el.innerHTML = `<div class="in">${creatureSVG(k)}</div>`;
-      box.appendChild(el);
-      const [kind, , playKind] = motionOf(k), fromLeft = i % 2 === 0, y = o.ys[i] - h;
-      const x0 = fromLeft ? -w - 10 : W + 10, x1 = W * (0.22 + 0.56 * ((i * 0.37 + Math.random() * 0.3) % 1)), x2 = fromLeft ? W + 10 : -w - 10;
-      el.style.transform = `translate(${x0}px, ${y}px)`;
-      await sleep(250 + i * 450);
-      el.querySelector('.crt').classList.add('awake');
-      if (o.sounds) animalSound(SOUND_FOR[kind]);
-      go(el, x1, y, 1500, kind); await sleep(1500);
-      el.classList.remove('walk', 'tr-' + kind); el.classList.add('pl-' + playKind);
-      if (o.sounds) animalSound(SOUND_FOR[playKind]);
-      await sleep(1300);
-      el.classList.remove('pl-' + playKind);
-      go(el, x2, y, 1500, kind); await sleep(1500);
-    });
-    await Promise.all(runs);
-    box.remove();
-  }
   /* one letter animal wakes up where it stands and wanders about (Draw a scene, your colours: drawing its letter
      brings it out). roam({ root, letter, x, y (where its feet are, px), minX, maxX, size, sounds, alive() }) */
   function roam(o) {
@@ -931,5 +904,5 @@
   }
   const animalOf = k => { const a = LA[String(k).toUpperCase()]; return a ? { col: a.col, name: a.name } : null; };
   const setAlt = a => { ALT = a || {}; };
-  window.NumberBugs = { start, stop, setHint, creatureSVG, NAMES, visit, roam, animalOf, setAlt, ensureCss, _snd: animalSound, get state() { return st; } };
+  window.NumberBugs = { start, stop, setHint, creatureSVG, NAMES, roam, animalOf, setAlt, ensureCss, _snd: animalSound, get state() { return st; } };
 })();

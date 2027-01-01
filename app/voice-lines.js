@@ -46,6 +46,7 @@ function phrasesInUse() {
   for (const g of wordGroups) for (const [k, where] of [['question', 'Question'], ['praise', 'Right answer'], ['nope', 'Wrong tap']]) for (const v of variants(g[k])) add(v, `${where} (${g.name})`);
   for (const { engine, name } of GAMES) for (const t of Object.values((window[engine] || {}).LINES || {})) add(t, name);
   for (const t of Object.values(SCORE_LINES)) add(t, 'After a game');
+  if (window.SceneVisitors) for (const t of Object.values(SceneVisitors.LINES)) add(t, 'Draw a scene');
   if (window.LittleWorld) for (const t of Object.values(LittleWorld.LINES)) add(t, 'Little World');
   return [...seen.values()];
 }
