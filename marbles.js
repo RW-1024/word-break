@@ -27,7 +27,7 @@
     drop: 'Drop!', zig: 'Back and forth!', spiral: 'Round and round!', funnel: 'Whirl, whirl!', steps: 'Bump, bump!', pegs: 'Plink, plonk!',
     wave: 'Wheee!', lights: 'Lights on!', bell: 'Ding!', chime: 'Ting, ting!', flap: 'Push!',
     slide: 'Long slide!', loop: 'Loop!', jump: 'Jump!', tramp: 'Boing!', seesaw: 'Tip!', wheel: 'Up and over!', split: 'This way, that way!', join: 'Together!',
-    hold: 'Wait... go!', bucket: 'Tip it out!', spring: 'Spring!', domino: 'Dominoes!', hammer: 'Knock!', arm: 'Grab it!', shooter: 'Magnet!', shoot: 'Whoosh!',
+    hold: 'Wait... go!', bucket: 'Tip it out!', spring: 'Spring!', domino: 'Dominoes!', hammer: 'Knock!', arm: 'Grab it!', shooter: 'Magnet!',
     tray: 'Line up!', xylo: 'Music!', bowl: 'Spin!',
   };
   const SAVE_KEY = 'marbleTowerSave', COLS = 5, MOST_PIECES = 600, MOST_MARBLES = 24, LINED_UP = 4;
@@ -382,7 +382,7 @@
   const sideTube = (c, x, from, to) => { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - 0.115, from, 0.23, to - from); line(c, [[x - 0.115, from], [x - 0.115, to]], 'rgba(70,90,110,.45)', 0.014); line(c, [[x + 0.115, from], [x + 0.115, to]], 'rgba(70,90,110,.45)', 0.014); };
   const spotOf = (K, l, mark) => { const g = K.lanes[l], k = Math.round(g.marks[mark] / g.d); return [g.x[k], g.y[k]]; };
   const ART = {
-    drop: { back(c, K) { for (const y of [0.16, 0.34]) { rod(c, 0.33, y - 0.025, 0.34, 0.05); } } },
+    drop: { back(c) { for (const y of [0.16, 0.34]) rod(c, 0.33, y - 0.025, 0.34, 0.05); } },
     zig: { back(c, K) { for (const m of ['hit1', 'hit2', 'hit3']) { const [x, y] = spotOf(K, 'a', m), k = x > 0.5 ? 1 : -1; rod(c, x + k * 0.1 - 0.02, y - 0.16, 0.04, 0.2); } } },
     spiral: {
       ribbon(c, K, front) { const g = K.lanes.a; let run = []; const end = () => { if (run.length > 1) { line(c, run, front ? tint(K.col, -0.35) : tint(K.col, 0.2), front ? 0.066 : 0.05); line(c, run, front ? tint(K.col, 0.15) : tint(K.col, 0.45), front ? 0.045 : 0.034); } run = []; }; for (let k = 4; k < g.n - 4; k++) { if (g.y[k] < 0.15 || g.y[k] > 1.3) continue; if (g.z[k] >= 0 === front) run.push([g.x[k], g.y[k] + R + 0.02]); else end(); } end(); },
@@ -422,7 +422,6 @@
       over(c, p) { burstLines(c, 0.7, 1.15, p.st.flash, 0.3); } },
     hammer: { back(c, K) { rail(c, K.lanes.shot, 0.0, K.lanes.shot.marks.fly, 1, '#c3ccd6', 0.03); funnelLip(c, 1.5, 1.0, K.col); }, parts(c, p) { const d = (p.st.press > 0 ? 0.03 : 0); box(c, 0.42, 1.15 + R + d, 0.16, 0.05, 0.02, p.st.press > 0 ? '#ffe14d' : RED, '#7c1a15'); }, over(c, p, K) { const a = mix(0.19, 1.02, ease(p.st.a) * 0.5 + p.st.a * 0.5); turned(c, 0.97, 0.4, a, () => { rod(c, -0.026, 0, 0.052, 0.64); box(c, -0.14, 0.62, 0.23, 0.16, 0.03, metal(c, 0, 0.62, 0.2, 0.16), '#3f4a55', 0.016); box(c, 0.05, 0.635, 0.05, 0.13, 0.015, RED); }); disc(c, 0.97, 0.4, 0.06, '#ffd43b', '#8a6400'); disc(c, 0.97, 0.4, 0.02, '#8a6400'); burstLines(c, 0.88, 1.15, p.st.flash, 0.2); } },
     arm: { back(c, K) { sideTube(c, 0.5, 0.06, 0.36); funnelLip(c, 1.5, 0.72, K.col); rod(c, 0.97, 0.06, 0.06, 0.36); c.setLineDash([0.03, 0.05]); c.beginPath(); c.arc(1, 0.42, 0.506, 0.3, Math.PI - 0.3); c.strokeStyle = tint(K.col, 0.35); c.lineWidth = 0.02; c.stroke(); c.setLineDash([]); }, over(c, p, K) { const a = Math.PI - 0.16 - p.st.a * (Math.PI - 0.32); turned(c, 1, 0.42, a, () => { rod(c, 0, -0.035, 0.32, 0.07); c.save(); c.translate(0.36, 0); c.rotate(Math.PI / 2); magnet(c, 0.2, 0.11); c.restore(); }); disc(c, 1, 0.42, 0.075, '#ffd43b', '#8a6400'); disc(c, 1, 0.42, 0.025, '#8a6400'); const r = 0.47; burstLines(c, 1 + Math.cos(a) * r, 0.42 + Math.sin(a) * r, p.st.flash * 0.8, 0.15); } },
-    tray: { back(c, K) { for (const x of [0.3, 0.43]) void x; } },
     bigbell: { parts(c, p) { ringWaves(c, 0.53, 0.5, p.st.ring, p.st.t); bell(c, 0.53, 0.26, 0.44, p.st.ring, p.st.t, '#ffc83d'); } },
     xylo: { parts(c, p) { line(c, [[0.24, 0.66], [0.82, 0.5]], '#55606c', 0.03); [[0.73, 0.35], [0.59, 0.4], [0.45, 0.45], [0.31, 0.5]].forEach(([x, y], i) => { const v = p.st.lit[i], col = [BARS[0], BARS[7], BARS[2], BARS[3]][i], yy = y + R + 0.012 + v * 0.02, h = 0.24 + i * 0.008; if (v) { c.globalAlpha = v * 0.5; box(c, x - 0.09, yy - 0.03, 0.18, h, 0.05, '#fff'); c.globalAlpha = 1; } box(c, x - 0.06, yy, 0.12, h * 0.8, 0.03, v > 0.5 ? tint(col, 0.35) : col, tint(col, -0.45)); disc(c, x, yy + 0.035, 0.013, '#fff'); disc(c, x, yy + h * 0.8 - 0.035, 0.013, '#fff'); }); } },
     bowl: { parts(c, p, K) { c.beginPath(); c.ellipse(0.5, 0.3, 0.42, 0.12, 0, 0, TAU); c.fillStyle = tint(K.col, 0.6); c.fill(); for (let i = 0; i < 6; i++) { const a = p.st.spin + i * TAU / 6; c.beginPath(); c.moveTo(0.5, 0.42); c.ellipse(0.5, 0.3, 0.42, 0.12, 0, a, a + 0.5); c.closePath(); c.fillStyle = BARS[i]; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1; } c.beginPath(); c.ellipse(0.5, 0.3, 0.42, 0.12, 0, 0, TAU); c.strokeStyle = '#8793a1'; c.lineWidth = 0.03; c.stroke(); }, front(c, K) { c.globalAlpha = 0.3; c.beginPath(); c.moveTo(0.08, 0.3); c.ellipse(0.5, 0.3, 0.42, 0.12, 0, Math.PI, 0, true); c.quadraticCurveTo(0.82, 0.55, 0.62, 0.58); c.lineTo(0.38, 0.58); c.quadraticCurveTo(0.18, 0.55, 0.08, 0.3); c.fillStyle = K.col; c.fill(); c.globalAlpha = 1; c.beginPath(); c.ellipse(0.5, 0.3, 0.42, 0.12, 0, 0, Math.PI); c.strokeStyle = '#dfe6ec'; c.lineWidth = 0.03; c.stroke(); } },
@@ -506,8 +505,8 @@
   .mt .mtCell { flex: 1 1 0; min-width: 0; border-radius: 14px; background: rgba(255,255,255,.14); display: grid; place-items: center; }
   .mt .mtCell.mtOut { background: rgba(255,255,255,.05); } .mt .mtCell.mtOut canvas { opacity: .25; }
   .mt .mtCell canvas, .mt .mtTab canvas { pointer-events: none; display: block; }
-  .mt .mtTab { position: absolute; left: 100%; border-radius: 0 16px 16px 0; display: grid; place-items: center; opacity: .8; box-shadow: 3px 2px 6px rgba(0,0,0,.3); }
-  .mt .mtTab.mtOn { opacity: 1; box-shadow: 3px 2px 6px rgba(0,0,0,.3), inset 0 0 0 4px #ffe14d; }
+  .mt .mtTab { position: absolute; left: 100%; border-radius: 0 16px 16px 0; display: grid; place-items: center; filter: brightness(.82); box-shadow: 3px 2px 6px rgba(0,0,0,.3); }
+  .mt .mtTab.mtOn { filter: none; box-shadow: 3px 2px 6px rgba(0,0,0,.3), inset 0 0 0 4px #ffe14d; }
   .mt .mtNext { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 60px; border-radius: 16px; background: #ffb300; display: flex; align-items: center; justify-content: center; gap: 9px; box-shadow: 0 4px 0 #b87f00; }
   .mt .mtNext i { width: 12px; height: 12px; border-radius: 50%; background: rgba(59,42,0,.28); } .mt .mtNext i.mtOn { background: #3b2a00; }
   .mt .mtNext svg { width: 34px; height: 34px; }
@@ -541,7 +540,7 @@
     s.c = s.view.getContext('2d', { alpha: false }); s.W = makeWorld((name, at, loud, n) => happen(s, name, at, loud, n));
     let kept = null; try { kept = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {} s.W.load(kept && Array.isArray(kept.p) ? kept : STARTER); if (!s.W.pieces.length && !(kept && Array.isArray(kept.p) && !kept.p.length)) s.W.load(STARTER);
     s.band = bandOf(s.W.height());
-    for (const [i, id] of SETS[level].entries()) { const e = document.createElement('div'); e.className = 'mtTab'; e.dataset.act = 'group'; e.dataset.group = id; e.style.background = TAB[id]; s.tray.appendChild(e); void i; }
+    for (const id of SETS[level]) { const e = document.createElement('div'); e.className = 'mtTab'; e.dataset.act = 'group'; e.dataset.group = id; e.style.background = TAB[id]; s.tray.appendChild(e); }
     layout(s); goTop(s); s.cam = s.aim;
     s.onSize = () => { clearTimeout(s.sizeT); s.sizeT = setTimeout(() => { if (st === s) { endDrag(s, null); layout(s); } }, 120); }; addEventListener('resize', s.onSize);
     s.onHide = () => { if (document.hidden) { keep(s); letGo(s); } s.last = 0; }; document.addEventListener('visibilitychange', s.onHide);
@@ -570,7 +569,7 @@
   // something happened to a marble or in a piece (see ev in makeWorld): heard less the further it is from what's on the screen
   function happen(s, name, at, loud = 1, n = 0) {
     if (name === 'enter') {
-      const K = n.K; if (at !== s.follow || K.tube) return; const line = K.id === 'shooter' ? 'shooter' : K.line; if (K.id !== 'drop' && (s.said[K.id] || -99) < s.clock - 25) { if (!s.talking && s.clock - s.lastSaid > 1.6) { s.said[K.id] = s.clock; say(s, line); } } return;
+      const K = n.K; if (at !== s.follow || K.tube) return; if (K.id !== 'drop' && (s.said[K.id] || -99) < s.clock - 25) { if (!s.talking && s.clock - s.lastSaid > 1.6) { s.said[K.id] = s.clock; say(s, K.line); } } return;
     }
     if (name === 'home') return;
     if (name === 'collect') { for (let i = 0; i < 6; i++) spark(s, at.x, at.y, BALLS[at.colour]); name = 'pop'; loud = 0.4; }
@@ -736,7 +735,7 @@
     const c = top ? top.c : 2, m = s.W.add(c, s.colour++ % BALLS.length); s.added++; s.follow = m; s.mode = 'follow'; s.homeFor = s.stuckFor = 0; if (!s.drag) s.aim = m.y - s.vh * 0.5;
     sound(s, 'pop', 0.8); say(s, 'go', s.added === 1 ? 0 : 9);
   }
-  function startAgain(s) { remember(s); for (const p of s.W.pieces) for (let i = 0; i < 3; i++) if (Math.abs(p.y - s.cam - s.vh / 2) < s.vh) spark(s, p.c + Math.random() * p.K.w, p.y + Math.random() * p.K.h, p.K.col, 2); s.W.load(JSON.parse(JSON.stringify(STARTER)).p.length ? { ...STARTER, p: STARTER.p.map(([k, c, y, f]) => [k, c, y, f, s.W.nextId++]) } : null); s.band = 0; s.fresh = null; sound(s, 'away'); goTop(s); keep(s); }
+  function startAgain(s) { remember(s); for (const p of s.W.pieces) for (let i = 0; i < 3; i++) if (Math.abs(p.y - s.cam - s.vh / 2) < s.vh) spark(s, p.c + Math.random() * p.K.w, p.y + Math.random() * p.K.h, p.K.col, 2); s.W.load({ ...STARTER, p: STARTER.p.map(([k, c, y, f]) => [k, c, y, f, s.W.nextId++]) }); s.band = 0; s.fresh = null; sound(s, 'away'); goTop(s); keep(s); }
 
   /* ---------- the end: marbles down the whole tower at once, the view going down with them, then all the bells ---------- */
   function finale(s) {
