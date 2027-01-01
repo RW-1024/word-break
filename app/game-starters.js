@@ -220,6 +220,10 @@ async function prepareDigger() {
   const level = +S.diggerLevel || 1;
   return { about: r => `level ${level}: ${r.gems} gems`, options: { level, goblins: S.diggerGoblins, hint: S.diggerHint, sounds: S.sounds, say: clipSay } };
 }
+async function prepareBlast() {
+  const level = +S.blastLevel || 1;
+  return { about: r => `level ${level}: ${r.booms} booms, ${r.goblins} goblins`, options: { level, goblins: S.blastGoblins, hint: S.blastHint, sounds: S.sounds, say: clipSay } };
+}
 // crazy contraptions: the machines of a level in order the first time round, then any but the last four
 async function prepareContraptions() {
   const level = +S.contraptionLevel || 1, all = Contraptions.list(level), key = 'contraptionsPlayed' + level, played = ((await get('kv', key)) || []).filter(id => all.includes(id));
