@@ -229,6 +229,24 @@ def play_digger(app):
         if not at: break
         if turn == 4: app.tap_on('.diggerLamp')
         app.tap(*at); app.pause(260)
+# ----- Boom Cave: does what its own help would point to next, and runs when a fuse is burning; once with a second finger resting
+def play_blast(app):
+    app.wait("BoomCave._st() && BoomCave._st().mode === 'play'", 30); app.run('() => { BoomCave._st().rate = 3; }'); pots = 0
+    for _ in range(2500):
+        step = app.run('BoomCave._next()')
+        if not step: break
+        if 'bomb' in step:
+            pots += 1; button = app.middle('.blastPot')
+            if pots == 2:   # the button works with another finger down
+                rest = app.run('BoomCave._screen(BoomCave._st().w.hero.i)'); app.finger('touchStart', rest); app.finger('touchStart', rest, button); app.pause(30)
+                assert app.run('BoomCave._st().w.pots.length') == 1, 'the button did nothing with a finger resting on the cave'
+                app.finger('touchEnd')
+            else: app.tap(*button)
+        elif 'tap' in step: app.tap(*step['tap'])
+        app.pause(50)
+    assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'she never got to the chest'
+
+
 # ----- Crazy contraptions: the stored answer, a part at a time
 def play_contraptions(app, go=True):
     app.wait("Contraptions._st() && Contraptions._st().mode === 'edit'")
@@ -280,6 +298,7 @@ GAMES = {
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
     'marbles': ('gameMarbles', [{'marbleLevel': level, 'marbleMins': 0.5} for level in '123'], play_marbles, {'marbles'}),
     'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '1', 'diggerHint': True, 'diggerGoblins': False}], play_digger, {'digger'}),
+    'blast': ('gameBlast', [{'blastLevel': level} for level in '123'] + [{'blastLevel': '2', 'blastHint': False, 'blastGoblins': False}], play_blast, {'blast'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
     'mouse': ('gameMouse', [{'mouseLevel': level} for level in '0123'] + [{'mouseLevel': '1', 'mouseBig': True}], play_mouse, {'mouse'}),
 }

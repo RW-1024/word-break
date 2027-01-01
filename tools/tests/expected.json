@@ -11356,5 +11356,83 @@
     "sounds": true
    }
   }
+ },
+ "play blast (blastLevel 1)": {
+  "progress line": {
+   "about": "blast",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BoomCave": {
+    "goblins": true,
+    "hint": true,
+    "level": 1,
+    "sounds": true
+   }
+  }
+ },
+ "play blast (blastLevel 2)": {
+  "progress line": {
+   "about": "blast",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BoomCave": {
+    "goblins": false,
+    "hint": false,
+    "level": 2,
+    "sounds": true
+   }
+  }
+ },
+ "play blast (blastLevel 3)": {
+  "progress line": {
+   "about": "blast",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "BoomCave": {
+    "goblins": true,
+    "hint": true,
+    "level": 3,
+    "sounds": true
+   }
+  }
  }
 }

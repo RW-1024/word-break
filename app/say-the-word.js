@@ -14,7 +14,7 @@ const modelStates = { sounds: { state: 'off' }, words: { state: 'off' } };
 const KIND_GAME = { sounds: 'gameSay', words: 'gameWords' };
 async function engine() {
   if (LE) return LE;
-  LE = await import('../listen-engine.js?v=106');
+  LE = await import('../listen-engine.js?v=107');
   LE.setWorkers(1);      // one copy of each model while it waits; the rest while Say the word is being played (they're hundreds of MB each)
   LE.onModelStatus(st => { modelStates[st.kind] = st; renderSayState(); });
   return LE;
