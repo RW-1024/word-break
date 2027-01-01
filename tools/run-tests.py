@@ -22,7 +22,7 @@ from app_driver import App, QuietServer, REPO, SLOW_STORAGE
 import players
 from bunny_rules import bunny_rules
 from stack_rules import stack_rules
-from world_rules import world_building, world_old_save, world_interrupted, world_belts, world_belts_by_touch
+from world_rules import world_building, world_old_save, world_interrupted, world_belts, world_belts_by_touch, world_machines
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
 EXPECTED = os.path.join(HERE, 'expected.json')
@@ -496,6 +496,7 @@ def every_test():
     tests['play world, building by touch'] = (world_building, ())
     tests['play world, belts and mills'] = (world_belts, ())
     tests['play world, belts by touch'] = (world_belts_by_touch, ())
+    tests['play world, bundles and machines'] = (world_machines, ())
     tests['play world, interrupted'] = (world_interrupted, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
