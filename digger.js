@@ -155,14 +155,14 @@
     shelf: [0.16, () => t => Math.sin(TAU * (420 + 900 * t) * t) * fade(t, 0.15) * 0.6, 0.45],
     creak: [0.5, () => t => { const p = (t * (62 + 24 * Math.sin(t * 21))) % 1; return (p < 0.12 ? 1 - p * 8 : 0) * Math.sin(TAU * 410 * t) * Math.sin(Math.PI * t / 0.5) * 0.9; }, 0.6],
     trickle: [0.4, () => soft(0.5, t => (Math.random() < 0.05 ? noise() * 2 : 0) * fade(t, 0.4)), 0.5],
-    crash: [0.6, () => soft(0.1, t => noise() * fade(t, 0.55) * 3.2 + Math.sin(TAU * 60 * t) * fade(t, 0.35)), 0.7],
+    crash: [0.6, () => soft(0.1, t => noise() * fade(t, 0.55) * 2 + Math.sin(TAU * 60 * t) * fade(t, 0.35)), 0.7],
     bonk: [0.5, () => t => Math.sin(TAU * (210 - 120 * t) * t) * fade(t, 0.16) * 0.9 + Math.sin(TAU * (760 + 90 * Math.sin(t * 40)) * t) * fade(t, 0.5) * 0.22, 0.7],
-    giggle: [0.6, () => t => { const u = t % 0.13, i = Math.floor(t / 0.13); return Math.sin(TAU * (640 + 110 * (i % 2) - i * 22) * u - 6 * u) * Math.sin(Math.PI * u / 0.13) * (1 - t / 0.75) * 0.5; }, 0.45],
+    giggle: [0.65, () => t => { const u = t % 0.13, i = Math.floor(t / 0.13); return Math.sin(TAU * (640 + 110 * (i % 2) - i * 22) * u - 6 * u) * Math.sin(Math.PI * u / 0.13) * (1 - t / 0.75) * 0.5; }, 0.45],
     eek: [0.35, () => t => Math.sin(TAU * (620 + 1500 * t) * t) * fade(t, 0.35) * 0.4, 0.45],
     flash: [0.55, () => { const a = bell(990, 0.5); return t => a(t) * 0.7 + Math.sin(TAU * (300 + 1900 * t) * t) * fade(t, 0.4) * 0.3; }, 0.5],
     pop: [0.09, () => t => Math.sin(TAU * (380 + 3800 * t) * t) * fade(t, 0.09) * 0.7, 0.5],
     roll: [0.24, () => soft(0.12, t => noise() * (0.6 + 0.4 * Math.sin(t * 160)) * Math.sin(Math.PI * t / 0.24) * 2), 0.4],
-    hooray: [0.65, () => { const notes = [523, 659, 784, 1047].map(f => bell(f, 0.5)); return t => notes.reduce((sum, b, i) => sum + (t > i * 0.1 ? b(t - i * 0.1) : 0), 0) * 0.5; }, 0.6],
+    hooray: [0.82, () => { const notes = [523, 659, 784, 1047].map(f => bell(f, 0.5)); return t => notes.reduce((sum, b, i) => sum + (t > i * 0.1 ? b(t - i * 0.1) : 0), 0) * 0.5; }, 0.6],
   };
   function play(s, key, volume = 1) {
     if (!s.o.sounds || document.hidden || s.silent) return; const [secs, wave, loud] = SOUNDS[key], safe = t => clamp(wave1(t), -1, 1), wave1 = wave();
@@ -240,7 +240,9 @@
     if (document.hidden || !s.wrap.offsetParent || !s.cs) return;   // nobody can see it: time stands still
     // a tablet that can't keep up draws fewer dots
     if (s.dpr > 1 && gone < 200) { s.slow.push(gone); if (s.slow.length === 90) { s.slow.sort((a, b) => a - b); if (s.slow[45] > 27) { s.coarse = true; layout(s); } s.slow = []; } }
-    tick(s, Math.min(gone / 1000, 0.05)); if (st === s) draw(s);
+    // a slow moment is made up in small steps, so the game keeps its pace on a busy tablet; after a long gap it just carries on
+    for (let left = Math.min(gone, 250); left > 0 && st === s; left -= 50) tick(s, Math.min(left, 50) / 1000);
+    if (st === s) draw(s);
   }
 
   /* ---------- sizes ---------- */
