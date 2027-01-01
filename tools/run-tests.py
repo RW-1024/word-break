@@ -156,23 +156,26 @@ def marbles_never_stick(app):
     """Marble tower, with no screen: marbles into every way in to every piece; then random towers, some with pieces taken out, turned
     round, swapped and undone while marbles are in them. Every marble gets to the ground, and everything that moves is ready again"""
     wrong = app.run("""() => {
-      const { KINDS, FINISH, makeWorld } = MarbleTower._lab, bad = [], any = list => list[Math.floor(Math.random() * list.length)], home = W => W.ms.every(W.resting);
+      const { KINDS, FINISH, COLS, RUNS, DROPS, kindOf, makeWorld } = MarbleTower._lab, bad = [], any = list => list[Math.floor(Math.random() * list.length)], home = W => W.ms.every(W.resting);
       const waiting = { hold: s => s.go || s.a, bucket: s => s.tip || s.a, spring: s => s.fire || s.load, domino: s => s.on, shooter: s => !s.ready || s.fire, hammer: s => s.a !== 1 || s.go || s.fire, arm: s => !s.home, seesaw: s => Math.abs(s.a - s.down * 0.24) > 0.001 };
-      const run = (W, secs, each) => { let t = 0; while (t < secs && !(t > 1 && !(each && each(t)) && home(W))) { W.step(1 / 120); t += 1 / 120; for (const m of W.ms) if (!(m.x > 0 && m.x < 5 && m.y > -1)) return 'a marble got out'; } return home(W) ? '' : 'a marble is stuck'; };
+      const run = (W, secs, each) => { let t = 0; while (t < secs && !(t > 1 && !(each && each(t)) && home(W))) { W.step(1 / 120); t += 1 / 120; for (const m of W.ms) if (!(m.x > 0 && m.x < COLS && m.y > -1)) return 'a marble got out'; } return home(W) ? '' : 'a marble is stuck'; };
       const check = (W, added, what, problem) => { for (let i = 0; i < 600; i++) W.step(1 / 120);
         if (!problem && W.ms.length + W.collected !== added) problem = 'a marble was lost'; if (!problem && W.rescued) problem = 'a marble had to be rescued';
         for (const p of W.pieces) if (!problem && waiting[p.K.id] && waiting[p.K.id](p.st)) problem = p.K.id + " isn't ready again"; if (problem) bad.push(what + ': ' + problem); };
-      for (const id in KINDS) for (let way = 0; way < KINDS[id].w; way++) for (const f of [false, true]) for (const n of [1, 2, 9]) {
-        const W = makeWorld(), p = W.put(id, { c: 1, y: 0, f }); let added = 0; check(W, n, `${id}, way in ${way}, ${n} marbles`, run(W, 150, () => added < n && (W.add(1 + way, 0, p) && added++, added < n))); }
+      for (const id in KINDS) for (const drop of RUNS[id] ? DROPS[RUNS[id][1]] : [0]) for (const [way] of kindOf(id, drop).feet) for (const f of [false, true]) for (const n of [1, 2, 9]) {
+        const W = makeWorld(), p = W.put(id, { c: 1, y: 0, f, drop }); let added = 0; check(W, n, `${id} ${drop}, way in ${way}, ${n} marbles`, run(W, 150, () => added < n && (W.add(f ? p.K.w - way : 1 + way, 0, p) && added++, added < n))); }
       for (let k = 0; k < 250; k++) {
-        const W = makeWorld(), ids = Object.keys(KINDS), grow = () => { const id = any(ids), at = any(W.places(id)); if (at) W.put(id, at); }; for (let i = Math.random() * 12; i > 0; i--) grow(); for (let c = 0; c < 5; c++) W.setGround(c, any(Object.keys(FINISH)));
-        const n = 4 + Math.floor(Math.random() * 20), edits = k % 2; let added = 0, was = null;
-        const problem = run(W, 400, t => { if (added < n && Math.random() < 0.02) { const top = any(W.open); W.add(top ? top.c : 2, 0); added++; }
+        const W = makeWorld(), ids = Object.keys(KINDS), runs = Object.keys(RUNS), grow = () => { const id = any(Math.random() < 0.35 ? runs : ids), at = any(W.places(id)); if (at) W.put(id, at); }; for (let i = Math.random() * 12; i > 0; i--) grow(); for (let c = 0; c < COLS; c++) W.setGround(c, any(Object.keys(FINISH)));
+        const n = 4 + Math.floor(Math.random() * 20), edits = k % 2, hurry = k % 4 > 1 ? 5 + Math.random() * 20 : 1e9; let added = 0, was = null;   // hurry: when the end comes, and pieces stop holding marbles back
+        const problem = run(W, 400, t => { if (t > hurry) W.patience = 1.2; if (added < n && Math.random() < 0.02) { const top = any(W.open); W.add(top ? top.c : 5, 0); added++; }
           if (edits && t < 20 && Math.random() < 0.01) { const what = Math.floor(Math.random() * 5), p = any(W.pieces); if (what === 0 && p) W.take(p); else if (what === 1 && p) W.flip(p); else if (what === 2) grow(); else if (what === 3) was = JSON.stringify(W.save()); else if (was) W.load(JSON.parse(was)); }
           return added < n || (edits && t < 20); });
         check(W, added, 'random tower ' + JSON.stringify(W.save().p), problem); }
       return bad; }""")
     assert not wrong, f'{len(wrong)} went wrong, the first: {wrong[0][:300]}'
+    # a tower kept by an older version, from when there were 5 columns, is still there, in the middle
+    kept = app.run("() => { const W = MarbleTower._lab.makeWorld(); W.load({ v: 1, p: [['pegs', 2, 0, 0, 1], ['shooter', 2, 2, 1, 2], ['slide', 0, 5, 0, 3]], g: [0, 0, 'xylo', 0, 'bowl'] }); return [W.pieces.map(p => [p.K.id, p.c, p.y, p.f]), W.ground.map(g => g.K.id).indexOf('xylo')]; }")
+    assert kept == [[['pegs', 5, 0, False], ['shooter', 5, 1, True], ['slide', 3, 2.5, False]], 5], f'an older tower came back as {kept}'
 def every_contraption(app):
     """Crazy contraptions: each machine's answer gets there, no machine does with any of its parts left out, and nothing overlaps"""
     wrong = app.run("""() => { const wrong = [];
