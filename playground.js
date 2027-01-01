@@ -48,15 +48,15 @@
   // what's in front of what. Kids who aren't on anything go by where their feet are
   const Z = { hills: 1, clouds: 2, back: 10, backKids: 20, backFront: 30, between: 35, front: 40, frontKids: 50, frontFront: 60, birds: 61, family: 62, path: 65, stroller: 68, held: 90 };
   // two things to a page: [which, { x, y, s }]. gaps: where there's room to walk between the back and the path.
-  // tall: how high above its ground the one in front counts, where it's in front of the other one
+  // tall: how high above its ground the one in front counts, where it's in front of the other one (a number, or worked out from x)
   const PAGES = [
     { back: ['slide', { x: 205, y: FAR, s: 0.84 }], front: ['sandpit', { x: 196, y: G, s: 1 }], tall: 62, gaps: [66, 332] },
     { back: ['swings', { x: 200, y: FAR, s: 0.84 }], front: ['balanceLogs', { x: 226, y: G, s: 1 }], tall: 62, gaps: [46, 356] },
     { back: ['grassyMound', { x: 246, y: FAR, s: 0.95 }], front: ['trampoline', { x: 118, y: G, s: 1.1 }], tall: 110, gaps: [200, 356] },
     { back: ['fort', { x: 200, y: FAR, s: 0.84 }], front: ['ducks', { x: 200, y: G, s: 0.9 }], tall: 58, gaps: [54, 151, 249, 346] },
     { back: ['flyingFox', { x: 150, y: FAR, s: 0.95 }], front: ['waterPlay', { x: 300, y: G, s: 0.95 }], tall: 110, gaps: [40, 206] },
-    { back: ['climbingNet', { x: 200, y: FAR, s: 1 }], front: ['seesaw', { x: 200, y: G, s: 1 }], tall: 62, gaps: [56, 344] },
-    { back: ['tunnel', { x: 284, y: FAR, s: 0.9 }], front: ['roundabout', { x: 124, y: G, s: 1.1 }], tall: 90, gaps: [222, 364] },
+    { back: ['climbingNet', { x: 200, y: FAR, s: 1 }], front: ['seesaw', { x: 200, y: G, s: 1 }], tall: x => (Math.abs(x - 200) < 52 ? 38 : 75), gaps: [56, 344] },
+    { back: ['tunnel', { x: 284, y: FAR, s: 0.9 }], front: ['roundabout', { x: 124, y: G, s: 1.1 }], tall: x => (x < 186 ? 90 : 50), gaps: [222, 364] },
   ];
   const REACH = 36;       // how near to something counts as meant for it
   // Smallest first. Their sizes are in the scene's units, measured up from the feet: hip (where the legs turn), bottom and top
@@ -360,7 +360,7 @@
   function follow(k) { if (!k.follow) return; k.x = k.follow.x; k.y = k.follow.y; k.follow = null; place(k); }
   // how far a point is from where a kid let go counts as meant for this. The one in front gives way above its own height
   function farFrom(thing, p) {
-    const b = thing.box, top = thing.far ? b.y0 : Math.max(b.y0, thing.at.y - st.page.tall);
+    const b = thing.box, { tall } = st.page, top = thing.far ? b.y0 : Math.max(b.y0, thing.at.y - (typeof tall === 'function' ? tall(p.x) : tall));
     return Math.hypot(Math.max(0, b.x0 - p.x, p.x - b.x1), Math.max(0, top - p.y, p.y - b.y1));
   }
   function letGo(e) {
