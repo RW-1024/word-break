@@ -209,9 +209,10 @@ def play_marbles(app):
     count = lambda: app.run('MarbleTower._st().W.pieces.length')
     at = lambda x, y: app.run("([x, y]) => { const s = MarbleTower._st(), r = s.wrap.getBoundingClientRect(), lab = MarbleTower._lab; return [r.x + lab.toX(s, x), r.y + lab.toY(s, y)]; }", [x, y])
     before = count()
-    app.drag(app.middle('.mtCell'), at(2.5, app.run('MarbleTower._st().W.height()') + .7)); app.pause(500)
+    app.drag(app.middle('.mtCell'), at(5.5, app.run('MarbleTower._st().W.height()') + .7)); app.pause(500)
     assert count() == before + 1, "the piece that was dragged over isn't in the tower"
-    app.tap_on('.mtCell'); app.pause(500); assert count() == before + 2, "a tap didn't put the piece on top"
+    assert app.run('MarbleTower._st().W.pieces.some(p => p.K.run && p.id > 5)'), "the run to another tower didn't go in"
+    app.tap_on('.mtTab[data-group=gentle]'); app.pause(150); app.tap_on('.mtCell'); app.pause(500); assert count() == before + 2, "a tap didn't put the piece on top"
     app.tap_on('.mtUndo'); app.pause(200); assert count() == before + 1, "undo didn't take it off"
     for _ in range(3): app.tap_on('.mtAdd'); app.pause(200)
     assert app.run('MarbleTower._st().W.ms.length') == 3, 'three taps are not three marbles'
