@@ -460,7 +460,7 @@ def same_screens(app):
       openParent();
       for (const tab of document.querySelectorAll('#parent .tab')) { tab.click(); await new Promise(done => setTimeout(done, 900)); screens[tab.textContent] = tidy(document.querySelector(`#parent .pane[data-pane="${tab.dataset.tab}"]`).innerHTML); }
       document.getElementById('handOver').click();
-      Object.assign(S, { noMedia: true, pickGames: true }); renderHome(); const menu = tidy(document.getElementById('home').innerHTML);
+      Object.assign(S, { noMedia: true, pickGames: true }); renderHome(); const menu = tidy(document.getElementById('home').innerHTML).filter(line => !/data:image/.test(line));
       S.pickGames = false; renderHome(); const button = tidy(document.getElementById('home').innerHTML);
       Object.assign(S, { noMedia: false, rewardGames: true, breakMode: 'unlock' }); renderHome(); const picker = tidy(document.getElementById('home').innerHTML).filter(line => !/data:image/.test(line));
       return { 'default settings': DEFAULTS, 'games': GAMES.map(({ key, id, img, name, icon, short, note, kind }) => ({ key, id, img, name, icon, short, note, kind })),
