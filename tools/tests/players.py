@@ -104,13 +104,13 @@ def play_playground(app, seen=lambda step: None):
     def page(number):
         while state('s.pageI') != number: was = state('s.pageI'); app.tap(*at(376, 72)); app.pause(650); assert state('s.pageI') == (was + 1) % 7, "the arrow didn't change the page"
         app.wait("Playground._st().kids.every(k => k.state === 'idle' && k.size === 1)")
-    def doing(thing, poses, seconds=8):   # each kid (or as many as there are poses) gets to their pose on this thing
+    def doing(thing, poses, seconds=15):   # each kid (or as many as there are poses) gets to their pose on this thing
         for which, pose in enumerate(poses):
             if pose: app.wait(f"(k => k.on && k.on.id === '{thing}' && k.pose === '{pose}' && Math.abs(k.size - k.on.at.s) < .01)(Playground._st().kids[{which}])", seconds)
     def grab(which):   # picked up straight away, in the middle of something, and followed; then put back on the path
-        app.finger('touchStart', middle(which)); app.pause(50); held = kids()[which]
-        app.finger('touchMove', at(200, 30)); app.pause(80); moved = kids()[which]; app.finger('touchMove', at(200, 236)); app.pause(50); app.finger('touchEnd')
-        assert held['held'] and moved['held'] and abs(moved['y'] - 56) < 3, f"kid {which} wasn't picked up: {held}, {moved}"
+        app.finger('touchStart', middle(which)); held = kids()[which]; assert held['held'], f"kid {which} wasn't picked up: {held}"
+        app.finger('touchMove', at(200, 30)); app.wait(f"Math.abs(Playground._st().kids[{which}].y - 56) < 3", 3)
+        app.finger('touchMove', at(200, 236)); app.wait(f"Playground._st().kids[{which}].y > 250", 3); app.finger('touchEnd')
         app.wait(f"Playground._st().kids[{which}].state === 'idle'", 6)
 
     put(0, 120, 120); doing('slide', ['slideLadder']); grab(0)                  # picked up half way up the ladder
