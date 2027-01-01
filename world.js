@@ -21,15 +21,16 @@
    - A finished building goes into the "just built" place at the start of the bag (up to three kinds side by side, the
      newest first), and its see-through blueprint comes up near him: green where it fits, red where it doesn't. Drag it
      about (at the edge of the screen the view moves along), then the tick: he walks over and hammers it up. If he can't
-     get there it goes up anyway. The other button, or dropping it on the bag, puts it back for later.
+     get there it goes up anyway. The other button, or dropping it on the bag, puts it back for later. A building stands
+     on a rectangle of squares: exactly the squares something's in the way of are red, and that thing wobbles and is named.
+     (A building from an older save, when they were all one square, grows to its size if there's room, or stays small.)
    - The smash button (a sledgehammer) lets him take one down: tap it (the buildings wobble), then tap a building; he
      walks over and smashes it, and it bursts into the things it was built from, which fly back into the bag. So he
      can always get out if he builds himself in.
-   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 10 seconds of play, and push them
-     out of one side: onto a belt if one leads away, otherwise it waits beside the building and nothing more is made.
-   - The belt button: draw a line with a finger and belts appear along it, going the way the finger went (free, as many as
-     he likes). Going back along the line undoes it. Over another belt it makes a crossing, ending on one joins it. Drawn
-     backwards along a belt it takes it up, and so does the smash button. A tap goes back to walking. Belts can be walked on.
+   - The sawmill makes logs and the quarry makes stones, by themselves, one about every 10 seconds of play. What they make
+     comes out on the building's own bit of belt. At the end of a belt is an arrow: drag it, and belt appears along the way
+     the finger goes, square by square (free, as many as he likes). Dragging back along the belt makes it shorter. Straight
+     over another belt makes a crossing, ending on one joins it. The smash button takes pieces up. Belts can be walked on.
    - What reaches a storehouse by belt goes into the bag. At the end of a belt that goes nowhere things wait, and the belt
      backs up to the mill, which stops. A tap takes something off a belt, and dropping something from the bag puts it on.
    - Walking is on a finer grid than the tiles (3 x 3 steps a tile): a tree or stump only blocks its trunk, so he
@@ -46,10 +47,12 @@
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
     build: 'Build!', boom: 'Boom!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
-    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', belt: 'Belt!', tooMany: 'Too many!', made: 'Ta-da!',
+    sawmill: 'Sawmill!', quarry: 'Quarry!', storehouse: 'Storehouse!', farm: 'Farm!', bakery: 'Bakery!', belt: 'Belt!',
+    wayTree: 'A tree is in the way!', waySapling: 'A little tree is in the way!', wayStump: 'A stump is in the way!', wayRock: 'A rock is in the way!', wayMount: 'The mountain is in the way!', wayBelt: 'A belt is in the way!', wayBuild: 'A building is in the way!', tooMany: 'Too many!', made: 'Ta-da!',
   };
   /* things to build. A saved world keeps each building as its place in this list, so new ones only go at the end.
      cost: what it takes from the bag
+     foot: the squares it stands on, across and down (one square if it isn't there)
      size: how wide and tall the picture is, in tiles
      spots: where each piece goes on the blueprint, as parts of its width and height from the top left
      makes: for one that works by itself: inputs (what it needs from belts each time, or none), output (what it makes) and
@@ -64,11 +67,17 @@
     { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 }, size: [1, 0.66], spots: { flower: [[0.2, 0.25], [0.5, 0.25], [0.8, 0.25]], log: [[0.28, 0.8], [0.72, 0.8]] } },
     { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 }, size: [1.05, 1.35], spots: { log: [[0.5, 0.18]], stone: [[0.32, 0.74], [0.68, 0.74], [0.32, 0.92], [0.68, 0.92]] } },
     { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 }, size: [1.16, 1.1], spots: { pelt: [[0.38, 0.45], [0.62, 0.45]], log: [[0.24, 0.88], [0.76, 0.88]] } },
-    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, size: [1.6, 1.45], spots: { fiber: [[0.36, 0.3], [0.64, 0.3]], log: [[0.2, 0.57], [0.5, 0.57], [0.8, 0.57], [0.2, 0.72], [0.5, 0.72], [0.8, 0.72]], stone: [[0.17, 0.93], [0.39, 0.93], [0.61, 0.93], [0.83, 0.93]] } },
-    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, size: [1.38, 1.32], spots: { log: [[0.5, 0.18], [0.2, 0.5], [0.8, 0.5]], stone: [[0.3, 0.86], [0.7, 0.86]] }, makes: { output: 'log', seconds: 10 } },
-    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, size: [1.25, 1.3], spots: { log: [[0.24, 0.24], [0.66, 0.24]], stone: [[0.2, 0.86], [0.5, 0.86], [0.8, 0.86]] }, makes: { output: 'stone', seconds: 10 } },
-    { id: 'storehouse', name: 'Storehouse', line: 'storehouse', cost: { log: 4, fiber: 2 }, size: [1.4, 1.34], spots: { fiber: [[0.34, 0.22], [0.66, 0.22]], log: [[0.24, 0.62], [0.76, 0.62], [0.24, 0.86], [0.76, 0.86]] }, stores: true },
+    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, foot: [2, 2], size: [2.1, 2.28], spots: { fiber: [[0.38, 0.32], [0.64, 0.32]], log: [[0.2, 0.6], [0.5, 0.6], [0.8, 0.6], [0.2, 0.74], [0.5, 0.74], [0.8, 0.74]], stone: [[0.17, 0.92], [0.39, 0.92], [0.61, 0.92], [0.83, 0.92]] } },
+    { id: 'sawmill', name: 'Sawmill', line: 'sawmill', cost: { log: 3, stone: 2 }, foot: [2, 2], size: [2.05, 1.86], spots: { log: [[0.5, 0.3], [0.2, 0.55], [0.8, 0.55]], stone: [[0.32, 0.86], [0.68, 0.86]] }, makes: { output: 'log', seconds: 10 } },
+    { id: 'quarry', name: 'Quarry', line: 'quarry', cost: { log: 2, stone: 3 }, foot: [2, 2], size: [2.05, 1.98], spots: { log: [[0.26, 0.5], [0.74, 0.5]], stone: [[0.2, 0.84], [0.5, 0.84], [0.8, 0.84]] }, makes: { output: 'stone', seconds: 10 } },
+    { id: 'storehouse', name: 'Storehouse', line: 'storehouse', cost: { log: 4, fiber: 2 }, foot: [2, 2], size: [2.06, 1.9], spots: { fiber: [[0.34, 0.24], [0.66, 0.24]], log: [[0.24, 0.62], [0.76, 0.62], [0.24, 0.84], [0.76, 0.84]] }, stores: true },
+    // soon: drawn and ready, but not in the build menu until there's something to do with what they make
+    { id: 'farm', name: 'Farm', line: 'farm', cost: { log: 2, fiber: 3 }, foot: [3, 2], size: [3, 2.44], spots: { log: [[0.2, 0.2], [0.8, 0.2]], fiber: [[0.2, 0.75], [0.5, 0.75], [0.8, 0.75]] }, soon: true },
+    { id: 'bakery', name: 'Bakery', line: 'bakery', cost: { log: 2, stone: 4 }, foot: [2, 2], size: [2.05, 2.12], spots: { log: [[0.3, 0.44], [0.7, 0.44]], stone: [[0.2, 0.72], [0.6, 0.72], [0.2, 0.9], [0.6, 0.9]] }, soon: true },
   ];
+  const footOf = b => BUILDS[b].foot || [1, 1];
+  // the build menu, a picture to press for each group
+  const GROUPS = [{ id: 'homes', name: 'Homes', icon: 'house', has: ['house', 'tent', 'firepit', 'bench', 'fence', 'scarecrow', 'flowerbox', 'well'] }, { id: 'makers', name: 'Makers', icon: 'sawmill', has: ['sawmill', 'quarry', 'farm', 'bakery', 'storehouse'] }, { id: 'belts', name: 'Belt machines', icon: 'belt', has: [] }].map(g => ({ ...g, has: g.has.map(id => BUILDS.findIndex(b => b.id === id)).filter(i => !BUILDS[i].soon) })).filter(g => g.has.length);
   // what the voice says as the pieces go in: "Three!", then "Three and two... five!"
   const BUNDLE = 4;                     // the biggest bundle on the building table
   const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], capital = word => word[0].toUpperCase() + word.slice(1);
@@ -98,26 +107,29 @@
   .lw .slot.bump img { transform: scale(1.3); }
   .lw .fly, .lw .ghost { position: absolute; left: 0; top: 0; width: 46px; height: 46px; pointer-events: none; z-index: 3; }
   .lw .ghost { width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: .9; }
-  .lw .bld, .lw .smash, .lw .beltTool { background: rgba(255,214,140,.3); cursor: pointer; }
-  .lw .beltTool { margin-right: 6px; }
-  .lw .beltTool.on { background: rgba(255,210,90,.85); border-color: #fff; }
+  .lw .bld, .lw .smash { background: rgba(255,214,140,.3); cursor: pointer; }
+  .lw .smash { margin-right: 6px; }
   .lw .bld.on { background: rgba(255,214,140,.7); }
   .lw .smash.on { background: rgba(255,110,80,.75); border-color: #ffd0c0; }
   .lw .smash.on img { animation: lwSmash .5s ease-in-out infinite alternate; }
   @keyframes lwSmash { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
-  .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; grid-template-columns: repeat(6, 134px); gap: 8px; padding: 10px;
+  .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; width: 704px; gap: 10px; padding: 10px;
     background: rgba(60,40,22,.94); border: 3px solid #a87a45; border-radius: 16px; z-index: 4; }
-  .lw .bmenu.on { display: grid; }
-  .lw .bcard { background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.3); border-radius: 12px; padding: 5px 4px 7px; text-align: center; color: #fff;
+  .lw .bmenu.on { display: flex; }
+  .lw .groupTabs { width: 100%; display: flex; justify-content: center; gap: 12px; }
+  .lw .groupTab { width: 150px; height: 84px; border-radius: 14px; border: 3px solid rgba(255,230,190,.35); background: rgba(255,240,210,.12); display: grid; place-items: center; cursor: pointer; touch-action: none; }
+  .lw .groupTab img { width: 78px; height: 78px; pointer-events: none; }
+  .lw .groupTab.on { background: #ffe27a; border-color: #fff; }
+  .lw .bcard.off { display: none; }
+  .lw .bcard { width: 160px; box-sizing: border-box; background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.3); border-radius: 12px; padding: 5px 4px 7px; text-align: center; color: #fff;
     font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; }
   .lw .bcard.can { border-color: #ffe27a; background: rgba(255,226,122,.3); }
   .lw .bcard.down { transform: scale(.95); }
   .lw .bcard * { pointer-events: none; }
-  .lw .bcard img.pic { width: 72px; height: 72px; display: block; margin: 0 auto; }
-  .lw .bcard .cost { display: flex; justify-content: center; height: 19px; margin-top: 2px; }
-  .lw .bcard .cost img { width: 20px; height: 20px; margin: 0 -1px; }
+  .lw .bcard img.pic { width: 104px; height: 104px; display: block; margin: 0 auto; }
+  .lw .bcard .cost { display: flex; justify-content: center; height: 22px; margin-top: 2px; }
+  .lw .bcard .cost img { width: 24px; height: 24px; margin: 0 -1px; }
   .lw .bcard .cost img.short { filter: grayscale(1) brightness(1.5); opacity: .38; }
-  @media (max-width: 920px) { .lw .bmenu { grid-template-columns: repeat(4, 134px); } }
   .lw .madeSlot { border-style: dashed; border-color: #ffe27a; background: rgba(255,226,122,.16); cursor: pointer; }
   .lw .madeSlot.full { border-style: solid; background: rgba(255,226,122,.42); }
   .lw .madeSlot img { width: 58px; height: 58px; }
@@ -131,7 +143,8 @@
   .lw .planYes.no { background: #a9a49a; }
   .lw .planBack { width: 60px; height: 60px; background: #a87a45; }
   .lw canvas.buildTable { z-index: 4; }
-  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } .lw .madeSlot img { width: 46px; height: 46px; } .lw .bmenu { bottom: 76px; } .lw .bcard img.pic { width: 42px; height: 42px; } }
+  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } .lw .madeSlot img { width: 46px; height: 46px; } .lw .bmenu { bottom: 76px; } .lw .bcard img.pic { width: 46px; height: 46px; } .lw .groupTab { height: 50px; } .lw .groupTab img { width: 46px; height: 46px; } .lw .bcard .cost { height: 15px; } .lw .bcard .cost img { width: 17px; height: 17px; } }
+  @media (max-width: 760px) { .lw .bmenu { width: 532px; } .lw .bcard { width: 120px; } }
   @media (max-width: 1000px) { .lw .bag { gap: 4px; } .lw .slot { width: 56px; height: 56px; } .lw .slot img { width: 44px; height: 44px; } }
   `;
 
@@ -290,8 +303,9 @@
     for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; circle(c, bx + Math.cos(a) * pr * 1.2, hy + Math.sin(a) * pr * 1.2, pr, col); }
     circle(c, bx, hy, pr * 0.8, o.v % FLOWER_COLS.length === 1 ? '#c26a12' : '#f7d33a');
   }
-  function drawBuild(c, x, y, s, o, now) {
-    const b = BUILDS[o.v] || BUILDS[0], cx = x + s * 0.5, by = y + s * 0.88;
+  // the little one-tile things
+  function drawSmallBuild(c, x, y, s, b, now) {
+    const cx = x + s * 0.5, by = y + s * 0.88;
     const rect = (col, x0, y0, w, h) => { c.fillStyle = col; c.fillRect(x0, y0, w, h); };
     const tri = (col, pts) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
     if (b.id === 'firepit') {
@@ -338,56 +352,109 @@
       tri('#9aa0a8', [cx - s * 0.55, by, cx, by - s * 0.95, cx + s * 0.55, by]); tri('#80868e', [cx, by - s * 0.95, cx + s * 0.55, by, cx + s * 0.18, by]);
       tri('#4a4038', [cx - s * 0.16, by, cx, by - s * 0.5, cx + s * 0.16, by]);
       rect('#6b4424', cx - s * 0.02, by - s * 1.08, s * 0.04, s * 0.16);
-    } else if (b.id === 'house') {
-      shadow(c, cx, by, s * 0.72, s * 0.15);
-      rect('#f3e1bf', cx - s * 0.62, by - s * 0.78, s * 1.24, s * 0.78); rect('#e2cda5', cx - s * 0.62, by - s * 0.12, s * 1.24, s * 0.12);
-      rect('#8a5a2e', cx + s * 0.25, by - s * 1.42, s * 0.16, s * 0.4);
-      tri('#c9a24a', [cx - s * 0.78, by - s * 0.74, cx, by - s * 1.38, cx + s * 0.78, by - s * 0.74]);
-      c.strokeStyle = '#a8842f'; c.lineWidth = s * 0.025; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(cx - s * 0.78 + i * s * 0.18, by - s * 0.74 - i * s * 0.15); c.lineTo(cx + s * 0.78 - i * s * 0.18, by - s * 0.74 - i * s * 0.15); c.stroke(); }
-      rect('#7a4f2a', cx - s * 0.14, by - s * 0.46, s * 0.28, s * 0.46); circle(c, cx + s * 0.08, by - s * 0.22, s * 0.025, '#f7d33a');
-      const glow = 0.75 + Math.sin(now * 2) * 0.08;
-      rect(`rgba(255,214,110,${glow})`, cx - s * 0.5, by - s * 0.56, s * 0.24, s * 0.2); rect(`rgba(255,214,110,${glow})`, cx + s * 0.26, by - s * 0.56, s * 0.24, s * 0.2);
-      c.strokeStyle = '#7a4f2a'; c.lineWidth = s * 0.03; for (const wx of [cx - s * 0.38, cx + s * 0.38]) { c.beginPath(); c.moveTo(wx, by - s * 0.56); c.lineTo(wx, by - s * 0.36); c.stroke(); }
-      for (let i = 0; i < 3; i++) { const k = (now * 0.35 + i / 3) % 1; c.globalAlpha = (1 - k) * 0.5; circle(c, cx + s * 0.33 + Math.sin(k * 6 + i) * s * 0.06, by - s * 1.48 - k * s * 0.6, s * (0.06 + k * 0.08), '#e6e6e6'); }
-      c.globalAlpha = 1;
-    } else if (b.id === 'sawmill') {
-      const turn = o.busy && !o.out ? now * 9 : 0.3, along = o.busy && !o.out ? (o.done || 0) / b.makes.seconds : 0.25;
-      shadow(c, cx, by, s * 0.62, s * 0.14);
-      rect('#6b4424', cx - s * 0.5, by - s * 0.98, s * 0.07, s * 0.98); rect('#6b4424', cx + s * 0.43, by - s * 0.98, s * 0.07, s * 0.98);
-      rect('#7c5b3a', cx - s * 0.43, by - s * 0.9, s * 0.86, s * 0.5);                                    // the dark inside
-      c.save(); c.beginPath(); c.rect(cx - s * 0.5, by - s * 0.92, s, s * 0.56); c.clip();   // the saw, half below the table, going round
-      c.translate(cx + s * 0.06, by - s * 0.4); c.rotate(turn); c.fillStyle = '#dfe5ec'; c.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = s * (i % 2 ? 0.25 : 0.31); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill();
-      circle(c, 0, 0, s * 0.1, '#9aa4b0'); circle(c, s * 0.15, 0, s * 0.03, '#9aa4b0'); circle(c, -s * 0.15, 0, s * 0.03, '#9aa4b0'); c.restore();
-      const lx = cx - s * 0.4 + along * s * 0.34; rect('#7a4f2a', lx, by - s * 0.52, s * 0.4, s * 0.14); rect('#5e3c1f', lx, by - s * 0.43, s * 0.4, s * 0.05); ellipse(c, lx, by - s * 0.45, s * 0.045, s * 0.07, '#d2a970');
-      rect('#a8743e', cx - s * 0.54, by - s * 0.39, s * 1.08, s * 0.1); rect('#8a5a2e', cx - s * 0.48, by - s * 0.29, s * 0.96, s * 0.29); rect('#774a24', cx - s * 0.48, by - s * 0.16, s * 0.96, s * 0.03);
-      for (let i = 0; i < 3; i++) ellipse(c, cx - s * 0.28 + i * s * 0.28, by - s * 0.02, s * 0.12, s * 0.05, i % 2 ? '#f0d9a0' : '#e6c98a');   // sawdust
-      tri('#c8472f', [cx - s * 0.68, by - s * 0.9, cx, by - s * 1.3, cx + s * 0.68, by - s * 0.9]); tri('#a93621', [cx, by - s * 1.3, cx + s * 0.68, by - s * 0.9, cx + s * 0.3, by - s * 0.9]);
-      rect('#f3e1bf', cx - s * 0.68, by - s * 0.93, s * 1.36, s * 0.05);
-      if (o.busy && !o.out) for (let i = 0; i < 3; i++) { const k = (now * 1.6 + i / 3) % 1; circle(c, cx + s * (0.2 + k * 0.28), by - s * (0.5 + Math.sin(k * 3) * 0.16), s * 0.022, '#f4dca0'); }
-    } else if (b.id === 'quarry') {
-      const swing = o.busy && !o.out ? Math.pow(Math.abs(Math.sin(now * 2.2)), 3) : 0.35;
-      shadow(c, cx, by, s * 0.6, s * 0.14);
-      ellipse(c, cx + s * 0.18, by - s * 0.14, s * 0.36, s * 0.2, '#77716a'); ellipse(c, cx + s * 0.16, by - s * 0.17, s * 0.27, s * 0.14, '#4d4843');   // the pit
-      for (const [dx, dy, r, col] of [[0.44, 0.1, 0.13, '#8d8a86'], [0.5, 0.24, 0.1, '#a7a39d'], [-0.02, 0.06, 0.1, '#a19d97'], [0.2, 0.03, 0.11, '#b3b0ab']]) ellipse(c, cx + s * dx, by - s * dy, s * r, s * r * 0.75, col);
-      c.strokeStyle = '#6b4424'; c.lineWidth = s * 0.08; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - s * 0.52, by - s * 0.02); c.lineTo(cx - s * 0.28, by - s * 1.1); c.lineTo(cx - s * 0.1, by - s * 0.02); c.moveTo(cx - s * 0.43, by - s * 0.4); c.lineTo(cx - s * 0.17, by - s * 0.4); c.stroke();
-      c.save(); c.translate(cx - s * 0.28, by - s * 1.08); c.rotate(-0.3 + swing * 0.42);   // the arm, and the pick hanging from it
-      rect('#e0a030', -s * 0.24, -s * 0.05, s * 0.88, s * 0.1); rect('#b87c1c', -s * 0.24, s * 0.02, s * 0.88, s * 0.03); rect('#5f6670', -s * 0.34, -s * 0.1, s * 0.16, s * 0.24);
-      c.translate(s * 0.58, 0); c.rotate(0.3 - swing * 0.42); c.strokeStyle = '#3e3b38'; c.lineWidth = s * 0.03; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, s * 0.34); c.stroke(); rect('#8a5a2e', -s * 0.03, s * 0.32, s * 0.06, s * 0.3);
-      c.strokeStyle = '#dfe5ec'; c.lineWidth = s * 0.075; c.beginPath(); c.moveTo(-s * 0.19, s * 0.66); c.quadraticCurveTo(0, s * 0.48, s * 0.19, s * 0.66); c.stroke(); c.restore();
-      circle(c, cx - s * 0.28, by - s * 1.08, s * 0.065, '#5f6670');
-      if (swing > 0.9) for (let i = 0; i < 4; i++) star(c, cx + s * (0.02 + i * 0.13), by - s * (0.3 + (i % 2) * 0.13), s * 0.045, '#ffe27a');
-    } else if (b.id === 'storehouse') {
-      const lid = o.shake > 0 ? Math.sin(Math.min(1, o.shake) * Math.PI) * 0.12 : 0;   // the roof lifts like the lid of a chest when something comes in
-      shadow(c, cx, by, s * 0.66, s * 0.15);
-      rect('#b5402f', cx - s * 0.56, by - s * 0.72, s * 1.12, s * 0.72); for (let i = 1; i < 7; i++) rect('#9c3324', cx - s * 0.56 + i * s * 0.16, by - s * 0.72, s * 0.018, s * 0.72);
-      rect('#4a2e1c', cx - s * 0.56, by - s * (0.72 + lid), s * 1.12, s * lid + 1);
-      rect('#f6ead2', cx - s * 0.3, by - s * 0.56, s * 0.6, s * 0.56); rect('#8a5a2e', cx - s * 0.25, by - s * 0.51, s * 0.5, s * 0.51);
-      c.strokeStyle = '#f6ead2'; c.lineWidth = s * 0.045; c.beginPath(); c.moveTo(cx - s * 0.25, by - s * 0.5); c.lineTo(cx + s * 0.25, by); c.moveTo(cx + s * 0.25, by - s * 0.5); c.lineTo(cx - s * 0.25, by); c.stroke();
-      c.save(); c.translate(0, -s * lid); c.fillStyle = '#7b5a3a'; c.beginPath(); c.moveTo(cx - s * 0.68, by - s * 0.7); c.lineTo(cx - s * 0.54, by - s * 1.04); c.lineTo(cx, by - s * 1.28); c.lineTo(cx + s * 0.54, by - s * 1.04); c.lineTo(cx + s * 0.68, by - s * 0.7); c.closePath(); c.fill();
-      c.strokeStyle = '#f6ead2'; c.lineWidth = s * 0.05; c.lineJoin = 'round'; c.stroke(); rect('#e3a92f', cx - s * 0.68, by - s * 0.78, s * 1.36, s * 0.08);
-      rect('#e3a92f', cx - s * 0.09, by - s * 0.82, s * 0.18, s * 0.2); circle(c, cx, by - s * 0.73, s * 0.035, '#5a3a12');   // a big lock, as on a chest
-      circle(c, cx, by - s * 1.02, s * 0.1, '#f6ead2'); drawItem(c, 'log', cx, by - s * 1.02, s * 0.15); c.restore();
     }
+  }
+  /* ---------- the big buildings ----------
+     Each is drawn in tiles: (0, 0) is the middle of its front edge on the ground, up is minus. o.busy: it's working just now. */
+  const OUTLINE = '#4a2f1b', shapes = new Map();
+  // a shape written as an SVG path, filled and outlined
+  function shape(c, path, fill, edge = OUTLINE, wide = 0.045) { let p = shapes.get(path); if (!p) shapes.set(path, p = new Path2D(path)); if (fill) { c.fillStyle = fill; c.fill(p); } if (edge) { c.strokeStyle = edge; c.lineWidth = wide; c.lineJoin = c.lineCap = 'round'; c.stroke(p); } }
+  const stroke = (c, colour, wide, ...pts) => { c.strokeStyle = colour; c.lineWidth = wide; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+  const turnedAt = (c, x, y, angle, draw) => { c.save(); c.translate(x, y); c.rotate(angle); draw(); c.restore(); };
+  // two big eyes that blink now and then and look about
+  function eyes(c, x, y, r, now, apart = 1.1) {
+    const shut = (now * 0.37 + x) % 1 > 0.965, look = Math.sin(now * 0.6 + x * 3) * r * 0.35;
+    for (const side of [-1, 1]) { const ex = x + side * r * apart; if (shut) stroke(c, OUTLINE, r * 0.3, [ex - r * 0.7, y], [ex + r * 0.7, y]); else { circle(c, ex, y, r * 1.14, OUTLINE); circle(c, ex, y, r, '#fff'); circle(c, ex + look, y + r * 0.12, r * 0.52, '#2a1c10'); circle(c, ex + look - r * 0.18, y - r * 0.1, r * 0.18, '#fff'); } }
+  }
+  const smile = (c, x, y, r) => { c.strokeStyle = OUTLINE; c.lineWidth = r * 0.3; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, r, 0.25, Math.PI - 0.25); c.stroke(); };
+  function puffs(c, x, y, now, big = 1, colour = '#f2f2f2') { for (let i = 0; i < 4; i++) { const k = (now * 0.28 * (big > 1 ? 1.7 : 1) + i / 4) % 1; c.globalAlpha = Math.sin(Math.min(1, k * 4) * Math.PI / 2) * (1 - k) * 0.85; circle(c, x + Math.sin(k * 5 + i) * 0.07 + k * 0.12, y - k * 0.7 * big, (0.06 + k * 0.13) * big, colour); } c.globalAlpha = 1; }
+  function stalk(c, x, y, tall, lean) {   // one ear of wheat
+    const tx = x + lean, ty = y - tall; c.strokeStyle = '#b98a24'; c.lineWidth = 0.035; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x, y - tall * 0.6, tx, ty); c.stroke();
+    for (let i = 0; i < 3; i++) for (const side of [-1, 1]) ellipse(c, tx + side * 0.04 - lean * i * 0.12, ty + i * 0.075, 0.035, 0.055, i % 2 ? '#e8b02e' : '#f6cb4a'); ellipse(c, tx + lean * 0.1, ty - 0.06, 0.035, 0.06, '#f6cb4a');
+  }
+  const ART = {
+    house(c, o, now) {   // a storybook house with a droopy thatched hat
+      shadow(c, 0, -0.03, 1.02, 0.16); puffs(c, 0.63, -2.2, now);
+      shape(c, 'M.44 -1.5 L.48 -2.14 L.78 -2.1 L.76 -1.3 Z', '#c9654a'); shape(c, 'M.42 -2.1 L.43 -2.22 L.84 -2.17 L.83 -2.05 Z', '#e9dcc4');
+      shape(c, 'M-.78 -.05 C-.92 -.45 -.9 -.85 -.76 -1.2 L.76 -1.2 C.9 -.85 .92 -.45 .78 -.05 Z', '#fbe9c6');
+      for (const [x, y, r] of [[-0.7, -0.1, 0.12], [-0.48, -0.08, 0.1], [0.5, -0.08, 0.11], [0.71, -0.11, 0.12]]) { ellipse(c, x, y, r, r * 0.75, '#8b857c'); ellipse(c, x - 0.02, y - 0.02, r * 0.7, r * 0.45, '#b6b0a6'); }
+      shape(c, 'M-.27 -.05 V-.5 C-.27 -.86 .27 -.86 .27 -.5 V-.05 Z', '#3f9a8a'); stroke(c, '#2f7a6d', 0.025, [0, -0.06], [0, -0.74]); circle(c, 0.17, -0.38, 0.04, '#ffd84a');
+      for (const x of [-0.55, 0.55]) { circle(c, x, -0.66, 0.2, OUTLINE); circle(c, x, -0.66, 0.16, `rgba(255,220,120,${0.9 + Math.sin(now * 2 + x) * 0.1})`); stroke(c, OUTLINE, 0.03, [x - 0.16, -0.66], [x + 0.16, -0.66]); stroke(c, OUTLINE, 0.03, [x, -0.82], [x, -0.5]); }
+      shape(c, 'M-1.04 -.98 C-.72 -1.1 -.5 -1.6 -.16 -2.06 C-.08 -2.2 .1 -2.22 .18 -2.08 C.5 -1.6 .72 -1.1 1.04 -.98 C1.02 -.84 .82 -.82 .72 -.94 C.62 -.78 .42 -.78 .34 -.92 C.24 -.76 .04 -.76 -.02 -.92 C-.1 -.76 -.3 -.76 -.38 -.92 C-.46 -.78 -.66 -.78 -.74 -.94 C-.84 -.82 -1.02 -.84 -1.04 -.98 Z', '#e0ad3c');
+      for (const [x, y, w] of [[-0.42, -1.3, 0.3], [0.12, -1.3, 0.36], [-0.2, -1.62, 0.34], [-0.06, -1.9, 0.14], [0.48, -1.16, 0.2], [-0.72, -1.1, 0.16]]) stroke(c, '#b9832a', 0.03, [x, y], [x + w, y + 0.02]);
+      circle(c, 0.02, -1.42, 0.15, OUTLINE); circle(c, 0.02, -1.42, 0.11, '#ffe08a');
+    },
+    sawmill(c, o, now) {   // a huge toothy saw coming up out of a stack of logs
+      const turn = now * (o.busy ? 7 : 0.35), along = o.busy ? (o.done || 0) / 10 : 0.1, shake = o.busy ? Math.sin(now * 40) * 0.012 : 0;
+      shadow(c, 0, -0.03, 1, 0.16);
+      for (const x of [-0.82, 0.82]) shape(c, `M${x - 0.08} -.1 V-1.02 H${x + 0.08} V-.1 Z`, '#8a5a2e');
+      turnedAt(c, 0.02, -0.98 + shake, turn, () => {
+        c.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, b = a + Math.PI / 14; c.lineTo(Math.cos(a) * 0.84, Math.sin(a) * 0.84); c.lineTo(Math.cos(b) * 0.64, Math.sin(b) * 0.64); } c.closePath(); c.fillStyle = '#dbe4ee'; c.fill(); c.strokeStyle = OUTLINE; c.lineWidth = 0.045; c.lineJoin = 'round'; c.stroke();
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; stroke(c, '#b3c0ce', 0.05, [Math.cos(a) * 0.5, Math.sin(a) * 0.5], [Math.cos(a) * 0.57, Math.sin(a) * 0.57]); }
+      });
+      circle(c, 0.02, -0.98 + shake, 0.46, '#f0f5fa'); eyes(c, 0.02, -1.14 + shake, 0.13, now); smile(c, 0.02, -0.98 + shake, 0.13);
+      c.save(); c.translate(-0.62 + along * 0.5, -0.78); shape(c, 'M-.36 -.11 H.34 V.11 H-.36 Z', '#a06a38'); ellipse(c, -0.36, 0, 0.07, 0.115, OUTLINE); ellipse(c, -0.36, 0, 0.05, 0.09, '#e6bd82'); ellipse(c, -0.36, 0, 0.025, 0.045, '#b98a52'); c.restore();
+      shape(c, 'M-.98 -.68 H.98 V-.54 H-.98 Z', '#c58b4e');
+      for (let row = 0; row < 2; row++) { const y = -0.4 + row * 0.24; shape(c, `M-.86 ${y - 0.12} H.86 V${y + 0.12} H-.86 Z`, row ? '#96602f' : '#a86e3a'); for (const x of [-0.86, 0.86]) { circle(c, x, y, 0.15, OUTLINE); circle(c, x, y, 0.115, '#e6bd82'); circle(c, x, y, 0.05, '#b98a52'); } }
+      if (o.busy) for (let i = 0; i < 8; i++) { const k = (now * 1.5 + i / 8) % 1; circle(c, 0.25 + k * 0.6, -0.75 - Math.sin(k * 3.1) * (0.25 + i % 3 * 0.12), 0.035, '#f6dc9c'); }
+      ellipse(c, 0.5, -0.06, 0.24, 0.08, '#f0d08c');
+    },
+    quarry(c, o, now) {   // a stone hill with somebody in the cave, and a giant pickaxe
+      const beat = (now * 0.8) % 1, hit = o.busy ? (beat < 0.55 ? beat / 0.55 * 0.25 : beat < 0.66 ? 0.25 - (beat - 0.55) / 0.11 * 1.35 : -1.1 + (beat - 0.66) / 0.34 * 1.1) : Math.sin(now * 1.2) * 0.05, thud = o.busy && beat > 0.66 && beat < 0.78 ? 0.02 : 0;
+      shadow(c, 0, -0.03, 1.02, 0.17);
+      shape(c, `M-.98 -.05 C-1.04 -.4 -.9 -.62 -.74 -.7 C-.72 -1.1 -.44 -1.3 -.16 ${-1.28 + thud} C.06 -1.5 .44 -1.36 .5 -1.04 C.8 -.98 .96 -.66 .9 -.44 C1.02 -.3 1 -.12 .94 -.05 Z`, '#948d84');
+      shape(c, 'M-.7 -.74 C-.66 -1.04 -.42 -1.2 -.18 -1.18 C-.3 -1 -.5 -.96 -.52 -.72 Z', '#b9b2a8', null); shape(c, 'M.02 -1.24 C.2 -1.36 .4 -1.2 .42 -1.02 C.28 -1.1 .14 -1.06 .02 -1.24 Z', '#b9b2a8', null);
+      for (const [a, b, d] of [[0.62, -0.84, 0.16], [0.7, -0.5, 0.12], [-0.84, -0.44, 0.1]]) stroke(c, '#746c62', 0.035, [a - d, b], [a, b + d * 0.5], [a + d * 0.5, b]);
+      shape(c, 'M-.5 -.05 V-.44 C-.5 -.9 .34 -.9 .34 -.44 V-.05 Z', '#2e2722'); eyes(c, -0.08, -0.44, 0.1, now, 1.2);
+      stroke(c, '#8a5a2e', 0.1, [-0.5, -0.06], [-0.48, -0.66]); stroke(c, '#8a5a2e', 0.1, [0.34, -0.06], [0.32, -0.66]); stroke(c, '#a86e3a', 0.12, [-0.58, -0.7], [0.42, -0.7]);
+      turnedAt(c, 0.8, -0.52, hit, () => {
+        stroke(c, OUTLINE, 0.15, [0, 0.1], [-0.02, -1.24]); stroke(c, '#b97a3e', 0.09, [0, 0.1], [-0.02, -1.24]);
+        shape(c, 'M-.62 -.98 C-.4 -1.34 -.2 -1.42 -.02 -1.42 C.16 -1.42 .32 -1.32 .46 -1.06 C.28 -1.18 .14 -1.22 -.02 -1.22 C-.22 -1.22 -.4 -1.18 -.62 -.98 Z', '#dfe7ef');
+      });
+      if (o.busy && beat > 0.64 && beat < 0.9) for (let i = 0; i < 6; i++) { const k = (beat - 0.64) / 0.26, a = -2.9 + i * 0.5; star(c, -0.34 + Math.cos(a) * k * 0.6, -1.26 + Math.sin(a) * k * 0.45, 0.08 * (1 - k * 0.6), '#ffe27a'); }
+      for (const [x, y, r, col] of [[0.62, -0.1, 0.15, '#aaa39a'], [-0.74, -0.08, 0.12, '#a19a90']]) { ellipse(c, x, y, r + 0.02, r * 0.8 + 0.02, OUTLINE); ellipse(c, x, y, r, r * 0.8, col); }
+    },
+    storehouse(c, o, now) {   // a barn that's also a treasure chest: the roof is the lid
+      const open = o.shake > 0 ? Math.sin(Math.min(1, o.shake) * Math.PI) * 0.3 : 0.03 + Math.sin(now * 1.3) * 0.015;
+      shadow(c, 0, -0.03, 1.02, 0.16);
+      if (open > 0.05) { shape(c, `M-.8 -1.06 V${-1.06 - open} H.8 V-1.06 Z`, '#3a2416', null); ellipse(c, -0.3, -1.08, 0.26, 0.14, '#ffd84a'); ellipse(c, 0.28, -1.08, 0.3, 0.15, '#f4bd35'); }
+      shape(c, 'M-.84 -.05 C-.9 -.4 -.9 -.74 -.84 -1.06 H.84 C.9 -.74 .9 -.4 .84 -.05 Z', '#d6493a'); for (const x of [-0.62, 0.62]) stroke(c, '#b2362a', 0.035, [x, -0.1], [x, -1]);
+      shape(c, 'M-.44 -.05 V-.74 H.44 V-.05 Z', '#fff3dc'); shape(c, 'M-.36 -.05 V-.66 H.36 V-.05 Z', '#a86e3a', null); stroke(c, '#fff3dc', 0.06, [-0.34, -0.63], [0.34, -0.08]); stroke(c, '#fff3dc', 0.06, [0.34, -0.63], [-0.34, -0.08]);
+      turnedAt(c, 0, -1.04, 0, () => { c.translate(0, -open);
+        shape(c, 'M-1 0 C-1.02 -.26 -.86 -.44 -.78 -.52 C-.5 -.84 .5 -.84 .78 -.52 C.86 -.44 1.02 -.26 1 0 Z', '#8a5a36'); shape(c, 'M-.56 -.02 C-.6 -.3 -.5 -.54 -.44 -.66 L-.28 -.7 C-.36 -.5 -.4 -.3 -.38 -.02 Z', '#f0b83a', null); shape(c, 'M.56 -.02 C.6 -.3 .5 -.54 .44 -.66 L.28 -.7 C.36 -.5 .4 -.3 .38 -.02 Z', '#f0b83a', null);
+        shape(c, 'M-1.02 -.06 H1.02 V.08 H-1.02 Z', '#f0b83a'); shape(c, 'M-.15 -.12 H.15 V.18 C.15 .26 -.15 .26 -.15 .18 Z', '#ffd84a'); circle(c, 0, 0.02, 0.045, OUTLINE); stroke(c, OUTLINE, 0.04, [0, 0.03], [0, 0.13]); eyes(c, 0, -0.38, 0.11, now); });
+    },
+    farm(c, o, now) {   // three tiles wide: rows of wheat growing up as the next lot gets ready, and a scarecrow
+      const tall = 0.34 + 0.34 * clamp((o.done || 0) / 6, 0, 1), sway = x => Math.sin(now * 1.7 + x * 2.2) * 0.07;
+      shape(c, 'M-1.42 -.06 C-1.5 -.6 -1.48 -1.3 -1.4 -1.84 C-.6 -1.94 .6 -1.94 1.4 -1.84 C1.48 -1.3 1.5 -.6 1.42 -.06 C.6 .02 -.6 .02 -1.42 -.06 Z', '#8a5a34', '#6b4224'); for (let i = 0; i < 4; i++) { c.strokeStyle = '#6f4626'; c.lineWidth = 0.05; c.beginPath(); c.moveTo(-1.32, -0.2 - i * 0.46); c.quadraticCurveTo(0, -0.1 - i * 0.46, 1.32, -0.2 - i * 0.46); c.stroke(); }
+      const row = (y, skip) => { for (let i = 0; i < 9; i++) { const x = -1.22 + i * 0.305; if (!skip || Math.abs(x) > 0.5) stalk(c, x, y, tall + (i % 3) * 0.05, sway(x + y)); } };
+      for (const x of [-1.3, 1.3]) { shape(c, `M${x - 0.05} -1.5 V-2.08 L${x} -2.16 L${x + 0.05} -2.08 V-1.5 Z`, '#b97a3e'); } stroke(c, '#b97a3e', 0.06, [-1.3, -1.92], [1.3, -1.92]); stroke(c, '#b97a3e', 0.06, [-1.3, -1.74], [1.3, -1.74]);
+      row(-1.28, true);
+      turnedAt(c, 0, -0.7, Math.sin(now * 1.1) * 0.05, () => {   // the scarecrow waves its arms
+        stroke(c, '#7a4f2a', 0.09, [0, 0.1], [0, -1.1]); const up = Math.sin(now * (o.busy ? 4 : 1.1)) * 0.12; stroke(c, '#7a4f2a', 0.07, [-0.62, -0.86 + up], [0, -0.8], [0.62, -0.86 - up]);
+        shape(c, `M-.5 ${-0.96 + up * 0.8} L0 -.98 L.5 ${-0.96 - up * 0.8} L.46 ${-0.7 - up * 0.8} L.24 -.68 L.28 -.2 L-.28 -.2 L-.24 -.68 L-.46 ${-0.7 + up * 0.8} Z`, '#4f8fd0'); shape(c, 'M-.16 -.5 H.02 V-.32 H-.16 Z', '#f0b83a', '#fff', 0.02);
+        for (const side of [-1, 1]) for (let i = 0; i < 3; i++) stroke(c, '#f2cf62', 0.03, [side * 0.55, -0.85 - side * up], [side * (0.68 + i * 0.03), -0.95 + i * 0.08 - side * up]);
+        circle(c, 0, -1.2, 0.25, OUTLINE); circle(c, 0, -1.2, 0.21, '#f6d98a'); circle(c, -0.08, -1.22, 0.035, OUTLINE); circle(c, 0.08, -1.22, 0.035, OUTLINE); smile(c, 0, -1.17, 0.09); shape(c, 'M0 -1.19 L.07 -1.14 L0 -1.13 Z', '#ef8a2c', null);
+        shape(c, 'M-.36 -1.34 C-.2 -1.42 -.18 -1.42 -.16 -1.44 C-.12 -1.66 .04 -1.78 .14 -1.72 C.16 -1.6 .18 -1.5 .2 -1.42 C.24 -1.42 .3 -1.38 .36 -1.32 C.16 -1.26 -.16 -1.26 -.36 -1.34 Z', '#c8793a'); });
+      row(-0.78, false); row(-0.28, false);
+    },
+    bakery(c, o, now) {   // a plump bakery with a giant loaf on top
+      const warm = 0.8 + Math.sin(now * (o.busy ? 11 : 3)) * 0.12, rise = 1 + (o.busy ? Math.abs(Math.sin(now * 3.5)) * 0.07 : Math.sin(now * 1.4) * 0.012);
+      shadow(c, 0, -0.03, 1.02, 0.16); puffs(c, 0.7, -2.02, now, o.busy ? 1.6 : 1, '#fff6e6');
+      shape(c, 'M.52 -1.3 L.55 -1.96 H.84 L.86 -1.2 Z', '#c9654a'); shape(c, 'M.49 -1.92 V-2.06 H.9 V-1.92 Z', '#e9dcc4');
+      shape(c, 'M-.84 -.05 C-.98 -.5 -.96 -.95 -.84 -1.36 H.84 C.96 -.95 .98 -.5 .84 -.05 Z', '#f8cfa0');
+      shape(c, 'M-.76 -.05 V-.5 C-.76 -.98 -.02 -.98 -.02 -.5 V-.05 Z', '#b5573c'); for (let i = 0; i < 5; i++) { const a = Math.PI + (i + 0.5) / 5 * Math.PI; stroke(c, '#8a3c28', 0.025, [-0.39 + Math.cos(a) * 0.27, -0.5 + Math.sin(a) * 0.26], [-0.39 + Math.cos(a) * 0.36, -0.5 + Math.sin(a) * 0.35]); }
+      shape(c, 'M-.64 -.18 V-.48 C-.64 -.82 -.14 -.82 -.14 -.48 V-.18 Z', '#3a1c10', null); c.globalAlpha = warm; ellipse(c, -0.39, -0.3, 0.24, 0.22, '#ff9a2c'); ellipse(c, -0.39, -0.25, 0.15, 0.14, '#ffe27a'); c.globalAlpha = 1;
+      shape(c, 'M.16 -.05 V-.74 C.16 -.86 .7 -.86 .7 -.74 V-.05 Z', '#7fb9a8'); circle(c, 0.26, -0.36, 0.035, '#ffd84a');
+      for (let i = 0; i < 6; i++) shape(c, `M${-0.96 + i * 0.32} -1.2 H${-0.64 + i * 0.32} V-.98 C${-0.66 + i * 0.32} -.84 ${-0.94 + i * 0.32} -.84 ${-0.96 + i * 0.32} -.98 Z`, i % 2 ? '#fff6e6' : '#e0503f', OUTLINE, 0.03);
+      shape(c, 'M-.98 -1.34 H.98 V-1.18 H-.98 Z', '#a86e3a');
+      c.save(); c.translate(-0.16, -1.33); c.scale(2 - rise, rise); shape(c, 'M-.7 0 C-.86 -.3 -.66 -.66 -.3 -.66 C-.1 -.76 .12 -.76 .3 -.66 C.68 -.66 .86 -.3 .7 0 Z', '#dd9136'); shape(c, 'M-.58 -.3 C-.52 -.5 -.3 -.58 0 -.6 C.3 -.58 .5 -.5 .56 -.34 C.3 -.44 -.3 -.44 -.58 -.3 Z', '#f0b45a', null);
+      for (const x of [-0.34, 0, 0.34]) stroke(c, '#fbe0a8', 0.07, [x - 0.07, -0.5], [x + 0.06, -0.24]); eyes(c, 0, -0.16, 0.075, now, 1.5); c.restore();
+    },
+  };
+  // a building, with the middle of its front edge at (cx, by) and its tiles size s
+  function drawBuild(c, cx, by, s, o, now) {
+    const b = BUILDS[o.v] || BUILDS[0]; c.save(); c.translate(cx, by); c.scale(s, s); if (ART[b.id]) ART[b.id](c, o, now); else drawSmallBuild(c, -0.5, -0.88, 1, b, now); c.restore();
   }
   // a thing from the bag, drawn at (cx, cy) about size s across
   function drawItem(c, item, cx, cy, s) {
@@ -542,9 +609,9 @@
   function save() {
     if (!st) return;
     const w = st.w, objs = [];
-    const tenth = v => Math.round(v * 10) / 10;
-    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(kindOfBuild(o).makes ? [{ side: o.side, out: o.out, got: o.got, done: tenth(o.done), busy: o.busy }] : [])]);
-    const belts = w.belts.map(o => [o.x, o.y, o.v, o.cross, o.on.map(q => [q.item, Math.round(q.at * 100) / 100, q.d])]);
+    const tenth = v => Math.round(v * 10) / 10, kept = q => [q.item, Math.round(q.at * 100) / 100, q.d];
+    for (const o of w.cells) if (o && o.fall == null && o.k !== 'belt' && o.k !== 'part') objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, tenth(o.born ?? 0), Math.round(o.life ?? 0), ...(o.k === 'build' ? [{ w: o.w, h: o.h, ...(o.stub ? { port: [o.stub.x, o.stub.y, o.stub.v], on: o.stub.on.map(kept), got: o.got, done: tenth(o.done), busy: o.busy } : {}) }] : [])]);
+    const belts = w.belts.filter(o => !o.owner).map(o => [o.x, o.y, o.v, o.cross, o.on.map(kept)]);
     // what's on its way to the bag counts as there already (pieces of a smashed building or a rock, a tree coming down)
     const inv = { ...w.inv };
     for (const f of st.fx) for (const it of f.gives || []) inv[it]++;
@@ -552,12 +619,32 @@
     const drops = st.drops.map(d => [d.item, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100]);
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, belts, inv, waiting: w.waiting, tableSeen: w.tableSeen, player: [st.p.x, st.p.y] })); } catch (e) {}
   }
+  const unkept = ([item, at, way]) => ({ item, at, d: way, step: -1 });
+  // squares a building stands on. Its first (top left) holds it, the others hold a part that points to it
+  const squares = r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)]);
+  function standOn(w, o) { for (const [x, y] of squares(o)) w.cells[y * W + x] = x === o.x && y === o.y ? o : { k: 'part', x, y, of: o }; }
+  // the buildings in a saved world get their squares. One from when they all had a single square grows if there's room round
+  // it: over grass and flowers, but nothing else, and not onto him or onto something lying about. All its belts still meet it
+  function settle(w, him, drops) {
+    const old = []; for (const o of w.cells.filter(o => o && o.k === 'build')) { if (!BUILDS[o.v]) o.v = 0; if (o.w) standOn(w, o); else { o.w = o.h = 1; old.push(o); } }
+    for (const o of old) {
+      const [fw, fh] = footOf(o.v), was = { x: o.x, y: o.y }; if (fw * fh === 1) continue; let best = null, least = 1e9;
+      for (let dy = 0; dy < fh; dy++) for (let dx = 0; dx < fw; dx++) {
+        const r = { x: was.x - dx, y: was.y - dy, w: fw, h: fh }, all = squares(r), on = ([x, y], px, py) => Math.floor(px) === x && Math.floor(py) === y;
+        if (!all.every(([x, y]) => (x === was.x && y === was.y) || (inWorld(x, y) && !w.mount[y * W + x] && soft(w.cells[y * W + x]) && !(him && on([x, y], ...him)) && !drops.some(d => on([x, y], d[1], d[2]))))) continue;
+        const grown = all.filter(([x, y]) => w.cells[y * W + x]).length; if (grown < least) { least = grown; best = r; }
+      }
+      if (best) { w.cells[was.y * W + was.x] = null; Object.assign(o, best); standOn(w, o); }
+      if (o.out !== undefined) { o.port = [was.x, was.y, o.side || 0]; o.on = o.out ? [[o.out, BELT_REST, o.side || 0]] : []; delete o.out; delete o.side; }   // a mill from then: what was waiting outside is on its belt now
+    }
+  }
   function load() {
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
     if (!d || d.v !== 1) { const w = genWorld((Math.random() * 1e9) | 0); return { w, drops: [] }; }
     const w = genWorld(d.seed); w.t = d.t || 0; w.cells.fill(null);
     for (const [k, x, y, hp, v, born, life, more] of d.objs) w.cells[y * W + x] = { k, x, y, hp, v, born, life, ...more };
-    for (const [x, y, v, cross, on] of d.belts || []) if (!w.cells[y * W + x]) w.cells[y * W + x] = { k: 'belt', x, y, v, cross, on: on.map(([item, at, way]) => ({ item, at, d: way, step: -1 })) };
+    for (const [x, y, v, cross, on] of d.belts || []) if (!w.cells[y * W + x]) w.cells[y * W + x] = { k: 'belt', x, y, v, cross, on: on.map(unkept) };
+    settle(w, d.player, d.drops || []);
     w.inv = Object.assign(w.inv, d.inv || {});
     w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen;   // built, not put down yet
     if (d.player) w.player = { x: d.player[0], y: d.player[1] };
@@ -566,7 +653,7 @@
 
   const inWorld = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const isMount = (x, y) => !inWorld(x, y) || st.w.mount[y * W + x] === 1;
-  const BLOCKS = { tree: 1, rock: 1, stump: 1, build: 1 };
+  const BLOCKS = { tree: 1, rock: 1, stump: 1, build: 1, part: 1 };
   function blocked(x, y) { if (isMount(x, y)) return true; const o = st.w.cells[y * W + x]; return !!(o && BLOCKS[o.k]); }   // the whole tile has something solid
   /* the walking grid: 3 x 3 steps a tile. A tree or stump only blocks the step its trunk stands on (the middle of
      the bottom row), so there's room to walk between trees and behind them; everything else solid blocks its tile */
@@ -582,7 +669,8 @@
   const blockedAt = (x, y) => fblocked(Math.floor(x * F), Math.floor(y * F));
 
   /* ---------- belts and the buildings that make things ----------
-     A belt is a tile, { k: 'belt', v: the way it goes, cross: a second way across it (or null), on: what's on it }. A thing
+     Each building that makes something has a bit of belt of its own inside it, its stub: a belt like any other, with
+     owner: the building, and its end at the edge. A belt is a tile, { k: 'belt', v: the way it goes, cross: a second way across it (or null), on: what's on it }. A thing
      on a belt is { item, at: how far along the tile (0 to 1), d: the way it was going when it came in }, furthest along
      first. Ways are 0 right, 1 down, 2 left, 3 up. Nothing in this part draws: the checks play it without a screen.
      A building with makes: { inputs, output, seconds } in BUILDS works by itself: it takes its inputs from belts that
@@ -590,7 +678,8 @@
   const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]], turned = way => (way + 2) % 4;
   const BELT_SPEED = 1.1, BELT_GAP = 0.5, BELT_REST = 0.85;   // tiles a second; how far apart things keep; where the first one waits when it can't go on
   const MOST_ON_BELTS = 400;            // with this many out, the mills wait, so the game stays quick
-  const cellAt = (w, x, y) => inWorld(x, y) ? w.cells[y * W + x] : null;
+  // what's on a square. Any square of a building gives the building
+  const cellAt = (w, x, y) => { const o = inWorld(x, y) ? w.cells[y * W + x] : null; return o && o.k === 'part' ? o.of : o; };
   const nextTo = (w, o, way) => cellAt(w, o.x + WAYS[way][0], o.y + WAYS[way][1]);
   const kindOfBuild = o => o && o.k === 'build' ? BUILDS[o.v] || BUILDS[0] : {};
   const leadsIn = (o, way) => o.cross != null ? way === o.v || way === o.cross : way !== turned(o.v);   // can things come onto this belt going this way? Not head on
@@ -604,23 +693,39 @@
   function handOn(o, item, way, at, store) {
     if (o.k === 'belt') o.on.push({ item, at, d: way, step: -1 }); else if (kindOfBuild(o).stores) store(item, o); else o.got[item] = (o.got[item] || 0) + 1;
   }
-  // after a belt or building comes or goes: the lists of them, and which way round each belt is drawn
+  // could belts run into this, going this way? (whether or not there's room just now)
+  const runsInto = (o, way) => !!o && (o.k === 'belt' ? leadsIn(o, way) : isStop(o)), isStop = o => { const { stores, makes } = kindOfBuild(o); return !!(stores || (makes && makes.inputs)); };
+  // every way out of a building: [x, y, way], the ones at the front right first
+  function waysOut(o) {
+    const list = [], right = o.x + o.w - 1, front = o.y + o.h - 1;
+    for (let y = front; y >= o.y; y--) list.push([right, y, 0]); for (let x = right; x >= o.x; x--) list.push([x, front, 1]); for (let y = front; y >= o.y; y--) list.push([o.x, y, 2]); for (let x = right; x >= o.x; x--) list.push([x, o.y, 3]); return list;
+  }
+  const beyond = ([x, y, way]) => [x + WAYS[way][0], y + WAYS[way][1]];
+  const openGround = (w, x, y) => inWorld(x, y) && !w.mount[y * W + x] && soft(w.cells[y * W + x]);
+  const putStub = (o, [x, y, way]) => Object.assign(o.stub, { x, y, v: way, bend: way });
+  // after a belt or building comes or goes: the lists of them, where the stubs come out, which way round each belt is drawn, and where belts end
   function lookOver(w) {
-    w.belts = w.cells.filter(o => o && o.k === 'belt'); w.makers = w.cells.filter(o => kindOfBuild(o).makes);
-    for (const o of w.makers) { o.side ??= 0; o.out ??= null; o.got ??= {}; o.done ??= 0; o.busy ??= false; }
+    w.builds = w.cells.filter(o => o && o.k === 'build'); w.makers = w.builds.filter(o => kindOfBuild(o).makes);
+    for (const o of w.makers) {
+      o.got ??= {}; o.done ??= 0; o.busy ??= false; const outs = waysOut(o);
+      if (!o.stub) { o.stub = { k: 'belt', owner: o, cross: null, on: (o.on || []).map(unkept), joins: [] }; putStub(o, o.port || outs.find(out => openGround(w, ...beyond(out))) || outs[0]); delete o.port; delete o.on; }
+      if (!runsInto(nextTo(w, o.stub, o.stub.v), o.stub.v)) { const other = outs.find(out => { const q = cellAt(w, ...beyond(out)); return q && q.k === 'belt' && q.cross == null && q.v === out[2]; }); if (other) putStub(o, other); }   // a belt starts at one of its other sides
+      for (const q of o.stub.on) q.d = o.stub.v;
+    }
+    w.belts = [...w.cells.filter(o => o && o.k === 'belt'), ...w.makers.map(o => o.stub)];
     for (const o of w.belts) {
-      const from = way => { const q = nextTo(w, o, turned(way)); return q && ((q.k === 'belt' && (q.v === way || q.cross === way)) || (!!kindOfBuild(q).makes && o.v !== turned(way))); };
-      const sides = [0, 1, 2, 3].filter(way => way !== turned(o.v) && way !== o.v && from(way)); o.bend = o.cross == null && !from(o.v) && sides.length === 1 ? sides[0] : o.v;   // the way in
+      if (o.owner) continue;
+      const sides = [0, 1, 2, 3].filter(way => way !== turned(o.v) && way !== o.v && feeder(w, o, way)); o.bend = o.cross == null && !feeder(w, o, o.v) && sides.length === 1 ? sides[0] : o.v;   // the way in
       o.joins = o.cross == null && o.bend === o.v ? sides : [];   // and others that run into its side
       if (o.cross != null) for (const q of o.on) if (q.d !== o.v && q.d !== o.cross) q.d = o.v;
       o.on.sort((a, b) => b.at - a.at);
     }
+    // an end: nothing after it ('open'), or it runs into a building or into another belt's side ('met')
+    for (const o of w.belts) { const q = nextTo(w, o, o.v); o.end = o.cross != null ? null : !runsInto(q, o.v) ? 'open' : q.k !== 'belt' || (q.cross == null && q.bend !== o.v) ? 'met' : null; }
   }
-  // which side a building puts things out: where it did last time if that still goes somewhere, otherwise wherever a belt leads away
-  function outSide(w, o) {
-    const open = way => { const q = nextTo(w, o, way); return q && (q.k === 'belt' ? leadsIn(q, way) : kindOfBuild(q).stores || kindOfBuild(q).makes?.inputs?.[o.out]); };
-    if (open(o.side)) return o.side; const ways = [0, 1, 2, 3].filter(open); return ways.find(way => nextTo(w, o, way).v === way) ?? ways[0] ?? -1;
-  }
+  // the belt that comes onto this one going this way
+  function feeder(w, o, way) { const q = nextTo(w, o, turned(way)); if (!q) return null; if (q.k === 'belt') return q.v === way || q.cross === way ? q : null; const s = q.stub; return s && s.v === way && s.x === o.x - WAYS[way][0] && s.y === o.y - WAYS[way][1] ? s : null; }
+  const hasRoom = (o, way) => o.on.every(q => !sameLane(o, way)(q) || q.at >= BELT_GAP);
   // everything that moves, once a frame. store(item, storehouse) is told of each thing that arrives in one
   function runBelts(w, dt, store) {
     const step = w.beltStep = (w.beltStep || 0) + 1; let out = 0;
@@ -634,15 +739,14 @@
     }
     for (const o of w.makers) {
       const { inputs = {}, output, seconds } = kindOfBuild(o).makes;
-      if (o.out) {   // finished, and waiting for room to go
-        const side = outSide(w, o); if (side >= 0) { o.side = side; const next = nextTo(w, o, side); if (out < MOST_ON_BELTS && canTake(next, o.out, side)) { handOn(next, o.out, side, 0, store); o.out = null; out++; } }
-      }
-      if (!o.out && !o.busy && Object.entries(inputs).every(([it, n]) => (o.got[it] || 0) >= n)) { o.busy = true; for (const [it, n] of Object.entries(inputs)) o.got[it] -= n; }
-      if (!o.out && o.busy && (o.done += dt) >= seconds) { o.done = 0; o.busy = false; o.out = output; o.made = true; }
+      if (!o.busy && Object.entries(inputs).every(([it, n]) => (o.got[it] || 0) >= n)) { o.busy = true; for (const [it, n] of Object.entries(inputs)) o.got[it] -= n; }
+      o.full = !hasRoom(o.stub, o.stub.v) || out >= MOST_ON_BELTS;      // its belt is backed up: it stops
+      if (!o.busy || o.full) continue;
+      if ((o.done += dt) >= seconds) { o.done = 0; o.busy = false; o.made = true; out++; handOn(o.stub, output, o.stub.v, 0, store); }
     }
   }
   // what's inside a building that makes things, if it's taken down
-  const inside = o => !kindOfBuild(o).makes ? [] : [...(o.out ? [o.out] : []), ...Object.entries(o.got).flatMap(([it, n]) => Array(n).fill(it)), ...(o.busy ? Object.entries(kindOfBuild(o).makes.inputs || {}).flatMap(([it, n]) => Array(n).fill(it)) : [])];
+  const inside = o => !o.stub ? [] : [...o.stub.on.map(q => q.item), ...Object.entries(o.got).flatMap(([it, n]) => Array(n).fill(it)), ...(o.busy ? Object.entries(kindOfBuild(o).makes.inputs || {}).flatMap(([it, n]) => Array(n).fill(it)) : [])];
 
   // distance (in tiles) from every tile to the nearest mountain, for the troll and for running away
   function mountDist() {
@@ -703,6 +807,11 @@
   const pathTo = (sx, sy, x, y) => { const tfx = Math.floor(x * F), tfy = Math.floor(y * F); return findPath(sx, sy, (a, b) => Math.floor(a * F) === tfx && Math.floor(b * F) === tfy, (a, b) => octile(a, b, x, y)); };
   // a path to stand next to tile (tx, ty), close enough to work on it, but not on the tile itself
   const pathNextTo = (sx, sy, tx, ty) => findPath(sx, sy, (a, b) => dist(a, b, tx + 0.5, ty + 0.5) <= 1.3 && !(Math.floor(a) === tx && Math.floor(b) === ty), (a, b) => Math.max(0, octile(a, b, tx + 0.5, ty + 0.5) - 1.3));
+  // the same for a building's rectangle
+  const inRect = (x, y, r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+  const gapTo = (x, y, r) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+  const pathBeside = (sx, sy, r) => findPath(sx, sy, (a, b) => gapTo(a, b, r) <= 0.6 && !inRect(a, b, r), (a, b) => Math.max(0, gapTo(a, b, r) - 0.6));
+  const beside = (p, r) => !inRect(p.x, p.y, r) && gapTo(p.x, p.y, r) < 0.8;
   // a path to within reach of a place
   const pathNear = (sx, sy, x, y, reach, maxIter) => findPath(sx, sy, (a, b) => dist(a, b, x, y) <= reach, (a, b) => Math.max(0, octile(a, b, x, y) - reach), maxIter);
 
@@ -726,7 +835,7 @@
       p: { x: w.player.x, y: w.player.y, face: 'down', walkT: 0, moving: false, swing: 0, spin: 0, tool: 'hand', flinch: 0, scared: 0, path: null, task: null, workT: 0, atkT: 0, hits: 0 },
       cam: { x: 0, y: 0 }, shake: 0, parts: [], fx: [], wolves: [], troll: null, wolfNext: w.t + rnd(25, 45), trollReady: w.t + 20, edgeT: 0, trollDue: rnd(6, 12),
       timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null, smashing: false,
-      fingers: new Set(), line: null, belting: false, plan: null, table: null, tints: {}, camBack: false };
+      fingers: new Set(), line: null, menuGroup: 0, plan: null, table: null, tints: {}, camBack: false };
     if (blockedAt(st.p.x, st.p.y)) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
     st.md = mountDist();
     // just built, waiting to be put down: always one place, up to three when there are more kinds
@@ -734,10 +843,9 @@
     bag.insertAdjacentHTML('beforeend', '<div class="gap"></div>');
     const bb = document.createElement('div'); bb.className = 'slot bld'; bb.title = 'Build'; bb.innerHTML = `<img alt="Build" src="${toolIcon('build')}">`; bag.appendChild(bb); st.bldBtn = bb;
     const sb = document.createElement('div'); sb.className = 'slot smash'; sb.title = 'Smash a building'; sb.innerHTML = `<img alt="Smash" src="${toolIcon('smash')}">`; bag.appendChild(sb); st.smashBtn = sb;
-    const belt = document.createElement('div'); belt.className = 'slot beltTool'; belt.title = 'Draw a belt'; belt.innerHTML = `<img alt="Belt" src="${toolIcon('belt')}">`; bag.appendChild(belt); st.beltBtn = belt;
     const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
-    menu.innerHTML = BUILDS.map((b, i) => `<div class="bcard" data-b="${i}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${b.name}</div>${
-      Object.entries(b.cost).map(([it, n]) => `<div class="cost" data-it="${it}">${`<img src="${icon(it)}" alt="">`.repeat(n)}</div>`).join('')}</div>`).join('');
+    menu.innerHTML = `<div class="groupTabs">${GROUPS.map((g, i) => `<div class="groupTab" data-g="${i}" title="${g.name}"><img src="${g.icon === 'belt' ? toolIcon('belt') : buildIcon(BUILDS.findIndex(b => b.id === g.icon))}" alt="${g.name}"></div>`).join('')}</div>` + GROUPS.flatMap((g, at) => g.has.map(i => `<div class="bcard" data-b="${i}" data-in="${at}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${BUILDS[i].name}</div>${
+      Object.entries(BUILDS[i].cost).map(([it, n]) => `<div class="cost" data-it="${it}">${`<img src="${icon(it)}" alt="">`.repeat(n)}</div>`).join('')}</div>`)).join(''); showGroup(0);
     st.yes = planButton('planYes', drawTick, planBuild); st.back = planButton('planBack', drawIntoBag, planBack);
     menu.addEventListener('pointerdown', onMenuDown);
     for (const [item, name] of ITEMS) {
@@ -799,7 +907,7 @@
   }
   // the screen only moves when he walks out of the middle third. Not while something's being put down; after that it eases back to him
   function follow() {
-    if (st.plan || st.belting) { st.camBack = true; return; }
+    if (st.plan || st.line) { st.camBack = true; return; }
     const px = st.p.x * st.ts - st.cam.x, py = st.p.y * st.ts - st.cam.y, x1 = st.vw / 3, x2 = st.vw * 2 / 3, y1 = st.vh / 3, y2 = st.vh * 2 / 3;
     let dx = px < x1 ? px - x1 : px > x2 ? px - x2 : 0, dy = py < y1 ? py - y1 : py > y2 ? py - y2 : 0;
     if (st.camBack) { const far = Math.hypot(dx, dy); if (far < 4) st.camBack = false; else { const k = Math.min(1, Math.max(0.1, 5 / far)); dx *= k; dy *= k; } }
@@ -835,7 +943,7 @@
   function toolIcon(kind) {
     const t = document.createElement('canvas'); t.width = t.height = 96; const c = t.getContext('2d');
     if (kind === 'build') {
-      drawBuild(c, 12, 42, 52, { v: BUILDS.findIndex(b => b.id === 'house') }, 0.6);
+      drawBuild(c, 40, 88, 36, { v: BUILDS.findIndex(b => b.id === 'house') }, 0.6);
       c.save(); c.translate(80, 94); c.rotate(0.45); TOOLS.hammer(c, 72); c.restore();
     } else if (kind === 'belt') {   // a corner of belt with a log on it
       const s = 64; c.lineCap = 'butt'; for (const [wide, col] of [[40, '#8a5a2e'], [33, '#b98a52'], [26, '#59616d']]) { c.strokeStyle = col; c.lineWidth = wide; c.beginPath(); c.moveTo(2, 64); c.lineTo(36, 64); c.quadraticCurveTo(64, 64, 64, 36); c.lineTo(64, 4); c.stroke(); }
@@ -846,16 +954,20 @@
     }
     return t.toDataURL();
   }
+  const buildIcons = {};
   function buildIcon(i) {
-    const t = document.createElement('canvas'); t.width = t.height = 112; const c = t.getContext('2d'), s = BUILDS[i].id === 'house' ? 52 : 64;
-    drawBuild(c, 56 - s / 2, 104 - s * 0.95, s, { v: i }, 0); return t.toDataURL();
+    if (buildIcons[i]) return buildIcons[i];
+    const t = document.createElement('canvas'), [w, h] = BUILDS[i].size; t.width = t.height = 208; const c = t.getContext('2d'), s = Math.min(196 / w, 186 / h, 150);
+    drawBuild(c, 104, 104 + h * s / 2, s, { v: i }, 0.3); return (buildIcons[i] = t.toDataURL());
   }
-  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); beltMode(false); } };
+  const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); } };
+  function showGroup(at) { st.menuGroup = at; st.menu.querySelectorAll('.groupTab').forEach((el, i) => el.classList.toggle('on', i === at)); st.menu.querySelectorAll('.bcard').forEach(el => el.classList.toggle('off', +el.dataset.in !== at)); }
   // smash mode: the buildings wobble, and tapping one takes it down; tapping anything else goes back to normal
-  const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) { st.menu.classList.remove('on'); st.bldBtn.classList.remove('on'); beltMode(false); } };
+  const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) { st.menu.classList.remove('on'); st.bldBtn.classList.remove('on'); } };
   // choosing a building opens the table, even when there isn't enough for it yet: then it shows what's still missing
   function onMenuDown(e) {
     if (!st || st.paused) return;
+    const tab = e.target.closest('.groupTab'); if (tab) { e.preventDefault(); showGroup(+tab.dataset.g); SFX.pick(); return; }
     const cd = e.target.closest('.bcard'); if (!cd) return;
     e.preventDefault(); e.stopPropagation(); cd.classList.add('down');
     track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { menuOpen(false); openTable(+cd.dataset.b); } });
@@ -884,44 +996,56 @@
       if (out && st.plan && st.plan.drag) planTo(ev);
     }, ev => { if (!out) { if (ev && !st.paused) openPlan(kind.b); } else if (ev) planDrop(ev); });
   }
-  // could a building stand here? Grass and flowers don't mind: they go into the bag
+  // ground a building or a belt can go on. Grass and flowers don't mind: they go into the bag
   const soft = o => !o || o.k === 'grass' || o.k === 'flower';
-  const fits = (x, y) => inWorld(x, y) && !isMount(x, y) && soft(st.w.cells[y * W + x]);
+  // the squares of a rectangle that something's in the way of: { x, y, line: what the voice says, o: the thing }
+  const WAY_LINES = { tree: 'wayTree', sapling: 'waySapling', stump: 'wayStump', rock: 'wayRock', belt: 'wayBelt', build: 'wayBuild' };
+  const inTheWay = r => squares(r).filter(([x, y]) => isMount(x, y) || !soft(cellAt(st.w, x, y))).map(([x, y]) => { const o = isMount(x, y) ? null : cellAt(st.w, x, y); return { x, y, o, line: o ? WAY_LINES[o.k] : 'wayMount' }; });
+  function sayWay() { const q = st.plan, all = q && inTheWay(q); if (all && all.length) say(all.find(a => a.o)?.line || all[0].line, true); }
+  // the blueprint comes out on free ground near him, with room for its belt if it makes something
   function openPlan(b, at) {
-    menuOpen(false); smashMode(false); beltMode(false); st.held = null; const p = st.p;
-    if (!at) { const f = { left: [-2, 0], right: [2, 0], up: [0, -2], down: [0, 2] }[p.face] || [0, 2], px = Math.floor(p.x), py = Math.floor(p.y);
-      at = freeNear(px + f[0], py + f[1], 5, (x, y) => fits(x, y) && Math.max(Math.abs(x - px), Math.abs(y - py)) > 1) || [px + f[0], py + f[1]]; }
-    st.plan = { b, x: at[0], y: at[1], drag: null, no: 0 };
+    menuOpen(false); smashMode(false); st.held = null; const p = st.p, [w, h] = footOf(b), px = Math.floor(p.x), py = Math.floor(p.y);
+    if (!at) {
+      const f = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.face] || [0, 1], cx = p.x + f[0] * (1.5 + w / 2), cy = p.y + f[1] * (1.5 + h / 2); let least = 1e9;
+      for (let y = py - 9; y <= py + 9; y++) for (let x = px - 9; x <= px + 9; x++) {
+        const r = { x, y, w, h }; if (gapTo(p.x, p.y, r) < 0.6 || inTheWay(r).length) continue; const far = dist(x + w / 2, y + h / 2, cx, cy) + (BUILDS[b].makes && !openGround(st.w, x + w, y + h - 1) ? 2 : 0); if (far < least) { least = far; at = r; }
+      }
+      at = at || { x: clamp(px + 1, 0, W - w), y: clamp(py, 0, H - h) };
+    }
+    st.plan = { b, x: at.x, y: at.y, w, h, drag: null, no: 0 };
   }
   function planBack() { if (!st.plan) return; st.plan = null; SFX.pick(); }
   function planDown(e) {
-    const q = st.plan, [wx, wy] = toWorld(e), on = Math.abs(wx - q.x - 0.5) < 1.1 && wy > q.y - 1 && wy < q.y + 1.4;
+    const q = st.plan, [wx, wy] = toWorld(e), on = wx > q.x - 0.5 && wx < q.x + q.w + 0.5 && wy > q.y - 0.8 && wy < q.y + q.h + 0.4, mx = q.x + q.w / 2, my = q.y + q.h / 2;
     if (q.drag && !on) return;   // a second finger resting on the screen
-    q.drag = on ? { dx: q.x + 0.5 - wx, dy: q.y + 0.5 - wy } : { dx: 0, dy: 0 }; const mine = q.drag; planTo(e);   // touched somewhere else: it comes to the finger
+    q.drag = on ? { dx: mx - wx, dy: my - wy } : { dx: 0, dy: 0 }; const mine = q.drag; planTo(e);   // touched somewhere else: it comes to the finger
     track(e.pointerId, ev => { if (st.plan === q && q.drag === mine) planTo(ev); }, ev => { if (ev && st.plan === q && q.drag === mine) planDrop(ev); });
   }
   function planTo(ev) { const q = st.plan, [, , sx, sy] = toWorld(ev); Object.assign(q.drag, { sx, sy, over: overBag(ev.clientX, ev.clientY) }); planSnap(); }
   function planSnap() {
-    const q = st.plan, x = clamp(Math.floor((q.drag.sx + st.cam.x) / st.ts + q.drag.dx), 0, W - 1), y = clamp(Math.floor((q.drag.sy + st.cam.y) / st.ts + q.drag.dy), 0, H - 1);
-    if (x !== q.x || y !== q.y) { q.x = x; q.y = y; if (!q.drag.over) blip(fits(x, y) ? 620 : 300, 0.04, 'sine', 0.08); }
+    const q = st.plan, x = clamp(Math.round((q.drag.sx + st.cam.x) / st.ts + q.drag.dx - q.w / 2), 0, W - q.w), y = clamp(Math.round((q.drag.sy + st.cam.y) / st.ts + q.drag.dy - q.h / 2), 0, H - q.h);
+    if (x !== q.x || y !== q.y) { q.x = x; q.y = y; if (!q.drag.over) blip(inTheWay(q).length ? 300 : 620, 0.04, 'sine', 0.08); }
   }
-  function planDrop(ev) { const q = st.plan; if (!q || !q.drag) return; planTo(ev); const over = q.drag.over; q.drag = null; if (over) planBack(); }
+  function planDrop(ev) { const q = st.plan; if (!q || !q.drag) return; planTo(ev); const over = q.drag.over; q.drag = null; if (over) planBack(); else sayWay(); }
   function planBuild() {
     const q = st.plan, p = st.p; if (!q) return;
-    if (!fits(q.x, q.y)) { q.no = 0.5; SFX.boing(); return; }
-    p.task = { kind: 'build', b: q.b, tx: q.x, ty: q.y, x: q.x + 0.5, y: q.y + 0.5, hits: 0 }; p.path = null; p.repath = 0; st.plan = null; say('build');
+    if (inTheWay(q).length) { q.no = 0.5; SFX.boing(); sayWay(); return; }
+    p.task = { kind: 'build', b: q.b, rect: { x: q.x, y: q.y, w: q.w, h: q.h }, x: q.x + q.w / 2, y: q.y + q.h - 0.5, hits: 0 }; p.path = null; p.repath = 0; st.plan = null; say('build');
   }
   // the building goes up: out of the waiting ones and into the world, in one go
-  function putUp(b, x, y) {
-    const w = st.w, i = y * W + x, was = w.cells[i], at = w.waiting.lastIndexOf(b); if (at < 0) return; w.waiting.splice(at, 1);
-    w.cells[i] = { k: 'build', x, y, v: b, born: w.t }; lookOver(w);
-    if (was) gain(was.k === 'grass' ? 'fiber' : 'flower', x + 0.5, y + 0.4);
-    for (let k = st.drops.length - 1; k >= 0; k--) { const d = st.drops[k]; if (Math.floor(d.x) === x && Math.floor(d.y) === y) { st.drops.splice(k, 1); gain(d.item, d.x, d.y); } }   // nothing's left underneath
-    SFX.pop(1); SFX.pop(3); st.shake = 0.1; say(BUILDS[b].line); burst(x + 0.5, y + 0.5, 18, ['#fff6c8', '#ffe27a', '#c9a06a'], 3, 'spark'); save();
+  function putUp(b, r) {
+    const w = st.w, at = w.waiting.lastIndexOf(b); if (at < 0) return; if (inTheWay(r).length) { openPlan(b, r); return; } w.waiting.splice(at, 1);
+    const was = squares(r).map(([x, y]) => w.cells[y * W + x]).filter(Boolean); standOn(w, { k: 'build', ...r, v: b, born: w.t }); lookOver(w);
+    for (const o of was) gain(o.k === 'grass' ? 'fiber' : 'flower', o.x + 0.5, o.y + 0.4);
+    for (let k = st.drops.length - 1; k >= 0; k--) { const d = st.drops[k]; if (inRect(d.x, d.y, r)) { st.drops.splice(k, 1); gain(d.item, d.x, d.y); } }   // nothing's left underneath
+    if (inRect(st.p.x, st.p.y, r)) { const out = stepOut(r); if (out) { st.p.x = out[0]; st.p.y = out[1]; } }
+    SFX.pop(1); SFX.pop(3); st.shake = 0.1; say(BUILDS[b].line); burst(r.x + r.w / 2, r.y + r.h / 2, 24, ['#fff6c8', '#ffe27a', '#c9a06a'], 3.5, 'spark'); save();
   }
+  // the nearest free place beside a rectangle, for somebody standing in it
+  function stepOut(r) { let best = null, least = 1e9; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) if (!inRect(x, y, r) && !blockedAt(x + 0.5, y + 0.5)) { const d = dist(x + 0.5, y + 0.5, st.p.x, st.p.y); if (d < least) { least = d; best = [x + 0.5, y + 0.5]; } } return best; }
   // a finger dragging something near the edge of the screen moves the view along
   function edgeScroll(dt) {
-    const f = st.line && st.line.moved ? st.line : st.plan && st.plan.drag; if (!f || f.sx == null || f.over) return;
+    const f = st.line ? st.line.moved && st.line : st.plan && st.plan.drag; if (!f || f.sx == null || f.over) return;
     const zone = 70, bagTop = st.vh - 92, push = v => clamp(v / zone, 0, 1) * 10 * st.ts * dt;
     const dx = push(f.sx - st.vw + zone) - push(zone - f.sx), dy = push(f.sy - bagTop + zone) - push(zone - f.sy); if (!dx && !dy) return;
     st.cam.x += dx; st.cam.y += dy; clampCam(); if (st.line) lineHere(); else planSnap();
@@ -929,24 +1053,24 @@
   // a building all in one colour, like a drawing of it. Made once for each size and colour
   function tinted(b, s, colour, strength) {
     const key = [b, s, colour].join(); if (st.tints[key]) return st.tints[key];
-    const w = s * 2.4, h = s * 2.6, t = document.createElement('canvas'); t.width = Math.ceil(w * st.dpr); t.height = Math.ceil(h * st.dpr); const c = t.getContext('2d'); c.scale(st.dpr, st.dpr);
-    drawBuild(c, s * 0.7, s * 1.4, s, { v: b }, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strength; c.fillStyle = colour; c.fillRect(0, 0, w, h);
-    return (st.tints[key] = { t, w, h, draw(to, x, y) { to.drawImage(t, x - s * 0.7, y - s * 1.4, w, h); } });   // x, y: the top left of its tile
+    const [pw, ph] = BUILDS[b].size, w = s * (pw + 0.5), h = s * (ph + 0.9), t = document.createElement('canvas'); t.width = Math.ceil(w * st.dpr); t.height = Math.ceil(h * st.dpr); const c = t.getContext('2d'); c.scale(st.dpr, st.dpr);
+    drawBuild(c, w / 2, h - s * 0.3, s, { v: b }, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strength; c.fillStyle = colour; c.fillRect(0, 0, w, h);
+    return (st.tints[key] = { t, w, h, draw(to, cx, by) { to.drawImage(t, cx - w / 2, by - h + s * 0.3, w, h); } });   // cx, by: the middle of its front edge
   }
   function drawPlan(c, s, now) {
     const q = st.plan; if (q.drag && q.drag.over) return;
-    const ok = fits(q.x, q.y), x = q.x * s, y = q.y * s;
-    gridLines(c, s, q.x, q.y, 3);
-    c.fillStyle = ok ? 'rgba(70,220,90,.5)' : 'rgba(235,60,45,.5)'; c.fillRect(x, y, s, s);
-    c.strokeStyle = ok ? '#eaffea' : '#ffe0da'; c.lineWidth = Math.max(2, s * 0.05); c.strokeRect(x, y, s, s);
+    const bad = new Set(inTheWay(q).map(a => a.y * W + a.x)), cx = (q.x + q.w / 2) * s, by = (q.y + q.h - 0.1) * s;
+    gridLines(c, s, q, 5);
     if (q.no > 0) q.no = Math.max(0, q.no - 1 / 60);
-    c.save(); c.translate(Math.sin(q.no * 40) * s * 0.12, q.drag ? -s * 0.12 : Math.sin(now * 3) * s * 0.03); c.globalAlpha = 0.88;
-    tinted(q.b, s, ok ? '#d6ffdb' : '#ff8f7f', 0.4).draw(c, x, y); c.restore(); c.globalAlpha = 1;
+    c.save(); c.translate(Math.sin(q.no * 40) * s * 0.12, q.drag ? -s * 0.12 : Math.sin(now * 3) * s * 0.03); c.globalAlpha = 0.88; tinted(q.b, s, bad.size ? '#ffc9bf' : '#e6ffe9', 0.3).draw(c, cx, by); c.restore();
+    for (const [x, y] of squares(q)) {   // over the picture, so a red square can't be missed
+      const red = bad.has(y * W + x); c.globalAlpha = 1; c.fillStyle = red ? 'rgba(235,50,35,.55)' : 'rgba(70,235,90,.2)'; c.fillRect(x * s + 2, y * s + 2, s - 4, s - 4); c.strokeStyle = red ? '#ffdcd6' : '#eaffea'; c.lineWidth = Math.max(2, s * 0.045); c.strokeRect(x * s + 2, y * s + 2, s - 4, s - 4);
+    }
   }
   // faint lines between the tiles around one, fading out with distance
-  function gridLines(c, s, tx, ty, far) {
+  function gridLines(c, s, r, far) {
     c.lineWidth = 1.5;
-    for (let y = ty - far; y <= ty + far; y++) for (let x = tx - far; x <= tx + far; x++) { const d = dist(x, y, tx, ty); if (d > far + 0.3) continue; c.strokeStyle = `rgba(255,255,255,${0.5 * (1 - d / (far + 1))})`; c.strokeRect(x * s, y * s, s, s); }
+    for (let y = r.y - far; y < r.y + r.h + far; y++) for (let x = r.x - far; x < r.x + r.w + far; x++) { const d = gapTo(x + 0.5, y + 0.5, r); if (d > far) continue; c.strokeStyle = `rgba(255,255,255,${0.6 * (1 - d / (far + 0.5))})`; c.strokeRect(x * s, y * s, s, s); }
   }
   function planButton(name, draw, press) {
     const el = document.createElement('div'); el.className = 'planBtn ' + name; const t = document.createElement('canvas'); t.width = t.height = 96; draw(t.getContext('2d')); el.appendChild(t); st.box.appendChild(el);
@@ -962,8 +1086,8 @@
   // under the blueprint, or above it when there's no room; out of the way while it's being dragged
   function placePlanButtons() {
     const q = st.plan, on = !!q && !q.drag; st.yes.classList.toggle('on', on); st.back.classList.toggle('on', on); if (!on) return;
-    const s = st.ts, cx = clamp((q.x + 0.5) * s - st.cam.x, 70, st.vw - 120), low = (q.y + 1) * s - st.cam.y + 14, y = clamp(low + 78 > st.vh - 96 ? (q.y - 0.75) * s - st.cam.y - 86 : low, 8, st.vh - 180);
-    st.yes.classList.toggle('no', !fits(q.x, q.y)); st.yes.style.transform = `translate(${Math.round(cx - 39)}px,${Math.round(y)}px)`; st.back.style.transform = `translate(${Math.round(cx + 52)}px,${Math.round(y + 9)}px)`;
+    const s = st.ts, cx = clamp((q.x + q.w / 2) * s - st.cam.x, 70, st.vw - 120), low = (q.y + q.h) * s - st.cam.y + 14, y = clamp(low + 78 > st.vh - 96 ? (q.y - 0.5) * s - st.cam.y - 86 : low, 8, st.vh - 180);
+    st.yes.classList.toggle('no', !!inTheWay(q).length); st.yes.style.transform = `translate(${Math.round(cx - 39)}px,${Math.round(y)}px)`; st.back.style.transform = `translate(${Math.round(cx + 52)}px,${Math.round(y + 9)}px)`;
   }
 
   /* ---------- the building table ----------
@@ -971,7 +1095,7 @@
      blueprint (full once a piece has landed in it), moving: pieces on their way, done: every place is filled and paid for.
      The bag isn't touched until the last piece is in. */
   function openTable(b) {
-    planBack(); smashMode(false); beltMode(false); st.held = null;
+    planBack(); smashMode(false); st.held = null;
     const cv = document.createElement('canvas'); cv.className = 'buildTable'; st.box.appendChild(cv);
     st.table = { b, cv, c: cv.getContext('2d'), in: Object.fromEntries(Object.keys(BUILDS[b].cost).map(it => [it, 0])), cells: [], places: [], moving: [], drag: null, t: 0, quiet: 0, dirty: true, done: 0, hop: null, sayLine: 0 };
     cv.addEventListener('pointerdown', onTableDown); layTable(); say(BUILDS[b].line, true); paintTable();
@@ -996,7 +1120,7 @@
     T.panels = items.map(item => { const panel = { item, x: x - 8, y: shelf + 10, w: cw * BUNDLE + 16, h: h - shelf - 20 }; for (let n = 1; n <= BUNDLE; n++) { T.cells.push({ item, n, x: x + cw / 2, y: shelf + 10 + (h - shelf - 20) / 2, w: cw, h: h - shelf - 20, back: null }); x += cw; } x += gap; return panel; });
     T.close = { x: w - 76, y: top + 46, r: 36 };
     // the building in colour, and the same as a pale blue drawing
-    const pic = pale => { const t = document.createElement('canvas'); t.width = T.cv.width; t.height = T.cv.height; const c = t.getContext('2d'); c.scale(st.dpr, st.dpr); c.beginPath(); c.rect(14, 12, w - 28, shelf - 22); c.clip(); drawBuild(c, w / 2 - s / 2, T.ground - s * 0.88, s, { v: T.b }, 0.4);
+    const pic = pale => { const t = document.createElement('canvas'); t.width = T.cv.width; t.height = T.cv.height; const c = t.getContext('2d'); c.scale(st.dpr, st.dpr); c.beginPath(); c.rect(14, 12, w - 28, shelf - 22); c.clip(); drawBuild(c, w / 2, T.ground, s, { v: T.b }, 0.4);
       if (pale) { c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.8; c.fillStyle = '#a9cdea'; c.fillRect(0, 0, w, h); } return t; };
     T.colour = pic(false); T.pale = pic(true); T.back = tableBack(T); T.dirty = true;
   }
@@ -1159,7 +1283,6 @@
   function onBagDown(e) {
     if (!st || st.paused) return;
     if (e.target.closest('.bld')) { e.preventDefault(); planBack(); menuOpen(!st.menu.classList.contains('on')); SFX.pick(); return; }
-    if (e.target.closest('.beltTool')) { e.preventDefault(); beltMode(!st.belting); SFX.pick(); return; }
     if (e.target.closest('.smash')) { e.preventDefault(); planBack(); smashMode(!st.smashing); SFX.pick(); return; }
     const sl = e.target.closest('.slot'); if (!sl) return;
     if (st.made.includes(sl)) { e.preventDefault(); onMadeDown(e, st.made.indexOf(sl)); return; }
@@ -1205,6 +1328,7 @@
     } else {
       if (isMount(tx, ty)) return;
       const belt = cellAt(w, tx, ty); if (belt && belt.k === 'belt' && canTake(belt, item, belt.v)) { w.inv[item]--; showInv(); SFX.pop(0); handOn(belt, item, belt.v, 0); save(); return; }   // onto a belt
+      if (belt && belt.k === 'build') { if (kindOfBuild(belt).stores) { belt.shake = 1; SFX.pop(2); return; } const free = freeNear(tx, ty, 4, (x, y) => !blocked(x, y)); if (!free) return; wx = free[0] + 0.5; wy = free[1] + 0.5; }   // not under a building
       w.inv[item]--; showInv(); SFX.pop(0);
       st.drops.push({ item, x: wx, y: wy, born: w.t });
     }
@@ -1215,14 +1339,10 @@
   function toWorld(e) { const r = st.cv.getBoundingClientRect(); return [(e.clientX - r.left + st.cam.x) / st.ts, (e.clientY - r.top + st.cam.y) / st.ts, e.clientX - r.left, e.clientY - r.top]; }
   // what's under the finger: a wolf, a thing on the ground, a mountain, or nothing
   function pick(wx, wy) {
-    if (st.smashing) {   // smash mode: a building under the finger (its picture, which stands up above its tile)
-      let best = null;
-      for (let ty = Math.floor(wy) - 1; ty <= Math.floor(wy) + 2; ty++) for (let tx = Math.floor(wx) - 1; tx <= Math.floor(wx) + 1; tx++) {
-        if (!inWorld(tx, ty)) continue; const o = st.w.cells[ty * W + tx]; if (!o || o.k !== 'build') continue;
-        if (wx >= tx - 0.2 && wx <= tx + 1.2 && wy >= ty - 0.6 && wy <= ty + 1 && (!best || o.y > best.y)) best = o;
-      }
-      if (best) return { build: best };
+    const build = st.w.builds.filter(o => wx > o.x - 0.1 && wx < o.x + o.w + 0.1 && wy > o.y - (o.w > 1 ? 0.3 : 0.6) && wy < o.y + o.h).sort((a, b) => b.y + b.h - a.y - a.h)[0];   // its picture stands up a bit above its squares
+    if (st.smashing) {
       const o = cellAt(st.w, Math.floor(wx), Math.floor(wy)); if (o && o.k === 'belt') return { belt: o };
+      if (build) return { build };
     }
     for (const w of st.wolves) if (w.dying == null && w.fade == null && dist(wx, wy, w.x + 0.1, w.y - 0.35) < 0.75) return { wolf: w };
     for (const d of st.drops) if (dist(wx, wy, d.x, d.y - 0.15) < 0.55) return { drop: d };
@@ -1234,7 +1354,8 @@
       else if (o.k === 'rock' || o.k === 'grass' || o.k === 'flower') hit = wx >= tx - 0.05 && wx <= tx + 1.05 && wy >= ty && wy <= ty + 1;
       if (hit && (!best || o.y > best.y)) best = o;
     }
-    if (best) return { obj: best };
+    if (best && !(build && best.y < build.y + build.h - 1)) return { obj: best };
+    if (build) return { build };
     const tx = Math.floor(wx), ty = Math.floor(wy);
     if (isMount(tx, ty) && inWorld(tx, ty)) return { mount: [tx, ty] };
     return null;
@@ -1250,6 +1371,10 @@
     if (st.smashing && fresh) {
       if (h && h.build) { p.task = { kind: 'smash', obj: h.build, hits: 0 }; p.path = null; p.repath = 0; say('smash'); return; }
       smashMode(false);   // tapped something else: back to normal
+    }
+    if (h && h.build) {   // a wiggle and its name, no more
+      if (fresh) { h.build.wiggle = 0.7; SFX.pop(2); say(kindOfBuild(h.build).line, true); if (st.held) st.held.on = h.build; p.task = p.task && p.task.kind === 'build' ? p.task : null; return; }
+      if (st.held && st.held.on === h.build) return;
     }
     if (h && h.wolf) { if (fresh) { p.task = { kind: 'big', wolf: h.wolf }; p.path = null; say('wolf'); } return; }
     if (h && (h.obj || h.drop || h.mount)) {
@@ -1270,7 +1395,7 @@
     try { st.cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (st.menu.classList.contains('on')) { menuOpen(false); return; }
     if (st.plan) { planDown(e); return; }
-    if (st.belting) { lineDown(e); return; }
+    if (!st.smashing && lineDown(e)) return;
     const [wx, wy, sx, sy] = toWorld(e); st.held = { id: e.pointerId, sx, sy }; aim(wx, wy, true);
   }
   function onMove(e) {
@@ -1286,69 +1411,98 @@
   }
 
   /* ---------- drawing a belt with a finger ----------
-     st.line: path, the tiles the finger's been through; was, what each of them was before (so going back undoes it); mine,
-     the new pieces; erase, for a line that began by going back along a belt: that takes the belt up instead. */
-  const beltMode = on => { if (st.line) endLine(); if (on && !st.belting) say('belt', true); st.belting = on; st.beltBtn.classList.toggle('on', on); if (on) { smashMode(false); st.menu.classList.remove('on'); st.bldBtn.classList.remove('on'); planBack(); st.held = null; if (st.p.task && st.p.task.kind === 'go') st.p.task = null; } };
-  const tileKey = (x, y) => y * W + x, canBelt = (x, y) => { if (!inWorld(x, y) || isMount(x, y)) return false; const o = st.w.cells[tileKey(x, y)]; return soft(o) || o.k === 'belt'; };
-  const isStop = (x, y) => { const b = kindOfBuild(cellAt(st.w, x, y)); return !!(b.makes || b.stores); };   // a building a belt can start or end at
+     A belt is taken by its end (its arrow) and the whole of it, from the building it starts at, becomes the line: path, its
+     squares in order (first the building's own, and last the building it runs into, if it does). Every move of the finger
+     makes the path longer or cuts it back, and lays it again. mine: the pieces that are the belt's own; was: what was on
+     each square otherwise (grass, or another belt that it crosses or joins). */
+  const tileKey = (x, y) => y * W + x, canBelt = (x, y) => { if (!inWorld(x, y) || isMount(x, y)) return false; const o = cellAt(st.w, x, y); return soft(o) || o.k === 'belt'; };
   const wayFrom = (a, b) => WAYS.findIndex(([dx, dy]) => a[0] + dx === b[0] && a[1] + dy === b[1]);
+  const handleAt = o => { const far = o.end === 'open' ? 0.86 : 0.45; return [o.x + 0.5 + WAYS[o.v][0] * far, o.y + 0.5 + WAYS[o.v][1] * far]; };
+  // the end of a belt near the finger. An open one, with its arrow, is easy to get hold of
+  function endNear(wx, wy) {
+    let best = null, least = 1e9; for (const o of st.w.belts) {
+      if (!o.end) continue; const [hx, hy] = handleAt(o), d = Math.min(dist(wx, wy, hx, hy), o.owner || o.end === 'met' ? 1e9 : dist(wx, wy, o.x + 0.5, o.y + 0.5) + 0.2); if (d < (o.end === 'open' ? 0.85 : 0.42) && d < least) { least = d; best = o; }
+    }
+    return best;
+  }
   function lineDown(e) {
-    if (st.line && st.line.moved) return;                                  // a second finger. One that was only resting gives way
-    const [wx, wy, sx, sy] = toWorld(e), x = Math.floor(wx), low = Math.floor(wy), y = !isStop(x, low) && isStop(x, low + 1) && soft(cellAt(st.w, x, low)) && wy - low > 0.2 ? low + 1 : low;   // on the roof of a mill: from the mill
-    const L = st.line = { path: canBelt(x, y) || isStop(x, y) ? [[x, y]] : [], was: new Map(), mine: new Map(), erase: false, moved: false, sx, sy };
-    track(e.pointerId, ev => { if (st.line !== L) return; const [, , nx, ny] = toWorld(ev); if (!L.moved && Math.hypot(nx - sx, ny - sy) < 14) return; L.moved = true; L.sx = nx; L.sy = ny; lineHere(); },
-      ev => { if (st?.line !== L) return; if (ev && L.moved && !L.erase) ontoRoof(ev); endLine(); if (ev && !L.moved && !takeOffBelt(wx, wy)) { beltMode(false); aim(wx, wy, true); } });   // a tap, not a line: back to walking about
+    if (st.line && st.line.moved) return true;                             // a second finger. One that was only resting gives way
+    const [wx, wy, sx, sy] = toWorld(e), end = endNear(wx, wy); if (!end || st.p.scared > 0) return false; const [hx, hy] = handleAt(end);
+    const L = st.line = { ...wholeBelt(end), moved: false, sx, sy, x0: sx, y0: sy, ox: hx - wx, oy: hy - wy, tile: tileKey(end.x, end.y) }; st.held = null;
+    track(e.pointerId, ev => { if (st.line !== L) return; const [, , nx, ny] = toWorld(ev); if (!L.moved && Math.hypot(nx - sx, ny - sy) < 12) return; L.moved = true; L.sx = nx; L.sy = ny; lineHere(); },
+      ev => { if (st?.line !== L) return; endLine(); if (ev && !L.moved && !takeOffBelt(wx, wy)) aim(wx, wy, true); });   // only a tap: as anywhere else
+    return true;
   }
-  // let go on the roof of a storehouse, which stands up over the tile behind it: into the storehouse
-  function ontoRoof(ev) { const L = st.line, at = L.path[L.path.length - 1], y = toWorld(ev)[1]; if (at && L.path.length > 1 && !isStop(...at) && isStop(at[0], at[1] + 1) && y - at[1] > 0.2 && y < at[1] + 1 && !L.path.some(p => p[0] === at[0] && p[1] === at[1] + 1)) lineTo(at[0], at[1] + 1); }
-  function lineHere() { const L = st.line; lineTo(clamp(Math.floor((L.sx + st.cam.x) / st.ts), 0, W - 1), clamp(Math.floor((L.sy + st.cam.y) / st.ts), 0, H - 1)); }
-  // the finger's on this tile now: the line goes there by the shortest way round whatever's in between
+  // everything the belt with this end is made of
+  function wholeBelt(end) {
+    const w = st.w, path = [[end.x, end.y]], was = new Map(), mine = new Map(), seen = new Set(); let o = end, way = end.bend, from = end.owner || null;
+    while (o && !o.owner && !seen.has(o)) {
+      seen.add(o); const key = tileKey(o.x, o.y), over = o.cross != null; if (over) was.set(key, { o, v: way === o.v ? o.cross : o.v, cross: null }); else mine.set(key, o);
+      const q = feeder(w, o, way); if (!q || seen.has(q)) break; path.unshift([q.x, q.y]); if (q.owner) from = q.owner; else if (q.cross == null) way = q.bend; o = q;
+    }
+    if (end.end === 'met') { const [x, y] = [end.x + WAYS[end.v][0], end.y + WAYS[end.v][1]], q = cellAt(w, x, y); path.push([x, y]); if (q.k === 'belt') was.set(tileKey(x, y), { o: q, v: q.v, cross: q.cross }); }
+    return { path, was, mine, from, laid: 0 };
+  }
+  // where the finger is, in squares. It may have taken hold a bit to the side of the arrow: that's made up for, less and less as it moves off
+  function lineHere() {
+    const L = st.line, k = clamp(1 - Math.hypot(L.sx - L.x0, L.sy - L.y0) / (st.ts * 1.6), 0, 1), x = clamp(Math.floor((L.sx + st.cam.x) / st.ts + L.ox * k), 0, W - 1), y = clamp(Math.floor((L.sy + st.cam.y) / st.ts + L.oy * k), 0, H - 1);
+    if (tileKey(x, y) !== L.tile) { L.tile = tileKey(x, y); lineTo(x, y); }
+  }
+  // the finger's on this square now: the belt goes there by the shortest way round whatever's in between
+  const ownTile = (L, [x, y]) => L.mine.has(tileKey(x, y));
   function lineTo(x, y) {
-    const L = st.line; let last = L.path[L.path.length - 1]; if (!last) { if (canBelt(x, y) || isStop(x, y)) L.path.push([x, y]); return; }
-    if (last[0] === x && last[1] === y) return;
-    const back = L.path.findIndex(p => p[0] === x && p[1] === y);
-    if (!L.erase && back >= 0) { L.path.length = back + 1; layLine(); return; }   // gone back: the rest of it goes again
-    if (L.path.length > 1 && isStop(...last) && !L.erase) { L.path.pop(); last = L.path[L.path.length - 1]; }   // on past a building it could have ended at
-    if (L.erase) { const n = 4 * Math.max(Math.abs(x - last[0]), Math.abs(y - last[1])); for (let i = 1; i <= n; i++) pullUp(Math.round(last[0] + (x - last[0]) * i / n), Math.round(last[1] + (y - last[1]) * i / n)); L.path = [[x, y]]; return; }   // every belt the finger goes over
-    const route = beltRoute(last, [x, y], L.path); if (!route) return;
-    if (L.path.length === 1) { const first = cellAt(st.w, ...route[0]); if (first && first.k === 'belt' && first.cross == null && first.v === turned(wayFrom(last, route[0]))) { L.erase = true; pullUp(...last); for (const at of route) pullUp(...at); L.path = [[x, y]]; return; } }
-    L.path.push(...route); layLine();
+    const L = st.line, onto = cellAt(st.w, x, y), home = L.from && onto === L.from, back = home ? 0 : L.path.findIndex(p => p[0] === x && p[1] === y);
+    if (back >= 0) { if (L.path.length > back + 1) { L.path.length = back + 1; layLine(); } return; }   // gone back along it: the rest of it goes
+    while (L.path.length > 1 && !ownTile(L, L.path[L.path.length - 1])) L.path.pop();      // on past a building or a belt that it could have ended at
+    const route = beltRoute(L, x, y); if (!route) { layLine(); return; }
+    if (L.from && L.path.length === 1) L.path[0] = route.shift();   // the side of the building it comes out of
+    L.path.push(...route); L.laid++; layLine();
   }
-  function beltRoute(from, to, not) {
-    const end = tileKey(...to), seen = new Set(not.map(p => tileKey(...p))), came = new Map(), far = Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]) + 10; let edge = [[...from]]; seen.add(tileKey(...from));
-    const across = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]), ways = across ? [0, 2, 1, 3] : [1, 3, 0, 2];
+  // squares from the end of the path to (x, y). Another belt can be crossed straight over, or be where it ends, but never followed
+  function beltRoute(L, x, y) {
+    const w = st.w, goal = cellAt(w, x, y), stop = goal && goal.k === 'build' ? goal : null; if (stop && !isStop(stop)) return null;
+    const last = L.path[L.path.length - 1], outside = L.from && L.path.length === 1, seen = new Set(L.path.slice(outside ? 1 : 0).map(p => tileKey(...p))), came = new Map();
+    const starts = outside ? waysOut(L.from) : [0, 1, 2, 3].map(way => [...last, way]); starts.sort((a, b) => dist(...beyond(a), x, y) - dist(...beyond(b), x, y));
+    const far = Math.abs(x - last[0]) + Math.abs(y - last[1]) + 12; let edge = starts.map(([sx, sy, way]) => ({ x: sx, y: sy, way, prev: null }));
     for (let n = 0; n < far && edge.length; n++) {
       const next = [];
-      for (const [x, y] of edge) for (const way of ways) {
-        const nx = x + WAYS[way][0], ny = y + WAYS[way][1], key = tileKey(nx, ny); if (!inWorld(nx, ny) || seen.has(key) || !(canBelt(nx, ny) || (key === end && isStop(nx, ny)))) continue;
-        seen.add(key); came.set(key, [x, y]); next.push([nx, ny]);
-        if (key === end) { const route = []; let at = [nx, ny]; while (at[0] !== from[0] || at[1] !== from[1]) { route.unshift(at); at = came.get(tileKey(...at)); } return route; }
+      for (const at of edge) {
+        const nx = at.x + WAYS[at.way][0], ny = at.y + WAYS[at.way][1]; if (!inWorld(nx, ny)) continue; const key = tileKey(nx, ny), q = cellAt(w, nx, ny), here = { x: nx, y: ny, way: at.way, prev: at };
+        const done = () => { const route = []; for (let p = here; p; p = p.prev) route.unshift([p.x, p.y]); return outside ? route : route.slice(1); };
+        if (stop && q === stop) return done(); if (!canBelt(nx, ny)) continue;
+        const other = q && q.k === 'belt' && !L.mine.has(key) ? q : null;
+        if (nx === x && ny === y && !seen.has(key)) { if (other && !leadsIn(other, at.way)) continue; return done(); }
+        const mark = other ? key + W * H * (1 + at.way % 2) : key; if (seen.has(key) || came.has(mark)) continue;
+        if (other) { if (other.cross != null || other.v % 2 === at.way % 2) continue; came.set(mark, 1); next.push(here); continue; }   // straight over
+        came.set(mark, 1); const ways = [0, 1, 2, 3].filter(way => way !== turned(at.way)); const wide = Math.abs(x - nx) >= Math.abs(y - ny) ? 0 : 1; ways.sort((a, b) => (a % 2 === wide ? 0 : 1) - (b % 2 === wide ? 0 : 1));
+        for (const way of ways) next.push({ ...here, way });
       }
       edge = next;
     }
     return null;
   }
-  /* the pieces along the line, each going the way the finger went. Where there's a belt already: straight over it makes a
-     crossing, ending on it joins it, and turning on it (or starting on it and leaving) turns that piece the finger's way */
+  // the pieces along the path, each going the way the finger went
   function layLine() {
-    const L = st.line, w = st.w; for (const [key, was] of L.was) { w.cells[key] = was.o; if (was.o && was.o.k === 'belt') { was.o.v = was.v; was.o.cross = was.cross; } }
-    const on = new Set(L.path.map(p => tileKey(...p))); for (const [key, piece] of L.mine) if (!on.has(key)) { emptyBelt(piece); L.mine.delete(key); } for (const key of [...L.was.keys()]) if (!on.has(key)) L.was.delete(key);
+    const L = st.line, w = st.w, on = new Set(L.path.map(p => tileKey(...p)));
+    for (const [key, was] of L.was) { w.cells[key] = was.o; if (was.o && was.o.k === 'belt') { was.o.v = was.v; was.o.cross = was.cross; } if (!on.has(key)) L.was.delete(key); }
+    for (const [key, piece] of L.mine) if (!on.has(key)) { if (w.cells[key] === piece) w.cells[key] = null; emptyBelt(piece); L.mine.delete(key); }
     L.path.forEach(([x, y], i) => {
-      if (isStop(x, y) || L.path.length < 2) return; const a = i ? wayFrom(L.path[i - 1], [x, y]) : null, b = i < L.path.length - 1 ? wayFrom([x, y], L.path[i + 1]) : null, key = tileKey(x, y);
-      if (!L.was.has(key)) { const o = w.cells[key]; L.was.set(key, { o, v: o?.v, cross: o?.cross }); SFX.pop(i % 6); }
-      const o = L.was.get(key).o;
-      if (!o || o.k !== 'belt') { let piece = L.mine.get(key); if (!piece) L.mine.set(key, piece = { k: 'belt', x, y, v: 0, cross: null, on: [] }); piece.v = b ?? a; w.cells[key] = piece; return; }
-      const has = way => way === o.v || way === o.cross;
-      if (b == null) { if (!has(a) && o.cross != null) { o.v = a; o.cross = null; } }                       // ends here: it joins
-      else if (a == null || a !== b) { if (!(o.cross == null && o.v === b)) { o.v = b; o.cross = null; } }   // starts or turns here
-      else if (!has(a)) { if (a % 2 === o.v % 2) o.v = a; else o.cross = a; }                                // straight over it
+      const key = tileKey(x, y), a = i ? wayFrom(L.path[i - 1], [x, y]) : null, b = i < L.path.length - 1 ? wayFrom([x, y], L.path[i + 1]) : null;
+      if (!i && L.from) { if (b != null && L.from.stub) putStub(L.from, [x, y, b]); return; }
+      if (i === L.path.length - 1 && !canBelt(x, y)) return;                                   // the building it runs into
+      if (!L.mine.has(key)) {
+        if (!L.was.has(key)) { const o = w.cells[key] || null; L.was.set(key, { o, v: o?.v, cross: o?.cross }); }
+        const o = L.was.get(key).o; if (o && o.k === 'belt') { if (b != null && a !== o.v) o.cross = a; return; }   // over another belt, or ending on it
+        L.mine.set(key, { k: 'belt', x, y, v: 0, cross: null, on: [] }); SFX.pop(i % 6);
+      }
+      const piece = L.mine.get(key); if (b != null || a != null) piece.v = b ?? a; w.cells[key] = piece;
     });
     lookOver(w);
   }
   function endLine() {
     const L = st.line; if (!L) return; st.line = null;
-    for (const [key, was] of L.was) if (was.o && was.o.k !== 'belt') gain(was.o.k === 'grass' ? 'fiber' : 'flower', key % W + 0.5, Math.floor(key / W) + 0.4);   // it was laid over grass or a flower
-    lookOver(st.w); if (L.moved) save();
+    for (const [key, was] of L.was) if (was.o && was.o.k !== 'belt' && L.mine.has(key)) gain(was.o.k === 'grass' ? 'fiber' : 'flower', key % W + 0.5, Math.floor(key / W) + 0.4);   // it was laid over grass or a flower
+    lookOver(st.w); if (L.laid) { say('belt', true); st.w.beltDrawn = true; } if (L.moved) save();
   }
   const emptyBelt = o => { o.on.forEach((q, i) => gain(q.item, o.x + 0.5, o.y + 0.5, i * 90)); o.on = []; };
   // a piece of belt taken up: what's on it goes into the bag
@@ -1360,12 +1514,10 @@
   function onBelt(o, q) {
     const out = wayOut(o, q), [ix, iy] = WAYS[q.d === turned(out) ? out : q.d], [ox, oy] = WAYS[out], k = q.at, a = (1 - k) * (1 - k) * 0.5, b = k * k * 0.5; return [o.x + 0.5 - ix * a + ox * b, o.y + 0.5 - iy * a + oy * b];
   }
-  const atDoor = o => [o.x + 0.5 + WAYS[o.side][0] * 0.78, o.y + 0.62 + WAYS[o.side][1] * 0.7];   // what a mill has made, waiting outside it
-  // a tap on something on a belt, or waiting outside a mill: into the bag
+  // a tap on something on a belt: into the bag
   function takeOffBelt(wx, wy) {
     let best = null, near = 0.48; const w = st.w;
     for (const o of w.belts) if (Math.abs(o.x + 0.5 - wx) < 1.6 && Math.abs(o.y + 0.5 - wy) < 1.6) for (const q of o.on) { const [x, y] = onBelt(o, q), d = dist(x, y - 0.1, wx, wy); if (d < near) { near = d; best = { q, x, y, take: () => o.on.splice(o.on.indexOf(q), 1) }; } }
-    for (const o of w.makers) if (o.out) { const [x, y] = atDoor(o), d = dist(x, y, wx, wy); if (d < near) { near = d; best = { q: { item: o.out }, x, y, take: () => { o.out = null; } }; } }
     if (!best) return false; best.take(); SFX.pick(); fly(best.q.item, best.x, best.y - 0.1); return true;
   }
 
@@ -1376,6 +1528,7 @@
     for (let i = 0; i < w.cells.length; i++) {
       const o = w.cells[i]; if (!o) continue;
       if (o.shake > 0) o.shake = Math.max(0, o.shake - dt * 2.5);
+      if (o.wiggle > 0) o.wiggle = Math.max(0, o.wiggle - dt);
       if (o.k === 'sapling' && t - o.born >= SAPLING_GROW) {
         if (Math.floor(p.x) === o.x && Math.floor(p.y) === o.y) continue;   // not while he's standing on it
         w.cells[i] = { k: 'tree', x: o.x, y: o.y, hp: 4, v: Math.random() < 0.3 ? 1 : 0 }; burst(o.x + 0.5, o.y + 0.2, 12, ['#46a044', '#5cb954'], 2);
@@ -1393,7 +1546,7 @@
       }
     }
     const count = k => { let n = 0; for (const o of w.cells) if (o && o.k === k) n++; return n; };
-    const building = p.task && p.task.kind === 'build' ? p.task : null, randomSpot = ok => { for (let k = 0; k < 30; k++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (ok(x, y) && !(building && building.tx === x && building.ty === y)) return [x, y]; } return null; };
+    const building = p.task && p.task.kind === 'build' ? p.task : null, randomSpot = ok => { for (let k = 0; k < 30; k++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (ok(x, y) && !(building && inRect(x, y, building.rect))) return [x, y]; } return null; };
     const tm = st.timers;
     if ((tm.grass -= dt) <= 0) { tm.grass = 3; if (count('grass') < 70) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'grass', x: s[0], y: s[1], born: t, life: rnd(1050, 1350) }; } }
     if ((tm.flower -= dt) <= 0) { tm.flower = 9; if (count('flower') < 45) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'flower', x: s[0], y: s[1], v: Math.floor(Math.random() * 6), born: t }; } }
@@ -1401,8 +1554,8 @@
     if ((tm.tree -= dt) <= 0) { tm.tree = 30; if (count('tree') + count('sapling') < 80) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'sapling', x: s[0], y: s[1], born: t }; } }
     // picking up things put down, by walking over them
     for (let i = st.drops.length - 1; i >= 0; i--) { const d = st.drops[i]; if (t - d.born > 1.5 && dist(d.x, d.y, p.x, p.y) < 0.5) { st.drops.splice(i, 1); fly(d.item, d.x, d.y - 0.2); SFX.pick(); } }
-    runBelts(w, dt, (item, o) => { o.shake = 1; if (inView(o.x + 0.5, o.y)) fly(item, o.x + 0.5, o.y); else { w.inv[item]++; showInv(); } });
-    for (const o of w.makers) if (o.made) { o.made = false; if (inView(o.x + 0.5, o.y)) { SFX.pop(0); burst(...atDoor(o), 5, ['#fff6c8', '#c9a06a'], 1.6); } }
+    runBelts(w, dt, (item, o) => { o.shake = 1; if (inView(o.x + o.w / 2, o.y)) fly(item, o.x + o.w / 2, o.y + 0.4); else { w.inv[item]++; showInv(); } });
+    for (const o of w.makers) if (o.made) { o.made = false; if (inView(o.x + 0.5, o.y)) { SFX.pop(0); burst(o.stub.x + 0.5, o.stub.y + 0.4, 5, ['#fff6c8', '#c9a06a'], 1.6); } }
     updateMan(dt);
     if (st.o.wolves !== false) updateWolves(dt); else st.wolves = [];
     if (st.o.troll !== false) updateTroll(dt);
@@ -1459,7 +1612,7 @@
       if (!p.path && p.repath <= 0) {
         p.repath = 0.25;
         const tx = clamp(task.x, 0.1, W - 0.1), ty = clamp(task.y, 0.1, H - 0.1);
-        if (blockedAt(tx, ty)) p.path = pathNear(p.x, p.y, tx, ty, 1.0) || [];   // something solid there: as close as he can get
+        if (blockedAt(tx, ty)) p.path = pathNear(p.x, p.y, tx, ty, 1.0) || pathNear(p.x, p.y, tx, ty, 2.2) || [];   // something solid there: as close as he can get
         else { p.path = pathTo(p.x, p.y, tx, ty) || []; if (p.path.length) p.path[p.path.length - 1] = [tx, ty]; }
       }
       if (!walkPath(dt, SPEED) && p.path && !p.path.length) { if (!st.held) p.task = null; p.path = null; }
@@ -1484,25 +1637,23 @@
     }
     if (task.kind === 'build') {
       if (!st.w.waiting.includes(task.b)) { p.task = null; follow(); return; }
-      if (!fits(task.tx, task.ty)) { p.task = null; openPlan(task.b, [task.tx, task.ty]); follow(); return; }   // something's there now: choose again
-      const onIt = Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty;
-      const close = !onIt && Math.max(Math.abs(Math.floor(p.x) - task.tx), Math.abs(Math.floor(p.y) - task.ty)) <= 1 && dist(p.x, p.y, task.x, task.y) < 1.6;
-      if (close) {
+      if (inTheWay(task.rect).length) { p.task = null; openPlan(task.b, task.rect); follow(); return; }   // something's there now: choose again
+      if (beside(p, task.rect)) {
         p.path = null; faceTo(p, task.x - p.x, task.y - p.y); p.tool = 'hammer';
         if (p.swing <= 0 && (p.workT -= dt) <= 0) {
           p.workT = 0.15; p.swing = 1;
           p.onHit = () => {
             if (p.task !== task) return;
             task.hits++; SFX.chop(); burst(task.x, task.y + 0.2, 6, ['#c9a06a', '#8a5a2e', '#b3b0ab'], 2);
-            if (task.hits >= 3) { p.task = null; putUp(task.b, task.tx, task.ty); }
+            if (task.hits >= 3) { p.task = null; putUp(task.b, task.rect); }
           };
         }
       } else {
         if ((!p.path || !p.path.length) && p.repath <= 0) {
           p.repath = 0.3;
-          const path = pathNextTo(p.x, p.y, task.tx, task.ty);
+          const path = pathBeside(p.x, p.y, task.rect);
           p.path = path || [];
-          if (!path) { p.task = null; SFX.chop(); putUp(task.b, task.tx, task.ty); }   // he can't get there: it goes up anyway
+          if (!path) { p.task = null; SFX.chop(); putUp(task.b, task.rect); }   // he can't get there: it goes up anyway
         }
         walkPath(dt, SPEED); p.walkT += dt;
       }
@@ -1511,15 +1662,13 @@
     if (task.kind === 'smash') {   // walk up to a building and smash it with the sledgehammer
       const o = task.obj;
       if (w.cells[o.y * W + o.x] !== o) { p.task = null; follow(); return; }
-      const onIt = Math.floor(p.x) === o.x && Math.floor(p.y) === o.y;
-      const close = !onIt && Math.max(Math.abs(Math.floor(p.x) - o.x), Math.abs(Math.floor(p.y) - o.y)) <= 1 && dist(p.x, p.y, o.x + 0.5, o.y + 0.5) < 1.6;
-      if (close) {
-        p.path = null; faceTo(p, o.x + 0.5 - p.x, o.y + 0.5 - p.y); p.tool = 'sledge';
+      if (beside(p, o)) {
+        p.path = null; faceTo(p, o.x + o.w / 2 - p.x, o.y + o.h / 2 - p.y); p.tool = 'sledge';
         if (p.swing <= 0 && (p.workT -= dt) <= 0) { p.workT = 0.3; p.swing = 1; p.onHit = () => { if (p.task === task) smashHit(o, task); }; }
       } else {
         if ((!p.path || !p.path.length) && p.repath <= 0) {
-          p.repath = 0.3; const path = pathNextTo(p.x, p.y, o.x, o.y);
-          p.path = path || []; if (!path) p.task = null;
+          p.repath = 0.3; const path = pathBeside(p.x, p.y, o);
+          p.path = path || []; if (!path) { p.task = null; takeDown(o); }   // can't be reached: it comes down all the same
         }
         walkPath(dt, SPEED); p.walkT += dt;
       }
@@ -1602,11 +1751,14 @@
 
   // a hit with the sledgehammer; the third one bursts the building into what it was made of, which flies back into the bag
   function smashHit(o, task) {
-    const w = st.w, b = BUILDS[o.v] || BUILDS[0], cx = o.x + 0.5, cy = o.y + 0.6;
+    const cx = o.x + o.w / 2, cy = o.y + o.h - 0.4;
     task.hits++; o.shake = 0.8; SFX.whack(); SFX.stomp(); st.shake = 0.15;
     burst(cx, cy, 8, ['#c9a06a', '#8a5a2e', '#b3b0ab'], 2.5);
-    if (task.hits < 3) return;
-    w.cells[o.y * W + o.x] = null; st.p.task = null; smashMode(false);
+    if (task.hits >= 3) { st.p.task = null; takeDown(o); }
+  }
+  function takeDown(o) {
+    const w = st.w, b = BUILDS[o.v] || BUILDS[0], cx = o.x + o.w / 2, cy = o.y + o.h - 0.4;
+    for (const [x, y] of squares(o)) w.cells[y * W + x] = null; smashMode(false);
     SFX.crack(); SFX.poof(); say('boom', true); st.shake = 0.5;
     burst(cx, cy - 0.3, 26, ['#c9a06a', '#8a5a2e', '#b3b0ab', '#e6e6e6'], 4.5); burst(cx, cy - 0.3, 14, ['#ffe27a', '#fff6c8', '#ffb347'], 4, 'spark');
     // every piece it was built from pops out in a ring, then they go into the bag one after the other
@@ -1726,27 +1878,56 @@
     return (st.tints[key] = t);
   }
   // no belts yet: a hand shows how one's drawn, from a mill if there's one on the screen
+  // no belt drawn yet: a hand shows how, on a building that's waiting for one
   function beltHint(c, s, now) {
-    const from = st.w.makers.find(o => inView(o.x - 1, o.y) && inView(o.x + 5, o.y)) || { x: Math.floor(st.p.x) - 2, y: Math.floor(st.p.y) + 1 }, k = (now % 2.6) / 2.6, along = EASE(clamp((k - 0.12) / 0.6, 0, 1)) * 3.4; c.globalAlpha = 0.75 * Math.min(1, (1 - k) * 6);
-    for (let i = 1; i <= Math.ceil(along); i++) c.drawImage(beltPicture(0, 0, 0), (from.x + i) * s, from.y * s, s + 0.5, s + 0.5); c.globalAlpha = Math.min(1, k * 8, (1 - k) * 6); drawHand(c, (from.x + 0.5 + along) * s, (from.y + 0.5) * s, s * 1.1); c.globalAlpha = 1;
+    const w = st.w; if (w.beltDrawn || st.line || st.smashing || now % 7 > 2.6) return; const o = w.makers.find(o => o.stub.end === 'open' && inView(o.stub.x, o.stub.y) && inView(o.stub.x + WAYS[o.stub.v][0] * 4, o.stub.y + WAYS[o.stub.v][1] * 4)); if (!o) return;
+    const q = o.stub, [dx, dy] = WAYS[q.v], k = (now % 7) / 2.6, along = EASE(clamp((k - 0.12) / 0.6, 0, 1)) * 2.6, fade = Math.min(1, k * 8, (1 - k) * 6);
+    c.globalAlpha = 0.7 * fade; for (let i = 1; i <= Math.ceil(along); i++) c.drawImage(beltPicture(q.v, q.v, 0), (q.x + dx * i) * s, (q.y + dy * i) * s, s + 0.5, s + 0.5); c.globalAlpha = fade; drawHand(c, (q.x + 0.5 + dx * (0.86 + along)) * s, (q.y + 0.5 + dy * (0.86 + along)) * s, s * 1.1); c.globalAlpha = 1;
+  }
+  // the end of a belt: a big arrow that beats, to take hold of. One that has arrived somewhere only has a small dot
+  function drawHandles(c, s, now, x0, y0, x1, y1) {
+    const L = st.line && st.line.moved ? st.line.path[st.line.path.length - 1] : null;
+    for (const o of st.w.belts) {
+      if (!o.end || o.x < x0 || o.x >= x1 || o.y < y0 || o.y >= y1) continue; const [x, y] = handleAt(o);
+      if (o.end === 'met') { circle(c, x * s, y * s, s * 0.13, OUTLINE); circle(c, x * s, y * s, s * 0.095, '#ffd84a'); continue; }
+      const held = L && L[0] === o.x && L[1] === o.y, k = held ? 1.15 : 1 + Math.sin(now * 4.5) * 0.1; c.save(); c.translate(x * s, y * s); c.rotate(Math.PI / 2 * o.v); c.scale(k * s, k * s);
+      circle(c, 0, 0, 0.35, OUTLINE); circle(c, 0, 0, 0.31, held ? '#fff' : '#ffd84a'); shape(c, 'M-.16 -.07 H.01 V-.18 L.21 0 L.01 .18 V.07 H-.16 Z', '#e2572e', OUTLINE, 0.035); c.restore();
+    }
+  }
+  // what's on a belt
+  function drawLoad(c, s, o, q) { const [x, y] = onBelt(o, q), k = o.owner ? clamp((q.at - 0.2) / 0.3, 0, 1) : 1; if (!k) return; ellipse(c, x * s, y * s + s * 0.09, s * 0.19 * k, s * 0.08 * k, 'rgba(0,0,0,.25)'); drawItem(c, q.item, x * s, y * s - s * 0.04, s * 0.46 * k); }
+  // a building's own bit of belt, coming out of a hatch in its wall
+  function drawStub(c, s, o) {
+    const q = o.stub, [dx, dy] = WAYS[q.v], frame = Math.floor(st.w.t * BELT_SPEED * 2 * BELT_FRAMES) % BELT_FRAMES, img = beltPicture(q.v, q.v, frame), n = img.width, cut = 0.3, sx = dx > 0 ? cut : 0, sy = dy > 0 ? cut : 0, w = dx ? 1 - cut : 1, h = dy ? 1 - cut : 1;
+    c.drawImage(img, sx * n, sy * n, w * n, h * n, (q.x + sx) * s, (q.y + sy) * s, w * s, h * s);
+    for (const thing of q.on) drawLoad(c, s, q, thing);
+    c.save(); c.translate((q.x + 0.5 - dx * 0.17) * s, (q.y + 0.5 - dy * 0.17) * s); c.scale(s, s);   // the hatch hangs over where it starts
+    if (dx) { shape(c, 'M-.12 -.5 H.12 V.42 H-.12 Z', '#7a4a26'); shape(c, `M${dx * 0.02 - 0.05} -.4 H${dx * 0.02 + 0.05} V.36 H${dx * 0.02 - 0.05} Z`, '#2e1c12', null); } else if (dy > 0) { shape(c, 'M-.46 .06 V-.2 C-.46 -.5 .46 -.5 .46 -.2 V.06 Z', '#7a4a26'); shape(c, 'M-.36 .08 V-.16 C-.36 -.38 .36 -.38 .36 -.16 V.08 Z', '#2e1c12', null); }
+    c.restore();
+  }
+  // a building on its squares
+  function drawStanding(c, s, o, now) {
+    const [fw] = footOf(o.v), small = o.w < fw, size = s * (small ? 0.64 : 1), cx = (o.x + o.w / 2) * s, by = (o.y + o.h - 0.1) * s, store = kindOfBuild(o).stores, look = { ...o, busy: o.busy && !o.full };
+    const lean = (st.smashing ? Math.sin(now * 9 + o.x * 1.7) * 0.05 : 0) + (o.wiggle > 0 ? Math.sin(now * 28) * o.wiggle * 0.12 : 0), hit = o.shake > 0 && !store ? Math.sin(now * 70) * o.shake * s * 0.08 : 0;
+    if (o.stub && o.stub.v === 3) drawStub(c, s, o);
+    c.save(); c.translate(cx + hit, by); c.rotate(lean); if (o.wiggle > 0) { const k = 1 + Math.sin(now * 20) * o.wiggle * 0.06; c.scale(k, 2 - k); } drawBuild(c, 0, 0, size, look, now); c.restore();
+    if (o.stub && o.stub.v !== 3) drawStub(c, s, o);
+    if (o.stub && o.full) for (let i = 0; i < 2; i++) { const k = (now * 0.4 + i / 2) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = '#fff'; c.strokeStyle = OUTLINE; c.lineWidth = s * 0.05; c.font = `800 ${Math.round(s * (0.26 + k * 0.2))}px system-ui, sans-serif`; c.textAlign = 'center'; const x = cx + s * (0.45 + k * 0.35), y = (o.y + 0.3 - k * 0.7) * s; c.strokeText('z', x, y); c.fillText('z', x, y); }   // its belt is full: it has a sleep
+    c.globalAlpha = 1;
   }
   // flat on the ground, under everything that stands up
   function drawBelts(c, s, now, x0, y0, x1, y1) {
-    const w = st.w, frame = Math.floor(w.t * BELT_SPEED * 2 * BELT_FRAMES) % BELT_FRAMES, seen = w.belts.filter(o => o.x >= x0 && o.x < x1 && o.y >= y0 && o.y < y1), wobble = st.smashing ? Math.sin(now * 9) * s * 0.04 : 0;
-    const put = (o, way, out) => c.drawImage(beltPicture(way, out, frame), o.x * s + wobble, o.y * s, s + 0.5, s + 0.5);
-    const load = (o, q) => { const [x, y] = onBelt(o, q); ellipse(c, x * s, y * s + s * 0.09, s * 0.19, s * 0.08, 'rgba(0,0,0,.25)'); drawItem(c, q.item, x * s, y * s - s * 0.04, s * 0.46); };
+    const w = st.w, frame = Math.floor(w.t * BELT_SPEED * 2 * BELT_FRAMES) % BELT_FRAMES, seen = w.belts.filter(o => !o.owner && o.x >= x0 && o.x < x1 && o.y >= y0 && o.y < y1), wobble = st.smashing ? Math.sin(now * 9) * s * 0.04 : 0;
+    for (const o of w.builds) if (o.w > 1 && o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0) { c.fillStyle = 'rgba(70,50,25,.12)'; rounded(c, (o.x + 0.02) * s, (o.y + 0.06) * s, (o.w - 0.04) * s, (o.h - 0.06) * s, s * 0.18); c.fill(); c.fillStyle = 'rgba(214,186,132,.62)'; rounded(c, (o.x + 0.04) * s, (o.y + 0.04) * s, (o.w - 0.08) * s, (o.h - 0.1) * s, s * 0.16); c.fill(); c.strokeStyle = 'rgba(160,125,75,.6)'; c.lineWidth = s * 0.03; c.stroke(); }   // trodden ground: the squares it stands on
+    const put = (o, way, out) => c.drawImage(beltPicture(way, out, frame), o.x * s + wobble + (st.wayOf && st.wayOf.has(o) ? Math.sin(now * 16) * s * 0.07 : 0), o.y * s, s + 0.5, s + 0.5);
     for (const o of seen) {
       for (const way of o.joins) { const [dx, dy] = WAYS[way], img = beltPicture(way, way, frame), n = img.width / 4, k = s / 4; c.drawImage(img, dx < 0 ? n * 3 : 0, dy < 0 ? n * 3 : 0, dx ? n : n * 4, dy ? n : n * 4, o.x * s + (dx < 0 ? k * 3 : 0) + wobble, o.y * s + (dy < 0 ? k * 3 : 0), dx ? k : s, dy ? k : s); }   // up to its edge
       put(o, o.bend, o.v);
     }
-    for (const o of w.makers) {   // the chute things come out of
-      if (o.x < x0 || o.x >= x1 || o.y < y0 || o.y >= y1) continue; const [dx, dy] = WAYS[o.side], x = (o.x + 0.5 + dx * 0.62) * s, y = (o.y + 0.5 + dy * 0.62) * s;
-      c.fillStyle = '#8a5a2e'; c.fillRect(x - s * 0.3, y - s * 0.3, s * 0.6, s * 0.6); c.fillStyle = '#c99a62'; c.fillRect(x - s * (dx ? 0.3 : 0.23), y - s * (dy ? 0.3 : 0.23), s * (dx ? 0.6 : 0.46), s * (dy ? 0.6 : 0.46));
-    }
     const under = (o, q) => o.cross != null && q.d !== o.cross;
-    for (const o of seen) for (const q of o.on) if (o.cross == null || under(o, q)) load(o, q);
+    for (const o of seen) for (const q of o.on) if (o.cross == null || under(o, q)) drawLoad(c, s, o, q);
     for (const o of seen) if (o.cross != null) put(o, o.cross, o.cross);                       // a crossing: the second belt goes over the first
-    for (const o of seen) if (o.cross != null) for (const q of o.on) if (!under(o, q)) load(o, q);
+    for (const o of seen) if (o.cross != null) for (const q of o.on) if (!under(o, q)) drawLoad(c, s, o, q);
   }
 
   /* ---------- drawing a frame ---------- */
@@ -1761,15 +1942,17 @@
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const h = hash(x, y), img = w.mount[y * W + x] ? st.rockT[h % 4] : st.grassT[h % 4]; c.drawImage(img, x * s, y * s, s + 0.5, s + 0.5); }
     // the edge of the mountains: a darker cliff where rock meets grass below
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (w.mount[y * W + x] && y + 1 < H && !w.mount[(y + 1) * W + x]) { c.fillStyle = 'rgba(60,50,40,.45)'; c.fillRect(x * s, y * s + s * 0.7, s, s * 0.3); }
+    const way = st.wayOf = st.plan && !(st.plan.drag && st.plan.drag.over) ? new Set(inTheWay(st.plan).map(q => q.o || q.y * W + q.x)) : null;   // what's in the way of the blueprint wobbles
     drawBelts(c, s, now, x0, y0, x1, y1);
-    if (st.belting) { const [tx, ty] = st.line && st.line.path.length ? st.line.path[st.line.path.length - 1] : [Math.floor(st.p.x), Math.floor(st.p.y)]; gridLines(c, s, tx, ty, 5); }
+    if (st.line && st.line.moved) { const [x, y] = st.line.path[st.line.path.length - 1]; gridLines(c, s, { x, y, w: 1, h: 1 }, 5); }
     // everything standing up, back to front
     const list = [];
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const i = y * W + x, o = w.cells[i];
-      if (o) list.push([y + (o.k === 'grass' || o.k === 'flower' ? 0.5 : 0.9), 0, o]);
+      if (o && o.k !== 'build' && o.k !== 'part') list.push([y + (o.k === 'grass' || o.k === 'flower' ? 0.5 : 0.9), 0, o]);
       if (w.mount[i]) { const h = hash(x, y); const inner = y + 1 < H && !w.mount[(y + 1) * W + x]; if (inner) list.push([y + 0.9, 1, x, h]); else if (h % 3 === 0) list.push([y + 0.95, 2, x, h]); }
     }
+    for (const o of w.builds) if (o.x < x1 && o.x + o.w > x0 && o.y < y1 + 1 && o.y + o.h > y0) list.push([o.y + o.h - 0.1, 9, o]);
     for (const d of st.drops) list.push([d.y, 3, d]);
     for (const f of st.wolves) list.push([f.y, 4, f]);
     if (st.troll) list.push([st.troll.y, 5, st.troll]);
@@ -1778,21 +1961,15 @@
     if (st.p.task && (st.p.task.kind === 'place' || st.p.task.kind === 'build')) list.push([st.p.task.y, 8, st.p.task]);
     list.sort((a, b) => a[0] - b[0]);
     for (const e of list) {
-      const kind = e[1];
+      const kind = e[1], wobbly = way && way.size && (kind === 0 || kind === 9 ? way.has(e[2]) : kind < 3 && way.has(Math.floor(e[0]) * W + e[2]));
+      if (wobbly) { const mx = (kind === 0 || kind === 9 ? e[2].x + (e[2].w || 1) / 2 : e[2] + 0.5) * s, my = (Math.floor(e[0]) + 0.9) * s; c.save(); c.translate(mx, my); c.rotate(Math.sin(now * 16) * 0.13); c.translate(-mx, -my); }
       if (kind === 0) { const o = e[2], px = o.x * s, py = o.y * s;
         if (o.k === 'tree') {   // he's behind it: the tree goes see-through so he can still be seen
           const behind = o.fall == null && st.p.y < o.y + 0.9 && st.p.y > o.y - 1.9 && Math.abs(st.p.x - o.x - 0.5) < 0.95;
           if (behind) c.globalAlpha = 0.45; drawTree(c, px, py, s, o, now); c.globalAlpha = 1; } else if (o.k === 'stump') drawStump(c, px, py, s, o, t); else if (o.k === 'sapling') drawSapling(c, px, py, s, o, t);
         else if (o.k === 'rock') drawRock(c, px, py, s, o); else if (o.k === 'grass') drawGrass(c, px, py, s, o, t); else if (o.k === 'flower') drawFlower(c, px, py, s, o, t);
-        else if (o.k === 'build') {
-          const store = kindOfBuild(o).stores, wob = st.smashing ? Math.sin(now * 9 + o.x * 1.7) * 0.05 : 0, hit = o.shake > 0 && !store ? Math.sin(now * 70) * o.shake * s * 0.08 : 0;
-          if (wob || hit) { c.save(); c.translate(px + s * 0.5 + hit, py + s * 0.9); c.rotate(wob); c.translate(-px - s * 0.5, -py - s * 0.9); drawBuild(c, px, py, s, o, now); c.restore(); }
-          else drawBuild(c, px, py, s, o, now);
-          if (o.out) {   // made, and nowhere to put it: it waits outside, and the mill has a sleep
-            const [x, y] = atDoor(o); drawItem(c, o.out, x * s, y * s - s * 0.1 - Math.abs(Math.sin(now * 2.5)) * s * 0.05, s * 0.5);
-            for (let i = 0; i < 2; i++) { const k = (now * 0.4 + i / 2) % 1; c.globalAlpha = Math.sin(k * Math.PI); c.fillStyle = '#fff'; c.font = `800 ${Math.round(s * (0.2 + k * 0.14))}px system-ui, sans-serif`; c.textAlign = 'center'; c.fillText('z', px + s * (0.75 + k * 0.25), py - s * (0.35 + k * 0.45)); } c.globalAlpha = 1;
-          }
-        } }
+        }
+      else if (kind === 9) drawStanding(c, s, e[2], now);
       else if (kind === 1) drawBoulders(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 2) drawPeak(c, e[2] * s, Math.floor(e[0]) * s, s, e[3]);
       else if (kind === 3) { const d = e[2], b = Math.sin(now * 3 + d.x) * s * 0.05; shadow(c, d.x * s, d.y * s, s * 0.2, s * 0.06); drawItem(c, d.item, d.x * s, d.y * s - s * 0.25 + b, s * 0.5); }
@@ -1800,16 +1977,16 @@
       else if (kind === 5) drawTroll(c, e[2].x * s, e[2].y * s, s, e[2], now);
       else if (kind === 6) drawMan(c, st.p.x * s, st.p.y * s, s, st.p, now);
       else if (kind === 8) { const q = e[2], pulse = 0.5 + Math.sin(now * 6) * 0.15;
-        c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`; c.lineWidth = Math.max(2, s * 0.05); c.beginPath(); c.ellipse(q.x * s, q.y * s + s * 0.2, s * 0.4, s * 0.15, 0, 0, Math.PI * 2); c.stroke();
-        c.globalAlpha = q.kind === 'build' ? 0.3 + (q.hits || 0) * 0.2 : 0.55;
-        if (q.kind === 'build') drawBuild(c, q.tx * s, q.ty * s, s, { v: q.b }, now); else drawItem(c, q.item, q.x * s, q.y * s - s * 0.1, s * 0.6);
+        if (q.kind === 'build') { const r = q.rect; c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`; c.lineWidth = Math.max(2, s * 0.05); c.strokeRect(r.x * s, r.y * s, r.w * s, r.h * s); c.globalAlpha = 0.3 + (q.hits || 0) * 0.2; drawBuild(c, q.x * s, (r.y + r.h - 0.1) * s, s, { v: q.b }, now); }
+        else { c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`; c.lineWidth = Math.max(2, s * 0.05); c.beginPath(); c.ellipse(q.x * s, q.y * s + s * 0.2, s * 0.4, s * 0.15, 0, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 0.55; drawItem(c, q.item, q.x * s, q.y * s - s * 0.1, s * 0.6); }
         c.globalAlpha = 1; }
       else if (kind === 7) { const f = e[2];
         if (f.kind === 'log') drawItem(c, 'log', f.x * s, f.y * s - s * 0.1, s * 1.1);
         else if (f.kind === 'piece') { const k = Math.min(1, (f.max - f.life) / 0.3), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 0.5; drawItem(c, f.item || 'stone', x * s, y * s, s * 0.45); } }
+      if (wobbly) c.restore();
     }
     if (st.plan) drawPlan(c, s, now);
-    if (st.belting && !st.line && !w.belts.length) beltHint(c, s, now);
+    if (!st.smashing && !st.plan) { drawHandles(c, s, now, x0, y0, x1, y1); beltHint(c, s, now); }
     // bits flying about
     for (const q of st.parts) {
       const a = Math.min(1, q.life / 0.3), x = q.x * s, y = (q.y - q.z * 0.3) * s; c.globalAlpha = a;
@@ -1846,5 +2023,5 @@
 
   window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y),
     // for the checks: the world's time going on without waiting for it, and the lists of things
-    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w) } };
+    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); } } }, _lists: { BUILDS, W, H, MOST_ON_BELTS }, _save: save, _belts: { lookOver: () => lookOver(st.w), handleAt } };
 })();
