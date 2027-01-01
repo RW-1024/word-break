@@ -275,7 +275,7 @@
   }
   // one plant of kelp, h tall: a stalk with floats, and long curling blades each side
   const kelpPic = (h, seed) => { const r = random(seed); return pic(190, h, g => {
-    const at = u => [16 * sin(u * 4.6 + seed) * (.25 + u), -u * (h - 30)]; g.lineCap = 'round';
+    const at = u => [16 * sin(u * 4.6 + seed) * (.25 + u), -u * (h - 84)]; g.lineCap = 'round';
     for (let pass = 0; pass < 2; pass++) for (let u = .05 + pass * .03; u < 1; u += .078) { const [x, y] = at(u), side = (round(u / .078) + pass) % 2 ? 1 : -1, len = (66 + r() * 26) * (1 - u * .32), lift = 22 + r() * 34, w = 12 + r() * 4, tx = x + side * len, ty = y - lift;
       g.fillStyle = across(g, x, tx, pass ? '#7c7a24' : '#4f5f22', pass ? '#b79a33' : '#77792a', pass ? '#ecc75a' : '#a8953a'); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + side * len * .3, y - w * 1.5 - lift * .1, x + side * len * .7, ty - w * .9, tx, ty); g.bezierCurveTo(x + side * len * .75, ty + w * 1.3, x + side * len * .3, y + w * .9, x, y); g.fill(); if (pass) { line(g, 'rgba(255,240,170,.5)', 1.6, [x + side * 6, y - 2], [x + side * len * .5, y - lift * .45 - 3], [tx - side * 8, ty + 1]); circle(g, x + side * 7, y - 2, 5.4, roundly(g, x + side * 7, y - 2, 5.4, '#fff3b8', '#cda53c', '#7e6a22')); } }
     for (const [w, colour, o] of [[7, '#4a5620', 1], [4, '#a08a30', -.6]]) { g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); for (let u = 0; u <= 1; u += .04) { const [x, y] = at(u); u ? g.lineTo(x + o, y) : g.moveTo(x + o, 6); } g.stroke(); }

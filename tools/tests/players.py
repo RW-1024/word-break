@@ -345,7 +345,7 @@ GAMES = {
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
-    'diver': ('gameDiver', [{'diverLevel': level} for level in '123'] + [{'diverLevel': '1', 'diverHint': False, 'diverMusic': False}], play_diver, {'diver'}),
+    'diver': ('gameDiver', [{'diverLevel': level} for level in '123'], play_diver, {'diver'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),

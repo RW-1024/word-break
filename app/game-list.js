@@ -117,7 +117,7 @@ const DIVER_FIELDS = [
 ];
 const DIVER_LEVELS = [
   ['1', 'Sunny reef', 'Plenty of air, the top half of the reef, and only two kinds of animal to keep away from, both slow. 7 things for dinner.'],
-  ['2', 'Down the wall', 'Deeper, with less air, a heavier bag, and jellyfish, crabs and morays. 11 or 12 things.'],
+  ['2', 'Down the wall', 'Deeper, with less air, a heavier bag, and jellyfish, crabs and morays. 10 or 11 things.'],
   ['3', 'All the way down', 'The whole reef, down to a secret cave full of lights. Bubbles to breathe on the way matter, and some things only live deep down. 13 or 14 things.'],
 ];
 const diverLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Level</h3><p class="secnote">Pick one. The reef is new every time.</p>${pickCards(DIVER_LEVELS, 'diverLevel', 'diverl')}`;
