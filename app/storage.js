@@ -140,6 +140,9 @@ const DEFAULTS = {
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
+  gameMarbles: false,    // marble tower: build a marble run upwards, block by block; free play
+  marbleLevel: '1',      //   which pieces: '1' gentle, '2' lively ones and a magnet shooter too, '3' magnets and machines too
+  marbleMins: 4,         //   minutes of play before the marble shower at the end
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

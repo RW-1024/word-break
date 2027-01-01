@@ -196,6 +196,8 @@ async function prepareWood() {
   return { about: () => `${board.name.toLowerCase()} (${['easy', 'medium', 'hard'][complexity - 1]})`,
     options: { board, hints: +S.woodHints || 3, complexity, colours: S.woodColours, hint: S.woodHint, turn: S.woodTurn, say: clipSay } };
 }
+// marble tower: free play, carrying on with the tower that was kept
+const prepareMarbles = () => ({ about: r => `${r.pieces} pieces`, options: { say: clipSay, sounds: S.sounds, level: +S.marbleLevel || 1, playMs: Math.max(0.5, +S.marbleMins || 4) * 60000 } });
 async function preparePipes() {
   const level = await turnLevel('pipes', [S.pipesL1, S.pipesL2, S.pipesL3]);
   const extras = Object.fromEntries(['Stars', 'Valve', 'Over', 'Ball', 'Two'].map(k => [k.toLowerCase(), +S['pipes' + k] > 0 && level >= +S['pipes' + k]]));   // each from the level set for it

@@ -179,6 +179,16 @@ const SPOT_LEVELS = [
   ['3', '11 matches', 'About 16 seconds each.'],
 ];
 const spotLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">How many to find</h3><p class="secnote">Pick one. They all have to be found before the sand runs out. (The times are with 3 minutes of sand.)</p>${pickCards(SPOT_LEVELS, 'spotLevel', 'spotl')}`;
+const MARBLE_FIELDS = [
+  ['#', 'Marble tower', 'Free play: no goal and no wrong answers. One go is one game. The tower is kept on this tablet and carried on next time.'],
+  ['marbleMins', 'Minutes of play', 'number', 'Then marbles pour down the whole tower, and that\'s the end of this go. A green tick at the top right does the same, once they\'ve played a little. Default 4'],
+];
+const MARBLE_LEVELS = [
+  ['1', 'Gentle pieces', 'Back and forth, round and round, steps, bells and chimes. All one block wide, so anything goes on anything.'],
+  ['2', 'Lively pieces too', 'A loop, a jump, trampolines, a see-saw, pieces that make two towers or join them, and a magnet that shoots the ball up a ramp.'],
+  ['3', 'Magnets and machines too', 'A magnet arm, a magnet wheel, a hammer, a tipping bucket, dominoes, a spring, and a magnet that holds a ball until the next one knocks it free.'],
+];
+const marbleLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Which pieces</h3><p class="secnote">Pick one. Each has all the pieces of the ones before it, and the same tower is used for them all.</p>${pickCards(MARBLE_LEVELS, 'marbleLevel', 'marblel')}`;
 const FIRST_FIELDS = [
   ['#', 'First letters', 'Three animals is one game.'],
   ['firstCase', 'Capitals or lower case', 'select', '', [['lower', 'Lower case'], ['upper', 'Capitals'], ['alternate', 'Take turns']]],
@@ -246,5 +256,7 @@ const GAMES = [
     engine: 'SpotMatch', score: ([{ result: r }]) => ({ stars: r.found === r.goal ? 3 : r.found >= r.goal / 2 ? 2 : 1, line: `🔍 ${r.found} of ${r.goal} matches${r.timeUp ? ' before the sand ran out' : ''}` }), prepare: prepareSpot, progress: { spot: 'spot the match' } },
   { key: 'gamePipes', img: 'pipes', short: 'Turn and place pipes so the water gets to the duck\'s bath without leaking.', icon: '🚰', name: 'Connect the pipes', note: 'Water fills a long pipe along the top, then comes down into the board. They join the pipes up so it gets to the bath in the bottom corner, round the rocks, with no open ends. Tap a pipe to turn it. On levels 2 and 3 they also drag pipes over from the side. Four bolts: it can\'t be moved or turned. A silver disc: it turns but doesn\'t move. A tank takes the water longer to fill. Levels 2 and 3 can also have three stars to collect, one-way valves, crossovers and two ways out. GO sends the water through fast, any time, and it slows down again if there\'s a problem. A leak can be fixed while the water is running: the water on the floor rises, and drains away once the leak is closed. If it gets to the top of the bath, too much has leaked and they start the water again, with the pipes where they are.', fields: () => PIPES_FIELDS, extra: pipesLevelsHTML,
     engine: 'Pipes', score: ([{ result: r }]) => r.stars === null ? null : { stars: r.stars, line: `⭐ ${r.stars} of 3 stars` }, prepare: preparePipes, progress: { pipes: 'connect the pipes' } },
+  { key: 'gameMarbles', img: 'marbles', short: 'Build a marble run, higher and higher, and send steel balls down it.', icon: '🔵', name: 'Marble tower', note: 'They build a marble run from the ground up, out of chunky blocks that are cut open so the ball can always be seen. Drag a piece over from the side and a glowing place shows where it goes (or just tap it, and it goes on top). There is no way to build one that doesn\'t work: gaps are filled with a clear tube. The big red button drops a steel ball in at the top, as many as they like, and the screen follows it down. Swipe the sky to look up and down. A tap turns a piece round, dragging it away takes it off, the blue arrow undoes, and the grey one starts again if it is held down. In the ground there can be a tray, a big bell, a xylophone or a spinning bowl, where the balls line up.', fields: () => MARBLE_FIELDS, extra: marbleLevelsHTML,
+    engine: 'MarbleTower', score: () => ({ stars: 0, line: '' }), prepare: prepareMarbles, progress: { marbles: 'marble tower' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }
