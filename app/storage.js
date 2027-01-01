@@ -106,6 +106,9 @@ const DEFAULTS = {
   gameFirst: false,      // match the first letter: three animal photos with their names missing the first letter
   gameSlide: false,      // play at the playground: free play, drag kids onto the equipment
   slideMins: 2,          // minutes of play before it hands back
+  gameSwimmer: false,    // little swimmer: a sea creature that eats, grows and swims away from biters
+  swimmerLevel: '1',     //   '1' calm, '2' more biters, an otter and an osprey, '3' some can only be eaten once they're smaller
+  swimmerMins: 4,        //   minutes before it ends, if it isn't full size by then
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
   memPairs: 6,           //   pairs to find (3 to 10)
   gamePuzzle: false,     // jigsaw puzzle of an animal
