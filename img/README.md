@@ -13,3 +13,12 @@ licence and source link under "Picture credits" on the Words tab.
 
 Fluent Emoji 3D pictures (MIT licence, see LICENSE-fluent-emoji.txt), used as the
 back-up picture for a word when its web photos can't load.
+
+## img/animals/
+
+The animals that visit a finished scene (visitors.js). Fluent Emoji 3D pictures (MIT licence, see
+LICENSE-fluent-emoji.txt), from the npm package @lobehub/fluent-emoji-3d 1.1.0 (also MIT), cropped to the animal
+and saved with fewer colours. They face left, or the front.
+The set only has a face for the lion, fox, polar bear and unicorn: lion.png, fox.png and polarbear.png are its face on a
+recoloured body from the same set (dog, dog, pig), and unicorn.png is the horse recoloured, with a horn. lizard.png is turned
+on its side. frog.svg is the Word Break frog (img/frog.svg) without its shadow; it faces right.

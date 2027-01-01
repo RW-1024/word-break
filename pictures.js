@@ -4,7 +4,8 @@
      order (closed: back to its first dot); the numbers carry on from chain to chain. When every line is joined,
      the dots turn into the picture (art) and it does its action.
    SCENES  (Draw a scene): a 240 x 150 picture drawn part by part (each part one or two strokes, with a pale
-     boundary); each part colours in when it's done. Then a few letter animals that suit the place come out. */
+     boundary); each part colours in when it's done. Then a few of the animals that live there come to visit (visitors, feetAt,
+     waterAt ...: see visitors.js). animals: the letters to draw in Draw a scene (your colours). */
 (function () {
   const f = n => +n.toFixed(1);
   // a closed path through points, as straight lines
@@ -316,21 +317,51 @@
      animals: letters that suit the place (capital or lower case at random) */
   /* bg parts (hills, ground, water, sand, mountains, fence rails) come already drawn, with the sky; the rest is drawn */
   const SCENES = [
-    { id: 'meadow', name: 'a sunny meadow', sky: '#81d4fa', ground: 118, animals: ['R', 'B', 'D', 'C'], parts: [P.hills(100), P.sun(206, 28), P.cloud(64, 42, 0.9), P.bird(140, 28), P.tree(36, 124), P.house(112, 116), P.bush(176, 124), P.ball(150, 132), P.flower(214, 136, '#e53935')] },
-    { id: 'rainbow', name: 'a rainbow after the rain', sky: '#b3e5fc', ground: 118, animals: ['R', 'Q', 'C'], parts: [P.hills(104), P.rainbow(120, 96, 70), P.sun(30, 30), P.cloud(200, 34, 0.8), P.bird(84, 20), P.flower(40, 136, '#ab47bc'), P.flower(200, 136, '#e53935'), P.mushroom(124, 136)] },
-    { id: 'rainy', name: 'a rainy day', sky: '#90a4ae', ground: 120, rain: true, animals: ['H', 'D', 'Q'], parts: [P.hills(104), P.cloud(40, 50, 1.2, '#cfd8dc'), P.cloud(150, 48, 1.3, '#cfd8dc'), P.house(56, 122, '#ffe0b2', '#6d4c41'), P.tree(206, 124, 0.9), P.puddle(126, 132), P.mushroom(164, 136, '#8d6e63')] },
-    { id: 'icysea', name: 'an icy sea', sky: '#b3e5fc', ground: 114, swim: 132, animals: ['P', 'N', 'W'], parts: [P.water(110, '#4fc3f7'), P.sun(212, 28, 12), P.cloud(30, 40, 0.9), P.iceberg(72, 110), P.iceberg(186, 112), P.bird(124, 30), P.fish(126, 134, '#4dd0e1')] },
-    { id: 'beach', name: 'the beach', sky: '#80deea', ground: 124, swim: 100, animals: ['W', 'J', 'X', 'S'], parts: [P.water(94, '#29b6f6', 'The sea'), P.ground(116, '#ffe082', 'The sand', '#f9a825'), P.sun(36, 30), P.cloud(122, 38, 0.8), P.boat(110, 98), P.palm(206, 132), P.umbrella(54, 140), P.bucket(132, 142), P.starfish(164, 134)] },
-    { id: 'undersea', name: 'under the sea', sky: '#0277bd', ground: 128, swim: 80, animals: ['J', 'X', 'W', 'N'], parts: [P.ground(132, '#ffe082', 'The sea floor', '#f9a825'), P.seaweed(30, 134, 56), P.rock(118, 134, 1.2, '#6d4c41'), P.seaweed(206, 134, 64), P.fish(80, 60, '#ff7043'), P.fish(170, 90, '#fdd835', -1), P.starfish(160, 138), P.bubbles(60, 110)] },
-    { id: 'savanna', name: 'the savanna', sky: '#ffe0b2', ground: 120, animals: ['L', 'G', 'Z', 'E'], parts: [P.ground(112, '#d4b04c', 'The grass', '#9e7d1e'), P.sun(196, 36, 16), P.cloud(56, 40, 0.8, '#fff3e0'), P.bird(120, 30), P.acacia(70, 122), P.bush(168, 126, 0.8), P.rock(216, 130, 0.7, '#a1887f')] },
-    { id: 'jungle', name: 'the jungle', sky: '#a5d6a7', ground: 122, animals: ['T', 'I', 'S'], parts: [P.ground(112, '#558b2f', 'The ground', '#33691e'), P.jtree(150, 118), P.vine(28), P.banana(76, 126), P.fern(214, 128, 0.9), P.fern(26, 132, 0.8), P.flower(118, 136, '#e53935'), P.bird(70, 26)] },
-    { id: 'outback', name: 'the outback', sky: '#ffcc80', ground: 120, animals: ['K', 'V'], parts: [P.dune(110), P.sun(52, 34, 16), P.bird(140, 30), P.rock(176, 122, 1.6, '#bf360c'), P.cactus(92, 124), P.cactus(226, 132), P.bush(132, 130, 0.7)] },
-    { id: 'mountains', name: 'the snowy mountains', sky: '#bbdefb', ground: 124, animals: ['Y', 'M', 'G'], parts: [P.mountains(), P.ground(118, '#eceff1', 'The snow', '#90a4ae'), P.cloud(170, 30, 0.8), P.pine(40, 130, 1, true), P.pine(196, 130, 0.9, true), P.snowman(120, 136), P.pine(226, 136, 0.7, true)] },
-    { id: 'night', name: 'a forest at night', sky: '#1a237e', ground: 122, animals: ['O', 'M', 'K'], parts: [P.ground(114, '#33691e', 'The ground', '#1b5e20'), P.moon(196, 34), P.star(110, 26), P.star(40, 44, 4), P.star(150, 56, 3.5), P.pine(40, 126), P.house(110, 124, '#5d4037', '#3e2723'), P.pine(176, 126, 0.8), P.mushroom(214, 136)] },
-    { id: 'farm', name: 'the farm', sky: '#81d4fa', ground: 124, animals: ['D', 'C', 'Q', 'M'], parts: [P.hills(100), P.fence(116), P.sun(36, 28), P.cloud(110, 40, 0.9), P.barn(180, 112), P.posts(116, [12, 56, 132]), P.sunflower(96, 136), P.tree(226, 112, 0.6), P.flower(34, 138, '#e53935')] },
-    { id: 'garden', name: 'a flower garden', sky: '#b3e5fc', ground: 122, animals: ['R', 'M', 'B', 'Q'], parts: [P.ground(112, '#66bb6a', 'The grass', '#2e7d32'), P.sun(206, 30), P.cloud(96, 38, 0.9), P.bird(150, 26), P.sunflower(36, 128), P.flower(82, 130, '#e53935'), P.flower(118, 130, '#ffb300'), P.bush(170, 128), P.flower(220, 132, '#ab47bc'), P.mushroom(140, 140)] },
-    { id: 'pond', name: 'the pond', sky: '#b2ebf2', ground: 114, swim: 128, animals: ['A', 'F', 'H'], parts: [P.ground(104, '#66bb6a', 'The grass', '#2e7d32'), P.water(120, '#4fc3f7', 'The pond'), P.sun(206, 28, 12), P.cloud(60, 40, 0.9), P.tree(120, 108, 0.7), P.reeds(30, 120), P.lily(150, 132), P.lily(84, 140), P.reeds(210, 120), P.fish(190, 142, '#ff7043')] },
-    { id: 'rainbowland', name: 'rainbow land', sky: '#f3e5f5', ground: 120, animals: ['U', 'F', 'R'], unicorn: true, parts: [P.hills(104, '#f8bbd0', '#ec407a'), P.rainbow(120, 100, 76), P.cloud(32, 36, 0.8), P.cloud(204, 28, 0.8), P.star(214, 84), P.star(20, 82, 4), P.flower(30, 136, '#ab47bc'), P.mushroom(120, 138, '#ec407a'), P.flower(210, 136, '#ffb300')] },
+    { id: 'meadow', name: 'a sunny meadow', sky: '#81d4fa', ground: 118, animals: ['R', 'B', 'D', 'C'],
+      visitors: ['rabbit', 'butterfly', 'deer', 'sheep', 'bee', 'hedgehog'], feetAt: [126, 140],
+      parts: [P.hills(100), P.sun(206, 28), P.cloud(64, 42, 0.9), P.bird(140, 28), P.tree(36, 124), P.house(112, 116), P.bush(176, 124), P.ball(150, 132), P.flower(214, 136, '#e53935')] },
+    { id: 'rainbow', name: 'a rainbow after the rain', sky: '#b3e5fc', ground: 118, animals: ['R', 'Q', 'C'],
+      visitors: ['frog', 'snail', 'duck', 'butterfly', 'ladybird', 'rabbit'], feetAt: [126, 140],
+      parts: [P.hills(104), P.rainbow(120, 96, 70), P.sun(30, 30), P.cloud(200, 34, 0.8), P.bird(84, 20), P.flower(40, 136, '#ab47bc'), P.flower(200, 136, '#e53935'), P.mushroom(124, 136)] },
+    { id: 'rainy', name: 'a rainy day', sky: '#90a4ae', ground: 120, rain: true, animals: ['H', 'D', 'Q'],
+      visitors: ['duck', 'frog', 'snail', 'worm', 'goose'], feetAt: [126, 142],
+      parts: [P.hills(104), P.cloud(40, 50, 1.2, '#cfd8dc'), P.cloud(150, 48, 1.3, '#cfd8dc'), P.house(56, 122, '#ffe0b2', '#6d4c41'), P.tree(206, 124, 0.9), P.puddle(126, 132), P.mushroom(164, 136, '#8d6e63')] },
+    { id: 'icysea', name: 'an icy sea', sky: '#b3e5fc', ground: 114, animals: ['P', 'N', 'W'],
+      visitors: ['penguin', 'seal', 'polar bear', 'whale', 'fish'], feetAt: [122, 138], waterAt: [124, 140], ice: true,
+      parts: [P.water(110, '#4fc3f7'), P.sun(212, 28, 12), P.cloud(30, 40, 0.9), P.iceberg(72, 110), P.iceberg(186, 112), P.bird(124, 30), P.fish(126, 134, '#4dd0e1')] },
+    { id: 'beach', name: 'the beach', sky: '#80deea', ground: 124, animals: ['W', 'J', 'X', 'S'],
+      visitors: ['crab', 'turtle', 'dolphin', 'seal', 'whale'], feetAt: [128, 142], waterAt: [105, 112], swimAcross: [92, 172],
+      parts: [P.water(94, '#29b6f6', 'The sea'), P.ground(116, '#ffe082', 'The sand', '#f9a825'), P.sun(36, 30), P.cloud(122, 38, 0.8), P.boat(110, 98), P.palm(206, 132), P.umbrella(54, 140), P.bucket(132, 142), P.starfish(164, 134)] },
+    { id: 'undersea', name: 'under the sea', sky: '#0277bd', ground: 128, animals: ['J', 'X', 'W', 'N'],
+      visitors: ['octopus', 'fish', 'turtle', 'dolphin', 'jellyfish', 'shark', 'crab', 'whale'], feetAt: [138, 144], underwater: true,
+      parts: [P.ground(132, '#ffe082', 'The sea floor', '#f9a825'), P.seaweed(30, 134, 56), P.rock(118, 134, 1.2, '#6d4c41'), P.seaweed(206, 134, 64), P.fish(80, 60, '#ff7043'), P.fish(170, 90, '#fdd835', -1), P.starfish(160, 138), P.bubbles(60, 110)] },
+    { id: 'savanna', name: 'the savanna', sky: '#ffe0b2', ground: 120, animals: ['L', 'G', 'Z', 'E'],
+      visitors: ['lion', 'zebra', 'giraffe', 'elephant', 'rhino', 'leopard'], feetAt: [126, 142],
+      parts: [P.ground(112, '#d4b04c', 'The grass', '#9e7d1e'), P.sun(196, 36, 16), P.cloud(56, 40, 0.8, '#fff3e0'), P.bird(120, 30), P.acacia(70, 122), P.bush(168, 126, 0.8), P.rock(216, 130, 0.7, '#a1887f')] },
+    { id: 'jungle', name: 'the jungle', sky: '#a5d6a7', ground: 122, animals: ['T', 'I', 'S'],
+      visitors: ['tiger', 'monkey', 'parrot', 'snake', 'orangutan', 'gorilla'], feetAt: [126, 142],
+      parts: [P.ground(112, '#558b2f', 'The ground', '#33691e'), P.jtree(150, 118), P.vine(28), P.banana(76, 126), P.fern(214, 128, 0.9), P.fern(26, 132, 0.8), P.flower(118, 136, '#e53935'), P.bird(70, 26)] },
+    { id: 'outback', name: 'the outback', sky: '#ffcc80', ground: 120, animals: ['K', 'V'],
+      visitors: ['kangaroo', 'lizard', 'camel', 'snake', 'parrot'], feetAt: [126, 142],
+      parts: [P.dune(110), P.sun(52, 34, 16), P.bird(140, 30), P.rock(176, 122, 1.6, '#bf360c'), P.cactus(92, 124), P.cactus(226, 132), P.bush(132, 130, 0.7)] },
+    { id: 'mountains', name: 'the snowy mountains', sky: '#bbdefb', ground: 124, animals: ['Y', 'M', 'G'],
+      visitors: ['goat', 'eagle', 'deer', 'ram', 'fox'], feetAt: [128, 143],
+      parts: [P.mountains(), P.ground(118, '#eceff1', 'The snow', '#90a4ae'), P.cloud(170, 30, 0.8), P.pine(40, 130, 1, true), P.pine(196, 130, 0.9, true), P.snowman(120, 136), P.pine(226, 136, 0.7, true)] },
+    { id: 'night', name: 'a forest at night', sky: '#1a237e', ground: 122, animals: ['O', 'M', 'K'],
+      visitors: ['owl', 'fox', 'hedgehog', 'bat', 'badger', 'mouse'], feetAt: [126, 142],
+      parts: [P.ground(114, '#33691e', 'The ground', '#1b5e20'), P.moon(196, 34), P.star(110, 26), P.star(40, 44, 4), P.star(150, 56, 3.5), P.pine(40, 126), P.house(110, 124, '#5d4037', '#3e2723'), P.pine(176, 126, 0.8), P.mushroom(214, 136)] },
+    { id: 'farm', name: 'the farm', sky: '#81d4fa', ground: 124, animals: ['D', 'C', 'Q', 'M'],
+      visitors: ['cow', 'pig', 'sheep', 'horse', 'rooster', 'dog', 'duck', 'goat'], feetAt: [130, 143],
+      parts: [P.hills(100), P.fence(116), P.sun(36, 28), P.cloud(110, 40, 0.9), P.barn(180, 112), P.posts(116, [12, 56, 132]), P.sunflower(96, 136), P.tree(226, 112, 0.6), P.flower(34, 138, '#e53935')] },
+    { id: 'garden', name: 'a flower garden', sky: '#b3e5fc', ground: 122, animals: ['R', 'M', 'B', 'Q'],
+      visitors: ['butterfly', 'bee', 'ladybird', 'snail', 'caterpillar', 'bird', 'squirrel'], feetAt: [126, 142],
+      parts: [P.ground(112, '#66bb6a', 'The grass', '#2e7d32'), P.sun(206, 30), P.cloud(96, 38, 0.9), P.bird(150, 26), P.sunflower(36, 128), P.flower(82, 130, '#e53935'), P.flower(118, 130, '#ffb300'), P.bush(170, 128), P.flower(220, 132, '#ab47bc'), P.mushroom(140, 140)] },
+    { id: 'pond', name: 'the pond', sky: '#b2ebf2', ground: 114, animals: ['A', 'F', 'H'],
+      visitors: ['duck', 'frog', 'swan', 'turtle', 'fish', 'otter'], feetAt: [112, 117], waterAt: [129, 141],
+      parts: [P.ground(104, '#66bb6a', 'The grass', '#2e7d32'), P.water(120, '#4fc3f7', 'The pond'), P.sun(206, 28, 12), P.cloud(60, 40, 0.9), P.tree(120, 108, 0.7), P.reeds(30, 120), P.lily(150, 132), P.lily(84, 140), P.reeds(210, 120), P.fish(190, 142, '#ff7043')] },
+    { id: 'rainbowland', name: 'rainbow land', sky: '#f3e5f5', ground: 120, animals: ['U', 'F', 'R'],
+      visitors: ['unicorn', 'dragon', 'butterfly', 'flamingo', 'peacock', 'rabbit'], feetAt: [126, 142],
+      unicorn: true, parts: [P.hills(104, '#f8bbd0', '#ec407a'), P.rainbow(120, 100, 76), P.cloud(32, 36, 0.8), P.cloud(204, 28, 0.8), P.star(214, 84), P.star(20, 82, 4), P.flower(30, 136, '#ab47bc'), P.mushroom(120, 138, '#ec407a'), P.flower(210, 136, '#ffb300')] },
   ];
 
   /* more dot-to-dot pictures, of real things. l2 is the level 2 path (about 10 to 22 dots); level 1 is that path cut

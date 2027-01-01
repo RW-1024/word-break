@@ -305,7 +305,7 @@ function letterSpots(n, paths, sc) {
 const scenesOn = () => PICTURES.SCENES.filter(sc => !(sc.unicorn && S.abcUrchin));
 const sceneLayers = sc => ({ fg: sc.parts.filter(p => !p.bg), back: sc.parts.filter(p => p.bg).map(p => p.art).join(''),
   sky: `<rect x="-200" y="-200" width="640" height="550" fill="${sc.sky}"/>` });
-// the finished scene: the sky fills in, then a few animals that suit the place come out to enjoy it
+// the finished scene: the sky fills in, then a few of the animals that live there come to enjoy it
 async function sceneFinale(sc, svg, root) {
   const NSV = 'http://www.w3.org/2000/svg', sky = svg.querySelector('.sky');
   DotIt.ensureCss(); svg.classList.add('scenefin');
@@ -315,16 +315,18 @@ async function sceneFinale(sc, svg, root) {
   const had = !!sky.firstChild;   // the sky is there from the start now; only fade it in if it wasn't
   sky.innerHTML = `<rect x="-200" y="-200" width="640" height="550" fill="${sc.sky}" opacity="${had ? 1 : 0}"/>${extra}`;
   sky.getBoundingClientRect(); sky.querySelector('rect').setAttribute('opacity', '1');
-  bugSfx('home'); picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`);
-  await sleep(1400);
-  if (!S.sceneAnimals || !window.NumberBugs) { await sleep(1500); return; }
-  NumberBugs.setAlt({ U: S.abcUrchin ? 'urchin' : '' });
-  const who = sc.animals.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(3, sc.animals.length)).map(k => Math.random() < 0.5 ? k : k.toLowerCase());
-  const dw = root.querySelector('.dw'), m = svg.getScreenCTM(), r = dw.getBoundingClientRect();
-  const swims = k => sc.swim && 'WJXN'.includes(k.toUpperCase());
-  const ys = who.map((k, i) => m.f - r.top + ((swims(k) ? sc.swim + 14 : sc.ground) + (i - 1) * 4) * m.d);
-  picSay('Look who came to play!');
-  await NumberBugs.visit({ root: dw, letters: who, ys, size: Math.round(32 * m.a), sounds: S.sounds });
+  // the game can be left at any moment: nothing more is said or moves under the PIN screen, or once another game is on
+  const left = () => !DrawIt.state || DrawIt.state.svg !== svg, seen = () => !left() && current !== 'pin';
+  const yay = picSay(`Yay! ${sc.name.charAt(0).toUpperCase() + sc.name.slice(1)}!`);
+  bugSfx('home');
+  if (!S.sceneAnimals || !window.SceneVisitors) { await sleep(2900); return; }
+  await spoken(yay, 1400, 2600);
+  if (seen()) {
+    const box = root.querySelector('.dw'), m = svg.getScreenCTM(), r = box.getBoundingClientRect();
+    await SceneVisitors.visit({ root: box, scene: sc, place: { x: m.e - r.left, y: m.f - r.top, scale: m.a },
+      greet: () => clipSay(SceneVisitors.LINES.greet), say: clipSay, alive: seen });
+  }
+  while (!left() && current === 'pin') await sleep(200);   // finishes after ✕, not under the PIN screen
 }
 const drawLevels = () => { const l = [S.drawL1 && 1, S.drawL2 && 2, S.drawL3 && 3].filter(Boolean); return l.length ? l : [1]; };
 // the three levels, with a picture of each; none ticked means level 1 (shown as a grey tick)
