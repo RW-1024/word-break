@@ -423,16 +423,16 @@
   function outline(W) {
     const PAD = 5, c1 = W.cols + PAD, r1 = W.rows + PAD, earth = (a, b) => a >= -PAD && a < c1 && b < r1 && (b >= W.rows || (b >= 0 && W.grid[b * W.cols + lim(a, 0, W.cols - 1)] === 1)), from = new Map(), add = (a, b, c, d) => { const k = a * 4096 + b; if (!from.has(k)) from.set(k, []); from.get(k).push([c, d]); };
     for (let b = -1; b < r1; b++) for (let a = -PAD; a < c1; a++) if (earth(a, b)) { if (!earth(a, b - 1)) add(a, b, a + 1, b); if (!earth(a + 1, b)) add(a + 1, b, a + 1, b + 1); if (!earth(a, b + 1)) add(a + 1, b + 1, a, b + 1); if (!earth(a - 1, b)) add(a, b + 1, a, b); }
-    const path = new Path2D(), r = random(7);
+    const path = new Path2D(), r = random(7), edges = [];
     for (const [k0] of from) while ((from.get(k0) || []).length) {
       const loop = []; let a = floor(k0 / 4096), b = k0 - a * 4096;
       for (let k = k0; ;) { const list = from.get(k); if (!list || !list.length) break; const [c, d] = list.pop(); loop.push([a, b, Math.sign(c - a), Math.sign(d - b)]); a = c; b = d; k = a * 4096 + b; if (k === k0) break; }
       // points along it: straight along the tops, a little uneven down the sides
       const pts = []; loop.forEach(([x, y, dx, dy], i) => { const was = loop[(i + loop.length - 1) % loop.length], turn = was[2] !== dx || was[3] !== dy, next = loop[(i + 1) % loop.length], ends = next[2] !== dx || next[3] !== dy; if (turn) pts.push([x * Q, y * Q]); const wob = dy ? r() * 7 : dx < 0 ? r() * 8 : 0; if (turn) pts.push([(x + dx * .34) * Q, (y + dy * .34) * Q]); pts.push([(x + dx * .5) * Q - dy * wob, (y + dy * .5) * Q + (dx < 0 ? -wob : 0)]); if (ends) pts.push([(x + dx * .66) * Q, (y + dy * .66) * Q]); });
-      const n = pts.length, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; path.moveTo(...mid(pts[n - 1], pts[0])); pts.forEach((p, i) => path.quadraticCurveTo(p[0], p[1], ...mid(p, pts[(i + 1) % n]))); path.closePath();
+      const n = pts.length, mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; path.moveTo(...mid(pts[n - 1], pts[0])); pts.forEach((p, i) => { const a = mid(pts[(i + n - 1) % n], p), b = mid(p, pts[(i + 1) % n]); path.quadraticCurveTo(p[0], p[1], ...b); edges.push([a, p, b]); }); path.closePath();
     }
     const tops = []; for (let b = 0; b < W.rows; b++) for (let a = 0; a < W.cols; a++) if (earth(a, b) && !earth(a, b - 1)) { const a0 = a; while (a + 1 < W.cols && earth(a + 1, b) && !earth(a + 1, b - 1)) a++; tops.push({ x0: a0 * Q, x1: (a + 1) * Q, y: b * Q, left: earth(a0 - 1, b - 1) ? 0 : 1, right: earth(a + 1, b - 1) ? 0 : 1, cave: b > 0 && W.cave[(b - 1) * W.cols + a0], under: W.waters.some(w => w.x0 <= a0 * Q + 5 && w.x1 >= (a + 1) * Q - 5 && b * Q > w.y) }); }
-    return { path, tops };
+    return { path, tops, edges };
   }
   function paintPatch(W, px, py, old) {
     const c = old || canvas(PATCH * SHARP, PATCH * SHARP), g = c.getContext('2d'), x0 = px * PATCH, y0 = py * PATCH, x1 = x0 + PATCH, y1 = y0 + PATCH, r = random(px * 977 + py * 131); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(SHARP, 0, 0, SHARP, -x0 * SHARP, -y0 * SHARP); g.lineCap = g.lineJoin = 'round';
@@ -440,12 +440,13 @@
     // rooms under the ground
     let room = false; g.beginPath(); for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) if (W.cave[b * W.cols + a]) { room = true; g.rect(a * Q - 22, b * Q - 22, Q + 44, Q + 44); }
     if (room) { g.fillStyle = landFill(g, W, x0, x1, 'earth', 2); g.fill(); g.fillStyle = 'rgba(46,26,40,.5)'; g.fill(); for (let i = 0; i < 26; i++) { const x = x0 + r() * PATCH, y = y0 + r() * PATCH, a = col(x), b = floor(y / Q); if (W.cave[b * W.cols + a]) oval(g, x, y, 8 + r() * 18, 6 + r() * 10, 'rgba(255,220,170,.055)', r()); } }
+    const rim = new Path2D(); let end = null; for (const [a, p, b] of W.shape.edges) { if (p[0] < x0 - 150 || p[0] > x1 + 150 || p[1] < y0 - 150 || p[1] > y1 + 150) continue; if (end !== a && !(end && end[0] === a[0] && end[1] === a[1])) rim.moveTo(a[0], a[1]); rim.quadraticCurveTo(p[0], p[1], b[0], b[1]); end = b; }   // the outline near here
     g.save(); g.fillStyle = landFill(g, W, x0, x1, 'earth', 1); g.fill(W.shape.path); g.clip(W.shape.path);
-    for (const [wide, i, al] of [[230, 0, .07], [200, 0, .07], [170, 0, .08], [140, 0, .09], [112, 0, .1], [86, 0, .12], [60, 0, .15], [36, 0, .2]]) { g.strokeStyle = landFill(g, W, x0, x1, 'earth', i, al); g.lineWidth = wide; g.stroke(W.shape.path); }
+    for (const [wide, i, al] of [[230, 0, .07], [200, 0, .07], [170, 0, .08], [140, 0, .09], [112, 0, .1], [86, 0, .12], [60, 0, .15], [36, 0, .2]]) { g.strokeStyle = landFill(g, W, x0, x1, 'earth', i, al); g.lineWidth = wide; g.stroke(rim); }
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { if (W.grid[b * W.cols + a] !== 1) continue; const q = random(a * 311 + b * 7919), k = q(), x = (a + q()) * Q, y = (b + q()) * Q, dark = css(landAt(W, x, 'earth', 2), .5), light = css(landAt(W, x, 'earth', 0), .75);
       if (k < .2) { oval(g, x, y, 5 + q() * 9, 4 + q() * 5, dark, q() - .5); oval(g, x - 1, y - 2, 4 + q() * 7, 2.5 + q() * 3, light, q() - .5); } else if (k < .32) { g.strokeStyle = dark; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y - 5, x + 24, y); g.stroke(); }
       else if (k < .326 && b > 3 && W.grid[(b - 2) * W.cols + a] === 1) { g.strokeStyle = '#f2a9a0'; g.lineWidth = 8; g.beginPath(); g.moveTo(x - 18, y); g.bezierCurveTo(x - 8, y - 14, x + 4, y + 14, x + 16, y - 2); g.stroke(); circle(g, x + 15, y - 4, 1.6, '#3a2b35'); } else if (k < .332) { g.strokeStyle = light; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 26; i++) { const s = i * .42, v = 15 - i * .5; g.lineTo(x + cos(s) * v, y + sin(s) * v); } g.stroke(); } }
-    g.strokeStyle = landFill(g, W, x0, x1, 'earth', 2, .55); g.lineWidth = 5; g.stroke(W.shape.path); g.restore();
+    g.strokeStyle = landFill(g, W, x0, x1, 'earth', 2, .55); g.lineWidth = 5; g.stroke(rim); g.restore();
     // grass along the tops, hanging over a little
     for (const t of W.shape.tops) { if (t.y < y0 - 60 || t.y > y1 + 60 || t.x1 < x0 - 40 || t.x0 > x1 + 40) continue;
       const q = random(t.x0 + t.y * 3), a = t.x0 - (t.left ? 7 : 0), e = t.x1 + (t.right ? 7 : 0), n = max(2, round((e - a) / 26)), fill = i => t.cave ? [css(rgb('#8fa86a')), css(rgb('#6a8a58')), css(rgb('#3f5a44'))][i] : t.under ? [css(rgb('#a9c9b0')), css(rgb('#86ad98')), css(rgb('#5b8479'))][i] : landFill(g, W, max(a, x0 - 40), min(e, x1 + 40), 'grass', i);
@@ -533,7 +534,7 @@
   }
   function stop() {
     const s = st; if (!s) return; st = null; cancelAnimationFrame(s.raf); s.sizer.disconnect(); document.removeEventListener('visibilitychange', s.onHide); removeEventListener('blur', s.onHide); s.wrap.remove(); s.jobs.length = 0;
-    for (const c of [s.cv, s.line, s.sky, ...s.far.flat(), ...[...s.patches.values()].map(p => p.c), ...s.pool]) if (c) c.width = c.height = 0;   // gives the memory back straight away
+    for (const c of [s.cv, s.line, s.sky, s.behind, s.pool2, ...s.far.flat(), ...[...s.patches.values()].map(p => p.c), ...s.pool]) if (c) c.width = c.height = 0;   // gives the memory back straight away
   }
   function pause() { const s = st; if (!s || s.paused) return; s.paused = true; letGo(s); cancelAnimationFrame(s.raf); }
   function resume() { const s = st; if (!s || !s.paused) return; s.paused = false; s.last = 0; fit(s); s.raf = requestAnimationFrame(loop); }
@@ -543,8 +544,10 @@
     if (s.hidden || document.hidden) { s.last = 0; return; }
     const gap = s.last ? now - s.last : 16; s.last = now; if (s.manual) return;
     let left = min(gap, 50) / 1000; while (left > 0 && st === s) { const d = min(left, .025); move(s, d); left -= d; } if (st !== s) return;
-    draw(s); if (s.jobs.length) { s.jobs.shift()(); if (!s.opened && s.t > .25) { s.opened = true; s.veil.style.opacity = 0; } } else tooSlow(s, gap);
+    draw(s); if (s.jobs.length) { s.jobs.shift()(); if (!s.opened && s.t > .25) { s.opened = true; s.veil.style.opacity = 0; } } else { paintAhead(s); tooSlow(s, gap); }
   }
+  // the ground just out of sight, a patch at a time, so it's there before it's needed
+  function paintAhead(s) { const p = patchesIn(s, 420).find(([x, y]) => !s.patches.has(y * 1000 + x)); if (p) patchAt(s, ...p); }
   // most frames late for two seconds: fewer, bigger dots, then no glows or swaying grass either
   function tooSlow(s, gap) {
     if (s.fixed || gap > 200) return; s.frames++; if (gap > 21) s.slow++; if (s.frames < 100) return;
@@ -810,14 +813,14 @@
   const KEEP = 34;
   function patchAt(s, x, y) { const k = y * 1000 + x; let p = s.patches.get(k); if (!p) { const W = s.W, a0 = x * 12, b0 = y * 12; let any = false; for (let b = b0 - 1; b < b0 + 13 && !any; b++) for (let a = a0 - 1; a < a0 + 13; a++) if (b >= W.rows || (b >= 0 && a >= 0 && a < W.cols && (W.grid[b * W.cols + a] === 1 || W.cave[b * W.cols + a]))) { any = true; break; } p = { c: any ? paintPatch(W, x, y, s.pool.pop()) : null }; s.patches.set(k, p); if (s.patches.size > KEEP) { const old = [...s.patches].sort((a, b) => a[1].used - b[1].used)[0]; s.patches.delete(old[0]); if (old[1].c) s.pool.push(old[1].c); } } p.used = s.t; return p.c; }
 
-  function drawFar(s, k) {
-    const F = FAR[k], L = s.far[k], x0 = s.cam.x * F.across - V.w / 2 + 700, base = V.t + V.h * (k ? .99 : .86) + (s.W.h * .5 - s.cam.y) * F.rise * 1.2 - F.tall + 40, H = s.cv.height; G.globalAlpha = G.now = 1;
+  function drawFar(s, k, H) {
+    const F = FAR[k], L = s.far[k], x0 = s.cam.x * F.across - V.w / 2 + 700, base = V.t + V.h * (k ? .99 : .86) + (s.W.h * .5 - s.cam.y) * F.rise * 1.2 - F.tall + 40; G.globalAlpha = G.now = 1;
     for (let i = max(0, floor(x0 / TILE)); i * TILE < x0 + V.w; i++) { let c = L[i]; if (!c) c = L[i] = paintFar(s.W, k, i); const a = (i * TILE - x0) * K, y = (base - V.t) * K; G.setTransform(1, 0, 0, 1, 0, 0); G.drawImage(c, floor(a), round(y), ceil(TILE * K) + 1, ceil(F.tall * K)); const foot = round(y) + ceil(F.tall * K) - 1; if (foot < H && k) { G.fillStyle = c.foot = c.foot || css(blend(softLand(s.W, lim((i * TILE - 500) / F.across, 0, s.W.w - 1), 'grass', 1), softLand(s.W, lim((i * TILE - 500) / F.across, 0, s.W.w - 1), 'sky', 2), .34)); G.fillRect(floor(a), foot, ceil(TILE * K) + 1, H - foot); } }
-    if (k) far(s, x0, base);
+    return [x0, base];
   }
   // now and then she's there on the far hills, waving, and hops off as he gets near
   function far(s, x0, base) {
-    const F = FAR[1], W = s.W; if (s.state !== 'play') return; for (const u of [.24, .5, .74]) { const gx = u * W.w, d = s.cam.x - gx; if (abs(d) > 760) continue; const al = lim((760 - abs(d)) / 160, 0, 1), off = d > 420 ? (d - 420) * .5 : 0, x = gx * F.across + 700 + 180 + off, y = base + F.tall - 330 - hillLine(x + 1080, 0) * .8 + 120 + 6; const X = V.l + x - x0; rabbitAt(s, art.girl, X, y, 1, { dir: off ? 1 : -1, hop: 1, lift: abs(sin(s.t * (off ? 9 : 4.5))) * 16, wave: off ? 0 : 1, scale: .62, al }); if (floor(s.t / 1.6) % 2) put(art.heart, X + 14, y - 92 - (s.t % 1.6) * 22, .1 * sin(s.t * 4), .8, .8, al * (1 - (s.t % 1.6) / 1.6)); }
+    const F = FAR[1], W = s.W; if (s.state !== 'play') return; for (const u of [.24, .5, .74]) { const gx = u * W.w, d = s.cam.x - gx; if (abs(d) > 760) continue; const al = lim((760 - abs(d)) / 160, 0, 1), off = d > 420 ? (d - 420) * .5 : 0, x = gx * F.across + 700 + 180 + off, y = base + F.tall - 330 - hillLine(x + 1080, 0) * .8 + 120 + 6; const X = V.l + x - x0; rabbitAt(s, art.girl, X, y, 1, { dir: off ? 1 : -1, hop: 1, lift: abs(sin(s.t * (off ? 9 : 4.5))) * 16, wave: off ? 0 : 1, scale: .62 * ease(al) + .01 }); if (floor(s.t / 1.6) % 2) put(art.heart, X + 14, y - 92 - (s.t % 1.6) * 22, .1 * sin(s.t * 4), .8, .8, al * (1 - (s.t % 1.6) / 1.6)); }
   }
 
   let base6 = [1, 0, 0, 1, 0, 0];
@@ -905,10 +908,12 @@
   function draw(s) {
     V = view(s); G = s.g; K = V.k * s.quality; G.now = -1; const t = s.t, W = s.cv.width, H = s.cv.height, flat = () => { G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = G.now = 1; };
     if (!s.pool2) { s.pool2 = canvas(4, 64); const g = s.pool2.getContext('2d'); g.fillStyle = down(g, 0, 64, '#9be6e6', '#5dbfd6', '#3c8fbd', '#37789f'); g.fillRect(0, 0, 4, 64); }
-    flat(); { const sx = s.cam.x / s.W.w * 126, sw = max(1, V.w / s.W.w * 90); G.drawImage(s.sky, lim(sx - sw / 2, 0, 127 - sw) + .5, .5, sw, 47, 0, 0, W, H); }
+    // the sky and the far hills are soft, so they're put together at half size and laid down in one go
+    const B = s.behind || (s.behind = canvas(2, 2)), sharp = K, bw = ceil(W / 2), bh = ceil(H / 2); if (B.width !== bw || B.height !== bh) { B.width = bw; B.height = bh; s.behindG = B.getContext('2d', { alpha: false }); } G = s.behindG; G.now = -1; K /= 2;
+    flat(); { const sx = s.cam.x / s.W.w * 126, sw = max(1, V.w / s.W.w * 90); G.drawImage(s.sky, lim(sx - sw / 2, 0, 127 - sw) + .5, .5, sw, 47, 0, 0, bw, bh); }
     const day = s.cam.x / s.W.w; put(art.sun, V.l + V.w * (.8 - .1 * day), V.t + V.h * (.12 + .3 * day * day), 0, 1.15);
     for (let i = 0; i < 5; i++) { const w = V.w + 700, X = ((i * 397 + t * (5 + i * 2) - s.cam.x * (.04 + i * .012)) % w + w) % w; put(art.cloud[i % 3], V.l - 350 + X, V.t + 70 + (i * 83) % 250 + (s.W.h * .5 - s.cam.y) * .02, 0, .75 + (i % 3) * .28, undefined, .85); }
-    drawFar(s, 0); drawFar(s, 1);
+    drawFar(s, 0, bh); const hills = drawFar(s, 1, bh); G = s.g; G.now = -1; K = sharp; flat(); G.drawImage(B, 0, 0, bw * 2, bh * 2); far(s, ...hills);
     drawBits(s, 'back'); drawWater(s);
     flat(); const size = ceil(PATCH * K) + 1; let painted = 0; for (const [x, y] of patchesIn(s, 0)) { const c = patchAt(s, x, y); if (c) G.drawImage(c, floor((x * PATCH - V.l) * K), floor((y * PATCH - V.t) * K), size, size); }
     for (const q of s.W.nooks) if (seen(q.x, q.y, 130)) put(art.nook[q.k], q.x, q.y);
