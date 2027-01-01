@@ -140,6 +140,10 @@ const DEFAULTS = {
   gameDressUp: false,    // mix and match people: swap tiles in a row until every head, middle and legs match
   dressL1: true, dressL2: false, dressL3: false,   //   levels, taking turns: 3 people, 4 people, or 5 with no background colours
   dressHint: true,       //   two tiles that go together wiggle if nobody touches it for 12 s
+  gameDigger: false,     // Glimmer Mine: dig down for gems and line them up on the shelf
+  diggerLevel: '1',      //   '1' 6 gems, '2' 9, '3' 12 in a bigger mine, with an order to fetch
+  diggerGoblins: true,   //   goblins that come after him and pinch a gem
+  diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

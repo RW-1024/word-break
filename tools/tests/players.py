@@ -190,6 +190,20 @@ def play_pipes(app):
     app.tap_on('.ppGo')
 
 
+# ----- Glimmer Mine: taps on the nearest gem the shelf needs, or as far towards it as can be seen
+def play_digger(app):
+    app.wait('GemDigger._st() && GemDigger._st().cs'); app.pause(300)
+    bad = app.run("level => { for (let seed = 1; seed <= 60; seed++) { const wrong = GemDigger._check(GemDigger._make(level, seed)); if (wrong.length) return wrong.join(); } return ''; }", app.run('+S.diggerLevel')); assert not bad, bad
+    for turn in range(600):
+        at = app.run("""() => { const s = GemDigger._st(); if (!s || ['won', 'show'].includes(s.mode) || (s.cart && s.cart.last)) return null;
+          const wanted = k => s.want.some(w => w.k === k && s.have[k] < w.need), all = s.loose.filter(q => wanted(q.k)).concat(s.item.map((it, i) => it && it.t === 'gem' && wanted(it.k) && { x: i % s.cols, y: Math.floor(i / s.cols) }).filter(Boolean));
+          const near = all.sort((a, b) => Math.hypot(a.x - s.p.x, a.y - s.p.y) - Math.hypot(b.x - s.p.x, b.y - s.p.y))[0]; if (!near) return [s.sw + s.vw / 2, s.H / 2];
+          const [x, y] = GemDigger._screen(near.x, near.y); return [Math.max(s.sw + 30, Math.min(s.W - 30, x)), Math.max(30, Math.min(s.H - 190, y))]; }""")
+        if not at: break
+        if turn == 4: app.tap_on('.diggerLamp')
+        app.tap(*at); app.pause(260)
+
+
 THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
 # id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
 GAMES = {
@@ -212,5 +226,6 @@ GAMES = {
     'dressup': ('gameDressUp', THREE('dress'), play_dress_up, {'dressup'}),
     'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
+    'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '2', 'diggerGoblins': False}], play_digger, {'digger'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
 }
