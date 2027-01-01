@@ -192,6 +192,8 @@ async function prepareBunny() {
   await put('kv', world, key);
   return { about: r => `level ${level}: ${world.toLowerCase()}`, options: { level, world, hint: S.bunnyHint, sounds: S.sounds, say: clipSay } };
 }
+// Lantern Lagoon: a new reef every time
+const prepareDiver = () => { const level = clamp(+S.diverLevel || 1, 1, 3); return { about: r => `level ${level}, ${r.found || 0} found`, options: { level, playMs: clamp(+S.diverMins || 6, 0.5, 30) * 60000, hint: S.diverHint, music: S.diverMusic, sounds: S.sounds, say: clipSay } }; };
 // memory game: they pick a deck, then find the pairs
 const prepareMemory = async () => ({ about: r => r.deck.toLowerCase(), options: { pairs: Math.min(10, Math.max(3, +S.memPairs || 6)), decks: await memoryDecks(), say: clipSay } });
 // the rest: the ticked levels take turns, one picture, board or game each

@@ -131,6 +131,25 @@ def play_swimmer(app):
     app.finger('touchEnd'); app.run('() => { LittleSwimmer._st().left = 300; }')
 
 
+# ----- Lantern Lagoon: swims the way its own search says, with a palm resting in the corner, until three things are in the bag; then it's nearly dinner time
+def play_diver(app, enough=3):
+    app.wait('LagoonDiver._st() && LagoonDiver._st().opened'); app.pause(900); palm = (1235, 765); app.finger('touchStart', palm); held = False; before = app.run('LagoonDiver._st().me.x')
+    for turn in range(900):
+        state = app.run('() => { const s = LagoonDiver._st(); return { next: LagoonDiver._next(), has: s.bag.length + s.got.length, steering: !!s.steer && Math.hypot(s.steer.x - 1235, s.steer.y - 765) > 1 }; }')
+        if state['has'] >= enough: break
+        step = state['next'] or {'wait': 1}
+        if 'hold' in step:
+            app.finger('touchMove' if held else 'touchStart', palm, step['hold']); app.pause(90)
+            if held and turn > 15: assert state['steering'], 'the resting palm is steering'
+            held = True
+        elif 'tap' in step:
+            if held: app.finger('touchEnd'); app.finger('touchStart', palm); held = False
+            app.finger('touchStart', palm, step['tap']); app.pause(45); app.finger('touchEnd'); app.finger('touchStart', palm); app.pause(330)
+        else: app.pause(90)
+    app.finger('touchEnd'); assert state['has'] >= enough, f"it only found {state['has']}"
+    app.run('() => { LagoonDiver._st().lasts = 0; }')   # time to go home: the ride up, the boat and the beach are all played
+
+
 # ----- Carrots and Cuddles: goes where its own search says to go next. Real presses: held on the bunny until the path that's showing is a good one
 def play_bunny(app, home=True, seen=lambda step: None):
     app.wait('BunnyHop._st()'); app.pause(300); last = None
@@ -326,6 +345,7 @@ GAMES = {
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
     'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
+    'diver': ('gameDiver', [{'diverLevel': level} for level in '123'] + [{'diverLevel': '1', 'diverHint': False, 'diverMusic': False}], play_diver, {'diver'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),

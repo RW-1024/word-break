@@ -112,6 +112,11 @@ const DEFAULTS = {
   gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
   bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
   bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way
+  gameDiver: true,       // Lantern Lagoon: dive down a big reef for dinner and treasure, and bring it up to the boat
+  diverLevel: '1',       //   '1' plenty of air, the top half of the reef; '2' deeper; '3' all the way down, where air pockets matter
+  diverMins: 6,          //   minutes before it's dinner time, if the basket isn't full by then
+  diverHint: true,       //   after 20 s with nothing found, a little fish leads the way
+  diverMusic: true,      //   quiet notes as they swim
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
   memPairs: 6,           //   pairs to find (3 to 10)
   gamePuzzle: false,     // jigsaw puzzle of an animal
