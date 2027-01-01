@@ -13,9 +13,15 @@
    - Wolves come out now and then; he swings his sword at one that's close by himself. Tapping a wolf is a big
      attack that stuns it with stars. A wolf hit enough times goes poof and leaves a pelt. A stunned wolf he walks
      away from runs off and leaves.
-   - The build button (a little house and a hammer) builds things out of what's in the bag (a fire pit, a bench, a
-     fence, a scarecrow, a flower box, a well, a tent, a little house): tap one to build it next to him, or drag it to
-     a spot; he walks over and hammers it together.
+   - The build button (a little house and a hammer) shows what can be built; choosing one opens the building table, and
+     the world waits. The table shows the building's blueprint with an empty place for every log, stone and so on, and
+     along the bottom bundles of one to four of each from the bag. Bundles are dragged onto the blueprint until every
+     place is full; one with too many for the places left bounces back. Nothing leaves the bag until the last piece is
+     in, so closing the table (or the app) part way gives everything back.
+   - A finished building goes into the "just built" place at the start of the bag (up to three kinds side by side, the
+     newest first), and its see-through blueprint comes up near him: green where it fits, red where it doesn't. Drag it
+     about (at the edge of the screen the view moves along), then the tick: he walks over and hammers it up. If he can't
+     get there it goes up anyway. The other button, or dropping it on the bag, puts it back for later.
    - The smash button (a sledgehammer) lets him take one down: tap it (the buildings wobble), then tap a building; he
      walks over and smashes it, and it bursts into the things it was built from, which fly back into the bag. So he
      can always get out if he builds himself in.
@@ -33,25 +39,36 @@
     flower: 'Flower!', flowers: 'Flowers!', plant: 'Plant!', wolf: 'Wolf!', bonk: 'Bonk!', poof: 'Poof!',
     troll: 'Troll!', run: 'Run!', mountain: 'Mountain!', clink: 'Clink!',
     build: 'Build!', boom: 'Boom!', fire: 'Fire!', bench: 'Bench!', fence: 'Fence!', scarecrow: 'Scarecrow!', flowerbox: 'Flower box!', well: 'Well!', tent: 'Tent!', house: 'House!',
+    tooMany: 'Too many!', made: 'Ta-da!',
   };
-  // things to build, and what each takes from the bag
+  /* things to build. A saved world keeps each building as its place in this list, so new ones only go at the end.
+     cost: what it takes from the bag
+     size: how wide and tall the picture is, in tiles
+     spots: where each piece goes on the blueprint, as parts of its width and height from the top left */
   const BUILDS = [
-    { id: 'firepit', name: 'Fire pit', line: 'fire', cost: { stone: 3, log: 1 } },
-    { id: 'bench', name: 'Bench', line: 'bench', cost: { log: 2 } },
-    { id: 'fence', name: 'Fence', line: 'fence', cost: { log: 1 } },
-    { id: 'scarecrow', name: 'Scarecrow', line: 'scarecrow', cost: { log: 1, fiber: 3 } },
-    { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 } },
-    { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 } },
-    { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 } },
-    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 } },
+    { id: 'firepit', name: 'Fire pit', line: 'fire', cost: { stone: 3, log: 1 }, size: [0.95, 0.62], spots: { stone: [[0.2, 0.82], [0.5, 0.9], [0.8, 0.82]], log: [[0.5, 0.5]] } },
+    { id: 'bench', name: 'Bench', line: 'bench', cost: { log: 2 }, size: [0.98, 0.72], spots: { log: [[0.5, 0.25], [0.5, 0.62]] } },
+    { id: 'fence', name: 'Fence', line: 'fence', cost: { log: 1 }, size: [1.05, 0.75], spots: { log: [[0.5, 0.5]] } },
+    { id: 'scarecrow', name: 'Scarecrow', line: 'scarecrow', cost: { log: 1, fiber: 3 }, size: [1, 1.38], spots: { fiber: [[0.2, 0.42], [0.5, 0.2], [0.8, 0.42]], log: [[0.5, 0.8]] } },
+    { id: 'flowerbox', name: 'Flower box', line: 'flowerbox', cost: { log: 2, flower: 3 }, size: [1, 0.66], spots: { flower: [[0.2, 0.25], [0.5, 0.25], [0.8, 0.25]], log: [[0.28, 0.8], [0.72, 0.8]] } },
+    { id: 'well', name: 'Well', line: 'well', cost: { stone: 4, log: 1 }, size: [1.05, 1.35], spots: { log: [[0.5, 0.18]], stone: [[0.32, 0.74], [0.68, 0.74], [0.32, 0.92], [0.68, 0.92]] } },
+    { id: 'tent', name: 'Tent', line: 'tent', cost: { pelt: 2, log: 2 }, size: [1.16, 1.1], spots: { pelt: [[0.38, 0.45], [0.62, 0.45]], log: [[0.24, 0.88], [0.76, 0.88]] } },
+    { id: 'house', name: 'Little house', line: 'house', cost: { log: 6, stone: 4, fiber: 2 }, size: [1.6, 1.45], spots: { fiber: [[0.36, 0.3], [0.64, 0.3]], log: [[0.2, 0.57], [0.5, 0.57], [0.8, 0.57], [0.2, 0.72], [0.5, 0.72], [0.8, 0.72]], stone: [[0.17, 0.93], [0.39, 0.93], [0.61, 0.93], [0.83, 0.93]] } },
   ];
+  // what the voice says as the pieces go in: "Three!", then "Three and two... five!"
+  const BUNDLE = 4;                     // the biggest bundle on the building table
+  const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], capital = word => word[0].toUpperCase() + word.slice(1);
+  const sumKey = (had, more) => `sum${had}and${more}`;
+  for (let most = Math.max(...BUILDS.flatMap(b => Object.values(b.cost))), all = 1; all <= most; all++) for (let more = Math.min(BUNDLE, all); more >= 1; more--) {
+    const had = all - more; LINES[sumKey(had, more)] = had ? `${capital(NUMBERS[had])} and ${NUMBERS[more]}... ${NUMBERS[all]}!` : capital(NUMBERS[all]) + '!';
+  }
   const ITEMS = [
     ['log', 'Log'], ['stone', 'Stone'], ['fiber', 'Fibre'], ['flower', 'Flower'], ['sapling', 'Sapling'], ['pelt', 'Wolf pelt'],
   ];
   const SAVE_KEY = 'littleWorld1';
   const W = 64, H = 48;                 // world size in tiles
   const SPEED = 3.4, WOLF_SPEED = 2.5, TROLL_SPEED = 1.7;   // tiles a second
-    const STUMP_ROT = 1200;               // seconds of play before a stump rots away
+  const STUMP_ROT = 1200;               // seconds of play before a stump rots away
   const SAPLING_GROW = 180;             // seconds of play for a sapling to become a tree
   const CSS = `
   .lw { position: absolute; inset: 0; overflow: hidden; background: #6fb64f; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -73,19 +90,33 @@
   .lw .smash.on { background: rgba(255,110,80,.75); border-color: #ffd0c0; }
   .lw .smash.on img { animation: lwSmash .5s ease-in-out infinite alternate; }
   @keyframes lwSmash { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
-  .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; grid-template-columns: repeat(4, 118px); gap: 8px; padding: 10px;
-    background: rgba(60,40,22,.9); border: 3px solid #a87a45; border-radius: 16px; z-index: 4; }
+  .lw .bmenu { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; grid-template-columns: repeat(4, 138px); gap: 8px; padding: 10px;
+    background: rgba(60,40,22,.94); border: 3px solid #a87a45; border-radius: 16px; z-index: 4; }
   .lw .bmenu.on { display: grid; }
-  .lw .bcard { background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.35); border-radius: 12px; padding: 6px 4px; text-align: center; color: #fff;
+  .lw .bcard { background: rgba(255,240,210,.16); border: 2px solid rgba(255,230,190,.3); border-radius: 12px; padding: 5px 4px 7px; text-align: center; color: #fff;
     font: 700 13px/1.2 system-ui, sans-serif; touch-action: none; cursor: pointer; }
-  .lw .bcard img.pic { width: 70px; height: 70px; display: block; margin: 0 auto 2px; pointer-events: none; }
-  .lw .bcard .cost { display: flex; justify-content: center; gap: 4px; margin-top: 3px; pointer-events: none; }
-  .lw .bcard .cost span { display: inline-flex; align-items: center; font-size: 13px; }
-  .lw .bcard .cost img { width: 20px; height: 20px; }
-  .lw .bcard .cost span.short { color: #ffb4a8; }
-  .lw .bcard.no { opacity: .45; }
-  .lw .bcard.no img.pic { filter: grayscale(.8); }
-  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } .lw .bmenu { bottom: 76px; grid-template-columns: repeat(8, 92px); } .lw .bcard img.pic { width: 52px; height: 52px; } }
+  .lw .bcard.can { border-color: #ffe27a; background: rgba(255,226,122,.3); }
+  .lw .bcard.down { transform: scale(.95); }
+  .lw .bcard * { pointer-events: none; }
+  .lw .bcard img.pic { width: 72px; height: 72px; display: block; margin: 0 auto; }
+  .lw .bcard .cost { display: flex; justify-content: center; height: 19px; margin-top: 2px; }
+  .lw .bcard .cost img { width: 20px; height: 20px; margin: 0 -1px; }
+  .lw .bcard .cost img.short { filter: grayscale(1) brightness(1.5); opacity: .38; }
+  .lw .madeSlot { border-style: dashed; border-color: #ffe27a; background: rgba(255,226,122,.16); cursor: pointer; }
+  .lw .madeSlot.full { border-style: solid; background: rgba(255,226,122,.42); }
+  .lw .madeSlot img { width: 58px; height: 58px; }
+  .lw .madeSlot:not(.full) img { opacity: .22; filter: grayscale(1) brightness(1.8); }
+  .lw .madeSlot.gone { display: none; }
+  .lw .bag .gap { width: 2px; margin: 6px 2px; border-radius: 2px; background: rgba(255,230,190,.4); }
+  .lw .planBtn { position: absolute; left: 0; top: 0; display: none; place-items: center; border-radius: 50%; border: 4px solid #fff; z-index: 3; touch-action: none; cursor: pointer; }
+  .lw .planBtn.on { display: grid; }
+  .lw .planBtn canvas { position: static; width: 62%; height: 62%; pointer-events: none; }
+  .lw .planYes { width: 78px; height: 78px; background: #3fae49; }
+  .lw .planYes.no { background: #a9a49a; }
+  .lw .planBack { width: 60px; height: 60px; background: #a87a45; }
+  .lw canvas.buildTable { z-index: 4; }
+  @media (max-height: 520px) { .lw .slot { width: 52px; height: 52px; } .lw .slot img { width: 40px; height: 40px; } .lw .madeSlot img { width: 46px; height: 46px; } .lw .bmenu { bottom: 76px; } .lw .bcard img.pic { width: 42px; height: 42px; } }
+  @media (max-width: 1000px) { .lw .bag { gap: 4px; } .lw .slot { width: 56px; height: 56px; } .lw .slot img { width: 44px; height: 44px; } }
   `;
 
   /* ---------- small helpers ---------- */
@@ -126,6 +157,8 @@
     swish() { hiss(0.22, 0.35, 900, 4000); },
     pick() { blip(700, 0.08, 'sine', 0.18, 1.6); },
     pop(i = 0) { blip(500 + i * 160, 0.07, 'sine', 0.22, 1.8); },
+    boing() { blip(190, 0.34, 'triangle', 0.3, 2.4); blip(330, 0.22, 'sine', 0.16, 0.5, 0.16); },
+    tada() { [523, 659, 784, 1047].forEach((f, i) => blip(f, i === 3 ? 0.5 : 0.14, 'triangle', 0.22, 1, i * 0.11)); },
     plant() { blip(300, 0.12, 'sine', 0.2, 1.5); hiss(0.12, 0.15, 600, 300, 'lowpass'); },
     timber() { hiss(0.6, 0.35, 400, 120, 'lowpass'); blip(70, 0.4, 'triangle', 0.4, 0.6, 0.45); },
     whack() { hiss(0.07, 0.45, 2500, 900); blip(220, 0.08, 'square', 0.12, 0.6); },
@@ -451,14 +484,18 @@
       else if (q < 0.1) cells[i] = { k: 'grass', x, y, born: -rnd(0, 1000), life: rnd(1050, 1350) };
       else if (m > 0.6 && q < 0.25) cells[i] = { k: 'flower', x, y, v: Math.floor(r() * 6), born: -9 };
     }
-    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0 }, player: { x: midX + 0.5, y: midY + 0.5 } };
+    return { seed, t: 0, mount, cells, inv: { log: 0, stone: 0, fiber: 0, flower: 0, sapling: 0, pelt: 0 }, waiting: [], tableSeen: false, player: { x: midX + 0.5, y: midY + 0.5 } };
   }
   function save() {
     if (!st) return;
     const w = st.w, objs = [];
     for (const o of w.cells) if (o && o.fall == null) objs.push([o.k, o.x, o.y, o.hp ?? 0, o.v ?? 0, Math.round((o.born ?? 0) * 10) / 10, Math.round(o.life ?? 0)]);
+    // what's on its way to the bag counts as there already (pieces of a smashed building or a rock, a tree coming down)
+    const inv = { ...w.inv };
+    for (const f of st.fx) for (const it of f.gives || []) inv[it]++;
+    for (const o of w.cells) if (o && o.fall != null) { inv.log++; inv.sapling++; objs.push(['stump', o.x, o.y, 0, 0, Math.round(w.t), 0]); }
     const drops = st.drops.map(d => [d.item, Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100]);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, inv: w.inv, player: [st.p.x, st.p.y] })); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed: w.seed, t: Math.round(w.t), objs, drops, inv, waiting: w.waiting, tableSeen: w.tableSeen, player: [st.p.x, st.p.y] })); } catch (e) {}
   }
   function load() {
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
@@ -466,6 +503,7 @@
     const w = genWorld(d.seed); w.t = d.t || 0; w.cells.fill(null);
     for (const [k, x, y, hp, v, born, life] of d.objs) w.cells[y * W + x] = { k, x, y, hp, v, born, life };
     w.inv = Object.assign(w.inv, d.inv || {});
+    w.waiting = (d.waiting || []).filter(b => BUILDS[b]); w.tableSeen = !!d.tableSeen;   // built, not put down yet
     if (d.player) w.player = { x: d.player[0], y: d.player[1] };
     return { w, drops: (d.drops || []).map(([item, x, y]) => ({ item, x, y, born: -9 })) };
   }
@@ -568,14 +606,19 @@
     st = { o, w, drops, root, box, cv, c: cv.getContext('2d'), bag, slots: {}, icons: {}, paused: false, raf: 0, last: 0,
       p: { x: w.player.x, y: w.player.y, face: 'down', walkT: 0, moving: false, swing: 0, spin: 0, tool: 'hand', flinch: 0, scared: 0, path: null, task: null, workT: 0, atkT: 0, hits: 0 },
       cam: { x: 0, y: 0 }, shake: 0, parts: [], fx: [], wolves: [], troll: null, wolfNext: w.t + rnd(25, 45), trollReady: w.t + 20, edgeT: 0, trollDue: rnd(6, 12),
-      timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null, smashing: false };
+      timers: { grass: 0, flower: 0, rock: 0, tree: 0 }, held: null, lastSay: 0, saveT: 0, nextId: 1, md: null, view: null, smashing: false,
+      fingers: new Set(), plan: null, table: null, tints: {}, camBack: false };
     if (blockedAt(st.p.x, st.p.y)) { st.p.x = W / 2 + 0.5; st.p.y = H / 2 + 0.5; }
     st.md = mountDist();
+    // just built, waiting to be put down: always one place, up to three when there are more kinds
+    st.made = [0, 1, 2].map(() => { const sl = document.createElement('div'); sl.className = 'slot madeSlot'; sl.title = 'Just built'; sl.innerHTML = '<img alt="Just built"><b></b>'; bag.appendChild(sl); return sl; });
+    bag.insertAdjacentHTML('beforeend', '<div class="gap"></div>');
     const bb = document.createElement('div'); bb.className = 'slot bld'; bb.title = 'Build'; bb.innerHTML = `<img alt="Build" src="${toolIcon('build')}">`; bag.appendChild(bb); st.bldBtn = bb;
     const sb = document.createElement('div'); sb.className = 'slot smash'; sb.title = 'Smash a building'; sb.innerHTML = `<img alt="Smash" src="${toolIcon('smash')}">`; bag.appendChild(sb); st.smashBtn = sb;
     const menu = document.createElement('div'); menu.className = 'bmenu'; box.appendChild(menu); st.menu = menu;
-    menu.innerHTML = BUILDS.map((b, i) => `<div class="bcard" data-b="${i}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${b.name}</div><div class="cost">${
-      Object.entries(b.cost).map(([it, n]) => `<span data-it="${it}" data-n="${n}"><img src="${icon(it)}" alt="">${n}</span>`).join('')}</div></div>`).join('');
+    menu.innerHTML = BUILDS.map((b, i) => `<div class="bcard" data-b="${i}"><img class="pic" src="${buildIcon(i)}" alt=""><div>${b.name}</div>${
+      Object.entries(b.cost).map(([it, n]) => `<div class="cost" data-it="${it}">${`<img src="${icon(it)}" alt="">`.repeat(n)}</div>`).join('')}</div>`).join('');
+    st.yes = planButton('planYes', drawTick, planBuild); st.back = planButton('planBack', drawIntoBag, planBack);
     menu.addEventListener('pointerdown', onMenuDown);
     for (const [item, name] of ITEMS) {
       const sl = document.createElement('div'); sl.className = 'slot'; sl.dataset.item = item; sl.title = name;
@@ -583,8 +626,8 @@
       const b = document.createElement('b'); sl.appendChild(b); bag.appendChild(sl); st.slots[item] = sl;
     }
     showInv();
-    resize(); st.cam.x = st.p.x * st.ts - st.vw / 2; st.cam.y = st.p.y * st.ts - st.vh / 2; clampCam();
-    st.onResize = () => { resize(); clampCam(); render(); }; addEventListener('resize', st.onResize);
+    showMade(); resize(); st.cam.x = st.p.x * st.ts - st.vw / 2; st.cam.y = st.p.y * st.ts - st.vh / 2; clampCam();
+    st.onResize = () => { resize(); clampCam(); if (st.table) layTable(); render(); }; addEventListener('resize', st.onResize);
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove);
     cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
     bag.addEventListener('pointerdown', onBagDown);
@@ -593,10 +636,10 @@
   function stop() {
     if (!st) return;
     save(); cancelAnimationFrame(st.raf); removeEventListener('resize', st.onResize);
-    if (st.drag) st.drag.ghost.remove();
+    letGo();
     st.root.innerHTML = ''; st = null;
   }
-  function pause() { if (!st || st.paused) return; st.paused = true; st.held = null; cancelAnimationFrame(st.raf); save(); render(); }
+  function pause() { if (!st || st.paused) return; st.paused = true; st.held = null; letGo(); cancelAnimationFrame(st.raf); save(); render(); if (st.table) paintTable(); }
   function resume() { if (!st || !st.paused) return; st.paused = false; st.last = performance.now(); st.raf = requestAnimationFrame(loop); }
   function reset() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
@@ -605,7 +648,7 @@
     st.vw = Math.max(200, r.width); st.vh = Math.max(200, r.height); st.dpr = dpr;
     st.cv.width = Math.round(st.vw * dpr); st.cv.height = Math.round(st.vh * dpr);
     const ts = Math.round(clamp(Math.min(st.vh / 11.5, st.vw / 17), 34, 76));
-    if (ts !== st.ts) { st.ts = ts; makeTiles(); }
+    if (ts !== st.ts) { st.ts = ts; st.tints = {}; makeTiles(); }
   }
   function makeTiles() {
     const s = st.ts, mk = (fn, v) => { const t = document.createElement('canvas'); t.width = t.height = Math.ceil(s * st.dpr); const c = t.getContext('2d'); c.scale(st.dpr, st.dpr); fn(c, s, v); return t; };
@@ -617,29 +660,41 @@
     const u = t.toDataURL(); if (st) st.icons[item] = u; return u;
   }
   const have = item => st.w.inv[item] - (st.pending && st.pending[item] || 0);
-  const canBuild = i => Object.entries(BUILDS[i].cost).every(([it, n]) => have(it) >= n);
+  const enough = b => Object.entries(b.cost).every(([it, n]) => have(it) >= n);
   function showInv(bumpItem) {
     for (const [item] of ITEMS) {
       const n = have(item), sl = st.slots[item];
       sl.classList.toggle('zero', n <= 0); sl.querySelector('b').textContent = n > 0 ? n : '';
     }
-    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => {
-      cd.classList.toggle('no', !canBuild(+cd.dataset.b));
-      cd.querySelectorAll('.cost span').forEach(sp => sp.classList.toggle('short', have(sp.dataset.it) < +sp.dataset.n));
+    if (st.menu) st.menu.querySelectorAll('.bcard').forEach(cd => {   // one little picture for each piece: in colour if it's in the bag
+      cd.classList.toggle('can', enough(BUILDS[+cd.dataset.b]));
+      cd.querySelectorAll('.cost').forEach(row => [...row.children].forEach((img, n) => img.classList.toggle('short', have(row.dataset.it) <= n)));
     });
+    if (st.table) st.table.dirty = true;
     if (bumpItem) { const sl = st.slots[bumpItem]; sl.classList.add('bump'); setTimeout(() => sl.classList.remove('bump'), 160); }
   }
   function clampCam() {
     const mw = W * st.ts - st.vw, mh = H * st.ts - st.vh;
     st.cam.x = mw < 0 ? mw / 2 : clamp(st.cam.x, 0, mw); st.cam.y = mh < 0 ? mh / 2 : clamp(st.cam.y, 0, mh);
   }
-  // the screen only moves when he walks out of the middle third
+  // the screen only moves when he walks out of the middle third. Not while something's being put down; after that it eases back to him
   function follow() {
+    if (st.plan) { st.camBack = true; return; }
     const px = st.p.x * st.ts - st.cam.x, py = st.p.y * st.ts - st.cam.y, x1 = st.vw / 3, x2 = st.vw * 2 / 3, y1 = st.vh / 3, y2 = st.vh * 2 / 3;
-    if (px < x1) st.cam.x -= x1 - px; else if (px > x2) st.cam.x += px - x2;
-    if (py < y1) st.cam.y -= y1 - py; else if (py > y2) st.cam.y += py - y2;
-    clampCam();
+    let dx = px < x1 ? px - x1 : px > x2 ? px - x2 : 0, dy = py < y1 ? py - y1 : py > y2 ? py - y2 : 0;
+    if (st.camBack) { const far = Math.hypot(dx, dy); if (far < 4) st.camBack = false; else { const k = Math.min(1, Math.max(0.1, 5 / far)); dx *= k; dy *= k; } }
+    st.cam.x += dx; st.cam.y += dy; clampCam();
   }
+  const inView = (x, y) => { const px = x * st.ts - st.cam.x, py = y * st.ts - st.cam.y; return px > 0 && py > 0 && px < st.vw && py < st.vh; };
+
+  // follow one finger until it lifts: move(event), then up(event). up(null) means it was taken away (a pause, or the game stopped)
+  function track(id, move, up) {
+    const end = ev => { removeEventListener('pointermove', onMv); removeEventListener('pointerup', onEnd); removeEventListener('pointercancel', onEnd); if (st) st.fingers.delete(let_go); up(ev); };
+    const onMv = ev => { if (ev.pointerId === id && st) move(ev); }, onEnd = ev => { if (ev.pointerId === id) end(st && ev.type === 'pointerup' ? ev : null); }, let_go = () => end(null);
+    addEventListener('pointermove', onMv); addEventListener('pointerup', onEnd); addEventListener('pointercancel', onEnd); st.fingers.add(let_go);
+  }
+  const letGo = () => { for (const end of [...st.fingers]) end(); if (st.plan) st.plan.drag = null; if (st.table) st.table.drag = null; };
+  const overBag = (x, y) => { const r = st.bag.getBoundingClientRect(); return y > r.top - 6 && x > r.left && x < r.right; };
 
   /* ---------- the bag: items fly in, and can be dragged out ---------- */
   function fly(item, wx, wy, delay = 0) {
@@ -648,12 +703,14 @@
     const br = st.box.getBoundingClientRect(), sr = st.slots[item].getBoundingClientRect();
     const x0 = wx * st.ts - st.cam.x - 23, y0 = wy * st.ts - st.cam.y - 23, x1 = sr.left - br.left + sr.width / 2 - 23, y1 = sr.top - br.top + sr.height / 2 - 23;
     const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 120;
-    const done = () => { el.remove(); if (!st) return; st.pending[item]--; showInv(item); SFX.pop(2); };
+    const mine = st, done = () => { el.remove(); if (st !== mine) return; st.pending[item]--; showInv(item); SFX.pop(2); };
     el.style.transform = `translate(${x0}px,${y0}px)`;
     let a; try { a = el.animate([{ transform: `translate(${x0}px,${y0}px) scale(.6)` }, { transform: `translate(${x0}px,${y0 - 40}px) scale(1.3)`, offset: 0.25 },
       { transform: `translate(${mx}px,${my}px) scale(1.1)`, offset: 0.6 }, { transform: `translate(${x1}px,${y1}px) scale(.8)` }], { duration: 750, delay, easing: 'ease-in-out', fill: 'both' }); } catch (e) {}
     if (a) a.onfinish = done; else setTimeout(done, 750 + delay);
   }
+  // into the bag: flying there if it can be seen, otherwise quietly
+  function gain(item, x, y, delay) { if (inView(x, y)) fly(item, x, y, delay); else { st.w.inv[item]++; showInv(); } }
   // the build button (a little house with a hammer) and the smash button (a sledgehammer, with a crack of stars)
   function toolIcon(kind) {
     const t = document.createElement('canvas'); t.width = t.height = 96; const c = t.getContext('2d');
@@ -673,65 +730,324 @@
   const menuOpen = on => { st.menu.classList.toggle('on', on); st.bldBtn.classList.toggle('on', on); if (on) { showInv(); smashMode(false); } };
   // smash mode: the buildings wobble, and tapping one takes it down; tapping anything else goes back to normal
   const smashMode = on => { st.smashing = on; st.smashBtn.classList.toggle('on', on); if (on) st.menu.classList.remove('on'), st.bldBtn.classList.remove('on'); };
-  // a building from the menu: a tap builds it next to him; a drag puts it where it's let go
+  // choosing a building opens the table, even when there isn't enough for it yet: then it shows what's still missing
   function onMenuDown(e) {
     if (!st || st.paused) return;
     const cd = e.target.closest('.bcard'); if (!cd) return;
-    e.preventDefault(); e.stopPropagation();
-    const i = +cd.dataset.b; if (!canBuild(i)) { SFX.pick(); return; }
-    const br = st.box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
-    const ghost = document.createElement('img'); ghost.className = 'ghost'; ghost.src = buildIcon(i); ghost.style.display = 'none'; st.box.appendChild(ghost);
-    st.drag = { item: 'build', ghost, id: e.pointerId };
-    const mv = ev => { if (ev.pointerId !== e.pointerId) return; if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) { ghost.style.display = ''; menuOpen(false); }
-      ghost.style.transform = `translate(${ev.clientX - br.left}px,${ev.clientY - br.top}px)`; };
-    const up = ev => {
-      if (ev.pointerId !== e.pointerId) return;
-      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      ghost.remove(); if (!st) return; st.drag = null;
-      if (ev.type === 'pointercancel') return;
-      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= 12) { menuOpen(false); buildAt(i, null); return; }   // a tap: next to him
-      const bagR = st.bag.getBoundingClientRect();
-      if (ev.clientY > bagR.top - 6 && ev.clientX > bagR.left && ev.clientX < bagR.right) return;
-      buildAt(i, [(ev.clientX - br.left + st.cam.x) / st.ts, (ev.clientY - br.top + st.cam.y) / st.ts]);
-    };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    e.preventDefault(); e.stopPropagation(); cd.classList.add('down');
+    track(e.pointerId, () => {}, ev => { cd.classList.remove('down'); const r = cd.getBoundingClientRect(); if (ev && !st.paused && ev.clientX > r.left - 20 && ev.clientX < r.right + 20 && ev.clientY > r.top - 20 && ev.clientY < r.bottom + 20) { menuOpen(false); openTable(+cd.dataset.b); } });
   }
-  // where a building goes: the spot it was dropped (or the nearest free one), or a free spot in front of him
-  function buildAt(i, at) {
-    const p = st.p; if (p.scared > 0) return;
-    let spot;
-    if (at) spot = freeNear(Math.floor(at[0]), Math.floor(at[1]), 2, emptyGround);
-    else {
-      const f = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[p.face] || [0, 1], px = Math.floor(p.x), py = Math.floor(p.y);
-      spot = emptyGround(px + f[0], py + f[1]) ? [px + f[0], py + f[1]] : freeNear(px, py, 3, (x, y) => emptyGround(x, y) && Math.max(Math.abs(x - px), Math.abs(y - py)) >= 1);
+
+  /* ---------- just built, and putting it down ---------- */
+  // the waiting buildings, by kind, newest first. The one he's putting down or hammering up isn't in the bag meanwhile
+  function waitingKinds() {
+    const out = st.plan ? st.plan.b : st.p.task && st.p.task.kind === 'build' ? st.p.task.b : null, left = [...st.w.waiting], at = left.lastIndexOf(out); if (at >= 0) left.splice(at, 1);
+    return [...new Set(left.reverse())].map(b => ({ b, n: left.filter(x => x === b).length }));
+  }
+  function showMade() {
+    const kinds = waitingKinds(), sig = JSON.stringify(kinds); if (sig === st.madeSig || st.fingers.size) return; st.madeSig = sig;   // not while a finger's down: it may be on one of these
+    st.made.forEach((sl, i) => {
+      const k = kinds[i]; sl.classList.toggle('full', !!k); sl.classList.toggle('gone', !k && i > 0);
+      sl.querySelector('img').src = buildIcon(k ? k.b : BUILDS.findIndex(b => b.id === 'house')); sl.querySelector('b').textContent = k && k.n > 1 ? k.n : '';
+    });
+  }
+  // a tap brings its blueprint out near him, a drag brings it out under the finger
+  function onMadeDown(e, i) {
+    const kind = waitingKinds()[i];
+    if (!kind) { if (st.plan) planBack(); SFX.pick(); return; }   // its blueprint is out: back in
+    const x0 = e.clientX, y0 = e.clientY; let out = false; SFX.pick();
+    track(e.pointerId, ev => {
+      if (!out && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 14) { out = true; openPlan(kind.b); st.plan.drag = { dx: 0, dy: 0.3 }; }
+      if (out && st.plan && st.plan.drag) planTo(ev);
+    }, ev => { if (!out) { if (ev && !st.paused) openPlan(kind.b); } else if (ev) planDrop(ev); });
+  }
+  // could a building stand here? Grass and flowers don't mind: they go into the bag
+  const soft = o => !o || o.k === 'grass' || o.k === 'flower';
+  const fits = (x, y) => inWorld(x, y) && !isMount(x, y) && soft(st.w.cells[y * W + x]);
+  function openPlan(b, at) {
+    menuOpen(false); smashMode(false); st.held = null; const p = st.p;
+    if (!at) { const f = { left: [-2, 0], right: [2, 0], up: [0, -2], down: [0, 2] }[p.face] || [0, 2], px = Math.floor(p.x), py = Math.floor(p.y);
+      at = freeNear(px + f[0], py + f[1], 5, (x, y) => fits(x, y) && Math.max(Math.abs(x - px), Math.abs(y - py)) > 1) || [px + f[0], py + f[1]]; }
+    st.plan = { b, x: at[0], y: at[1], drag: null, no: 0 };
+  }
+  function planBack() { if (!st.plan) return; st.plan = null; SFX.pick(); }
+  function planDown(e) {
+    const q = st.plan, [wx, wy] = toWorld(e), on = Math.abs(wx - q.x - 0.5) < 1.1 && wy > q.y - 1 && wy < q.y + 1.4;
+    if (q.drag && !on) return;   // a second finger resting on the screen
+    q.drag = on ? { dx: q.x + 0.5 - wx, dy: q.y + 0.5 - wy } : { dx: 0, dy: 0 }; const mine = q.drag; planTo(e);   // touched somewhere else: it comes to the finger
+    track(e.pointerId, ev => { if (st.plan === q && q.drag === mine) planTo(ev); }, ev => { if (ev && st.plan === q && q.drag === mine) planDrop(ev); });
+  }
+  function planTo(ev) { const q = st.plan, [, , sx, sy] = toWorld(ev); Object.assign(q.drag, { sx, sy, over: overBag(ev.clientX, ev.clientY) }); planSnap(); }
+  function planSnap() {
+    const q = st.plan, x = clamp(Math.floor((q.drag.sx + st.cam.x) / st.ts + q.drag.dx), 0, W - 1), y = clamp(Math.floor((q.drag.sy + st.cam.y) / st.ts + q.drag.dy), 0, H - 1);
+    if (x !== q.x || y !== q.y) { q.x = x; q.y = y; if (!q.drag.over) blip(fits(x, y) ? 620 : 300, 0.04, 'sine', 0.08); }
+  }
+  function planDrop(ev) { const q = st.plan; if (!q || !q.drag) return; planTo(ev); const over = q.drag.over; q.drag = null; if (over) planBack(); }
+  function planBuild() {
+    const q = st.plan, p = st.p; if (!q) return;
+    if (!fits(q.x, q.y)) { q.no = 0.5; SFX.boing(); return; }
+    p.task = { kind: 'build', b: q.b, tx: q.x, ty: q.y, x: q.x + 0.5, y: q.y + 0.5, hits: 0 }; p.path = null; p.repath = 0; st.plan = null; say('build');
+  }
+  // the building goes up: out of the waiting ones and into the world, in one go
+  function putUp(b, x, y) {
+    const w = st.w, i = y * W + x, was = w.cells[i], at = w.waiting.lastIndexOf(b); if (at < 0) return; w.waiting.splice(at, 1);
+    w.cells[i] = { k: 'build', x, y, v: b, born: w.t };
+    if (was) gain(was.k === 'grass' ? 'fiber' : 'flower', x + 0.5, y + 0.4);
+    for (let k = st.drops.length - 1; k >= 0; k--) { const d = st.drops[k]; if (Math.floor(d.x) === x && Math.floor(d.y) === y) { st.drops.splice(k, 1); gain(d.item, d.x, d.y); } }   // nothing's left underneath
+    SFX.pop(1); SFX.pop(3); st.shake = 0.1; say(BUILDS[b].line); burst(x + 0.5, y + 0.5, 18, ['#fff6c8', '#ffe27a', '#c9a06a'], 3, 'spark'); save();
+  }
+  // a finger dragging something near the edge of the screen moves the view along
+  function edgeScroll(dt) {
+    const f = st.plan && st.plan.drag; if (!f || f.sx == null || f.over) return;
+    const zone = 70, bagTop = st.vh - 92, push = v => clamp(v / zone, 0, 1) * 10 * st.ts * dt;
+    const dx = push(f.sx - st.vw + zone) - push(zone - f.sx), dy = push(f.sy - bagTop + zone) - push(zone - f.sy); if (!dx && !dy) return;
+    st.cam.x += dx; st.cam.y += dy; clampCam(); planSnap();
+  }
+  // a building all in one colour, like a drawing of it. Made once for each size and colour
+  function tinted(b, s, colour, strength) {
+    const key = [b, s, colour].join(); if (st.tints[key]) return st.tints[key];
+    const w = s * 2.4, h = s * 2.6, t = document.createElement('canvas'); t.width = Math.ceil(w * st.dpr); t.height = Math.ceil(h * st.dpr); const c = t.getContext('2d'); c.scale(st.dpr, st.dpr);
+    drawBuild(c, s * 0.7, s * 1.4, s, { v: b }, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strength; c.fillStyle = colour; c.fillRect(0, 0, w, h);
+    return (st.tints[key] = { t, w, h, draw(to, x, y) { to.drawImage(t, x - s * 0.7, y - s * 1.4, w, h); } });   // x, y: the top left of its tile
+  }
+  function drawPlan(c, s, now) {
+    const q = st.plan; if (q.drag && q.drag.over) return;
+    const ok = fits(q.x, q.y), x = q.x * s, y = q.y * s;
+    gridLines(c, s, q.x, q.y, 3);
+    c.fillStyle = ok ? 'rgba(70,220,90,.5)' : 'rgba(235,60,45,.5)'; c.fillRect(x, y, s, s);
+    c.strokeStyle = ok ? '#eaffea' : '#ffe0da'; c.lineWidth = Math.max(2, s * 0.05); c.strokeRect(x, y, s, s);
+    if (q.no > 0) q.no = Math.max(0, q.no - 1 / 60);
+    c.save(); c.translate(Math.sin(q.no * 40) * s * 0.12, q.drag ? -s * 0.12 : Math.sin(now * 3) * s * 0.03); c.globalAlpha = 0.88;
+    tinted(q.b, s, ok ? '#d6ffdb' : '#ff8f7f', 0.4).draw(c, x, y); c.restore(); c.globalAlpha = 1;
+  }
+  // faint lines between the tiles around one, fading out with distance
+  function gridLines(c, s, tx, ty, far) {
+    c.lineWidth = 1.5;
+    for (let y = ty - far; y <= ty + far; y++) for (let x = tx - far; x <= tx + far; x++) { const d = dist(x, y, tx, ty); if (d > far + 0.3) continue; c.strokeStyle = `rgba(255,255,255,${0.5 * (1 - d / (far + 1))})`; c.strokeRect(x * s, y * s, s, s); }
+  }
+  function planButton(name, draw, press) {
+    const el = document.createElement('div'); el.className = 'planBtn ' + name; const t = document.createElement('canvas'); t.width = t.height = 96; draw(t.getContext('2d')); el.appendChild(t); st.box.appendChild(el);
+    el.addEventListener('pointerdown', e => { if (!st || st.paused) return; e.preventDefault(); el.style.scale = 0.9;
+      track(e.pointerId, () => {}, ev => { el.style.scale = ''; const r = el.getBoundingClientRect(); if (ev && !st.paused && dist(ev.clientX, ev.clientY, r.left + r.width / 2, r.top + r.height / 2) < r.width) press(); }); });
+    return el;
+  }
+  function drawTick(c) { c.strokeStyle = '#fff'; c.lineWidth = 17; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(14, 52); c.lineTo(38, 76); c.lineTo(83, 20); c.stroke(); }
+  function drawIntoBag(c) {   // an arrow down into a box
+    c.strokeStyle = '#fff'; c.lineWidth = 12; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(12, 56); c.lineTo(12, 86); c.lineTo(84, 86); c.lineTo(84, 56); c.stroke();
+    c.beginPath(); c.moveTo(48, 10); c.lineTo(48, 62); c.moveTo(28, 44); c.lineTo(48, 64); c.lineTo(68, 44); c.stroke();
+  }
+  // under the blueprint, or above it when there's no room; out of the way while it's being dragged
+  function placePlanButtons() {
+    const q = st.plan, on = !!q && !q.drag; st.yes.classList.toggle('on', on); st.back.classList.toggle('on', on); if (!on) return;
+    const s = st.ts, cx = clamp((q.x + 0.5) * s - st.cam.x, 70, st.vw - 120), low = (q.y + 1) * s - st.cam.y + 14, y = clamp(low + 78 > st.vh - 96 ? (q.y - 0.75) * s - st.cam.y - 86 : low, 8, st.vh - 180);
+    st.yes.classList.toggle('no', !fits(q.x, q.y)); st.yes.style.transform = `translate(${Math.round(cx - 39)}px,${Math.round(y)}px)`; st.back.style.transform = `translate(${Math.round(cx + 52)}px,${Math.round(y + 9)}px)`;
+  }
+
+  /* ---------- the building table ----------
+     st.table: b the building, in: how many of each are in, cells: the bundles on the shelf, places: the places on the
+     blueprint (full once a piece has landed in it), moving: pieces on their way, done: every place is filled and paid for.
+     The bag isn't touched until the last piece is in. */
+  function openTable(b) {
+    planBack(); smashMode(false); st.held = null;
+    const cv = document.createElement('canvas'); cv.className = 'buildTable'; st.box.appendChild(cv);
+    st.table = { b, cv, c: cv.getContext('2d'), in: Object.fromEntries(Object.keys(BUILDS[b].cost).map(it => [it, 0])), cells: [], places: [], moving: [], drag: null, t: 0, quiet: 0, dirty: true, done: 0, hop: null, sayLine: 0 };
+    cv.addEventListener('pointerdown', onTableDown); layTable(); say(BUILDS[b].line, true); paintTable();
+  }
+  function closeTable() { if (!st.table) return; const done = st.table.done; if (st.table.drag) st.table.drag = null; st.table.cv.remove(); const b = st.table.b; st.table = null; st.last = performance.now(); showInv(); if (done) openPlan(b); showMade(); render(); }
+  const tableLeft = item => have(item) - st.table.in[item];                     // still in the bag
+  const tableEmpty = item => BUILDS[st.table.b].cost[item] - st.table.in[item];  // places still empty
+
+  // where everything goes, for this screen
+  function layTable() {
+    const T = st.table, b = BUILDS[T.b], w = st.vw, h = st.vh, full = new Set(T.places.filter(p => p.full).map(p => p.item + p.i));
+    T.cv.width = Math.round(w * st.dpr); T.cv.height = Math.round(h * st.dpr); T.w = w; T.h = h; T.sprites = {};
+    const top = h < 560 ? 14 : 96, shelf = T.shelf = h - clamp(h * 0.235, 116, 186);   // top: clear of the home and pause buttons
+    const s = T.s = Math.min((shelf - top - 30) / b.size[1], (w - 280) / b.size[0], 620), bw = b.size[0] * s, bh = b.size[1] * s; T.ground = shelf - 26; T.box = { x: w / 2 - bw / 2, y: T.ground - bh, w: bw, h: bh };
+    const items = Object.keys(b.cost), widest = Math.max(...items.map(it => new Set(b.spots[it].map(p => p[0])).size)); T.piece = clamp(bw / widest * 0.92, 44, 130);
+    T.places = items.flatMap(item => b.spots[item].map(([x, y], i) => ({ item, i, x: T.box.x + x * bw, y: T.box.y + y * bh, full: full.has(item + i) || (!T.moving.some(m => m.place === item + i) && i < T.in[item]), glow: 1 })));
+    T.places.forEach(p => { p.cell = nearestTo(p, T.places, [T.box.x - s * 0.5, T.box.y - s * 0.6, T.box.x + bw + s * 0.5, T.ground + s * 0.3]); });
+    T.groups = items.map(item => { const ps = T.places.filter(p => p.item === item), a = T.piece * 0.5, v = T.piece * (item === 'log' ? 0.3 : 0.45);
+      const x = Math.min(...ps.map(p => p.x)) - a, y = Math.min(...ps.map(p => p.y)) - v; return { item, x, y, w: Math.max(...ps.map(p => p.x)) + a - x, h: Math.max(...ps.map(p => p.y)) + v - y }; });
+    // the shelf: bundles of one to four of each thing it needs
+    const gap = 26, cw = Math.min(118, (w - 40 - gap * (items.length - 1)) / (items.length * BUNDLE)), all = items.length * BUNDLE * cw + gap * (items.length - 1); let x = (w - all) / 2; T.cells = [];
+    T.panels = items.map(item => { const panel = { item, x: x - 8, y: shelf + 10, w: cw * BUNDLE + 16, h: h - shelf - 20 }; for (let n = 1; n <= BUNDLE; n++) { T.cells.push({ item, n, x: x + cw / 2, y: shelf + 10 + (h - shelf - 20) / 2, w: cw, h: h - shelf - 20, back: null }); x += cw; } x += gap; return panel; });
+    T.close = { x: w - 76, y: top + 46, r: 36 };
+    // the building in colour, and the same as a pale blue drawing
+    const pic = pale => { const t = document.createElement('canvas'); t.width = T.cv.width; t.height = T.cv.height; const c = t.getContext('2d'); c.scale(st.dpr, st.dpr); c.beginPath(); c.rect(14, 12, w - 28, shelf - 22); c.clip(); drawBuild(c, w / 2 - s / 2, T.ground - s * 0.88, s, { v: T.b }, 0.4);
+      if (pale) { c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.8; c.fillStyle = '#a9cdea'; c.fillRect(0, 0, w, h); } return t; };
+    T.colour = pic(false); T.pale = pic(true); T.back = tableBack(T); T.dirty = true;
+  }
+  // the part of a box that's nearer to one place than to any other: that part of the building appears with its piece
+  function nearestTo(p, all, [x0, y0, x1, y1]) {
+    let shape = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    for (const q of all) {
+      if (q === p) continue; const nx = q.x - p.x, ny = q.y - p.y, mid = (q.x * q.x + q.y * q.y - p.x * p.x - p.y * p.y) / 2, side = ([x, y]) => x * nx + y * ny - mid, next = [];
+      shape.forEach((a, i) => { const b = shape[(i + 1) % shape.length], sa = side(a), sb = side(b); if (sa <= 0) next.push(a); if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0)) { const k = sa / (sa - sb); next.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } }); shape = next;
     }
-    if (!spot) return;
-    p.task = { kind: 'build', b: i, tx: spot[0], ty: spot[1], x: spot[0] + 0.5, y: spot[1] + 0.5, hits: 0 }; p.path = null; p.repath = 0;
-    say('build');
+    return shape;
   }
+  const rounded = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  // what doesn't change: the blueprint paper and the wooden shelf
+  function tableBack(T) {
+    const t = document.createElement('canvas'), { w, h, shelf } = T, r = rng(5); t.width = T.cv.width; t.height = T.cv.height; const c = t.getContext('2d'); c.scale(st.dpr, st.dpr);
+    c.fillStyle = '#9a6a3a'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 46) { c.fillStyle = y / 46 % 2 ? '#a07040' : '#94643a'; c.fillRect(0, y, w, 44); c.strokeStyle = 'rgba(70,40,15,.25)'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { const x = r() * w, l = 40 + r() * 160; c.beginPath(); c.moveTo(x, y + 8 + r() * 28); c.lineTo(x + l, y + 8 + r() * 28); c.stroke(); } }
+    c.fillStyle = 'rgba(50,25,8,.3)'; rounded(c, 18, 20, w - 32, shelf - 24, 14); c.fill();
+    c.fillStyle = '#e6f2fb'; rounded(c, 14, 12, w - 28, shelf - 22, 12); c.fill(); c.save(); c.clip();
+    c.strokeStyle = '#cfe3f3'; c.lineWidth = 1; for (let x = 14; x < w; x += 28) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, shelf); c.stroke(); } for (let y = 12; y < shelf; y += 28) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+    c.strokeStyle = '#8fb8d8'; c.lineWidth = 3; c.beginPath(); c.moveTo(40, T.ground + 2); c.lineTo(w - 40, T.ground + 2); c.stroke(); c.restore();
+    for (const [x, y] of [[30, 28], [w - 30, 28], [30, shelf - 26], [w - 30, shelf - 26]]) { circle(c, x, y, 7, '#d2483a'); circle(c, x - 2, y - 2, 2.5, '#ffb0a0'); }
+    c.fillStyle = '#6b4424'; c.fillRect(0, shelf, w, h - shelf); c.fillStyle = '#85572f'; c.fillRect(0, shelf, w, 6);
+    for (const p of T.panels) { c.fillStyle = '#f3e1bf'; rounded(c, p.x, p.y, p.w, p.h, 14); c.fill(); }
+    for (const q of T.cells) if (q.n > 1) { c.strokeStyle = 'rgba(120,80,40,.25)'; c.lineWidth = 2; c.beginPath(); c.moveTo(q.x - q.w / 2, q.y - q.h * 0.36); c.lineTo(q.x - q.w / 2, q.y + q.h * 0.36); c.stroke(); }
+    return t;
+  }
+  // a picture kept for next time
+  function tableSprite(key, w, h, draw) {
+    const T = st.table; if (T.sprites[key]) return T.sprites[key];
+    const t = document.createElement('canvas'); t.width = Math.ceil(w * st.dpr * 1.4); t.height = Math.ceil(h * st.dpr * 1.4); const c = t.getContext('2d'); c.scale(st.dpr * 1.4, st.dpr * 1.4); draw(c, w, h); return (T.sprites[key] = { t, w, h });
+  }
+  const allOne = (c, w, h, colour, strength) => { c.globalCompositeOperation = 'source-atop'; c.globalAlpha = strength; c.fillStyle = colour; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; };
+  // where each thing in a bundle lies, in sizes of the thing: logs on top of each other like steps, the rest like the dots on a die
+  const bundleSpots = (item, n) => item === 'log' ? Array.from({ length: n }, (_, i) => [0, ((n - 1) / 2 - i) * 0.37]) : { 1: [[0, 0]], 2: [[-0.4, 0], [0.4, 0]], 3: [[-0.4, 0.36], [0.4, 0.36], [0, -0.36]], 4: [[-0.4, 0.36], [0.4, 0.36], [-0.4, -0.36], [0.4, -0.36]] }[n];
+  function bundleSprite(item, n, grey) {
+    const q = st.table.cells[0], size = item === 'log' ? Math.min(q.w * 0.96, (q.h - 34) / 1.5) : Math.min(q.w * 0.52, (q.h - 24) * 0.56);
+    return tableSprite(`bundle ${item} ${n} ${grey}`, size * 2.1, size * 2.1, (c, w, h) => {
+      for (const [x, y] of bundleSpots(item, n)) drawItem(c, item, w / 2 + x * size, h / 2 + y * size, size);
+      if (n > 1 && item === 'log') { const tall = (n * 0.37 + 0.04) * size; c.fillStyle = '#e8c36a'; c.fillRect(w / 2 - size * 0.24, h / 2 - tall / 2, size * 0.07, tall); c.fillRect(w / 2 + size * 0.1, h / 2 - tall / 2, size * 0.07, tall); }   // tied up with straw
+      if (grey) allOne(c, w, h, '#cbbda2', 0.88);
+    });
+  }
+  // an empty place: the shape of the thing, in white with a blue edge
+  function placeSprite(item, colour) {
+    const size = st.table.piece; return tableSprite(`place ${item} ${colour}`, size * 1.3, size * 1.3, (c, w, h) => {
+      const inner = document.createElement('canvas'); inner.width = Math.ceil(w * 3); inner.height = Math.ceil(h * 3); const ic = inner.getContext('2d'); ic.scale(3, 3); drawItem(ic, item, w / 2, h / 2, size * 0.92); allOne(ic, w, h, '#ffffff', 1);
+      const edge = document.createElement('canvas'); edge.width = inner.width; edge.height = inner.height; const ec = edge.getContext('2d'); ec.drawImage(inner, 0, 0); ec.globalCompositeOperation = 'source-atop'; ec.fillStyle = colour; ec.fillRect(0, 0, edge.width, edge.height);
+      const e = 3; for (let a = 0; a < 12; a++) c.drawImage(edge, Math.cos(a * Math.PI / 6) * e, Math.sin(a * Math.PI / 6) * e, w, h); c.drawImage(inner, 0, 0, w, h);
+    });
+  }
+  const stamp = (c, sp, x, y, k = 1) => c.drawImage(sp.t, x - sp.w * k / 2, y - sp.h * k / 2, sp.w * k, sp.h * k);
+
+  function onTableDown(e) {
+    const T = st && st.table; if (!T || st.paused) return; e.preventDefault(); audio();
+    const r = T.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (dist(x, y, T.close.x, T.close.y) < T.close.r + 14) { track(e.pointerId, () => {}, ev => { if (ev && st.table === T && !st.paused && dist(ev.clientX - r.left, ev.clientY - r.top, T.close.x, T.close.y) < T.close.r + 30) { SFX.pick(); closeTable(); } }); return; }
+    if (T.drag || T.done) return;
+    const near = T.cells.filter(q => Math.abs(x - q.x) < q.w / 2 + 14 && y > T.shelf - 30).sort((a, b) => Math.abs(x - a.x) - Math.abs(x - b.x))[0]; if (!near || near.back) return;
+    T.quiet = 0; T.dirty = true;
+    if (near.n > tableLeft(near.item)) { near.no = 0.4; SFX.pick(); return; }   // not that many in the bag
+    const d = T.drag = { cell: near, x, y }; SFX.pick();
+    const at = ev => { d.x = ev.clientX - r.left; d.y = ev.clientY - r.top; T.dirty = true; T.quiet = 0; };
+    track(e.pointerId, ev => { if (T.drag === d) at(ev); }, ev => {
+      if (st?.table !== T || T.drag !== d) return; T.drag = null; T.dirty = true; if (!ev) return; at(ev);
+      if (d.y < T.shelf + 4) putBundle(near, d.x, d.y - 34); else near.back = { x: d.x, y: d.y - 34, t: 0, dur: 0.18 };
+    });
+  }
+  // a bundle let go over the blueprint: its pieces go into the empty places one after the other, or it bounces back
+  function putBundle(cell, x, y) {
+    const T = st.table, { item, n } = cell, g = T.groups.find(q => q.item === item), had = T.in[item];
+    if (n > tableEmpty(item)) { cell.back = { x, y, via: [g.x + g.w / 2, g.y + g.h / 2], t: 0, dur: 0.75 }; g.no = 0.6; setSaid(0.28, () => { SFX.boing(); say('tooMany', true); }); return false; }
+    T.in[item] += n; const size = bundleSpots(item, n);
+    T.places.filter(p => p.item === item).slice(had, had + n).forEach((p, k) => T.moving.push({ place: p.item + p.i, item, x: x + size[k][0] * 50, y: y + size[k][1] * 50, t: -k * 0.13, dur: 0.24, k: had + k }));
+    setSaid(0.1, () => say(sumKey(had, n), true));
+    if (Object.keys(T.in).every(it => !tableEmpty(it))) {   // the last piece is in: paid for and waiting to be put down, whatever happens next
+      for (const [it, count] of Object.entries(BUILDS[T.b].cost)) st.w.inv[it] -= count;
+      st.w.waiting.push(T.b); st.w.tableSeen = true; T.done = 0.001; save();
+    }
+    return true;
+  }
+  function setSaid(wait, run) { st.table.later = { wait, run }; }   // in a moment, in the table's own time (so a pause holds it too)
+
+  const EASE = k => 1 - (1 - k) ** 3;
+  function tableFrame(dt) {
+    const T = st.table; T.t += dt; T.quiet += dt;
+    if (T.later && (T.later.wait -= dt) <= 0) { const { run } = T.later; T.later = null; run(); }
+    for (const q of T.cells) { if (q.no > 0) { q.no = Math.max(0, q.no - dt); T.dirty = true; } if (q.back) { T.dirty = true; if ((q.back.t += dt) >= q.back.dur) q.back = null; } }
+    for (const g of T.groups) if (g.no > 0) { g.no = Math.max(0, g.no - dt); T.dirty = true; }
+    for (const p of T.places) if (p.full && p.glow < 1) { p.glow = Math.min(1, p.glow + dt * 3); T.dirty = true; }
+    for (const m of [...T.moving]) { T.dirty = true; m.t += dt; if (m.t >= m.dur) { T.moving.splice(T.moving.indexOf(m), 1); const p = T.places.find(q => q.item + q.i === m.place); p.full = true; p.glow = 0; SFX.pop(m.k); SFX.chop(); } }
+    if (T.done && !T.moving.length) {
+      const was = T.done; T.done += dt; T.dirty = true; const at = t => was < t && T.done >= t;
+      if (at(1.5)) { SFX.tada(); say('made', true); T.bits = Array.from({ length: 46 }, (_, i) => ({ x: T.w / 2, y: T.ground - T.box.h * 0.5, vx: rnd(-1, 1) * 520, vy: rnd(-760, -120), r: rnd(0, 6), col: FLOWER_COLS[i % 6] })); }
+      if (T.bits) for (const q of T.bits) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1000 * dt; q.r += dt * 7; }
+      if (T.done > 3.3) { closeTable(); return; }
+    }
+    const hint = tableHint(); if (hint || T.hinting) T.dirty = true; T.hinting = !!hint;
+    if (!T.done && !Object.keys(T.in).some(it => tableEmpty(it) && tableLeft(it) > 0)) T.dirty = true;   // nothing more to put in: the way out beats
+    if (T.dirty) { T.dirty = false; paintTable(hint); }
+  }
+  // a hand shows one good bundle to drag: straight away the first time ever, and after 20 s of nothing happening
+  function tableHint() {
+    const T = st.table, first = !st.w.tableSeen && !Object.values(T.in).some(n => n); if (T.drag || T.done || T.moving.length || T.quiet < (first ? 1.2 : 20)) return null;
+    const item = Object.keys(T.in).find(it => tableEmpty(it) && tableLeft(it) > 0); if (!item) return null;
+    const n = Math.min(BUNDLE, tableEmpty(item), tableLeft(item)), cell = T.cells.find(q => q.item === item && q.n === n), g = T.groups.find(q => q.item === item), k = ((T.quiet - (first ? 1.2 : 20)) % 2.6) / 2.6;
+    return { cell, k, x: cell.x + (g.x + g.w / 2 - cell.x) * EASE(clamp((k - 0.15) / 0.55, 0, 1)), y: cell.y + (g.y + g.h / 2 - cell.y) * EASE(clamp((k - 0.15) / 0.55, 0, 1)) };
+  }
+  function paintTable(hint) {
+    const T = st.table, c = T.c, { w, h } = T; c.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); c.globalAlpha = 1; c.drawImage(T.back, 0, 0, w, h);
+    const party = T.done > 1.5 ? T.done - 1.5 : 0;
+    if (party) {   // finished: it hops about in full colour, then goes off to the bag
+      const leave = EASE(clamp((party - 1.3) / 0.5, 0, 1)), sl = st.made[0].getBoundingClientRect(), br = st.box.getBoundingClientRect(), tx = sl.left - br.left + 33, ty = sl.top - br.top + 60;
+      const hop = Math.abs(Math.sin(party * 7)) * Math.max(0, 1 - party / 1.2), flat = 1 + Math.cos(party * 14) * 0.06 * Math.max(0, 1 - party / 1.2), k = 1 - leave * 0.86;
+      c.save(); c.translate(w / 2, T.ground - T.box.h / 2); c.rotate(party * 0.4); c.globalAlpha = 0.5 * (1 - leave); for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.fillStyle = '#ffe27a'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-50, -w); c.lineTo(50, -w); c.closePath(); c.fill(); } c.restore();
+      c.save(); c.translate(w / 2 + (tx - w / 2) * leave, T.ground - hop * 60 + (ty - T.ground) * leave); c.scale(k * flat, k / flat); c.drawImage(T.colour, -w / 2, -T.ground, w, h); c.restore();
+      for (const q of T.bits || []) { c.save(); c.translate(q.x, q.y); c.rotate(q.r); c.fillStyle = q.col; c.fillRect(-7, -4, 14, 8); c.restore(); }
+    } else {
+      c.globalAlpha = 0.62; c.drawImage(T.pale, 0, 0, w, h); c.globalAlpha = 1;
+      for (const p of T.places) if (p.full) { c.save(); c.globalAlpha = p.glow; c.beginPath(); p.cell.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.clip(); c.drawImage(T.colour, 0, 0, w, h); c.restore(); }
+      const held = T.drag && T.drag.cell;
+      for (const g of T.groups) {
+        const over = held && held.item === g.item, sx = g.no > 0 ? Math.sin(g.no * 45) * 9 : 0, left = tableEmpty(g.item);
+        c.save(); c.translate(sx, 0); c.setLineDash([9, 7]); c.lineWidth = over ? 5 : 3; c.strokeStyle = g.no > 0 ? '#d2483a' : over ? '#f0a020' : left ? '#5f97c4' : '#58b368'; rounded(c, g.x, g.y, g.w, g.h, 18);
+        c.fillStyle = over ? 'rgba(255,236,170,.6)' : 'rgba(255,255,255,.34)'; if (left) c.fill(); c.stroke(); c.restore();
+      }
+      const would = held && T.drag.y < T.shelf + 4 ? held.n : 0;
+      for (const p of T.places) {   // pop: a full place jumps a little as its piece lands
+        const waiting = p.i - T.in[p.item];   // 0 is the next empty one
+        if (p.full) { const k = 1 + Math.sin(Math.min(1, p.glow) * Math.PI) * 0.35; drawItem(c, p.item, p.x, p.y, T.piece * 0.92 * k); }
+        else stamp(c, placeSprite(p.item, would && held.item === p.item && waiting >= 0 && waiting < would ? '#f0a020' : '#4a87b8'), p.x + (T.groups.find(g => g.item === p.item).no > 0 ? Math.sin(T.groups.find(g => g.item === p.item).no * 45) * 9 : 0), p.y);
+      }
+      for (const g of T.groups) if (T.in[g.item]) numeral(c, T.in[g.item], g.x + g.w + 4, g.y + 2, 17);
+    }
+    for (const q of T.cells) {   // the shelf
+      const held = T.drag && T.drag.cell === q, short = q.n > tableLeft(q.item) || !!T.done; if (held || q.back) { c.globalAlpha = 0.25; stamp(c, bundleSprite(q.item, q.n, true), q.x, q.y); c.globalAlpha = 1; continue; }
+      stamp(c, bundleSprite(q.item, q.n, short), q.x + (q.no > 0 ? Math.sin(q.no * 50) * 6 : 0), q.y); if (!short) numeral(c, q.n, q.x + q.w * 0.5 - 15, q.y + q.h * 0.5 - 15, 11);
+    }
+    for (const m of T.moving) { const p = T.places.find(q => q.item + q.i === m.place), k = EASE(clamp(m.t / m.dur, 0, 1)); drawItem(c, m.item, m.x + (p.x - m.x) * k, m.y + (p.y - m.y) * k - Math.sin(k * Math.PI) * 26, T.piece * 0.92); }
+    if (!T.done) {   // the way out. It beats when there's nothing more to put in: time to go gathering
+      const go = !Object.keys(T.in).some(it => tableEmpty(it) && tableLeft(it) > 0), q = T.close, r = q.r * (go ? 1 + Math.sin(T.t * 5) * 0.09 : 1); circle(c, q.x, q.y, r + 4, '#fff'); circle(c, q.x, q.y, r, '#d2483a');
+      c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(q.x - r * 0.36, q.y - r * 0.36); c.lineTo(q.x + r * 0.36, q.y + r * 0.36); c.moveTo(q.x + r * 0.36, q.y - r * 0.36); c.lineTo(q.x - r * 0.36, q.y + r * 0.36); c.stroke();
+    }
+    for (const q of T.cells) if (q.back) {   // on its way back to the shelf, off the blueprint if it had too many
+      const k = q.back.t / q.back.dur; let x, y; if (q.back.via) { const hit = 0.35; if (k < hit) { const e = k / hit; x = q.back.x + (q.back.via[0] - q.back.x) * e; y = q.back.y + (q.back.via[1] - q.back.y) * e; } else { const e = (k - hit) / (1 - hit); x = q.back.via[0] + (q.x - q.back.via[0]) * e; y = q.back.via[1] + (q.y - q.back.via[1]) * e - Math.sin(e * Math.PI) * 130; } } else { const e = EASE(k); x = q.back.x + (q.x - q.back.x) * e; y = q.back.y + (q.y - q.back.y) * e; }
+      c.save(); c.translate(x, y); if (q.back.via && k > 0.35) c.rotate((k - 0.35) * 9.66); stamp(c, bundleSprite(q.item, q.n, false), 0, 0, 1.3 - k * 0.3); c.restore();
+    }
+    if (T.drag) { stamp(c, bundleSprite(T.drag.cell.item, T.drag.cell.n, false), T.drag.x, T.drag.y - 34, 1.3); }
+    if (hint) { const fade = Math.min(1, hint.k * 8, (1 - hint.k) * 6); c.globalAlpha = fade * 0.9; stamp(c, bundleSprite(hint.cell.item, hint.cell.n, false), hint.x, hint.y, 1.2); drawHand(c, hint.x + 14, hint.y + 18, 62); c.globalAlpha = 1; }
+  }
+  const numeral = (c, n, x, y, r) => { circle(c, x, y, r + 2, '#fff'); circle(c, x, y, r, '#6b4424'); c.fillStyle = '#fff'; c.font = `800 ${Math.round(r * 1.35)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x, y + 1); c.textBaseline = 'alphabetic'; };
+  // a pointing hand, its fingertip at (x, y)
+  function drawHand(c, x, y, s) {
+    c.save(); c.translate(x, y); c.rotate(-0.35); c.scale(s / 60, s / 60); c.fillStyle = '#fff'; c.strokeStyle = '#5b4636'; c.lineWidth = 3.5; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(-7, 6); c.quadraticCurveTo(-7, -2, 0, -2); c.quadraticCurveTo(7, -2, 7, 6); c.lineTo(7, 28); c.quadraticCurveTo(16, 24, 19, 30); c.quadraticCurveTo(29, 27, 31, 35); c.quadraticCurveTo(39, 34, 39, 43); c.lineTo(37, 60); c.quadraticCurveTo(34, 74, 16, 74); c.quadraticCurveTo(0, 74, -7, 62); c.lineTo(-19, 46); c.quadraticCurveTo(-20, 37, -7, 42); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
+
   function onBagDown(e) {
     if (!st || st.paused) return;
-    if (e.target.closest('.bld')) { e.preventDefault(); menuOpen(!st.menu.classList.contains('on')); SFX.pick(); return; }
-    if (e.target.closest('.smash')) { e.preventDefault(); smashMode(!st.smashing); SFX.pick(); return; }
+    if (e.target.closest('.bld')) { e.preventDefault(); planBack(); menuOpen(!st.menu.classList.contains('on')); SFX.pick(); return; }
+    if (e.target.closest('.smash')) { e.preventDefault(); planBack(); smashMode(!st.smashing); SFX.pick(); return; }
     const sl = e.target.closest('.slot'); if (!sl) return;
+    if (st.made.includes(sl)) { e.preventDefault(); onMadeDown(e, st.made.indexOf(sl)); return; }
     const item = sl.dataset.item, n = st.w.inv[item] - (st.pending && st.pending[item] || 0); if (n <= 0) return;
     e.preventDefault();
     const ghost = document.createElement('img'); ghost.className = 'ghost'; ghost.src = icon(item); st.box.appendChild(ghost);
-    st.drag = { item, ghost, id: e.pointerId };
-    const br = st.box.getBoundingClientRect();
-    const moveTo = ev => { ghost.style.transform = `translate(${ev.clientX - br.left}px,${ev.clientY - br.top}px)`; };
+    const br = st.box.getBoundingClientRect(), moveTo = ev => { ghost.style.transform = `translate(${ev.clientX - br.left}px,${ev.clientY - br.top}px)`; };
     moveTo(e);
-    const mv = ev => { if (ev.pointerId === st.drag?.id) moveTo(ev); };
-    const up = ev => {
-      if (!st || !st.drag || ev.pointerId !== st.drag.id) return;
-      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      const { item: it } = st.drag; ghost.remove(); st.drag = null;
-      const bagR = st.bag.getBoundingClientRect();
-      if (ev.type === 'pointercancel' || (ev.clientY > bagR.top - 6 && ev.clientX > bagR.left && ev.clientX < bagR.right)) return;   // let go over the bag: nothing
-      const wx = (ev.clientX - br.left + st.cam.x) / st.ts, wy = (ev.clientY - br.top + st.cam.y) / st.ts;
-      placeAt(it, wx, wy);
-    };
-    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    track(e.pointerId, moveTo, ev => {
+      ghost.remove(); if (!ev || overBag(ev.clientX, ev.clientY)) return;   // let go over the bag: nothing
+      placeAt(item, (ev.clientX - br.left + st.cam.x) / st.ts, (ev.clientY - br.top + st.cam.y) / st.ts);
+    });
   }
   // where a sapling can go near (tx, ty)
   const saplingSpot = (tx, ty, notHim = true) => freeNear(tx, ty, 2, (x, y) => !isMount(x, y) && (!st.w.cells[y * W + x] || /grass|flower/.test(st.w.cells[y * W + x].k)) && !(notHim && Math.floor(st.p.x) === x && Math.floor(st.p.y) === y));
@@ -823,6 +1139,7 @@
     audio();
     try { st.cv.setPointerCapture(e.pointerId); } catch (err) {}
     if (st.menu.classList.contains('on')) { menuOpen(false); return; }
+    if (st.plan) { planDown(e); return; }
     const [wx, wy, sx, sy] = toWorld(e); st.held = { id: e.pointerId, sx, sy }; aim(wx, wy, true);
   }
   function onMove(e) {
@@ -855,13 +1172,13 @@
           o.landed = true; SFX.crack(); st.shake = 0.25; say('timber');
           const lx = o.x + 0.5 + o.fallDir * 1.1, ly = o.y + 0.75;
           burst(lx, ly, 16, ['#46a044', '#5cb954', '#7a4f2a'], 3, 'leaf');
-          st.fx.push({ kind: 'log', x: lx, y: ly, life: 0.5, done: () => { fly('log', lx, ly - 0.2); fly('sapling', lx, ly - 0.2, 180); } });
+          st.fx.push({ kind: 'log', x: lx, y: ly, life: 0.5, gives: ['log', 'sapling'], done: () => { fly('log', lx, ly - 0.2); fly('sapling', lx, ly - 0.2, 180); } });
           w.cells[i] = { k: 'stump', x: o.x, y: o.y, born: t };
         }
       }
     }
     const count = k => { let n = 0; for (const o of w.cells) if (o && o.k === k) n++; return n; };
-    const randomSpot = ok => { for (let k = 0; k < 30; k++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (ok(x, y)) return [x, y]; } return null; };
+    const building = p.task && p.task.kind === 'build' ? p.task : null, randomSpot = ok => { for (let k = 0; k < 30; k++) { const x = 3 + Math.floor(Math.random() * (W - 6)), y = 3 + Math.floor(Math.random() * (H - 6)); if (ok(x, y) && !(building && building.tx === x && building.ty === y)) return [x, y]; } return null; };
     const tm = st.timers;
     if ((tm.grass -= dt) <= 0) { tm.grass = 3; if (count('grass') < 70) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'grass', x: s[0], y: s[1], born: t, life: rnd(1050, 1350) }; } }
     if ((tm.flower -= dt) <= 0) { tm.flower = 9; if (count('flower') < 45) { const s = randomSpot(emptyGround); if (s) w.cells[s[1] * W + s[0]] = { k: 'flower', x: s[0], y: s[1], v: Math.floor(Math.random() * 6), born: t }; } }
@@ -949,8 +1266,8 @@
       follow(); return;
     }
     if (task.kind === 'build') {
-      const b = BUILDS[task.b];
-      if (!emptyGround(task.tx, task.ty) && !(Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty)) { p.task = null; follow(); return; }   // something's there now
+      if (!st.w.waiting.includes(task.b)) { p.task = null; follow(); return; }
+      if (!fits(task.tx, task.ty)) { p.task = null; openPlan(task.b, [task.tx, task.ty]); follow(); return; }   // something's there now: choose again
       const onIt = Math.floor(p.x) === task.tx && Math.floor(p.y) === task.ty;
       const close = !onIt && Math.max(Math.abs(Math.floor(p.x) - task.tx), Math.abs(Math.floor(p.y) - task.ty)) <= 1 && dist(p.x, p.y, task.x, task.y) < 1.6;
       if (close) {
@@ -959,14 +1276,8 @@
           p.workT = 0.15; p.swing = 1;
           p.onHit = () => {
             if (p.task !== task) return;
-            if (!canBuild(task.b)) { p.task = null; return; }
             task.hits++; SFX.chop(); burst(task.x, task.y + 0.2, 6, ['#c9a06a', '#8a5a2e', '#b3b0ab'], 2);
-            if (task.hits >= 3) {
-              for (const [it, n] of Object.entries(b.cost)) w.inv[it] -= n;
-              w.cells[task.ty * W + task.tx] = { k: 'build', x: task.tx, y: task.ty, v: task.b, born: w.t };
-              showInv(); SFX.pop(1); SFX.pop(3); st.shake = 0.1; say(b.line);
-              burst(task.x, task.y, 18, ['#fff6c8', '#ffe27a', '#c9a06a'], 3, 'spark'); p.task = null; save();
-            }
+            if (task.hits >= 3) { p.task = null; putUp(task.b, task.tx, task.ty); }
           };
         }
       } else {
@@ -974,7 +1285,7 @@
           p.repath = 0.3;
           const path = pathNextTo(p.x, p.y, task.tx, task.ty);
           p.path = path || [];
-          if (!path) p.task = null;
+          if (!path) { p.task = null; SFX.chop(); putUp(task.b, task.tx, task.ty); }   // he can't get there: it goes up anyway
         }
         walkPath(dt, SPEED); p.walkT += dt;
       }
@@ -1060,7 +1371,7 @@
         w.cells[o.y * W + o.x] = null; SFX.crack(); say('smash'); p.task = null;
         for (let i = 0; i < 3; i++) {   // three pieces pop out, then go into the bag one after the other
           const a = -Math.PI / 2 + (i - 1) * 0.9, x = o.x + 0.5 + Math.cos(a) * 0.5, y = o.y + 0.6 + Math.sin(a) * 0.2;
-          st.fx.push({ kind: 'piece', x, y, x0: o.x + 0.5, y0: o.y + 0.6, life: 0.35 + i * 0.18, max: 0.35 + i * 0.18, done: () => { SFX.pop(i); fly('stone', x, y - 0.2); } });
+          st.fx.push({ kind: 'piece', x, y, x0: o.x + 0.5, y0: o.y + 0.6, life: 0.35 + i * 0.18, max: 0.35 + i * 0.18, gives: ['stone'], done: () => { SFX.pop(i); fly('stone', x, y - 0.2); } });
         }
       }
     } else if (o.k === 'grass') {
@@ -1085,7 +1396,7 @@
     const pieces = []; for (const [it, n] of Object.entries(b.cost)) for (let k = 0; k < n; k++) pieces.push(it);
     pieces.forEach((it, k) => {
       const a = (k / pieces.length) * Math.PI * 2 + Math.random() * 0.4, r = rnd(0.7, 1.3), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.6, life = 0.6 + k * 0.14;
-      st.fx.push({ kind: 'piece', item: it, x, y, x0: cx, y0: cy - 0.2, life, max: life, done: () => { SFX.pop(k % 6); fly(it, x, y - 0.2); } });
+      st.fx.push({ kind: 'piece', item: it, x, y, x0: cx, y0: cy - 0.2, life, max: life, gives: [it], done: () => { SFX.pop(k % 6); fly(it, x, y - 0.2); } });
     });
     save();
   }
@@ -1173,7 +1484,7 @@
       const d = dist(tr.x, tr.y, p.x, p.y); tr.face = p.x < tr.x ? -1 : 1;
       if (d > 2.1 && tr.t < 9) { tr.x += (p.x - tr.x) / d * TROLL_SPEED * dt; tr.y += (p.y - tr.y) / d * TROLL_SPEED * dt; tr.moving = true;
         if ((tr.stepT -= dt) <= 0) { tr.stepT = 0.45; SFX.stomp(); st.shake = Math.max(st.shake, 0.08); } }
-      else { tr.state = 'roar'; tr.t = 0; SFX.roar(); st.shake = 1.2; p.scared = 8; p.task = null; p.path = null; p.swing = 0; p.spin = 0; say('run'); }
+      else { tr.state = 'roar'; tr.t = 0; SFX.roar(); st.shake = 1.2; p.scared = 8; if (p.task && p.task.kind !== 'build') p.task = null; p.path = null; p.swing = 0; p.spin = 0; say('run'); }
     } else if (tr.state === 'roar') {
       if (tr.t > 1.7) { tr.state = 'go'; tr.t = 0; }
     } else {
@@ -1237,6 +1548,7 @@
         if (f.kind === 'log') drawItem(c, 'log', f.x * s, f.y * s - s * 0.1, s * 1.1);
         else if (f.kind === 'piece') { const k = Math.min(1, (f.max - f.life) / 0.3), x = f.x0 + (f.x - f.x0) * k, y = f.y0 + (f.y - f.y0) * k - Math.sin(k * Math.PI) * 0.5; drawItem(c, f.item || 'stone', x * s, y * s, s * 0.45); } }
     }
+    if (st.plan) drawPlan(c, s, now);
     // bits flying about
     for (const q of st.parts) {
       const a = Math.min(1, q.life / 0.3), x = q.x * s, y = (q.y - q.z * 0.3) * s; c.globalAlpha = a;
@@ -1246,11 +1558,13 @@
     }
     c.globalAlpha = 1;
     c.restore();
+    placePlanButtons();
   }
   function loop(ts) {
     if (!st || st.paused) return;
     const dt = Math.min(0.05, (ts - st.last) / 1000); st.last = ts;
-    tick(dt); render();
+    if (st.table) tableFrame(dt);   // the world waits while he's at the building table
+    else { edgeScroll(dt); tick(dt); showMade(); render(); }
     st.raf = requestAnimationFrame(loop);
   }
 
@@ -1269,5 +1583,7 @@
     return cv.toDataURL('image/png');
   }
 
-  window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y) };
+  window.LittleWorld = { start, stop, pause, resume, reset, thumb, LINES, get running() { return !!st; }, get paused() { return !!(st && st.paused); }, _st: () => st, _path: (sx, sy, x, y) => pathTo(sx, sy, x, y),
+    // for the checks: the world's time going on without waiting for it, and the lists of things
+    _step: secs => { for (let t = 0; st && t < secs; t += 0.03) { if (st.table) tableFrame(0.03); else { edgeScroll(0.03); tick(0.03); showMade(); } } }, _lists: { BUILDS, W, H }, _save: save };
 })();
