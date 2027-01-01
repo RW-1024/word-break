@@ -1,0 +1,199 @@
+"""How to play each learning game to its end by touch. GAMES lists them all: what's needed to switch each one on, the different
+ways it can be set up, and the function that plays it. A new game needs a line here, or run-tests.py says so."""
+
+
+# ----- Pick the picture
+def play_pick(app, rounds=3):
+    ready = "quiz && quiz.game === 'pick' && !quiz.locked && document.getElementById('intro').classList.contains('hidden') && document.querySelectorAll('#grid > *').length > 0"
+    last = None
+    for _ in range(rounds):
+        app.wait(f'last => ({ready}) && quiz.start !== last', 25, last)
+        app.pause(200); last = app.run('quiz.start')
+        app.tap_on(f"#grid [data-id=\"{app.run('quiz.target.id')}\"]")
+
+
+# ----- Say the word: a grown-up's Accept button, as there's no microphone here
+def before_say(app):
+    app.run("""() => { modelStates.sounds = { kind: 'sounds', state: 'ready' }; modelStates.words = { kind: 'words', state: 'ready' };
+      ensureListener = async () => { listener = { on: true, talking() {}, mute() {}, stop() { this.on = false; } }; return listener; }; warmSay = async () => {}; }""")
+
+
+def play_say(app, rounds=3):
+    last = None
+    for _ in range(rounds):
+        app.wait("last => quiz && quiz.game === 'say' && !quiz.locked && quiz.start !== last && document.querySelector('[data-sd=ok]')", 25, last)
+        app.pause(500); last = app.run('quiz.start'); app.tap_on('[data-sd=ok]'); app.wait('last => !quiz || quiz.start !== last', 20, last)
+
+
+# ----- Line-ups
+def play_lineup(app, levels=1):
+    for level in range(levels):
+        app.wait("NumberBugs.state && !NumberBugs.state.done && NumberBugs.state.timers.length", 25); app.pause(500)
+        for _ in range(80):
+            found = app.run("""() => { const s = NumberBugs.state; if (!s || s.done) return null; const b = s.bugs.find(b => !b.placed && !b.held); if (!b) return null;
+              const r = b.el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""")
+            if not found: break
+            app.finger('touchStart', found)
+            home = app.run("""() => { const b = NumberBugs.state.bugs.find(b => b.held); if (!b) return null; const r = document.querySelector(`.nb .home[data-n="${b.n}"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""")
+            if home:
+                for step in range(1, 7): app.finger('touchMove', (found[0] + (home[0] - found[0]) * step / 6, found[1] + (home[1] - found[1]) * step / 6))
+            app.finger('touchEnd'); app.pause(130)
+        if level < levels - 1: app.wait("NumberBugs.state && !NumberBugs.state.done", 40)
+
+
+# ----- Drawing over lines
+def play_drawing(app):
+    where = "point => { const m = DrawIt.state.svg.getScreenCTM(); return [m.a * point[0] + m.e, m.d * point[1] + m.f]; }"
+    app.wait('DrawIt.state')
+    for _ in range(200):
+        app.wait("!DrawIt.state || DrawIt.state.done || !DrawIt.state.busy", 30)
+        line = app.run(f"""() => {{ const s = DrawIt.state; if (!s || s.done) return null; const at = {where}; const level = s.levels[s.li];
+          return {{ level, points: s.per[s.si] ? s.per[s.si].map(at) : [] }}; }}""")
+        if not line: return
+        if not line['points']: app.pause(100); continue
+        points = line['points'] if len(line['points']) < 12 else line['points'][::2] + [line['points'][-1]]
+        app.trace(points); app.pause(120)
+
+
+def play_dots(app):
+    app.wait("DotIt.state && !DotIt.state.busy")
+    points = app.run("""() => { const s = DotIt.state, m = s.svg.getScreenCTM(); return s.samples.flat().map(p => [m.a * p[0] + m.e, m.d * p[1] + m.f]); }""")
+    app.trace(points)
+
+
+def play_colours(app):
+    app.wait('FreeDraw.state'); app.pause(300)
+    for line in range(app.run('FreeDraw.state.per.length')):
+        points = app.run("""line => { const s = FreeDraw.state, m = s.svg.getScreenCTM(); return s.locked[line] ? null : s.per[line].map(p => [m.a * p[0] + m.e, m.d * p[1] + m.f]); }""", line)
+        if points: app.trace(points if len(points) < 8 else points[::3] + [points[-1]])
+    app.wait('FreeDraw.state.great'); app.tap_on('.fdplay')
+
+
+# ----- Letters
+def play_spelling(app):
+    app.wait('SpellIt.state'); app.pause(400)
+    for _ in range(app.run('SpellIt.state.slots.length')):
+        app.tap(*app.run("""() => { const s = SpellIt.state, next = s.slots.find(slot => !slot.tile), tile = s.tiles.find(t => !t.placed && t.ch === next.ch), r = tile.el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"""))
+        app.pause(330)
+
+
+def play_first_letter(app):
+    for _ in range(app.run('breakLeft')):   # three from the menu, one in a break
+        one_first_letter(app); app.wait('fresh => !quiz || quiz.start !== fresh', 30, app.run('quiz.start'))
+
+
+def one_first_letter(app):
+    app.wait('FirstIt.state && !FirstIt.state.done'); app.pause(500)
+    for row in range(3):
+        for _ in range(8):   # they bounce about, so one can be in the way of another
+            spots = app.run("""row => { const s = FirstIt.state, r = s.rows[row]; if (r.filled) return null; const c = s.crits.find(c => c.L === r.p.letter && !c.home), mid = e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }; return [mid(c.el), mid(r.slot)]; }""", row)
+            if not spots: break
+            app.drag(*spots); app.pause(500)
+
+
+# ----- Playground
+def play_playground(app):
+    app.wait('Playground._st()'); app.pause(400)
+    at = lambda x, y: app.run("([x, y]) => { const s = Playground._st().svg, p = s.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(s.getScreenCTM()); return [q.x, q.y]; }", [x, y])
+    app.drag(at(150, 216), at(123, 150)); app.pause(1200)
+    assert app.run("Playground._st().kids[0].state") == 'climb', "the kid isn't climbing"
+    app.tap(*at(376, 128)); app.pause(900)
+    assert app.run("Playground._st().eqI") == 1, "the arrow didn't change the equipment"
+    app.tap(*at(322, 228))   # time to go home
+
+
+# ----- Memory, spot the match, puzzles
+def play_memory(app):
+    app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
+    for _ in range(12):
+        app.wait("!MemoryGame._st() || (MemoryGame._st().cards.length && !MemoryGame._st().busy)", 20)
+        pair = app.run("""() => { const s = MemoryGame._st(); if (!s) return null; const one = s.cards.find(c => c.slot < 0); if (!one) return null; return [one, s.cards.find(c => c !== one && c.p === one.p)].map(c => { const r = c.el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }""")
+        if not pair: return
+        for card in pair: app.tap(*card); app.pause(150)
+        app.wait("!MemoryGame._st() || !MemoryGame._st().open.length", 15)
+        if app.run("!MemoryGame._st() || MemoryGame._st().found === MemoryGame._st().n"): return
+
+
+def play_spot(app):
+    app.wait('SpotMatch._st()')
+    for _ in range(60):
+        app.wait("!SpotMatch._st() || SpotMatch._st().state === 'run'", 25)
+        match = app.run("""() => { const s = SpotMatch._st(); if (!s) return []; if (!s.deck.same) return null; return [s.pile, s.deck].map(card => { const r = card.tiles.find(t => t.it === s.deck.same).el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }""")
+        if match == []: return
+        if match is None: app.wait("!SpotMatch._st() || SpotMatch._st().state !== 'run'", 10); continue
+        score = app.run('SpotMatch._st().score')
+        for picture in match: app.tap(*picture); app.pause(80)
+        app.wait('score => !SpotMatch._st() || SpotMatch._st().score > score', 15, score)
+        if app.run('!SpotMatch._st() || SpotMatch._st().score === SpotMatch._st().wins'): return
+
+
+def play_jigsaw(app):
+    app.wait('Puzzle._st() && Puzzle._st().ready', 30)
+    for _ in range(400):
+        piece = app.run("""() => { const s = Puzzle._st(); if (!s || !s.ready) return null; const p = s.pieces.find(p => !p.home); if (!p) return null; const r = p.el.getBoundingClientRect(), w = s.wrap.getBoundingClientRect();
+          return { at: [r.x + r.width / 2, r.y + r.height / 2], home: [w.x + s.bx + (p.c + .5) * s.cw, w.y + s.by + (p.r + .5) * s.ch + (s.work ? 0 : s.ch * .12)], turned: p.g.ang % 360 !== 0, alone: p.g.ps.length === 1 }; }""")
+        if not piece: return
+        if piece['turned']: app.tap(*piece['at']); app.pause(400 if piece['alone'] else 300); continue
+        app.drag(piece['at'], piece['home'], 6); app.pause(230)
+
+
+def play_wood(app):
+    app.wait('WoodPuzzle._st() && WoodPuzzle._st().ready', 30)
+    for index in range(app.run('WoodPuzzle._st().pieces.length')):
+        app.drag(*app.run("""index => { const s = WoodPuzzle._st(), p = s.pieces[index], w = s.wrap.getBoundingClientRect();
+          // take hold somewhere that's really on the piece, as near its middle as can be
+          const [x, y] = p.dots.slice().sort((a, b) => Math.hypot(a[0] - p.cx, a[1] - p.cy) - Math.hypot(b[0] - p.cx, b[1] - p.cy))[0], dx = (x - p.cx) * s.k, dy = (y - p.cy) * s.k;
+          return [[w.x + p.x + dx * s.mini, w.y + p.y + dy * s.mini], [w.x + s.bx + p.cx * s.k + dx, w.y + s.by + p.cy * s.k + dy + 14]]; }""", index)); app.pause(200)
+
+
+# ----- Piano, pipes
+def play_piano(app):
+    app.wait('Piano._st()')
+    for _ in range(80):
+        app.wait("!Piano._st() || Piano._st().turn", 20)
+        if app.run('!Piano._st()'): return
+        app.tap_on('.pn .key.lit'); app.pause(60)
+        if app.run("!Piano._st().turn"): app.wait("!Piano._st() || Piano._st().turn", 20)
+
+
+def play_pipes(app):
+    app.wait("Pipes._st() && Pipes._st().mode === 'run'")
+    look = """() => { const s = Pipes._st(), w = s.wrap.getBoundingClientRect(); return { u: s.u, x: w.x + s.gx, y: w.y + s.gy, solved: s.solved, tiles: s.tiles.map(t => { const m = t.side ? s.slotAt(t.slot) : { x: s.gx + (t.c + .5) * s.u, y: s.gy + (t.r + .5) * s.u };
+      return { at: [w.x + m.x, w.y + m.y], fixed: t.kind === 'bolt', side: !!t.side, c: t.c, r: t.r, rot: t.rot % 4, mask: Pipes._mask(t), home: t.home0 || null }; }) }; }"""
+    for _ in range(4):
+        if app.run(look)['solved']: break
+        for index in range(len(app.run(look)['tiles'])):
+            tile = app.run(look)['tiles'][index]; home = tile['home']
+            if not home or tile['fixed']: continue
+            for _ in range(4):
+                if (tile['rot'] == home['rot'] if home['rot'] >= 0 else tile['mask'] == home['right']): break
+                app.tap(*tile['at']); tile = app.run(look)['tiles'][index]
+            if tile['side'] or (tile['c'], tile['r']) != (home['c'], home['r']):
+                board = app.run(look); app.drag(tile['at'], (board['x'] + (home['c'] + .5) * board['u'], board['y'] + (home['r'] + .5) * board['u']), 5); app.pause(25)
+    assert app.run('Pipes._st().solved'), "the pipes aren't joined up"
+    app.tap_on('.ppGo')
+
+
+THREE = lambda prefix: [{f'{prefix}L{n}': n == level for n in (1, 2, 3)} for level in (1, 2, 3)]
+# id of the game -> (its on/off setting, the ways to set it up, how to play it, what it's called in Progress)
+GAMES = {
+    'pick': ('gamePick', [{'pickCount': count, 'introHold': 0} for count in ('1', '3', '9', 'learn')], play_pick, {'pick', 'picktrain'}),
+    'say': ('gameSay', [{'sayButtons': True, 'sayDebug': True}], play_say, {'say'}),
+    'words': ('gameWords', [{'sayButtons': True, 'sayDebug': True}], play_say, {'words'}),
+    'numbers': ('gameNumbers', THREE('num'), play_lineup, {'numbers', 'hundred'}),
+    'letters': ('gameLetters', [{}, {'abcCase': 'lower'}], lambda app: play_lineup(app, 3), {'letters'}),
+    'writing': ('gameWriting', [{'writeNumbers': n == 0, 'writeCapitals': n == 1, 'writeSmall': n == 2, 'drawDemo': n == 0, 'drawOrder': 'random'} for n in range(3)], play_drawing, {'drawnum', 'drawlet', 'drawsmall'}),
+    'shapes': ('gameShapes', THREE('shape'), play_drawing, {'shapes'}),
+    'objects': ('gameObjects', THREE('obj'), play_dots, {'objects'}),
+    'scenes': ('gameScenes', THREE('scene'), play_drawing, {'scenes'}),
+    'scenethings': ('gameSceneThings', [{}], play_colours, {'scenethings'}),
+    'spell': ('gameSpell', THREE('spell'), play_spelling, {'spell'}),
+    'first': ('gameFirst', [{'firstL1': True, 'firstL2': False}, {'firstL1': False, 'firstL2': True}], play_first_letter, {'first'}),
+    'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
+    'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
+    'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
+    'wood': ('gameWood', THREE('wood'), play_wood, {'wood'}),
+    'piano': ('gamePiano', [dict(level, pianoTunes=1) for level in THREE('piano')], play_piano, {'piano'}),
+    'spot': ('gameSpot', [dict(level, spotWins=2, spotSecs=2) for level in THREE('spot')], play_spot, {'spot'}),
+    'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
+}

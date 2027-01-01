@@ -3065,8 +3065,10 @@ function openPin(from) {
   pinReturn = from === 'pin' ? 'home' : from;
   if (from === 'player') video.pause();
   if (playOnly) stopPlayOnly();
-  pinWaiting = !quiz && breakLeft > 0 && (from === 'player' || from === 'game');   // a break whose game was still loading: it's started again after ✕, not under the PIN
-  if (pinWaiting) gameGen++;
+  // a break whose game was still loading, or only just started (it can't measure the screen while it's hidden): started again after ✕, not under the PIN
+  const justStarted = quiz && quiz.game !== 'pick' && quiz.game !== 'say' && Date.now() - quiz.start < 4000;
+  pinWaiting = (!quiz || justStarted) && breakLeft > 0 && (from === 'player' || from === 'game');
+  if (pinWaiting) { gameGen++; if (justStarted) { endBugs(); endDraw(); endSpell(); endFirst(); quiz = null; $('#quiz').classList.add('hidden'); } }
   if (quiz) { $('#quiz').classList.add('hidden'); clearTimeout(idleTimer); stopSpeech(); }
   pinEntry = ''; drawPin(); show('pin');
 }

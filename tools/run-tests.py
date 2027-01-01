@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Plays every learning game by touch, in a hidden browser, and checks the app still does what it did. Run it before every push.
+
+    python3 tools/run-tests.py                 everything, about 5 minutes
+    python3 tools/run-tests.py pipes piano     only the tests with these words in their names
+    python3 tools/run-tests.py --list          the names of the tests
+    python3 tools/run-tests.py --update        accept what the app has now (tools/tests/expected.json), after a change that was meant.
+                                               Look at what that changed (git diff) before committing it.
+
+What it does:
+  play      each game, set up each way, from the menu to its end: back at the menu, saved in Progress, nothing left on
+  leave     each game: the PIN screen while it's loading and part way through, and a reload
+  places    each game in a break in Little World and before "games first" opens; games during a show
+  settings  tablets with settings from an older version end up right
+  same      every setting, game, spoken line and grown-ups' screen is the same as in expected.json
+
+It can't check: listening (Say the word is played with the grown-up's Accept button), how it sounds, how fast it feels, or web photos.
+Needs Python Playwright with Chromium. Nothing is sent anywhere. A new game goes in tools/tests/players.py."""
+import concurrent.futures, json, os, re, sys, time, traceback
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests'))
+from app_driver import App, REPO, SLOW_STORAGE
+import players
+
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tests')
+EXPECTED = os.path.join(HERE, 'expected.json')
+AT_ONCE = 6
+FOLDER = os.environ.get('WORD_BREAK_FOLDER', REPO)   # another copy of the app, to compare with
+
+
+def begin(app, game, **settings):
+    """The menu with this game on it, ready to play"""
+    switch, _, _, _ = players.GAMES[game]
+    if game in ('say', 'words'): players.before_say(app)
+    app.menu_only(**{switch: True}, **settings)
+
+
+def finished(app, game):
+    app.back_at_menu()
+    left = app.left_running(); assert not left, f'left on after it finished: {left}'
+    logged = set(app.logged()); names = players.GAMES[game][3]
+    assert logged and logged <= names, f'saved in Progress as {logged or "nothing"}, not {names}'
+
+
+# ---------------------------------------------------------------- the tests: each gets the app, and can return things to compare
+# what each game is told when it starts (its level, its settings): kept to compare, as a setting that stops getting through is easy to miss
+LISTEN_IN = """() => { window.toldGames = {};
+  for (const name of Object.keys(window)) { const engine = window[name]; if (!engine || typeof engine !== 'object' || typeof engine.start !== 'function' || typeof engine.stop !== 'function' || name === 'LittleWorld') continue;
+    const begin = engine.start; engine.start = function (options) { toldGames[name] = Object.fromEntries(Object.keys(options).sort().map(key => [key, ['boolean', 'number'].includes(typeof options[key]) ? options[key] : Array.isArray(options[key]) ? 'list' : typeof options[key]])); return begin.apply(this, arguments); }; } }"""
+
+
+def play(app, game, settings):
+    begin(app, game, **settings); app.run(f'({LISTEN_IN})()')
+    app.choose(game); players.GAMES[game][2](app); finished(app, game)
+    line = app.run("(async () => (await getAll('log')).pop())()")
+    return {'progress line': {'about': line['groupId'], 'has': sorted(line)}, 'told': app.run('toldGames')}
+
+
+def leave(app, game):
+    # Say the word is let off the reload: its speech model isn't ready again yet, so it isn't on the menu and the choice is cleared
+    settings = players.GAMES[game][1][0]
+    begin(app, game, **settings)
+    app.run(f'({SLOW_STORAGE})()')
+    for wait in (0, 60, 200, 1500):
+        app.run("id => startChoice(id)", game); app.pause(wait)
+        app.run("openPin('home')"); app.pause(900)
+        assert not app.left_running(), f'still on under the PIN screen, opened after {wait} ms: {app.left_running()}'
+        assert app.run('choice') == game, 'it forgot which game was picked'
+        app.cancel_pin(); app.pause(100)
+        assert app.run("current === 'home' && !!document.querySelector('.lgame')"), 'no menu after the PIN screen was closed'
+    app.pause(1200); assert not app.left_running() and not app.run('!!quiz'), 'it started by itself after the PIN screen was closed'
+    app.open()
+    assert app.run('choice') == game or game in ('say', 'words'), 'a reload lets them out of a game they picked'
+    app.run('id => startChoice(id)', game); app.run("openParent()"); app.pause(1500)
+    assert not app.left_running(), f"still on behind the grown-ups' screen: {app.left_running()}"
+    begin(app, game, **settings); app.choose(game); players.GAMES[game][2](app); finished(app, game)   # and it still works after all that
+
+
+def little_world(app, game):
+    settings = players.GAMES[game][1][0]
+    if game in ('say', 'words'): players.before_say(app)
+    app.hand_over(noMedia=False, rewardGames=True, funWorld=True, breakMode='interval', worldPlaySecs=10, worldPerBreak=1, **{players.GAMES[game][0]: True}, **settings)
+    app.run("() => { startFun('world'); funSecs = 60; }")
+    app.wait('funBreak && !!quiz', 15)
+    app.run("openPin('game')"); app.pause(250); app.cancel_pin()   # a grown-up looks in, and goes away again
+    app.wait("current === 'game' && !document.getElementById('quiz').classList.contains('hidden')", 10)
+    one_question(app, game)
+    app.wait('!funBreak && !quiz && !LittleWorld.paused', 40)
+    assert not app.left_running(), f'left on under Little World: {app.left_running()}'
+    assert set(app.logged()) <= players.GAMES[game][3]
+
+
+def games_first(app, game):
+    settings = players.GAMES[game][1][0]
+    if game in ('say', 'words'): players.before_say(app)
+    app.hand_over(noMedia=False, rewardGames=True, funWorld=True, breakMode='unlock', unlockGames=1, **{players.GAMES[game][0]: True}, **settings)
+    app.tap_on('#unlockBtn')
+    one_question(app, game)
+    app.wait("unlocked && !quiz && !playOnly && current === 'home'", 40)
+    assert not app.left_running(), f'left on behind the picker: {app.left_running()}'
+    assert app.run("!document.querySelector('.ep.game').classList.contains('locked')"), "the picker didn't open"
+
+
+def one_question(app, game):
+    """In a break, a game of short questions is one of them (from the menu it's a few)"""
+    if game == 'pick': players.play_pick(app, 1)
+    elif game in ('say', 'words'): players.play_say(app, 1)
+    else: players.GAMES[game][2](app)
+
+
+def show_with_games(app):
+    app.hand_over(noMedia=False, rewardMedia=True, breakMode='interval', interval=5, perBreak=2, gamePick=True, pickCount='2', introShow=False, autoNext=False)
+    app.run("openParent('eps')")
+    app.page.set_input_files('#fileVideos', os.path.join(HERE, 'short-clip.webm'))
+    app.wait('videos.length === 1', 20); app.run("document.getElementById('handOver').click()"); app.pause(400)
+    app.run('() => { S.interval = 5; }')
+    app.tap_on('.ep[data-id]'); app.wait("current === 'player' && !video.paused", 10)
+    app.wait('video.paused && !!quiz', 15); at = app.run('video.currentTime')
+    players.play_pick(app, 2)
+    app.wait('!quiz && !video.paused', 15); assert app.run('video.currentTime') >= at, "the show didn't carry on from where it was"
+    app.wait("current === 'home'", 20)
+    assert app.run("(async () => (await get('kv', 'recentPicks')).length)()") == 1, "it isn't counted as played"
+
+
+def carries_on_after_games(app):
+    """Several different games in a row, taking turns, with no menu"""
+    app.hand_over(noMedia=True, pickGames=False, perBreak=1, gamePick=True, pickCount='2', gameNumbers=True, numL1=True, numL2=False, numL3=False, gameObjects=True, objL1=True, objL2=False, objL3=False)
+    app.tap_on('#playBtn'); order = []
+    for _ in range(4):
+        app.wait('!!quiz', 20); name = app.run('quiz.game'); order.append(name)
+        {'pick': lambda: players.play_pick(app, 1), 'numbers': lambda: players.play_lineup(app), 'objects': lambda: players.play_dots(app)}[name]()
+        app.wait('started => !quiz || quiz.start !== started', 30, app.run('quiz && quiz.start'))
+    assert order == ['pick', 'numbers', 'objects', 'pick'], f'the order was {order}'
+
+
+def one_at_a_time(app):
+    """Starting any engine stops every other"""
+    app.menu_only(gameNumbers=True); app.choose('numbers'); app.wait('NumberBugs.state')
+    app.run("PIC_GAMES.slide()"); app.wait('Playground._st()', 5)
+    assert app.run('!NumberBugs.state'), 'the number game was still on under the playground'
+    app.run("PIC_GAMES.piano()"); app.wait('Piano._st()', 5); assert app.run('!Playground._st()'), 'the playground was still on under the piano'
+    app.run('stopGames()'); assert not app.left_running()
+
+
+def two_corners(app):
+    """A grown-up gets in by holding two corners, with the PIN; the wrong PIN doesn't work"""
+    app.menu_only(gamePiano=True); app.choose('piano'); app.wait('Piano._st()')
+    w, h = app.screen['width'], app.screen['height']
+    app.finger('touchStart', (20, 20)); app.finger('touchStart', (20, 20), (w - 20, h - 20)); app.pause(2300); app.finger('touchEnd')
+    assert app.run('current') == 'pin', "holding the corners didn't open the PIN screen"
+    for key in '9999': app.tap_on(f'#pinPad [data-k="{key}"]')
+    app.pause(500); assert app.run('current') == 'pin', 'the wrong PIN got in'
+    for key in app.run('String(S.pin)'): app.tap_on(f'#pinPad [data-k="{key}"]')
+    app.pause(300); assert app.run('current') == 'parent', "the right PIN didn't get in"
+    assert not app.left_running() and app.run('choice') == 'piano'
+
+
+def grown_ups_controls(app):
+    """Ticks and boxes on the Learning games tab are kept"""
+    app.run("openParent('games')"); app.wait("document.querySelectorAll('.gcard').length === GAMES.length && !!document.querySelector('.gcard .gset .settings')")
+    app.run("() => { document.querySelectorAll('.gset').forEach(more => more.open = true); }")
+    wrong = app.run("""async () => {
+      const bad = [], change = async box => { box.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(done => setTimeout(done, 25)); };
+      for (const box of document.querySelectorAll('#gameList [data-game]')) { const was = S[box.dataset.game]; box.checked = !box.checked; await change(box); const kept = (await get('kv', 'settings'))[box.dataset.game]; if (kept === was) bad.push(box.dataset.game); }
+      for (const box of document.querySelectorAll('#gameList [data-k], #gamesForm [data-k]')) {
+        const name = box.dataset.k, was = JSON.stringify(S[name]);
+        if (box.type === 'checkbox') box.checked = !box.checked; else if (box.tagName === 'SELECT') box.selectedIndex = (box.selectedIndex + 1) % box.options.length; else if (box.type === 'number') box.value = (+box.value || 0) + (name === 'sayWorkers' && +box.value > 2 ? -1 : 1); else box.value += ' x';
+        await change(box); if (JSON.stringify((await get('kv', 'settings'))[name]) === was && !(box.tagName === 'SELECT' && box.options.length < 2)) bad.push(name);
+      }
+      return bad; }""")
+    assert not wrong, f"changing these did nothing: {wrong}"
+
+
+def old_settings(app, name, settings, more):
+    app.run("""async ([settings, more]) => { await put('kv', settings, 'settings'); for (const key in more) await put('kv', more[key], key); }""", [settings, more])
+    app.open(); app.pause(300)
+    after = app.run("(async () => ({ settings: await get('kv', 'settings'), ready: gamesOn(), choice }))()")
+    begins = app.run("GAMES.length") > 0; assert begins
+    return {'settings after': {key: after['settings'][key] for key in sorted(after['settings'])}, 'games on': after['ready'], 'game picked': after['choice']}
+
+
+def same_screens(app):
+    """Everything there is to read: settings, games, spoken lines and each grown-ups' screen"""
+    app.page.clock.set_fixed_time('2026-06-15T10:00:00Z')
+    players.before_say(app)
+    seen = app.run("""async () => {
+      for (const game of GAMES) S[game.key] = true;
+      const names = new Set(GAMES.map(game => game.id).concat('picktrain', 'hundred', 'drawnum', 'drawlet', 'drawsmall'));
+      session = null; await put('kv', [{ id: 's1', start: Date.now() - 9e5, end: Date.now(), excluded: false }], 'sessions');
+      let n = 0; for (const game of names) await put('log', { t: Date.now() - 1000 * ++n, sessionId: 's1', wordId: game + '1', word: '1', groupId: game, wrong: 0, picks: [], ms: 4000, episode: null, game });
+      const tidy = html => { let text = html; mediaFolders.forEach((folder, i) => text = text.split(folder.id).join('folder' + i)); return text.replace(/blob:[^"')]+/g, 'blob').replace(/>\\s+</g, '>\\n<').replace(/></g, '>\\n<').trim().split('\\n'); };
+      const screens = {};
+      openParent();
+      for (const tab of document.querySelectorAll('#parent .tab')) { tab.click(); await new Promise(done => setTimeout(done, 900)); screens[tab.textContent] = tidy(document.querySelector(`#parent .pane[data-pane="${tab.dataset.tab}"]`).innerHTML); }
+      document.getElementById('handOver').click();
+      Object.assign(S, { noMedia: true, pickGames: true }); renderHome(); const menu = tidy(document.getElementById('home').innerHTML);
+      S.pickGames = false; renderHome(); const button = tidy(document.getElementById('home').innerHTML);
+      Object.assign(S, { noMedia: false, rewardGames: true, breakMode: 'unlock' }); renderHome(); const picker = tidy(document.getElementById('home').innerHTML).filter(line => !/data:image/.test(line));
+      return { 'default settings': DEFAULTS, 'games': GAMES.map(({ key, id, img, name, icon, short, note, kind }) => ({ key, id, img, name, icon, short, note, kind })),
+        'order they take turns in': gamesOn(), 'spoken lines to record': phrasesInUse().map(line => `${line.where}: ${line.text}`), 'words': words.length, 'groups': wordGroups.map(group => group.id),
+        'screens': { ...screens, 'the menu': menu, 'games only': button, 'games first': picker } };
+    }""")
+    seen['screens'] = {name: [re.sub(r'name="(r_\w+)_\w+"', r'name="\1"', line) for line in lines] for name, lines in seen['screens'].items()}
+    seen['screens'] = {name: [re.sub(r'\d{1,2} \w{3} \d{4}, \d{1,2}:\d\d [ap]m', '(date)', re.sub(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', '(id)', line)) for line in lines] for name, lines in seen['screens'].items()}
+    return seen
+
+
+def every_test():
+    tests = {}
+    for game, (switch, setups, player, names) in players.GAMES.items():
+        for settings in setups:
+            told = ', '.join(f'{name} {value}' for name, value in settings.items() if value is not False)
+            tests[f'play {game}' + (f' ({told})' if told else '')] = (play, (game, settings))
+        tests[f'leave {game}'] = (leave, (game,))
+        tests[f'places {game} in Little World'] = (little_world, (game,))
+        tests[f'places {game} before games first'] = (games_first, (game,))
+    tests['places games during a show'] = (show_with_games, ())
+    tests['places taking turns'] = (carries_on_after_games, ())
+    tests['leave one game at a time'] = (one_at_a_time, ())
+    tests['leave two corners and the PIN'] = (two_corners, ())
+    tests["settings grown-ups' controls"] = (grown_ups_controls, ())
+    with open(os.path.join(HERE, 'old-settings.json')) as file:
+        for name, old in json.load(file).items(): tests[f'settings from {name}'] = (old_settings, (name, old['settings'], old['saved']))
+    tests['same screens'] = (same_screens, ())
+    return tests
+
+
+def run_one(name):
+    test, given = every_test()[name]; started = time.time(); app = App(FOLDER); problem, seen = None, None
+    try:
+        with app:
+            try: seen = test(app, *given)
+            except Exception as error:
+                where = [line for line in traceback.format_exc().splitlines() if 'line ' in line and '/tools/' in line][-1].strip()
+                problem = f'{type(error).__name__}: {str(error).splitlines()[0]}  ({where.split("/tools/")[-1]})'
+                try: os.makedirs('/tmp/word-break-tests', exist_ok=True); app.picture('/tmp/word-break-tests/' + re.sub(r'\W+', '-', name) + '.png')
+                except Exception: pass
+        if app.errors: problem = (problem + '; ' if problem else '') + 'errors in the page: ' + ' | '.join(sorted(set(app.errors))[:3])
+    except Exception as error: problem = problem or f'the browser stopped: {error}'
+    return name, problem, seen, time.time() - started
+
+
+def differences(was, now, where=''):
+    if type(was) is dict and type(now) is dict:
+        for key in list(was) + [key for key in now if key not in was]:
+            if key not in now: yield f'{where}{key}: gone'
+            elif key not in was: yield f'{where}{key}: new: {str(now[key])[:120]}'
+            else: yield from differences(was[key], now[key], f'{where}{key} > ')
+    elif type(was) is list and type(now) is list and was != now:
+        import difflib
+        text = lambda things: [json.dumps(thing, ensure_ascii=False, sort_keys=True) for thing in things]
+        for line in list(difflib.unified_diff(text(was), text(now), lineterm='', n=0))[2:]:
+            if not line.startswith('@@'): yield f'{where}{line[:220]}'
+    elif was != now: yield f'{where[:-3]}: was {str(was)[:100]}, now {str(now)[:100]}'
+
+
+def main():
+    words = [word for word in sys.argv[1:] if not word.startswith('--')]; tests = list(every_test())
+    if '--list' in sys.argv: print('\n'.join(tests)); return 0
+    chosen = [name for name in tests if not words or any(word.lower() in name.lower() for word in words)]
+    expected = json.load(open(EXPECTED)) if os.path.exists(EXPECTED) else {}
+    # every game in the app has a player here
+    app_games = set()
+    failed, now = [], {}
+    started = time.time()
+    with concurrent.futures.ProcessPoolExecutor(AT_ONCE) as pool:
+        for name, problem, seen, seconds in pool.map(run_one, chosen):
+            if problem:   # once more on its own, as a slow moment can upset one: it has to be the same twice to count
+                again = run_one(name); problem, seen = again[1], again[2]; note = ' (second go)' if not problem else ''
+            else: note = ''
+            if seen is not None: now[name] = seen
+            if seen is not None and not problem and '--update' not in sys.argv:
+                changes = list(differences(expected.get(name, {}), seen))
+                if changes: problem = 'not the same as before:\n        ' + '\n        '.join(changes[:12]) + (f'\n        and {len(changes) - 12} more' if len(changes) > 12 else '')
+            if name == 'same screens' and seen: app_games = {game['id'] for game in seen['games']}
+            print(f'{"FAIL" if problem else "ok":4}  {name}{note}  {seconds:.0f}s' + (f'\n      {problem}' if problem else ''), flush=True)
+            if problem: failed.append(name)
+    for game in sorted(app_games ^ set(players.GAMES)) if app_games else []: failed.append(game); print(f'FAIL  {game} is in the app or in tools/tests/players.py, but not both')
+    if '--update' in sys.argv:
+        with open(EXPECTED, 'w') as file: json.dump({**{name: value for name, value in expected.items() if name in tests}, **now}, file, indent=1, ensure_ascii=False, sort_keys=False); file.write('\n')
+    print(f'\n{len(chosen) - len(failed)} of {len(chosen)} passed in {(time.time() - started) / 60:.1f} minutes' + (f'. FAILED: {", ".join(failed)}. Pictures of each: /tmp/word-break-tests' if failed else ''))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__': sys.exit(main())
