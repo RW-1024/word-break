@@ -55,7 +55,7 @@
 
   /* ---------- the grassy mound ---------- */
   function grassyMound(kit, at) {
-    const s = at.s, WIDE = 95, HIGH = 60, END = 108, ROLLS = 3;
+    const s = at.s, WIDE = 95, HIGH = 60, END = 100, ROLLS = 3;
     const high = x => Math.abs(x) >= WIDE ? 0 : HIGH * Math.pow(Math.cos(x / WIDE * Math.PI / 2), 1.1);
     const floor = x => at.y - high((x - at.x) / s) * s;
     const spot = i => at.x - (103 + i * 24) * s;
@@ -91,7 +91,7 @@
     const go = (r, mode) => { r.mode = mode; r.t = 0; };
     function startRoll(r) {   // and where they'll stop: clear of whoever is still sitting there
       const taken = on.filter(o => o !== r && ['lie', 'roll', 'dizzy'].includes(o.mode)).map(o => o.end);
-      r.end = [END, END + 24, END - 24].find(x => !taken.includes(x)) || END;
+      r.end = [END, END - 24, END + 24].find(x => !taken.includes(x)) || END;
       r.from = r.x; r.turns = Math.max(1, Math.round(3 * (at.x + r.end * s - r.x) / (END * s))); r.k.pose = 'moundRoll'; r.k.tuck = 0; r.face = 1; go(r, 'lie');
     }
     const leave = r => { on = on.filter(o => o !== r); line = line.filter(o => o !== r); };
@@ -309,7 +309,7 @@
     const poses = {
       logsBalance: { seated: false, legs: k => k.stride || 0, hands: k => { const c = k.c, sh = -c.shoulder, w = Math.sin(k.anim || 0) * 3.5, x = c.half + c.arm * 0.95; return [[-x, sh - 1 + w, -(c.half + x) / 2, sh + 1 + w / 2], [x, sh - 1 - w, (c.half + x) / 2, sh + 1 - w / 2]]; } },
     };
-    const join = r => { r.mode = 'line'; r.t = 0; r.k.pose = 'stand'; r.rot = 0; line.push(r); };
+    const join = r => { r.mode = 'line'; r.t = 0; r.ahead = false; r.k.pose = 'stand'; r.rot = 0; line.push(r); };
     const step = (r, to) => { r.from = { x: r.x, y: r.y }; r.stop = to; r.t = 0; r.face = 1; if (to === LAST) tell(lines.hop, 1200); };
     function onBeat() {
       for (const r of crossing()) {
@@ -340,7 +340,7 @@
         const r = { k, x: kit.clamp(k.x, spot(2), STOPS[LAST].x), y: k.y, rot: 0, face: 1, mode: 'fall', t: 0 }, feet = k.y;
         // put on a log, they start from there, if that leaves room for whoever is crossing
         const near = STOPS.map((p, i) => ({ i, p, d: Math.abs(p.x - r.x) })).slice(1, LAST).filter(o => o.d < 18 * s && feet < o.p.y + 24 * s && all.every(a => a.stop == null || a.mode === 'line' || Math.abs(a.stop - o.i) >= 2)).sort((a, b) => a.d - b.d)[0];
-        r.stop = near ? near.i : null;
+        r.stop = near ? near.i : null; r.ahead = !!near;
         if (near) r.x = near.p.x;
         all.push(r); hold(k, r); k.pose = near ? 'logsBalance' : 'stand'; k.stride = 0;
         return true;
@@ -369,11 +369,11 @@
             k.anim = r.t / 85; r.rot = Math.sin(r.t / 85) * 4.5 * w; k.stride = to.flat && u < 1 ? Math.sin(u * Math.PI * 2) * 14 : 0;
           }
         }
-        // everyone in line and nobody on the logs: a little hop each, first to last, and off they go
-        if (!going && line.length && line.length === all.length && line.every(r => r.there)) {
+        // everyone in line (but for anyone put straight onto the logs, who's gone ahead): a little hop each, first to last, and off they go
+        if (!going && line.length && line.length === all.filter(r => !r.ahead).length && line.every(r => r.there)) {
           ready += dt;
           line.forEach((r, i) => { const u = (ready - 300 - i * 220) / 260; if (u > 0 && u < 1) r.y -= Math.sin(u * Math.PI) * 6 * s; });
-          if (ready > 750 + line.length * 220) { ready = 0; going = true; beatT = BEAT; }
+          if (ready > 750 + line.length * 220) { ready = 0; going = true; if (!crossing().length) beatT = BEAT; }
         } else ready = 0;
       },
     };
