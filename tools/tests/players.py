@@ -326,7 +326,7 @@ def play_blast(app):
             else: app.tap(*button)
         elif 'tap' in step: app.tap(*step['tap'])
         app.pause(50)
-    assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'she never got to the chest'
+    assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'he never got to the chest'
 
 
 # ----- Crazy contraptions: the stored answer, a part at a time

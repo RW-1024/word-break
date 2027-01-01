@@ -161,7 +161,7 @@ const DEFAULTS = {
   diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
   gameBlast: true,      // Boom Cave: blow up loose rocks with fizzpots, up through a cave to the treasure chest
   blastLevel: '1',       //   '1' a blast never costs a heart, '2' three hearts and more goblins, '3' quicker, with a key and a gate
-  blastGoblins: true,    //   goblins that wander about, chase her or put out fuses; off: only the one with a gem
+  blastGoblins: true,    //   goblins that wander about, chase him or put out fuses; off: only the one with a gem
   blastHint: true,       //   after 20 s with nobody touching it, sparks lead on and the rock to blow up glows
   gameContraptions: true,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
   contraptionLevel: '1', //   parts missing: '1' one or two near the end, '2' more, '3' most of them
