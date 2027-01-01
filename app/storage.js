@@ -109,6 +109,9 @@ const DEFAULTS = {
   gameSwimmer: true,    // little swimmer: a sea creature that eats, grows and swims away from biters
   swimmerLevel: '1',     //   '1' calm, '2' more biters, an otter and an osprey, '3' some can only be eaten once they're smaller
   swimmerMins: 4,        //   minutes before it ends, if it isn't full size by then
+  gameBunny: true,       // Carrots and Cuddles: a bunny hops and jumps across a big countryside to the pink girl rabbit
+  bunnyLevel: '1',       //   '1' gentle, '2' more to explore, '3' big, with things that move and a fox
+  bunnyHint: true,       //   after 20 s without getting any further, hearts lead the way
   gameMemory: false,     // memory game: pick a deck, then find the matching pairs
   memPairs: 6,           //   pairs to find (3 to 10)
   gamePuzzle: false,     // jigsaw puzzle of an animal

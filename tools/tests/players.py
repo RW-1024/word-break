@@ -116,6 +116,27 @@ def play_swimmer(app):
     app.finger('touchEnd'); app.run('() => { LittleSwimmer._st().left = 300; }')
 
 
+# ----- Carrots and Cuddles: goes where its own search says to go next. Real presses: held on the bunny until the path that's showing is a good one
+def play_bunny(app, home=True, seen=lambda step: None):
+    app.wait('BunnyHop._st()'); app.pause(300); last = None
+    for turn in range(500):
+        step = app.run('BunnyHop._next()')
+        if not step: break
+        seen(step)
+        if 'press' in step:
+            x, y = step['press']; app.finger('touchStart', (x, y)); app.pause(60)
+            if step['facing'] != step['dir']: app.finger('touchMove', (x + 34 * step['dir'], y)); app.pause(40)
+            for _ in range(600):
+                now = app.run('BunnyHop._next()')
+                if not now or 'press' not in now or now.get('good'): break
+                app.pause(8)
+            app.finger('touchEnd'); app.pause(120)
+        elif 'go' in step: app.tap(*step['go']); app.pause(150)
+        else: app.pause(60)
+    assert app.run("!BunnyHop._st() || BunnyHop._st().state === 'finale'"), 'the bunny never got to the end'
+    if home and app.run('!!BunnyHop._st()'): app.pause(600); app.run('() => { const s = BunnyHop._st(); if (s) s.show.T = Math.max(s.show.T, 9.5); }')   # most of the cuddle
+
+
 # ----- Memory, spot the match, puzzles
 def play_memory(app):
     app.wait("document.querySelector('.mm .deck')", 30); app.pause(700); app.tap_on('.mm .deck')
@@ -270,6 +291,7 @@ GAMES = {
     'first': ('gameFirst', [{'firstL1': True, 'firstL2': False}, {'firstL1': False, 'firstL2': True}], play_first_letter, {'first'}),
     'slide': ('gameSlide', [{'slideMins': 5}], play_playground, {'slide'}),
     'swimmer': ('gameSwimmer', [{'swimmerLevel': level} for level in '123'], play_swimmer, {'swimmer'}),
+    'bunny': ('gameBunny', [{'bunnyLevel': level} for level in '123'], play_bunny, {'bunny'}),
     'memory': ('gameMemory', [{'memPairs': 3}], play_memory, {'memory'}),
     'puzzle': ('gamePuzzle', [dict(level, puzPics='cartoons', **extra) for level in THREE('puz')[:2] for extra in ({}, {'puzFaint': False, 'puzTurned': True})], play_jigsaw, {'puzzle'}),
     'wood': ('gameWood', [{'woodComplexity': c, 'woodHints': h} for c, h in ('11', '12', '13', '21', '22', '23', '33')], play_wood, {'wood'}),
