@@ -173,6 +173,30 @@ def marbles_never_stick(app):
         check(W, added, 'random tower ' + JSON.stringify(W.save().p), problem); }
       return bad; }""")
     assert not wrong, f'{len(wrong)} went wrong, the first: {wrong[0][:300]}'
+def every_contraption(app):
+    """Crazy contraptions: each machine's answer gets there, no machine does with any of its parts left out, and nothing overlaps"""
+    wrong = app.run("""() => { const wrong = [];
+      for (const m of Contraptions._all) {
+        const all = m.gaps.map((_, i) => i); if (!Contraptions._run(m.id, all).won) wrong.push(m.id + " doesn't work");
+        for (let some = 0; some < 2 ** all.length - 1; some++) { const parts = all.filter(i => some >> i & 1); if (Contraptions._run(m.id, parts).won) wrong.push(m.id + ' works with only ' + parts); }
+        if (JSON.stringify(Contraptions._run(m.id, all)) !== JSON.stringify(Contraptions._run(m.id, all.slice().reverse()))) wrong.push(m.id + ' depends on the order the parts went in');
+      }
+      return wrong; }""")
+    assert not wrong, '; '.join(wrong[:6])
+    assert app.run("[1, 2, 3].map(level => Contraptions.list(level).length)") == [8, 8, 8]
+
+
+def contraption_goes_wrong(app):
+    """Crazy contraptions: GO with a part missing goes back to the start with nothing lost, GO again stops it, and then it can still be done"""
+    app.menu_only(gameContraptions=True, contraptionLevel='2'); app.choose('contraptions'); app.wait("Contraptions._st() && Contraptions._st().mode === 'edit'")
+    first = app.run('Contraptions._next()'); app.drag(first['from'], first['to'], 6); app.pause(600); app.tap_on('.contraptionGo'); app.wait("Contraptions._st().mode === 'run'", 3)
+    other = app.run('Contraptions._next()'); app.drag(other['from'], other['to'], 6)
+    assert app.run("Contraptions._st().pieces.filter(p => p.c !== null).length") == 1, 'a part went in while it was running'
+    app.wait("Contraptions._st().mode === 'edit' && Contraptions._st().runs === 1", 30)
+    assert app.run("Contraptions._st().pieces.filter(p => p.c !== null).length") == 1, "the part that was put in didn't stay"
+    app.tap_on('.contraptionGo'); app.pause(900); app.tap_on('.contraptionGo'); app.wait("Contraptions._st().mode === 'edit'", 4)
+    players.play_contraptions(app); app.wait("!document.getElementById('scorePage').classList.contains('hidden')", 20)
+    assert app.run("document.querySelectorAll('.scoreStars .won').length") == 3, 'looking at it with parts missing counted against them'
 
 
 def quick_cards(app):
@@ -373,6 +397,8 @@ def every_test():
     tests['play again'] = (play_again, ())
     tests['play spot, the sand runs out'] = (sand_runs_out, ())
     tests['play marbles, none lost or stuck'] = (marbles_never_stick, ())
+    tests['play contraptions, every machine'] = (every_contraption, ())
+    tests['play contraptions, one that goes wrong'] = (contraption_goes_wrong, ())
     tests['play memory, quick taps'] = (quick_cards, ())
     tests['leave one game at a time'] = (one_at_a_time, ())
     tests['leave two corners and the PIN'] = (two_corners, ())

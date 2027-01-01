@@ -220,6 +220,13 @@ async function prepareDigger() {
   const level = +S.diggerLevel || 1;
   return { about: r => `level ${level}: ${r.gems} gems`, options: { level, goblins: S.diggerGoblins, hint: S.diggerHint, sounds: S.sounds, say: clipSay } };
 }
+// crazy contraptions: the machines of a level in order the first time round, then any but the last four
+async function prepareContraptions() {
+  const level = +S.contraptionLevel || 1, all = Contraptions.list(level), key = 'contraptionsPlayed' + level, played = ((await get('kv', key)) || []).filter(id => all.includes(id));
+  const machine = all.find(id => !played.includes(id)) || shuffle(all.filter(id => !played.slice(-4).includes(id)))[0];
+  await put('kv', [...played.filter(id => id !== machine), machine], key);
+  return { about: () => `${machine} (${['easy', 'medium', 'hard'][level - 1]})`, options: { machine, hint: S.contraptionHint, sounds: S.sounds, say: clipSay } };
+}
 async function prepareSpot() {
   const level = +S.spotLevel || 1, items = await spotItems(SpotMatch.need());
   return { about: r => `${r.found} of ${r.goal} matches`, options: { items, level, mins: clamp(+S.spotMins || 3, 0.5, 15), hint: S.spotHint, say: clipSay } };

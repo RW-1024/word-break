@@ -150,6 +150,9 @@ const DEFAULTS = {
   diggerLevel: '1',      //   '1' 6 gems, '2' 9, '3' 12 in a bigger mine, with an order to fetch
   diggerGoblins: true,   //   goblins that come after him and pinch a gem
   diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
+  gameContraptions: false,   // crazy contraptions: put in a machine's missing parts, press GO and watch it run
+  contraptionLevel: '1', //   parts missing: '1' one or two near the end, '2' more, '3' most of them
+  contraptionHint: true, //   after 20 s with nobody touching it, or 3 goes that didn't get there, a hand shows where a part goes
   rewardMedia: true,     // rewards in the picker: their shows and songs
   rewardGames: true,     // rewards in the picker: fun games
   funWorld: true,        //   Little World

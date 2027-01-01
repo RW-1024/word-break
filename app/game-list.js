@@ -168,6 +168,16 @@ const PIPES_LEVELS = [
   ['pipesL3', 3, 'Stop the leaks', 'A longer way round, more rocks, and bolted Ts and four-ways whose spare ends have to be closed off. Some bolted pipes lead nowhere.'],
 ];
 const pipesLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">The ticked levels take turns, one board each.</p>${levelCards(PIPES_LEVELS, 'pipesl')}`;
+const CONTRAPTION_FIELDS = [
+  ['#', 'Crazy contraptions', 'One machine is one game.'],
+  ['contraptionHint', 'Help when they\'re stuck', 'check', 'After 20 seconds with nobody touching it, or three goes that didn\'t get there, a hand shows where one part goes. On Easy it shows them once at the start too'],
+];
+const CONTRAPTION_LEVELS = [
+  ['1', 'Easy: one or two parts missing', 'The machine does a lot by itself and stops near the end. A faint picture shows what goes where.'],
+  ['2', 'Medium: three to five missing', 'Empty places with no picture, only their size, and one part too many.'],
+  ['3', 'Hard: seven or eight missing', 'Big machines. Parts go anywhere on the board, a tap turns one round, and there are one or two too many. Any way that gets to the end counts.'],
+];
+const contraptionLevelsHTML = async () => `<h3 class="sec" style="margin-top:12px">Levels</h3><p class="secnote">Pick one. There are 8 machines in each.</p>${pickCards(CONTRAPTION_LEVELS, 'contraptionLevel', 'contraptionl')}`;
 const DRESS_FIELDS = [
   ['#', 'Mix and match people', 'One row of people is one game.'],
   ['dressHint', 'Help when they\'re stuck', 'check', 'After 12 seconds with nobody touching it, two tiles that go together wiggle'],
@@ -294,5 +304,7 @@ const GAMES = [
     engine: 'MarbleTower', score: () => ({ stars: 0, line: '' }), prepare: prepareMarbles, progress: { marbles: 'marble tower' } },
   { key: 'gameDigger', folder: 'pretend', img: 'digger', short: 'Dig down into the mountain for gems, and mind the boulders and the goblins.', icon: '💎', name: 'Glimmer Mine', note: 'A dwarf with a lantern digs tunnels down through the mountain: soft earth, clay, blue stone, glowing mushroom caves and the warm deep. Hold a finger down and he digs towards it, or tap a place to send him there. He can climb back up any tunnel. Each gem he digs out goes on the shelf, in a row with the others of its colour. Dig under a boulder and it wobbles and creaks for a moment before it falls. Little goblins in pyjamas come along the tunnels after him; the lantern button scares them off. The cart button takes him home. There is nothing to lose: a bump only makes him see stars, and a gem that is dropped or pinched can be picked up again. When the shelf is full he rides home and the gems are counted.', fields: () => DIGGER_FIELDS, extra: diggerLevelsHTML,
     engine: 'GemDigger', score: ([{ result: r }]) => ({ stars: 3, line: `💎 ${r.gems || 0} gems on the shelf${r.extra ? `, and ${r.extra} more in the sack` : ''}` }), prepare: prepareDigger, progress: { digger: 'glimmer mine' } },
+  { key: 'gameContraptions', folder: 'puzzles', img: 'contraptions', short: 'Put the missing parts into a crazy machine, press GO and watch it run.', icon: '⚙️', name: 'Crazy contraptions', note: 'A machine where one thing sets off the next: a ball rolls down a ramp, dominoes fall, a fan blows, a cannon goes off, a guinea pig runs. At the end something good happens, and the picture at the top shows what: a bell rings, a puppy gets its dinner, the cat wakes up, a rocket goes up. Some parts are missing and wait in the tray. They drag them in and press GO. If it doesn\'t get to the end, everything goes back to the start, the parts they put in stay, and the place it got to glows. They can have as many goes as they like, and can press GO any time just to watch. 24 machines: 8 easy, 8 medium and 8 hard. Starts count as mistakes only once every place is filled, and the first one is free.', fields: () => CONTRAPTION_FIELDS, extra: contraptionLevelsHTML,
+    engine: 'Contraptions', score: ([{ result: r }]) => ({ stars: !(r.fails > 1) ? 3 : r.fails <= 5 ? 2 : 1, line: r.tries > 1 ? `🔧 It worked on go number ${r.tries}` : '🔧 It worked first go' }), prepare: prepareContraptions, progress: { contraptions: 'crazy contraptions' } },
 ];
 for (const game of GAMES) { game.id = game.key.slice(4).toLowerCase(); if (game.engine && !game.place) game.place = '#draw'; }
