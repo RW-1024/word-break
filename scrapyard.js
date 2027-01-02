@@ -128,8 +128,8 @@
     s.cover.innerHTML = ''; s.cover.hidden = !list; if (!list) return; const row = document.createElement('div'); row.className = 'scrapChoices'; s.cover.appendChild(row);
     for (const [[key, words, picture], act] of list) {
       const b = document.createElement('button'), cv = document.createElement('canvas'), zoom = max(2, floor(min(s.W / 300, s.H / 200))); b.className = 'scrapButton'; b.dataset.key = key; b.setAttribute('aria-label', words); b.appendChild(cv); cv.width = 108; cv.height = 96; Object.assign(cv.style, { width: 108 * zoom + 'px', height: 96 * zoom + 'px' });
-      const c = cv.getContext('2d'); A().draw(c, A().panel(108, 96, 'button'), 0, 0); glyph(c, picture, 54, 42, 3); word(c, words, 54, 78, '#2b1a10');
-      b.addEventListener('pointerdown', e => { e.preventDefault(); c.clearRect(0, 0, 108, 96); A().draw(c, A().panel(108, 96, 'pressed'), 0, 0); glyph(c, picture, 54, 43, 3); word(c, words, 54, 79, '#2b1a10'); });
+      const c = cv.getContext('2d'), paint = on => { c.clearRect(0, 0, 108, 96); A().draw(c, A().panel(108, 96, on ? 'pressed' : 'button'), 0, 0); c.fillStyle = '#1b1410'; c.fillRect(8, 72, 92, 15); glyph(c, picture, 56, 42 + on, 9, '#1b1410'); glyph(c, picture, 54, 40 + on, 9, '#ffc14d'); word(c, words, 54, 75, '#ffe6b8'); };
+      paint(0); b.addEventListener('pointerdown', e => { e.preventDefault(); paint(1); }); b.addEventListener('pointercancel', () => paint(0));
       b.addEventListener('pointerup', () => { if (st === s) { sound(s, 'press'); flush(s); act(); } }); row.appendChild(b);
     }
   }
@@ -157,7 +157,8 @@
     paintPart(s, best % s.partsAcross, floor(best / s.partsAcross)); return near * PART * TILE < max(s.vw, s.vh) * .75;   // true while it's one that can be seen
   }
   // a mark that stays: burnt ground after a bang
-  function burn(s, x, y) { const q = A().scorch(floor(rnd() * 3)), i = floor(x / SHEET), j = floor(y / SHEET), sheet = s.sheets[j * s.across + i]; if (sheet && s.parts[floor(y / PART) * s.partsAcross + floor(x / PART)]) A().draw(sheet.getContext('2d'), q, round((x - i * SHEET) * TILE), round((y - j * SHEET) * TILE)); }
+  const burn = (s, x, y) => stamp(s, A().scorch(floor(rnd() * 3)), x, y);
+  function stamp(s, q, x, y) { const i = floor(x / SHEET), j = floor(y / SHEET), sheet = s.sheets[j * s.across + i]; if (sheet && s.parts[floor(y / PART) * s.partsAcross + floor(x / PART)]) A().draw(sheet.getContext('2d'), q, round((x - i * SHEET) * TILE), round((y - j * SHEET) * TILE)); }
 
   /* ---------- where things are on the screen ---------- */
   function look(s, x, y, now) {
@@ -421,7 +422,7 @@
     if (u.side >= 0 && (s.picked.has(u.id) || u.hp < u.maxHp * .99 && u.type !== 'robot')) later(y + 8, () => { c.save(); bar(c, round(x * TILE) - round(s.cam.x) - 10, round(y * TILE) - round(s.cam.y) + 8, 20, u.hp / u.maxHp); c.restore(); }); void K;
   }
   // pat, pat, pat: a small puff from the back and a soft thump each time the body comes down
-  function chug(s, u, x, y, dir, beat) { if (beat === u.beat) return; u.beat = beat; if (beat & 1) return; const a = dir * TAU / 8; if (!s.plain) bit(s, { what: 'puff', x: x - cos(a) * .8, y: y - sin(a) * .6, z: .5, vx: -cos(a) * .7, vy: -sin(a) * .5, vz: .9, life: .4 }); soundAt(s, 'chug', x, y, .7, .08); }
+  function chug(s, u, x, y, dir, beat) { if (beat === u.beat) return; u.beat = beat; if (beat & 1) return; const a = dir * TAU / 8; if (A().treadMark && u.kind !== 'buggy') stamp(s, A().treadMark(dir), x, y); if (!s.plain) bit(s, { what: 'puff', x: x - cos(a) * .8, y: y - sin(a) * .6, z: .5, vx: -cos(a) * .7, vy: -sin(a) * .5, vz: .9, life: .4 }); soundAt(s, 'chug', x, y, .7, .08); }
   const onBridge = (w, x, y) => w.bridges.some(b => !b.broken && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   function drawBit(s, b, show, X, Y) {
     const art = A(), { c } = s, q = b.t / b.life; if (b.what === 'boom') show(art.boom(b.size, min(9, floor(q * 10))), b.x, b.y); else if (b.what === 'puff') show(art.puff(min(5, floor(q * 6))), b.x, b.y - b.z); else if (b.what === 'spark') show(art.spark(min(3, floor(q * 4))), b.x, b.y - b.z); else if (b.what === 'splash') show(art.splash(min(3, floor(q * 4))), b.x, b.y);

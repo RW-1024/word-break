@@ -426,6 +426,29 @@ def play_blast(app):
     assert pots > 2 and app.run('!BoomCave._st() || !!BoomCave._st().feast'), 'he never got to the chest'
 
 
+# ----- Scrapyard Scramble: a few of the moves its own help would make, each by touch (the small map, the robot, the small map, the place), and one
+# dragged; a factory is told what to make; the pause button; then the other fort is nearly down, and the last moves are played fast
+def play_scrap(app):
+    st = 'ScrapyardScramble._st()'; app.wait(f"{st} && {st}.mode !== 'load'", 60); moves = 0
+    if app.run(f"{st}.mode === 'ask'"): app.tap_on('.scrapButton[data-key=carry]'); app.wait(f"{st} && {st}.mode === 'play'", 60)   # the battle that was left
+    bad = app.run(f'ScrapRules.check({st}.w.map)'); assert not bad, bad
+    for turn in range(20):
+        if moves == 5: break
+        move = app.run('ScrapyardScramble._next()')
+        if not move: app.pause(500); continue
+        app.tap(*app.run('q => ScrapyardScramble._mini(q.from.x, q.from.y)', move)); app.pause(350)
+        at = app.run(f"id => {{ const u = {st}.w.units.find(u => u.id === id); return u && ScrapyardScramble._screen(u.x, u.y); }}", move['id'])
+        if not at: continue
+        app.tap(*at); app.tap(*app.run('q => ScrapyardScramble._mini(q.to.x, q.to.y)', move)); app.pause(350)
+        app.tap(*app.run('q => ScrapyardScramble._screen(q.to.x, q.to.y)', move)); moves += 1; app.pause(150)
+    assert moves > 1, 'its own help had nothing to do'
+    robot = app.run(f"() => {{ const s = {st}, u = s.w.units.find(u => u.side === 0 && u.type === 'robot'); return u && {{ id: u.id, x: u.x, y: u.y }}; }}")
+    app.tap(*app.run('q => ScrapyardScramble._mini(q.x, q.y)', robot)); app.pause(450)
+    here = app.run(f"id => {{ const u = {st}.w.units.find(u => u.id === id); return ScrapyardScramble._screen(u.x, u.y); }}", robot['id']); app.drag(here, (here[0] + (150 if here[0] < 500 else -150), here[1] + 10), 8); app.pause(100)
+    factory = app.run(f"{st}.buttons.find(b => b.key.startsWith('factory')).key"); app.tap(*app.run('k => ScrapyardScramble._button(k)', factory)); app.pause(300); assert app.run(f'!!{st}.menu'), "the factory's menu didn't open"; app.tap(480, 20); app.pause(100)
+    app.tap(*app.run("ScrapyardScramble._button('menu')")); app.pause(200); then = app.run(f'{st}.w.t'); app.pause(300); assert app.run(f'{st}.w.t') == then, "time didn't stop"; app.tap_on('.scrapButton[data-key=play]'); app.pause(200)
+    app.run(f"() => {{ const s = {st}, fort = s.w.buildings.find(b => b.kind === 'fort' && b.side === 1); fort.hp = 1; s.rate = 8; s.w.brains[1] = null; ScrapRules.order(s.w, s.w.units.filter(u => u.side === 0).map(u => u.id), {{ building: fort.id }}); }}")
+    app.wait(f"!{st} || !!{st}.ending", 90); assert app.run(f'!{st} || {st}.ending.won'), 'the other side won'
 # ----- Crazy contraptions: the stored answer, a part at a time
 def play_contraptions(app, go=True):
     app.wait("Contraptions._st() && Contraptions._st().mode === 'edit'")
@@ -507,6 +530,7 @@ GAMES = {
     'spot': ('gameSpot', [{'spotLevel': level} for level in '123'], play_spot, {'spot'}),
     'marbles': ('gameMarbles', [{'marbleLevel': level, 'marbleMins': 0.5} for level in '123'], play_marbles, {'marbles'}),
     'digger': ('gameDigger', [{'diggerLevel': level} for level in '123'] + [{'diggerLevel': '1', 'diggerHint': True, 'diggerGoblins': False}], play_digger, {'digger'}),
+    'scrap': ('gameScrap', [{'scrapLevel': level} for level in '12345'] + [{'scrapLevel': '2', 'scrapHint': False, 'scrapSpeed': 'fast'}], play_scrap, {'scrap'}),
     'blast': ('gameBlast', [{'blastLevel': level} for level in '123'] + [{'blastLevel': '2', 'blastHint': False, 'blastGoblins': False}], play_blast, {'blast'}),
     'pipes': ('gamePipes', [dict(level, pipesSize=size, pipesSpeed='1', pipesBall='2') for level in THREE('pipes') for size in ('s', 'l')], play_pipes, {'pipes'}),
     'mouse': ('gameMouse', [{'mouseLevel': level} for level in '0123'] + [{'mouseLevel': '1', 'mouseBig': True}], play_mouse, {'mouse'}),
