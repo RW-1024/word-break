@@ -447,8 +447,12 @@ def play_scrap(app):
     here = app.run(f"id => {{ const u = {st}.w.units.find(u => u.id === id); return ScrapyardScramble._screen(u.x, u.y); }}", robot['id']); app.drag(here, (here[0] + (150 if here[0] < 500 else -150), here[1] + 10), 8); app.pause(100)
     factory = app.run(f"{st}.buttons.find(b => b.key.startsWith('factory')).key"); app.tap(*app.run('k => ScrapyardScramble._button(k)', factory)); app.pause(300); assert app.run(f'!!{st}.menu'), "the factory's menu didn't open"; app.tap(480, 20); app.pause(100)
     app.tap(*app.run("ScrapyardScramble._button('menu')")); app.pause(200); then = app.run(f'{st}.w.t'); app.pause(300); assert app.run(f'{st}.w.t') == then, "time didn't stop"; app.tap_on('.scrapButton[data-key=play]'); app.pause(200)
-    app.run(f"() => {{ const s = {st}, fort = s.w.buildings.find(b => b.kind === 'fort' && b.side === 1); fort.hp = 1; s.rate = 8; s.w.brains[1] = null; ScrapRules.order(s.w, s.w.units.filter(u => u.side === 0).map(u => u.id), {{ building: fort.id }}); }}")
-    app.wait(f"!{st} || !!{st}.ending", 90); assert app.run(f'!{st} || {st}.ending.won'), 'the other side won'
+    # the other side gives up: no brain, no units, and its fort hanging by a thread. Whoever's nearest goes, a tap's worth of orders at a time
+    for _ in range(90):
+        if app.run(f"""() => {{ const s = {st}; if (!s || s.ending) return true; const w = s.w, fort = w.buildings.find(b => b.kind === 'fort' && b.side === 1); s.rate = 8; w.brains[1] = null; fort.hp = Math.min(fort.hp, 1); for (const gun of fort.guns) gun.hp = 0;
+          for (const u of w.units) if (u.side === 1) u.hp = Math.min(u.hp, 1); ScrapRules.order(w, w.units.filter(u => u.side === 0).map(u => u.id), {{ building: fort.id }}); return false; }}"""): break
+        app.pause(1000)
+    app.wait(f"!{st} || !!{st}.ending", 20); assert app.run(f'!{st} || {st}.ending.won'), 'the other side won'
 # ----- Crazy contraptions: the stored answer, a part at a time
 def play_contraptions(app, go=True):
     app.wait("Contraptions._st() && Contraptions._st().mode === 'edit'")

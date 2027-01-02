@@ -16888,5 +16888,173 @@
     "sounds": true
    }
   }
+ },
+ "play scrap (scrapLevel 1)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": true,
+    "leave": "function",
+    "level": 1,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play scrap (scrapLevel 2)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": true,
+    "leave": "function",
+    "level": 2,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play scrap (scrapLevel 3)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": true,
+    "leave": "function",
+    "level": 3,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play scrap (scrapLevel 4)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": true,
+    "leave": "function",
+    "level": 4,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play scrap (scrapLevel 5)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": true,
+    "leave": "function",
+    "level": 5,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
+ },
+ "play scrap (scrapLevel 2, scrapSpeed fast)": {
+  "progress line": {
+   "about": "scrap",
+   "has": [
+    "episode",
+    "game",
+    "groupId",
+    "id",
+    "ms",
+    "picks",
+    "sessionId",
+    "t",
+    "word",
+    "wordId",
+    "wrong"
+   ]
+  },
+  "told": {
+   "ScrapyardScramble": {
+    "hint": false,
+    "leave": "function",
+    "level": 2,
+    "mins": 0,
+    "sounds": true,
+    "speed": "string"
+   }
+  }
  }
 }
