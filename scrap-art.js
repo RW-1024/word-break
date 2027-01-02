@@ -2,7 +2,8 @@
 
    How it works
    1. COLOURS   ramps of 7 shades, dark to light, whose hue drifts as they lighten. Nothing is drawn in a colour outside them.
-   2. MODELS    robots, vehicles, guns, buildings and most small things are little solid models (boxes, rods, balls). `render` looks at
+   2. MODELS    robots, vehicles, guns, buildings and most small things are little solid models: buns, domes, fat drums and track loops for
+                everything that moves (chubby and toy-like, nothing flat), boxes, rods and balls for the rest. `render` looks at
                 one from above at a slant, pixel by pixel: each pixel finds the solid in front, takes a shade from the ramp by how that face
                 lies to the light (always top left), sees whether something else shades it, and then an edge pass puts in what a pixel
                 artist would: lit top edges, dark creases, a dark outline. No pixel is ever half see-through, except the flat cast shadow.
@@ -29,7 +30,7 @@ const RAMPS = {
   brass: ramp('2e180d 5e3612 925e16 c38d22 e8ba3b fbe070 fff8c2'),
   red: ramp('2e0817 5f0f1d 961c1c c93421 ea5a35 fb8c5c ffc79c'),
   hot: ramp('3a0a14 86170f cf3708 f8700a ffae22 ffe45e fffcdc'),
-  smoke: ramp('1a171e 2e2a32 48434c 676167 8a8382 b0a9a0 d8d1c1'),
+  smoke: ramp('1a151a 302a2e 4c4547 6f6663 958a82 bcb0a2 e4dac8'),
   glass: ramp('0a1830 12355c 1a5f93 2b95c6 5fcbe8 a8f0f6 f2ffff'),
   lamp: ramp('4a2410 86480f c87d14 f2b52a ffdd5c fff3a4 fffde6'),
   green: ramp('0b2418 14452a 23703a 47a046 86ca57 c4ea7c f1fdc0'),
@@ -43,8 +44,19 @@ const RAMPS = {
   burnt: ramp('0c090d 191419 28201f 3c302b 55433a 745e4d 9a8269'),
   violet: ramp('1b0f2e 351c57 573088 8250b8 ae7fdd d4b3f4 f5e9ff'),
 };
+// the worn metal under the paint: dark olive gunmetal, with brown patches
+RAMPS.hull = ramp('0b0d0f 1a1e1e 2e3430 485044 69705c 989c80 dcdcc0'); RAMPS.mud = ramp('100b0a 231917 3b2b24 574133 7a5f48 a68a66 dcc79c');
+/* Round things are shaded in half steps, from nearly black (one below the ramp) to nearly white (half a step above it): `fine(ramp)[tone * 2 + 2]` */
+const fineRamps = new Map();
+function fine(ramp) {
+  let all = fineRamps.get(ramp); if (all) return all;
+  const mix = (a, b, t) => { let out = 0xff000000; for (const shift of [0, 8, 16]) { const p = a >> shift & 255, q = b >> shift & 255; out |= Math.round(p + (q - p) * t) << shift; } return out >>> 0; };
+  all = new Uint32Array(16); const black = mix(ramp[0], 0xff080408, 0.75); all[0] = black; all[1] = mix(black, ramp[0], 0.5); for (let i = 0; i < 13; i++) all[i + 2] = i & 1 ? mix(ramp[i >> 1], ramp[(i >> 1) + 1], 0.5) : ramp[i >> 1]; all[15] = mix(ramp[6], 0xffffffff, 0.75);
+  fineRamps.set(ramp, all); return all;
+}
+const fineTone = tone => { const n = Math.round(tone * 2) + 2; return n < 0 ? 0 : n > 15 ? 15 : n; };
 const SIDE_RAMP = side => side === 0 ? RAMPS.orange : side === 1 ? RAMPS.teal : RAMPS.grey;
-const INK = ink('100b14'), SHADE = (118 << 24 | 0x1c0a10) >>> 0;
+const INK = ink('100b14'), SHADE = (196 << 24 | 0x120609) >>> 0;
 const clampTone = tone => tone < 0 ? 0 : tone > 6 ? 6 : tone;
 
 // ---------- small tools ----------
@@ -137,6 +149,21 @@ class Model {
     const long = Math.hypot(bx - ax, by - ay, bz - az) || 1;
     this.parts.push({ shape: 2, mat, cx: (ax + bx) / 2, cy: (ay + by) / 2, cz: (az + bz) / 2, reach: long / 2 + Math.max(r0, r1), ux: (bx - ax) / long, uy: (by - ay) / long, uz: (bz - az) / long, half: long / 2, r0, slope: (r1 - r0) / long, curved: true }); return this;
   }
+  // the puffed-up shapes: `power` 2 is an egg, 3 a bun, 4 a cushion. `low` is how far it hangs below its widest line (a dome has little)
+  bun(mat, x, y, z, rx, ry, rz, power, low) { this.parts.push({ shape: 3, mat, cx: x, cy: y, cz: z, reach: (power || 3) < 2.5 ? Math.max(rx, ry, rz) : Math.hypot(rx, ry, rz) * 0.94, rx, ry, rz, low: low || rz, power: (power || 3) < 2.5 ? 2 : power >= 3.5 ? 4 : 3, curved: true }); return this; }
+  // the same, given from where to where, like a box
+  puff(mat, x0, x1, y0, y1, z0, z1, power) { return this.bun(mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, power || 4); }
+  // a fat rounded drum from a to b: barrels, muzzles, balloon tyres, chimneys
+  drum(mat, ax, ay, az, bx, by, bz, r0, r1, power) {
+    if (r1 === undefined) r1 = r0; const long = Math.hypot(bx - ax, by - ay, bz - az) || 1, r = Math.max(r0, r1);
+    this.parts.push({ shape: 4, mat, cx: (ax + bx) / 2, cy: (ay + by) / 2, cz: (az + bz) / 2, reach: Math.hypot(long / 2, r), ux: (bx - ax) / long, uy: (by - ay) / long, uz: (bz - az) / long, half: long / 2, mid: (r0 + r1) / 2, slope: (r1 - r0) / long, power: power === 3 ? 3 : 4, curved: true }); return this;
+  }
+  // a track: a fat loop, `long` from end to end, with lumps that stand out and travel round by `roll` (0..1 of a lump)
+  loop(mat, x, y, long, r, ry, lumps, roll) {
+    const half = long / 2 - r, round = half * 4 + Math.PI * 2 * r; this.parts.push({ shape: 5, mat, cx: x, cy: y, cz: r, reach: Math.hypot(long / 2, r * 0.8, ry * 0.8) + 0.6, half, r, ry, wave: Math.round(lumps) * Math.PI * 2 / round, roll: (roll || 0) * Math.PI * 2, still: true, curved: true }); return this;
+  }
+  // what's added by `make` stays put when the rest rocks and squashes (wheels, boots)
+  steady(make) { const from = this.parts.length; make(this); for (let i = from; i < this.parts.length; i++) this.parts[i].still = true; return this; }
   // a small pixel picture pinned to a point
   mark(x, y, z, rows, colours, near) { this.marks.push({ x, y, z, rows, colours, near: near === undefined ? 2 : near }); return this; }
   // everything added by `make` is turned about z by `angle` and moved
@@ -148,9 +175,40 @@ class Model {
   }
 }
 
+const raise = (v, power) => { v = v < 0 ? -v : v; const two = v * v; return power === 2 ? two : power === 3 ? two * v : power === 4 ? two * two : two * two * two; };
+// how far round its track a point is
+function roundTrack(part, x, z) { if (Math.abs(x) <= part.half) return z >= 0 ? x : -x; const side = x > 0 ? 1 : -1; return side * (part.half + part.r * Math.atan2(Math.abs(x) - part.half, z)) ; }
+// how deep a point is in a puffed-up shape: under 1 is inside
+function depthIn(part, x, y, z) {
+  if (part.shape === 3) return raise(x / part.rx, part.power) + raise(y / part.ry, part.power) + raise(z / (z < 0 ? part.low : part.rz), part.power);
+  if (part.shape === 4) { const s = x * part.ux + y * part.uy + z * part.uz, r = Math.max(0.2, part.mid + part.slope * s), px = x - s * part.ux, py = y - s * part.uy, pz = z - s * part.uz; return raise(s / part.half, part.power === 3 ? 4 : 6) + raise(Math.sqrt(px * px + py * py + pz * pz) / r, part.power); }
+  const over = Math.max(0, Math.abs(x) - part.half), far = Math.sqrt(over * over + z * z) / part.r, lump = far < 0.84 || far > 1.06 ? 1 : Math.cos(roundTrack(part, x, z) * part.wave - part.roll);
+  return raise(far / (lump > 0 ? 1.04 : 0.86), 4) + raise(y / part.ry, 3);
+}
+/* The same question as `meet`, for the puffed-up shapes: find the deepest point on the line, then halve the way from outside to it. */
+function meetSoft(part, ox, oy, oz, dx, dy, dz) {
+  const dd = dx * dx + dy * dy + dz * dz, mid = -(ox * dx + oy * dy + oz * dz) / dd, mx = ox + mid * dx, my = oy + mid * dy, mz = oz + mid * dz, off = part.reach * part.reach - mx * mx - my * my - mz * mz; if (off <= 0) return -1e9;
+  if (part.power === 2 && part.shape === 3) { // two halves of an egg, which can be worked out straight
+    let best = -1e9; const ax = 1 / (part.rx * part.rx), ay = 1 / (part.ry * part.ry);
+    for (let half = 0; half < 2; half++) { const rz = half ? part.low : part.rz, az = 1 / (rz * rz), a = dx * dx * ax + dy * dy * ay + dz * dz * az, b = ox * dx * ax + oy * dy * ay + oz * dz * az, under = b * b - a * (ox * ox * ax + oy * oy * ay + oz * oz * az - 1); if (under < 0) continue;
+      const t = (-b + Math.sqrt(under)) / a, z = oz + t * dz; if ((half ? z < 0 : z >= 0) && t > best) { best = t; hitX = (ox + t * dx) * ax; hitY = (oy + t * dy) * ay; hitZ = z * az; } }
+    if (best > -1e8) { const l = Math.hypot(hitX, hitY, hitZ) || 1; hitX /= l; hitY /= l; hitZ /= l; hitFace = 0; } return best;
+  }
+  const span = Math.sqrt(off / dd); let a = mid - span, b = mid + span, p = a + (b - a) * 0.382, q = a + (b - a) * 0.618, fp = depthIn(part, ox + p * dx, oy + p * dy, oz + p * dz), fq = depthIn(part, ox + q * dx, oy + q * dy, oz + q * dz);
+  for (let i = 0; i < 9 && fp >= 1 && fq >= 1; i++) { if (fp < fq) { b = q; q = p; fq = fp; p = a + (b - a) * 0.382; fp = depthIn(part, ox + p * dx, oy + p * dy, oz + p * dz); } else { a = p; p = q; fp = fq; q = a + (b - a) * 0.618; fq = depthIn(part, ox + q * dx, oy + q * dy, oz + q * dz); } }
+  let inside = fq < 1 ? q : p, outside = mid + span; if (fp >= 1 && fq >= 1) return -1e9;
+  if (meetSoft.quick) return inside;
+  for (let i = 0; i < 9; i++) { const t = (inside + outside) / 2; if (depthIn(part, ox + t * dx, oy + t * dy, oz + t * dz) < 1) inside = t; else outside = t; }
+  const x = ox + inside * dx, y = oy + inside * dy, z = oz + inside * dz, e = 0.12, here = part.shape === 5 ? 1 : 0;
+  // a track's lumps are shaded by its paint, so its direction is taken from the smooth loop
+  if (here) { const over = Math.max(0, Math.abs(x) - part.half) * (x < 0 ? -1 : 1), far = Math.hypot(over, z) || 1, g = raise(far / part.r, 3) * 4 / part.r; hitX = over / far * g; hitZ = z / far * g; hitY = 3 * (y / part.ry) * Math.abs(y / part.ry) / part.ry; }
+  else { hitX = depthIn(part, x + e, y, z) - depthIn(part, x - e, y, z); hitY = depthIn(part, x, y + e, z) - depthIn(part, x, y - e, z); hitZ = depthIn(part, x, y, z + e) - depthIn(part, x, y, z - e); }
+  const l = Math.hypot(hitX, hitY, hitZ) || 1; hitX /= l; hitY /= l; hitZ /= l; hitFace = 0; return inside;
+}
+
 /* Where the line o + t * d leaves a part at its upper end (the side we see), or -1e9 if it misses. Sets hitX, hitY, hitZ (the face's direction). */
 function meet(part, ox, oy, oz, dx, dy, dz) {
-  ox -= part.cx; oy -= part.cy; oz -= part.cz;
+  ox -= part.cx; oy -= part.cy; oz -= part.cz; if (part.shape > 2) return meetSoft(part, ox, oy, oz, dx, dy, dz);
   if (part.shape === 0) {
     const planes = part.planes; let top = 1e9, low = -1e9, face = 0;
     for (let i = 0; i < planes.length; i += 4) {
@@ -191,50 +249,74 @@ function meet(part, ox, oy, oz, dx, dy, dz) {
   return best;
 }
 
-const LIGHT = [-0.56, -0.40, 0.725], HIGH_SUN = [-0.44, -0.27, 0.856];   // shadows on the ground are kept short, as if the sun were higher
+const LIGHT = [-0.56, -0.40, 0.725], HIGH_SUN = [-0.30, -0.17, 0.939];   // shadows on the ground are kept short, as if the sun were higher
+/* A way of turning map directions into a model's own: turned by `turn`, rocked by `pitch` (nose up) and `roll`, squashed to `tall` of its
+   height (and fattened to match), lifted by `lift`. to = nine numbers, from = the way back. */
+function posture(turn, pitch, roll, tall, lift) {
+  const co = Math.cos(turn), si = Math.sin(turn), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll), wide = 1 / Math.sqrt(tall);
+  // columns: where the model's x, y and z point on the map
+  const ax = [cp, 0, sp], ay = [-sp * sr, cr, cp * sr], az = [-sp * cr, -sr, cp * cr], spin = v => [v[0] * co - v[1] * si, v[0] * si + v[1] * co, v[2]], X = spin(ax), Y = spin(ay), Z = spin(az);
+  return { to: [...X.map(v => v / wide), ...Y.map(v => v / wide), ...Z.map(v => v / tall)], from: [X.map(v => v * wide), Y.map(v => v * wide), Z.map(v => v * tall)], lift };
+}
 /* Draws a model. view: turn (radians, clockwise), ky (how much ground depth shows), kz (how much height shows), scale,
-   shadow (false for none, or the height it falls on), burn (a wreck: everything charred), outline (false for none), box (fixed size: {w, h, ox, oy}) */
+   pitch, roll, tall, lift (see posture; parts that are `still` only turn),
+   shadow (false for none, or the height it falls on), burn (a wreck: everything charred), soot (damage), outline (false for none), box (fixed size: {w, h, ox, oy}) */
 function render(model, view) {
-  const turn = view.turn || 0, ky = view.ky || 0.74, kz = view.kz || 0.76, scale = view.scale || 1, co = Math.cos(turn), si = Math.sin(turn);
+  const turn = view.turn || 0, ky = view.ky || 0.74, kz = view.kz || 0.76, scale = view.scale || 1;
   const floor = typeof view.shadow === 'number' ? view.shadow : 0, castsShadow = view.shadow !== false, burn = view.burn;
-  const spots = model.parts.map(part => ({ x: (part.cx * co - part.cy * si) * scale, y: ((part.cx * si + part.cy * co) * ky - part.cz * kz) * scale, r: part.reach * scale, down: part.reach * scale * Math.hypot(ky, kz) }));
+  const rest = posture(turn, 0, 0, 1, 0), loose = view.pitch || view.roll || view.lift || view.tall ? posture(turn, view.pitch || 0, view.roll || 0, view.tall || 1, view.lift || 0) : rest;
+  const place = (pose, x, y, z) => { const [X, Y, Z] = pose.from; return [X[0] * x + Y[0] * y + Z[0] * z, X[1] * x + Y[1] * y + Z[1] * z, X[2] * x + Y[2] * y + Z[2] * z + pose.lift]; };
+  const spots = model.parts.map(part => { const at = place(part.still ? rest : loose, part.cx, part.cy, part.cz), r = part.reach * scale * (loose === rest ? 1 : 1.1); return { x: at[0] * scale, y: (at[1] * ky - at[2] * kz) * scale, z: at[2], wy: at[1], r, down: r * Math.hypot(ky, kz) }; });
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  spots.forEach((spot, i) => { const high = castsShadow ? Math.max(0, model.parts[i].cz + model.parts[i].reach - floor) * scale : 0; x0 = Math.min(x0, spot.x - spot.r); y0 = Math.min(y0, spot.y - spot.down); x1 = Math.max(x1, spot.x + spot.r + high * 0.8); y1 = Math.max(y1, spot.y + spot.down + high * 1.2); });
+  spots.forEach((spot, i) => { const high = castsShadow ? Math.max(0, spot.z + model.parts[i].reach - floor) * scale : 0; x0 = Math.min(x0, spot.x - spot.r); y0 = Math.min(y0, spot.y - spot.down); x1 = Math.max(x1, spot.x + spot.r + high * 0.36); y1 = Math.max(y1, spot.y + spot.down + high * 0.2); });
   const box = view.box, ox = box ? box.ox : Math.ceil(-x0) + 3, oy = box ? box.oy : Math.ceil(-y0) + 3, w = box ? box.w : ox + Math.ceil(x1) + 4, h = box ? box.h : oy + Math.ceil(y1) + 4;
   const pad = new Pad(w, h, ox, oy), size = w * h, depth = new Float32Array(size).fill(-1e9), tones = new Float32Array(size), owner = new Int16Array(size).fill(-1), faces = new Int8Array(size), ramps = new Array(size);
-  const dy3 = kz / ky, dxo = dy3 * si, dyo = dy3 * co, lx = LIGHT[0] * co + LIGHT[1] * si, ly = -LIGHT[0] * si + LIGHT[1] * co, lz = LIGHT[2];
-  const normals = new Float32Array(size * 3);
+  const dy3 = kz / ky, normals = new Float32Array(size * 3);
+  // lines of sight, light and sun in each posture's own directions
+  for (const pose of [rest, loose]) { const m = pose.to, turned = v => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]; pose.eye = turned([0, dy3, 1]); pose.light = turned(LIGHT); pose.sun = turned(HIGH_SUN); }
   for (let p = 0; p < model.parts.length; p++) {
-    const part = model.parts[p], spot = spots[p];
+    const part = model.parts[p], spot = spots[p], pose = part.still ? rest : loose, m = pose.to, [ex, ey, ez] = pose.eye, sink = pose.lift;
     const ax = Math.max(0, Math.floor(ox + spot.x - spot.r)), bx = Math.min(w - 1, Math.ceil(ox + spot.x + spot.r)), ay = Math.max(0, Math.floor(oy + spot.y - spot.down)), by = Math.min(h - 1, Math.ceil(oy + spot.y + spot.down));
     for (let y = ay; y <= by; y++) for (let x = ax; x <= bx; x++) {
-      const wx = (x + 0.5 - ox) / scale, wy = (y + 0.5 - oy) / scale / ky, t = meet(part, wx * co + wy * si, -wx * si + wy * co, 0, dxo, dyo, 1), i = y * w + x;
-      if (t > depth[i] && t >= -0.01) { depth[i] = t; owner[i] = p; faces[i] = hitFace; normals[i * 3] = hitX; normals[i * 3 + 1] = hitY; normals[i * 3 + 2] = hitZ; }
+      const wx = (x + 0.5 - ox) / scale, wy = (y + 0.5 - oy) / scale / ky, t = meet(part, m[0] * wx + m[1] * wy - m[2] * sink, m[3] * wx + m[4] * wy - m[5] * sink, m[6] * wx + m[7] * wy - m[8] * sink, ex, ey, ez), i = y * w + x;
+      if (t > depth[i] && t >= -0.01) { depth[i] = t; owner[i] = p; faces[i] = hitFace; let nx = m[0] * hitX + m[3] * hitY + m[6] * hitZ, ny = m[1] * hitX + m[4] * hitY + m[7] * hitZ, nz = m[2] * hitX + m[5] * hitY + m[8] * hitZ; const l = Math.hypot(nx, ny, nz); normals[i * 3] = nx / l; normals[i * 3 + 1] = ny / l; normals[i * 3 + 2] = nz / l; }
     }
   }
-  const gx = HIGH_SUN[0] * co + HIGH_SUN[1] * si, gy = -HIGH_SUN[0] * si + HIGH_SUN[1] * co, gz = HIGH_SUN[2];
-  const shaded = (px, py, pz, lx, ly, lz) => { for (const part of model.parts) { if (part.mat.glow) continue;
-    const ex = part.cx - px, ey = part.cy - py, ez = part.cz - pz, along = ex * lx + ey * ly + ez * lz; if (along < -part.reach || ex * ex + ey * ey + ez * ez - along * along > part.reach * part.reach) continue;
-    if (meet(part, px, py, pz, lx, ly, lz) > 0.9) return true; } return false; };
+  // is something between this point and the light? Parts far from the line are ruled out first, in map directions
+  const count = model.parts.length, far = new Float32Array(count * 4); spots.forEach((spot, p) => { far[p * 4] = spot.x / scale; far[p * 4 + 1] = spot.wy; far[p * 4 + 2] = spot.z; far[p * 4 + 3] = model.parts[p].mat.glow ? -1 : Math.pow(model.parts[p].reach * (loose === rest ? 1 : 1.08), 2); });
+  const shaded = (wx, wy, wz, sun) => {
+    const towards = sun ? HIGH_SUN : LIGHT, sx = towards[0], sy = towards[1], sz = towards[2];
+    for (let p = 0, q = 0; p < count; p++, q += 4) {
+      const room = far[q + 3], ex = far[q] - wx, ey = far[q + 1] - wy, ez = far[q + 2] - wz, along = ex * sx + ey * sy + ez * sz, gone = ex * ex + ey * ey + ez * ez; if (gone - along * along > room || along < 0 && gone > room) continue;
+      const part = model.parts[p], pose = part.still ? rest : loose, m = pose.to, z = wz - pose.lift, d = sun ? pose.sun : pose.light;
+      meetSoft.quick = true; const t = meet(part, m[0] * wx + m[1] * wy + m[2] * z, m[3] * wx + m[4] * wy + m[5] * z, m[6] * wx + m[7] * wy + m[8] * z, d[0], d[1], d[2]); meetSoft.quick = false; if (t > 0.9) return true;
+    }
+    return false;
+  };
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const wx = (x + 0.5 - ox) / scale, wy = (y + 0.5 - oy) / scale / ky;
-    if (owner[i] < 0) {
-      if (castsShadow) { const sy3 = wy + floor * dy3; if (shaded(wx * co + sy3 * si, -wx * si + sy3 * co, floor, gx, gy, gz)) pad.px[i] = SHADE; }
-      continue;
-    }
-    const part = model.parts[owner[i]], mat = part.mat, t = depth[i], px = wx * co + wy * si + t * dxo, py = -wx * si + wy * co + t * dyo, nx = normals[i * 3], ny = normals[i * 3 + 1], nz = normals[i * 3 + 2];
-    const facing = nx * lx + ny * ly + nz * lz; let tone;
+    if (owner[i] < 0) { if (castsShadow && shaded(wx, wy + floor * dy3, floor, true)) pad.px[i] = SHADE; continue; }
+    const part = model.parts[owner[i]], mat = part.mat, t = depth[i], mx = normals[i * 3], my = normals[i * 3 + 1], mz = normals[i * 3 + 2], pose = part.still ? rest : loose, m = pose.to, gy = wy + t * dy3, gz = t - pose.lift;
+    const px = m[0] * wx + m[1] * gy + m[2] * gz, py = m[3] * wx + m[4] * gy + m[5] * gz, pz = m[6] * wx + m[7] * gy + m[8] * gz;
+    // the face's direction in the model's own terms, for its paint
+    let nx = m[0] * mx + m[1] * my + m[2] * mz, ny = m[3] * mx + m[4] * my + m[5] * mz, nz = m[6] * mx + m[7] * my + m[8] * mz;
+    const facing = mx * LIGHT[0] + my * LIGHT[1] + mz * LIGHT[2], soft = part.shape > 2 || part.shape === 1; let tone;
     swap = null;
     if (mat.glow) tone = mat.lift + (part.curved ? facing * 1.4 : 0);
     else {
       tone = 2.35 + facing * (facing > 0 ? 2.75 : 1.7) + mat.lift;
-      if (facing > 0.05 && shaded(px + nx * 0.3, py + ny * 0.3, t + nz * 0.3, lx, ly, lz)) tone -= 1.5;
+      const hidden = facing > 0.05 && shaded(wx + mx * 0.3, gy + my * 0.3, t + mz * 0.3, false); if (hidden) tone -= 1.5;
+      if (soft) { // round and glossy: a bright spot top left, a dark belly, a little light thrown back up from the ground
+        // like polished metal under one lamp: quick fall to black at the sides, a small white gleam, a glimmer under the belly
+        tone = facing > 0 ? 1.5 + facing * 3.9 : 1.5 + facing * 4.2; tone += mat.lift - (hidden ? 2 : 0); const gleam = mx * -0.55 + my * 0.02 + mz * 0.835;
+        if (!hidden && !mat.dull) { if (gleam > 0.972) tone = 6.6; else if (gleam > 0.935) tone += 0.9; } if (mz < -0.38) tone = Math.max(tone + 0.9, 0.9);
+      }
     }
-    if (mat.paint) tone += mat.paint(px - part.cx, py - part.cy, t - part.cz, nx, ny, nz);
-    if (part.curved && !mat.glow) tone += (x + y & 1) ? 0.11 : -0.11;
+    if (mat.paint) tone += mat.paint(px - part.cx, py - part.cy, pz - part.cz, nx, ny, nz);
+    if (part.curved && !soft && !mat.glow) tone += (x + y & 1) ? 0.11 : -0.11;
     ramps[i] = swap || mat.ramp; tones[i] = tone;
     if (view.soot) { const grime = blotch(px + 11, py - t + 211, 11), hole = blotch(px + 71, py - t * 1.4 + 171, 7); if (mat.glow) tone -= 3; if (grime > 0.56) tone -= 1.3; if (hole > 0.8) { ramps[i] = RAMPS.burnt; tone = hole > 0.84 ? 0 : 3.4; } tones[i] = tone; }
-    if (burn) { const spot3 = blotch(px + 40, py + t + 40, 5); ramps[i] = spot3 > 0.62 ? RAMPS.rust : RAMPS.burnt; tones[i] = tone * 0.72 + (spot3 > 0.3 ? 0 : -1); }
+    if (burn) { const spot3 = blotch(px + 40, py + pz + 40, 5); ramps[i] = spot3 > 0.62 ? RAMPS.rust : RAMPS.burnt; tones[i] = tone * 0.72 + (spot3 > 0.3 ? 0 : -1); }
   }
   // the edge pass
   const gap = 2.2;
@@ -250,22 +332,22 @@ function render(model, view) {
     if (!model.parts[p].mat.glow) {
       const up = y ? depth[i - w] : -1e9, left = x ? depth[i - 1] : -1e9, right = x + 1 < w ? depth[i + 1] : -1e9, down = y + 1 < h ? depth[i + w] : -1e9;
       const behind = (up > z + gap && owner[i - w] !== p) || (left > z + gap && owner[i - 1] !== p) || (right > z + gap && owner[i + 1] !== p) || (down > z + gap && owner[i + w] !== p);
-      if (behind) tone = Math.min(tone - 1.4, 1.2);
+      if (behind) tone = Math.min(tone - 2, 0.2);
       else {
-        if ((up < z - gap || left < z - gap) && tone > 1.6) tone += 0.9;
+        if ((up < z - gap || left < z - gap) && tone > 1.6) tone += model.parts[p].shape > 2 ? 0.3 : 0.9;
         else if (!model.parts[p].curved && y + 1 < h && owner[i + w] === p && faces[i + w] !== faces[i] && normals[i * 3 + 2] > 0.6) tone += 1;
         if (right < -1e8 && tone > 1) tone -= 0.8;
       }
     }
-    pad.px[i] = ramps[i][clampTone(Math.round(tone))];
+    const shape = model.parts[p].shape; pad.px[i] = shape > 2 || shape === 1 ? fine(ramps[i])[fineTone(tone)] : ramps[i][clampTone(Math.round(tone))];
   }
   for (const mark of model.marks) {
-    const mx = (mark.x * co - mark.y * si) * scale + ox, my = ((mark.x * si + mark.y * co) * ky - mark.z * kz) * scale + oy, wide = mark.rows[0].length, tall = mark.rows.length;
+    const spot = place(loose, mark.x, mark.y, mark.z), mx = spot[0] * scale + ox, my = (spot[1] * ky - spot[2] * kz) * scale + oy, high = spot[2], wide = mark.rows[0].length, tall = mark.rows.length;
     const left = Math.round(mx - wide / 2), top = Math.round(my - tall / 2), cx = Math.floor(mx), cy = Math.floor(my);
-    if (cx < 0 || cy < 0 || cx >= w || cy >= h || depth[cy * w + cx] > mark.z + mark.near) continue;
+    if (cx < 0 || cy < 0 || cx >= w || cy >= h || depth[cy * w + cx] > high + mark.near) continue;
     for (let b = 0; b < tall; b++) for (let a = 0; a < wide; a++) {
       const colour = mark.colours[mark.rows[b][a]], x = left + a, y = top + b; if (colour === undefined || x < 0 || y < 0 || x >= w || y >= h) continue;
-      const i = y * w + x; if (owner[i] < 0 && !mark.free || depth[i] > mark.z + mark.near + 1.5) continue;
+      const i = y * w + x; if (owner[i] < 0 && !mark.free || depth[i] > high + mark.near + 1.5) continue;
       pad.px[i] = burn ? RAMPS.burnt[1] : colour;
     }
   }
@@ -282,7 +364,7 @@ function blotch(x, y, size) {
 // how far a number is from the nearest multiple of `every`
 const near = (v, every) => Math.abs(v - Math.round(v / every) * every);
 const worn = (x, y, z) => blotch(x * 1.3 + 50, y * 1.3 + z + 50, 4) > 0.74 ? -1 : 0;
-const STEEL = plain(RAMPS.steel, 0, worn), DARK = plain(RAMPS.iron, 0), IRON = plain(RAMPS.iron, 0.7, worn), RUBBER = plain(RAMPS.track, 0.4), BRASS = plain(RAMPS.brass, 0), RED = plain(RAMPS.red, 0.3), TIP = plain(RAMPS.concrete, 1.2), RUSTY = plain(RAMPS.rust, 0.2, worn);
+const STEEL = plain(RAMPS.steel, 0, worn), DARK = plain(RAMPS.iron, 0), IRON = plain(RAMPS.iron, 0.7, worn), RUBBER = plain(RAMPS.track, 0.4), BRASS = plain(RAMPS.brass, 0), RED = plain(RAMPS.red, 0.9), TIP = plain(RAMPS.concrete, 1.2), RUSTY = plain(RAMPS.rust, 0.2, worn);
 const GLASS = plain(RAMPS.glass, 1), EYE = shine(RAMPS.lamp, 4.6), BEAM = shine(RAMPS.glass, 4.4), HOTEND = shine(RAMPS.hot, 4);
 const YELLOW = plain(RAMPS.brass, 0.5, worn);
 const STRIPES = plain(RAMPS.brass, 0.6, (x, y, z) => { if (((x + y + z * 1.01 + 400) / 2.6 | 0) % 2) { swap = RAMPS.iron; return -1.2; } return 0; });
@@ -295,117 +377,108 @@ const plateOf = side => plain(SIDE_RAMP(side), 0, (x, y, z, nx, ny, nz) => {
 const PLATE = [-1, 0, 1].map(plateOf), plate = side => PLATE[side + 1];
 const LAMP_ON = { a: RAMPS.lamp[5], b: RAMPS.lamp[3], k: INK, w: 0xffffffff >>> 0 };
 
+const BORE = shine(RAMPS.iron, 0), GUNMETAL = plain(RAMPS.iron, 1.1), CHROME = plain(RAMPS.steel, 0.5), TYRE = plain(RAMPS.track, 0.9), LID = plain(RAMPS.steel, 0.3);
+// painted armour: the side's colour, glossy, chipped here and there down to the metal
+const shellOf = side => plain(SIDE_RAMP(side), 0.5, (x, y, z) => { const chip = z < 5 ? blotch(x * 1.2 + 33, y * 1.2 + 47, 2.4) + blotch(x + 90, z + 47, 2.4) : 0; if (chip > 1.62) { swap = RAMPS.hull; return -0.4; } return chip > 1.55 ? -0.9 : 0; });
+const SHELL = [-1, 0, 1].map(shellOf), shell = side => SHELL[side + 1];
+// bare hulls: dark olive metal with brown patches
+const HULL = plain(RAMPS.hull, 0.5, (x, y, z) => { if (blotch(x + 61, y + z + 23, 6) > 0.62) swap = RAMPS.mud; return 0; });
+// headlamps are eyes: a fat glowing ball in a dark socket
+function headlamp(m, x, y, z, r) { m.ball(DARK, x - 0.5, y, z, r + 0.7); m.ball(shine(RAMPS.lamp, 4.7), x + 0.5, y, z, r); m.mark(x + r + 0.6, y, z + 0.3, r > 1.9 ? ['WW', 'W.'] : ['W'], EYES, 2); }
+const rivets = (m, spots, r) => { for (const [x, y, z] of spots) m.ball(CHROME, x, y, z, r || 1); };
+// a short fat barrel with a flared lip, from `back` to `front`; recoil pushes it `k` into the dome
+function barrel(m, y, z, back, front, r, k, up, mat) {
+  const rise = up || 0, at = x => z + (x - back) * rise, f = front - k; m.drum(mat || GUNMETAL, back - k, y, at(back - k), f, y, at(f), r * (1 + k * 0.05), r * (1 + k * 0.05), 4); m.drum(CHROME, f - r * 0.95, y, at(f - r * 0.95), f + r * 0.35, y, at(f + r * 0.35), r * 1.42, r * 1.55, 3); m.drum(BORE, f, y, at(f), f + r * 0.42, y, at(f + r * 0.42), r * 0.9, r * 0.9, 4);
+}
+// a stubby exhaust: fat pipe, fatter lip, black inside
+function exhaust(m, x, y, z, high, r) { m.drum(RUSTY, x, y, z, x - high * 0.25, y, z + high, r, r * 1.15, 4); m.drum(CHROME, x - high * 0.22, y, z + high * 0.8, x - high * 0.28, y, z + high * 1.15, r * 1.4, r * 1.4, 3); m.drum(BORE, x - high * 0.27, y, z + high, x - high * 0.29, y, z + high * 1.2, r * 0.8, r * 0.8, 4); }
+
 // ---------- robots ----------
-const WAVE = [0, 2.6, 0, -2.6];
-/* How a robot stands: hip, lift (off the ground), left and right leg swing, arms ('hold' a weapon, 'up'), kick (how far the weapon has been pushed back) */
+/* How a robot stands: swing (legs), up (arms in the air), kick (how far the weapon has been pushed back), hop (off the ground, or sunk in water),
+   and its posture: waddling from foot to foot, squashing as it lands and stretching as it steps. */
+const STEP = [3.2, 0, -3.2, 0];
 function stance(pose, frame) {
-  const s = { swing: 0, bob: 0, up: false, kick: 0, lean: 0, hop: 0 };
-  if (pose === 'walk') { s.swing = WAVE[frame & 3]; s.bob = frame & 1 ? 0.9 : 0; }
-  if (pose === 'shoot') s.kick = frame ? 2 : 0;
-  if (pose === 'cheer') { s.up = true; s.hop = frame ? 2.5 : 0; }
-  if (pose === 'wade') { s.swing = frame ? 2 : -2; s.hop = -5.2; s.bob = frame ? 0.6 : 0; }
+  const s = { swing: 0, up: false, kick: 0, hop: 0, lift: 0, tall: 1, roll: 0, pitch: 0 }, f = frame & 3;
+  if (pose === 'walk') { s.swing = STEP[f]; s.step = [0, 1, 0, -1][f]; s.lift = f & 1 ? 1.5 : 0; s.tall = f & 1 ? 1.06 : 0.92; s.roll = [0, 0.13, 0, -0.13][f]; }
+  if (pose === 'shoot') { s.kick = frame ? 2.6 : 0; s.pitch = frame ? 0.14 : 0; s.tall = frame ? 0.95 : 1; }
+  if (pose === 'cheer') { s.up = true; s.lift = frame ? 3 : 0; s.hop = frame ? 3 : 0; s.tall = frame ? 1.06 : 0.9; }
+  if (pose === 'wade') { s.swing = frame ? 2 : -2; s.hop = -5; s.lift = frame ? -4.6 : -5; s.roll = frame ? 0.07 : -0.07; }
   return s;
 }
 const EYES = { w: RAMPS.lamp[6], y: RAMPS.lamp[4], o: RAMPS.lamp[2], k: INK, c: RAMPS.glass[5], C: RAMPS.glass[3], W: 0xffffffff >>> 0, r: RAMPS.red[4] };
 
-function legs(m, s, mat, wide, hip, foot, thick) {
-  const sz = s.hop;
-  for (const leg of [-1, 1]) {
-    const fx = s.swing * leg, up = Math.max(0, leg * s.swing) * 0.35;
-    m.rod(IRON, 0, leg * (wide - 0.4), hip + sz + s.bob, fx * 0.9, leg * wide, 2 + sz + up, thick);
-    m.box(mat, fx - foot * 0.75, fx + foot, leg * wide - foot * 0.55, leg * wide + foot * 0.55, sz + up, 2.6 + sz + up, { front: foot * 0.45 });
-  }
+// stubby legs in big boots
+function legs(m, s, mat, wide, size) {
+  m.steady(() => { for (const leg of [-1, 1]) {
+    const x = s.swing * leg, up = s.hop + (s.step === leg ? 2.2 : 0); m.drum(IRON, 0, leg * wide * 0.8, 6.5 + s.hop, x, leg * wide, 2 + up, size * 0.55, size * 0.6, 4);
+    m.bun(mat, x + size * 0.28, leg * wide, size * 0.62 + up, size * 1.3, size * 0.95, size * 0.85, 2.6, size * 0.6);
+  } });
 }
-function arm(m, mat, hand, x0, y0, z0, x1, y1, z1, thick) {
-  m.rod(IRON, x0, y0, z0, x1, y1, z1, thick * 0.72); m.ball(mat, x0, y0, z0, thick * 1.45); m.ball(hand, x1, y1, z1, thick * 1.1);
-}
+// an arm ends in a big mitt
+function arm(m, mat, mitt, x0, y0, z0, x1, y1, z1, r) { m.ball(mat, x0, y0, z0, r * 1.25); m.drum(IRON, x0, y0, z0, x1, y1, z1, r * 0.75, r * 0.8, 4); m.ball(mitt, x1, y1, z1, r * 1.5); }
+function armsUp(m, mat, mitt, y, z, r) { for (const a of [-1, 1]) arm(m, mat, mitt, 0, a * y, z, 1, a * (y + 3), z + 6.5, r); }
+// a pair of eyes on the front of a round head
+const eyes = (m, x, y, z, rows, near) => { for (const a of [1, -1]) m.mark(x, a * y, z, rows, EYES, near || 2.4); };
 
 const ROBOTS = {
-  // small and eager: one-eyed egg head, whip antenna, thin legs, little popgun
+  // small and eager: an egg with one great eye, a whip of an antenna and a popgun
   scout(m, side, s) {
-    const z = s.hop + s.bob;
-    legs(m, s, DARK, 2, 6, 2.6, 0.95);
-    m.box(team(side), -2, 2.2, -2.9, 2.9, 5.4 + z, 10 + z, { side: -0.6, front: 0.4 });
-    m.box(STEEL, 2, 2.8, -1.5, 1.5, 6.6 + z, 9 + z);
-    m.ball(team(side), 0, 0, 14 + z, 4.3, 4.6, 4.3); m.rod(STEEL, 0, 0, 10 + z, 0, 0, 11.5 + z, 1.5);
-    m.rod(DARK, 2.6, 0, 14 + z, 4.7, 0, 14 + z, 3, 2.7); m.mark(5, 0, 14 + z, ['.ww.', 'wWkw', 'wkkw', '.wy.'], EYES, 1.5);
-    m.rod(IRON, -2.2, -2.4, 17 + z, -3.6, -3, 24.5 + z, 0.55); m.ball(shine(RAMPS.red, 4.4), -3.6, -3, 25 + z, 1.25);
-    if (s.up) { arm(m, team(side), DARK, 0, -3.4, 9 + z, 1, -6, 15 + z, 1.05); arm(m, team(side), DARK, 0, 3.4, 9 + z, 1, 6, 15 + z, 1.05); return; }
-    arm(m, team(side), DARK, 0, -3.5, 9 + z, 2.5, -4, 6.6 + z, 1.05);
-    arm(m, team(side), DARK, 0, 3.5, 9 + z, 4 - s.kick, 3.6, 8.4 + z, 1.05); m.rod(DARK, 3 - s.kick, 3.6, 9 + z, 8.4 - s.kick, 3.4, 9 + z, 1.15);
+    legs(m, s, GUNMETAL, 2.2, 2.3); m.bun(team(side), 0, 0, 7.4, 3.4, 3.7, 3.6, 2.4);
+    m.bun(shell(side), 0, 0, 14, 5.4, 5.7, 5.6, 2); m.ball(DARK, 3, 0, 14.4, 3.7); m.mark(6.6, 0, 14.4, ['.wW.', 'wWkw', 'wkkw', '.wy.'], EYES, 2.4);
+    m.rod(IRON, -2.4, -2, 18, -4, -2.6, 25, 0.6); m.ball(shine(RAMPS.red, 4.4), -4, -2.6, 25.6, 1.7);
+    if (s.up) return armsUp(m, CHROME, GUNMETAL, 3.6, 8.6, 1.2);
+    arm(m, CHROME, GUNMETAL, 0, -3.8, 8.6, 2.4, -5, 6.2, 1.2); arm(m, CHROME, GUNMETAL, 0, 3.8, 8.6, 4 - s.kick, 4.6, 8, 1.2); barrel(m, 4.6, 8.6, 4, 9, 1.3, s.kick);
   },
-  // a barrel with a bucket on top, hugging a fat brass rivet gun with a drum
+  // a barrel belly with a bucket pulled down to its eyes, hugging a fat brass rivet gun
   rivet(m, side, s) {
-    const z = s.hop + s.bob;
-    legs(m, s, DARK, 2.7, 6, 3.2, 1.4);
-    m.rod(team(side), 0, 0, 5 + z, 0, 0, 12 + z, 4.3, 4.7); m.rod(STEEL, 0, 0, 7.4 + z, 0, 0, 8.6 + z, 4.75);
-    m.box(team(side), -3.6, 3.6, -4, 4, 12.6 + z, 18.6 + z, { side: 0.8, front: 0.6, back: 0.6, corner: 1.2 });
-    m.box(STEEL, -4, 4.1, -4.4, 4.4, 17.6 + z, 19.2 + z, { corner: 1.4 });
-    m.box(DARK, 3.2, 4, -3.4, 3.4, 13.4 + z, 17.2 + z); m.mark(4.3, 1.7, 15.5 + z, ['yW', 'yy'], EYES, 2.4); m.mark(4.3, -1.7, 15.5 + z, ['yW', 'yy'], EYES, 2.4);
-    if (s.up) { arm(m, team(side), STEEL, 0, -5, 11 + z, 1, -7, 17 + z, 1.4); arm(m, team(side), STEEL, 0, 5, 11 + z, 1, 7, 18 + z, 1.4); m.rod(BRASS, -2, 7, 20 + z, 6, 7, 20 + z, 2); return; }
-    const k = s.kick;
-    arm(m, team(side), STEEL, 0, -5, 11 + z, 5 - k, -1, 7.4 + z, 1.4); arm(m, team(side), STEEL, 0, 5, 11 + z, 3 - k, 4, 7.4 + z, 1.4);
-    m.box(BRASS, 1 - k, 9 - k, 1.4, 6, 6.4 + z, 10.8 + z); m.rod(DARK, 9 - k, 3.7, 8.8 + z, 13.4 - k, 3.7, 8.8 + z, 2); m.rod(RED, 4.6 - k, 3.7, 3.2 + z, 4.6 - k, 3.7, 6.6 + z, 2.4);
+    const k = s.kick; legs(m, s, GUNMETAL, 2.9, 2.8); m.bun(shell(side), 0, 0, 8, 5, 5.4, 4.8, 2.4); m.bun(team(side), 0, 0, 15, 4.9, 5.1, 4.4, 2.6);
+    m.box(BORE, 3.4, 5, -3.6, 3.6, 13, 16); eyes(m, 6, 1.9, 14.6, ['yW', 'yy'], 3); m.drum(shell(side), 0, 0, 16.4, 0, 0, 22, 5.8, 4.8, 4); m.drum(CHROME, 0, 0, 16, 0, 0, 17.8, 6.5, 6.3, 3); m.ball(CHROME, 0, 0, 22, 1.5);
+    if (s.up) { armsUp(m, CHROME, CHROME, 5, 10, 1.5); m.drum(BRASS, -2, 8, 20, 6, 8, 20, 2.6, 2.6, 3); return; }
+    arm(m, CHROME, CHROME, 0, -5.2, 10.4, 4.6 - k, -2.6, 7, 1.6); arm(m, CHROME, CHROME, 0, 5.2, 10.4, 3 - k, 5.4, 7, 1.6);
+    m.drum(BRASS, 0.6 - k, 4.2, 8.4, 9 - k, 4.2, 8.4, 3, 3.1, 4); m.drum(CHROME, 8.4 - k, 4.2, 8.4, 11.6 - k, 4.2, 8.4, 2, 2.3, 4); m.drum(BORE, 11 - k, 4.2, 8.4, 12 - k, 4.2, 8.4, 1.3); m.drum(RED, 4 - k, 4.2, 3.4, 4 - k, 4.2, 6.4, 2.9, 2.9, 3);
   },
-  // a walking wall: huge shoulders, tiny sunk head, stovepipe of a rocket tube on the right shoulder
+  // a walking boulder: huge round shoulders, a little sunk head, a stovepipe of a rocket tube on the right one
   thumper(m, side, s) {
-    const z = s.hop + s.bob, k = s.kick;
-    legs(m, s, team(side), 4, 7, 4.3, 2);
-    m.box(team(side), -4, 4, -6.4, 6.4, 7 + z, 15.5 + z, { side: -1.4, front: -0.6, corner: 1.4 }); m.box(STEEL, 3.8, 5, -3.4, 3.4, 8.4 + z, 12.4 + z);
-    m.mark(5.4, 0, 10.4 + z, ['r.r.r'], EYES, 1.6);
-    m.box(team(side), -2.6, 3.4, -3, 3, 15 + z, 20 + z, { front: 0.8, back: 1, side: 0.6 }); m.box(DARK, 3, 3.9, -2.5, 2.5, 16.4 + z, 18.4 + z);
-    m.mark(4.1, 1.4, 17.4 + z, ['yW'], EYES, 2.4); m.mark(4.1, -1.4, 17.4 + z, ['yW'], EYES, 2.4);
-    m.ball(STEEL, 0, -7.6, 14 + z, 3.4, 3, 3.4); m.ball(STEEL, 0, 7.6, 14 + z, 3.4, 3, 3.4);
-    if (s.up) { arm(m, team(side), DARK, 0, -8.4, 14 + z, 1, -10, 21 + z, 1.9); arm(m, team(side), DARK, 0, 8.6, 14 + z, 1, 10.4, 21 + z, 1.9); } else {
-      arm(m, team(side), DARK, 0, -8.6, 13 + z, 3.6, -7.6, 6.6 + z, 1.9); arm(m, team(side), DARK, 0, 8.8, 13 + z, 4.6 - k, 7.4, 15.6 + z, 1.8); }
-    const ty = s.up ? 4.6 : 6.4, tz = (s.up ? 20 : 19.6) + z;
-    m.rod(IRON, -7.5 - k, ty, tz, 9 - k, ty, tz, 3); m.rod(YELLOW, 6.4 - k, ty, tz, 9.6 - k, ty, tz, 3.5); m.rod(shine(RAMPS.iron, 0.2), 9 - k, ty, tz, 9.9 - k, ty, tz, 2.3); m.rod(YELLOW, -8.2 - k, ty, tz, -6 - k, ty, tz, 3.4, 3);
-    m.ball(RED, 9.4 - k, ty, tz, 1.7);
+    const k = s.kick; legs(m, s, CHROME, 4.2, 3.8); m.bun(shell(side), 0, 0, 11, 6, 7.4, 6.6, 2.6, 5.4); m.bun(CHROME, 3.6, 0, 9, 3, 4, 3, 2.4); m.mark(7.2, 0, 9.4, ['r.r.r'], EYES, 3);
+    m.bun(team(side), 1, 0, 18, 4, 4.2, 4, 2.4); m.box(BORE, 3, 4.6, -3, 3, 17, 19.4); eyes(m, 5.4, 1.6, 18.2, ['yW', 'yy'], 3);
+    for (const a of [-1, 1]) m.bun(CHROME, 0, a * 7.6, 14.6, 4, 3.8, 4, 2.2);
+    if (s.up) armsUp(m, CHROME, GUNMETAL, 8.6, 14, 2.1); else { arm(m, CHROME, GUNMETAL, 0, -9, 12.6, 3.4, -8.6, 6.4, 2.1); arm(m, CHROME, GUNMETAL, 0, 9, 12.6, 4.4 - k, 8, 15, 2); }
+    const z = 20.6; m.drum(GUNMETAL, -7 - k, 7, z, 8 - k, 7, z, 3.7, 3.7, 4); m.drum(YELLOW, 6 - k, 7, z, 9.8 - k, 7, z, 4.6, 5, 3); m.drum(YELLOW, -8.4 - k, 7, z, -5.6 - k, 7, z, 4.6, 4.2, 3); m.drum(BORE, 9 - k, 7, z, 10.2 - k, 7, z, 3.2); m.ball(RED, 9.2 - k, 7, z, 2.5);
   },
-  // thin, stooped, lamp-headed, holding up a big red horseshoe on a pole
+  // a pear of a body under a bell of a head, holding up a great red horseshoe
   magnet(m, side, s) {
-    const z = s.hop + s.bob, k = s.kick;
-    legs(m, s, DARK, 2.3, 7.5, 2.8, 1.05);
-    m.box(team(side), -2.2, 2.2, -3.2, 3.2, 6.6 + z, 12.6 + z, { side: -0.8 }); m.rod(BRASS, -2.6, 0, 7 + z, -2.6, 0, 12 + z, 1.9);
-    m.rod(STEEL, 0, 0, 12 + z, 0.4, 0, 14 + z, 1.2); m.rod(team(side), 0.2, 0, 13.6 + z, 0.2, 0, 19.4 + z, 4.4, 2.4); m.ball(STEEL, 0.2, 0, 19.6 + z, 1.8);
-    m.mark(3.9, 1.6, 15.6 + z, ['cW', 'Cc'], EYES, 2); m.mark(3.9, -1.6, 15.6 + z, ['cW', 'Cc'], EYES, 2);
+    const k = s.kick; legs(m, s, GUNMETAL, 2.5, 2.5); m.bun(shell(side), 0, 0, 8, 4, 4.4, 4.6, 2.2); m.drum(BRASS, -4, 0, 6, -4, 0, 11, 2.3, 2.3, 3);
+    m.bun(team(side), 0, 0, 14.4, 5, 5.2, 6.4, 2.3, 3.4); m.drum(CHROME, 0, 0, 11, 0, 0, 12.8, 5.6, 5.5, 3); m.ball(CHROME, 0, 0, 20.8, 1.8); eyes(m, 5.6, 2, 15.4, ['cW', 'CC'], 3);
     // the horseshoe always shows its shape: it's spread across the screen whichever way the robot looks
-    const ax = Math.cos(s.turn), ay = -Math.sin(s.turn), hx = s.up ? 0 : 5.4 - k, hy = s.up ? 7.4 : 5.6, hz = (s.up ? 21 : 18) + z, shoe = (mat, a0, h0, a1, h1, r) => m.rod(mat, hx + ax * a0 + h0 * 0.12, hy + ay * a0, hz + h0, hx + ax * a1 + h1 * 0.12, hy + ay * a1, hz + h1, r);
-    arm(m, team(side), DARK, 0, 4, 11.6 + z, hx * 0.7, hy, hz - 8, 1.1); arm(m, team(side), DARK, 0, -4, 11.6 + z, s.up ? 1 : 3.4, s.up ? -6.5 : -2, s.up ? 18 + z : 8.6 + z, 1.1);
-    m.rod(IRON, hx * 0.5, hy, hz - 12, hx, hy, hz, 0.9);
-    shoe(RED, -2.2, 0, 2.2, 0, 1.8); for (const a of [-1, 1]) { shoe(RED, a * 2, 0, a * 3.7, 2.4, 1.8); shoe(RED, a * 3.7, 2.4, a * 3.7, 5.4, 1.8); shoe(TIP, a * 3.7, 5.4, a * 3.7, 9, 1.9); }
+    const ax = Math.cos(s.turn), ay = -Math.sin(s.turn), hx = s.up ? 0 : 5 - k, hy = s.up ? 9 : 7.4, hz = s.up ? 20 : 17.4, shoe = (mat, a0, h0, a1, h1, r) => m.drum(mat, hx + ax * a0 + h0 * 0.12, hy + ay * a0, hz + h0, hx + ax * a1 + h1 * 0.12, hy + ay * a1, hz + h1, r, r, 4);
+    if (s.up) armsUp(m, CHROME, GUNMETAL, 4.6, 9.6, 1.3); else { arm(m, CHROME, GUNMETAL, 0, 4.6, 10, hx * 0.8, hy, hz - 8, 1.3); arm(m, CHROME, GUNMETAL, 0, -4.6, 10, 3, -5, 7.4, 1.3); }
+    m.rod(IRON, hx * 0.7, hy, hz - 11, hx, hy, hz, 1.1);
+    shoe(RED, -3.4, 0, 3.4, 0, 2.3); for (const a of [-1, 1]) { shoe(RED, a * 2.4, -0.6, a * 4.4, 3, 2.3); shoe(RED, a * 4.4, 1.6, a * 4.4, 6.6, 2.3); shoe(TIP, a * 4.4, 5.8, a * 4.4, 9.8, 2.5); }
   },
-  // a boiler suit: welding mask, two fuel bottles on its back, hose and nozzle with a pilot light
+  // a boiler suit blown up like a balloon: welding mask, two fat fuel bottles, hose and nozzle with a pilot light
   scorcher(m, side, s) {
-    const z = s.hop + s.bob, k = s.kick;
-    legs(m, s, team(side), 3, 6.4, 3.4, 1.5);
-    m.ball(team(side), 0, 0, 9.4 + z, 4, 5, 4.6); m.rod(STEEL, 0, 0, 6.4 + z, 0, 0, 7.4 + z, 4.9);
-    for (const y of [-2.7, 2.7]) { m.rod(TIP, -5.4, y, 6.6 + z, -5.4, y, 16 + z, 2.5); m.ball(RED, -5.4, y, 16 + z, 2.5); m.rod(BRASS, -5.4, y, 17.6 + z, -5.4, y, 20 + z, 1); m.rod(RED, -5.4, y, 10.4 + z, -5.4, y, 12.4 + z, 2.7); }
-    m.ball(team(side), 0.2, 0, 16 + z, 4, 4.3, 4); m.box(IRON, 1.8, 4.6, -3.4, 3.4, 12.8 + z, 18 + z, { front: 0.9, corner: 1.2 });
-    m.mark(5, 0, 16 + z, ['yyWyyy', 'oyyyyo'], EYES, 2.4);
-    if (s.up) { arm(m, team(side), DARK, 0, -5, 11.4 + z, 1, -7.4, 17 + z, 1.4); arm(m, team(side), DARK, 0, 5, 11.4 + z, 2, 7.4, 17 + z, 1.4); m.rod(IRON, 1, 7.4, 17.6 + z, 5, 7.4, 23 + z, 1.2); m.ball(HOTEND, 5.6, 7.4, 24.4 + z, 1.6); return; }
-    arm(m, team(side), DARK, 0, -5, 11.4 + z, 5 - k, -1, 8 + z, 1.4); arm(m, team(side), DARK, 0, 5, 11.4 + z, 4 - k, 4, 8 + z, 1.4);
-    m.rod(IRON, 1 - k, 3.2, 8.6 + z, 9 - k, 3.2, 8.6 + z, 1.3); m.rod(BRASS, 9 - k, 3.2, 8.6 + z, 11.6 - k, 3.2, 8.6 + z, 1.4, 2.5); m.ball(HOTEND, 12.2 - k, 3.2, 8.8 + z, 1.5);
+    const k = s.kick; legs(m, s, GUNMETAL, 3, 2.9); m.bun(shell(side), 0, 0, 8.6, 5, 5.6, 5.2, 2.2);
+    for (const a of [-1, 1]) { m.bun(TIP, -5.8, a * 3, 11.6, 3, 3, 6.6, 2.6); m.drum(RED, -5.8, a * 3, 9.6, -5.8, a * 3, 12.6, 3.3, 3.3, 4); m.drum(BRASS, -5.8, a * 3, 17.4, -5.8, a * 3, 20, 1.5, 1.7, 3); }
+    m.bun(team(side), 0, 0, 16, 5, 5.2, 4.9, 2.1); m.bun(GUNMETAL, 2.6, 0, 15.4, 3.4, 4.3, 3.9, 2.8); m.mark(6.4, 0, 16, ['yyWyyy', 'oyyyyo'], EYES, 3);
+    if (s.up) { armsUp(m, CHROME, GUNMETAL, 5.4, 10, 1.6); m.drum(BRASS, 1, 8.6, 19, 3, 8.6, 23, 1.4, 2.6, 3); m.ball(HOTEND, 3.4, 8.6, 24.4, 1.9); return; }
+    arm(m, CHROME, GUNMETAL, 0, -5.4, 10.4, 4.6 - k, -3, 7, 1.6); arm(m, CHROME, GUNMETAL, 0, 5.4, 10.4, 3.4 - k, 5.4, 7.6, 1.6);
+    m.drum(GUNMETAL, 1 - k, 5, 8.4, 8 - k, 5, 8.4, 1.8, 1.8, 4); m.drum(BRASS, 7 - k, 5, 8.4, 11 - k, 5, 8.4, 1.8, 3.3, 3); m.ball(HOTEND, 11.4 - k, 5, 8.6, 2);
   },
-  // no face at all, just one great glowing lens, with cooling fins behind it
+  // no face at all, only one great glowing lens with cooling rings behind it
   beamer(m, side, s) {
-    const z = s.hop + s.bob, k = s.kick;
-    legs(m, s, STEEL, 2.6, 7, 3, 1.2);
-    m.box(team(side), -2.6, 2.6, -3.8, 3.8, 6.4 + z, 11.8 + z, { side: -0.8, corner: 1 }); m.mark(3.2, 0, 9 + z, ['cCc'], EYES, 1.6);
-    m.rod(STEEL, 0, 0, 11 + z, 0, 0, 13.4 + z, 1.7);
-    m.box(team(side), -5 - k, 0.5 - k, -3.4, 3.4, 13 + z, 20 + z, { back: 1, corner: 1 }); for (const x of [-4.6, -2.6]) m.box(STEEL, x - 0.5 - k, x + 0.5 - k, -4.4, 4.4, 13.6 + z, 21.6 + z);
-    m.rod(team(side), 0 - k, 0, 16.6 + z, 4.4 - k, 0, 16.6 + z, 4, 5.3); m.rod(STEEL, 4.2 - k, 0, 16.6 + z, 5.4 - k, 0, 16.6 + z, 5.5); m.ball(BEAM, 4.8 - k, 0, 16.6 + z, 2.6, 4.2, 4.2);
-    m.mark(7.4 - k, -1.4, 18 + z, ['WW', 'W.'], EYES, 2);
-    if (s.up) { arm(m, team(side), DARK, 0, -4.6, 11 + z, 1, -7.4, 17.6 + z, 1.2); arm(m, team(side), DARK, 0, 4.6, 11 + z, 1, 7.4, 17.6 + z, 1.2); return; }
-    arm(m, team(side), DARK, 0, -4.6, 11 + z, 2.4 + s.swing * 0.5, -5.6, 6.4 + z, 1.2); arm(m, team(side), DARK, 0, 4.6, 11 + z, 2.4 - s.swing * 0.5, 5.6, 6.4 + z, 1.2);
+    const k = s.kick; legs(m, s, CHROME, 2.7, 2.7); m.bun(shell(side), 0, 0, 7.8, 4.2, 4.8, 4.4, 2.3); m.mark(4.8, 0, 8, ['cCc'], EYES, 3);
+    m.bun(team(side), -2.4 - k, 0, 16.4, 5, 5.2, 5, 2.3); for (const x of [-5.4, -2.6]) m.drum(CHROME, x - 0.9 - k, 0, 16.4, x + 0.9 - k, 0, 16.4, 5.9, 5.9, 3);
+    m.drum(team(side), -0.5 - k, 0, 16.4, 3.4 - k, 0, 16.4, 5, 6.2, 4); m.drum(CHROME, 2.4 - k, 0, 16.4, 4.8 - k, 0, 16.4, 6.8, 6.8, 3); m.ball(BEAM, 3.6 - k, 0, 16.4, 3.4, 5.3, 5.3); m.mark(7.4 - k, -1.6, 18.6, ['WW', 'W.'], EYES, 3);
+    if (s.up) return armsUp(m, CHROME, GUNMETAL, 4.8, 9.4, 1.4);
+    for (const a of [-1, 1]) arm(m, CHROME, GUNMETAL, 0, a * 4.9, 9.6, 2.4 + a * s.swing * 0.5, a * 6.2, 5.8, 1.4);
   },
 };
 function robotPad(kind, side, dir, pose, frame, scale) {
   const m = new Model(), s = stance(pose, frame); s.turn = dir * Math.PI / 4; ROBOTS[kind](m, side, s);
-  const pad = render(m, { turn: dir * Math.PI / 4, scale: scale || 1 });
+  const pad = render(m, { turn: s.turn, scale: scale || 1, tall: s.tall, lift: s.lift, roll: s.roll, pitch: s.pitch });
   if (pose !== 'wade') return pad.trim();
   // a ring of water round the legs
-  const water = [0xffe8d8b8 >>> 0, 0xffc9a878 >>> 0], rx = (kind === 'thumper' ? 10 : 7.5) + frame, out = new Pad(pad.w + 8, pad.h + 8, pad.ox + 4, pad.oy + 4);
+  const water = [0xffe8d8b8 >>> 0, 0xffc9a878 >>> 0], rx = (kind === 'thumper' ? 12 : 9) + frame, out = new Pad(pad.w + 8, pad.h + 8, pad.ox + 4, pad.oy + 4);
   for (let i = 0; i < pad.px.length; i++) if (pad.px[i] === SHADE) pad.px[i] = 0;
   const back = (from, to) => { for (let a = from; a < to; a += 0.09) if (Math.sin(a * 5 + frame * 2) > -0.5) out.set(Math.round(out.ox + Math.cos(a) * rx), Math.round(out.oy + Math.sin(a) * rx * 0.5), water[a * 3 & 1]); };
   back(Math.PI, Math.PI * 2); out.over(pad, 4, 4); back(0, Math.PI);
@@ -413,143 +486,95 @@ function robotPad(kind, side, dir, pose, frame, scale) {
 }
 
 // ---------- vehicles ----------
-// a track: bars on the run, road wheels on the side; `roll` 0 or 2 moves it along
-const trackOf = (long, roll) => plain(RAMPS.track, 0.5, (x, y, z, nx, ny, nz) => {
-  if (Math.abs(ny) < 0.5) return ((x + (nz < 0.2 ? -z : 0) + roll + 200) % 4) < 2 ? 1.1 : -0.9;
-  const step = 5.4, wheel = x - Math.round(x / step) * step, d = Math.hypot(wheel, z + 0.4);
-  if (Math.abs(x) < long / 2 - 2 && d < 2.5) { swap = RAMPS.iron; return d < 1 ? 3.4 : 1.8; }
-  return Math.abs(z) > 2.4 ? ((x + roll + 200) % 4 < 2 ? 1 : 0) : -0.6;
+/* Chubby little engines. Four frames: the tread lumps travel round while the body breathes up and down and rocks fore and aft on its tracks.
+   The turret is given the same breathing, so it rides along. */
+const CHUG = [{ tall: 1, lift: 0, pitch: 0 }, { tall: 1.07, lift: 0.9, pitch: 0.06 }, { tall: 0.99, lift: 0.5, pitch: 0 }, { tall: 0.92, lift: -0.3, pitch: -0.06 }];
+const RATTLE = [0, 1.3, 0.2, 0.7];   // how far the lid jumps
+// a fat track: lumps on the run, big wheels on its side
+const treadOf = (half, r, wave, roll, wheels) => plain(RAMPS.track, 1, (x, y, z, nx, ny) => {
+  const lump = Math.cos(roundTrack({ half, r }, x, z) * wave - roll * Math.PI * 2);
+  if (Math.abs(ny) > 0.55) { const step = wheels > 1 ? half * 2 / (wheels - 1) : 99, n = Math.max(-(wheels - 1) / 2, Math.min((wheels - 1) / 2, wheels % 2 ? Math.round(x / step) : Math.round(x / step - 0.5) + 0.5)), d = Math.hypot(x - n * step, z); if (d < r * 0.66) { swap = RAMPS.steel; return d < r * 0.26 ? 2.6 : d > r * 0.5 ? -2.4 : 0.9 + (z - x % 1) * 0.3; } }
+  return lump > 0.72 ? 2 : lump > 0.2 ? 0.9 : lump > -0.15 ? -0.3 : -3;   // each tread a fat shiny bar
 });
-function tracks(m, long, inner, outer, high, roll) {
-  const mat = trackOf(long, roll); for (const s of [-1, 1]) m.box(mat, -long / 2, long / 2, Math.min(s * inner, s * outer), Math.max(s * inner, s * outer), 0, high, { nose: high * 0.42, tail: high * 0.42, noseLow: high * 0.3, tailLow: high * 0.3 });
+function track(m, x, y, long, r, ry, lumps, roll, wheels) { const half = long / 2 - r, wave = Math.round(lumps) * Math.PI * 2 / (half * 4 + Math.PI * 2 * r); for (const a of [-1, 1]) m.loop(treadOf(half, r, wave, roll, wheels), x, a * y, long, r, ry, lumps, roll); }
+// balloon tyres
+function tyres(m, xs, y, r, wide, roll) {
+  const grip = plain(RAMPS.track, 1, (x, py, z, nx, ny) => Math.abs(ny) > 0.72 ? 0 : Math.cos(Math.atan2(z, x) * 6 - roll * Math.PI * 2) > 0.1 ? 0.7 : -1.1);
+  m.steady(() => { for (const x of xs) for (const a of [-1, 1]) { m.drum(grip, x, a * (y - wide / 2), r, x, a * (y + wide / 2), r, r, r, 3); m.drum(CHROME, x, a * y, r, x, a * (y + wide / 2 + 0.5), r, r * 0.55, r * 0.5, 3); } });
 }
-function wheels(m, xs, y, r, wide, roll) {
-  for (const x of xs) for (const s of [-1, 1]) {
-    m.rod(plain(RAMPS.track, 0.6, (px, py, pz, nx, ny) => Math.abs(ny) > 0.7 ? 0 : (Math.atan2(pz, px) * r + roll + 60) % 3 < 1.5 ? 0.8 : -0.5), x, s * y, r, x, s * (y + wide), r, r);
-    m.rod(STEEL, x, s * (y + wide), r, x, s * (y + wide + 0.5), r, r * 0.5);
-  }
-}
-const LAMPS = ['bb', 'ba'];
+const bumper = (m, x, y, z, r) => m.drum(CHROME, x, -y, z, x, y, z, r, r, 4);
 const VEHICLES = {
+  // a jumping bean on four balloons
   buggy(m, side, roll) {
-    wheels(m, [-7, 7.4], 5, 3.5, 3.4, roll);
-    m.box(DARK, -9, 9, -4.6, 4.6, 2.6, 5); m.box(team(side), -9.4, 10.4, -5, 5, 4.6, 7.4, { front: 3.4, side: 0.8 });
-    m.box(team(side), 2, 8, -4.4, 4.4, 7, 9, { front: 3.5, side: 0.8 }); m.box(DARK, -5.4, 2, -3.6, 3.6, 7.2, 7.8); m.box(STEEL, -9.4, -5.6, -4, 4, 7, 10.4, { back: 1, side: 0.6 });
-    for (const y of [-4.2, 4.2]) { m.rod(STEEL, -5.6, y, 7, -4.8, y, 12.6, 0.7); m.rod(STEEL, -4.8, y, 12.6, 2.6, y, 8.6, 0.7); } m.rod(STEEL, -4.8, -4.2, 12.6, -4.8, 4.2, 12.6, 0.7);
-    m.mark(10.2, 3, 6.4, LAMPS, LAMP_ON); m.mark(10.2, -3, 6.4, LAMPS, LAMP_ON); m.rod(IRON, -9, 2, 6, -12, 2, 7, 0.9);
+    tyres(m, [-7, 7], 7, 4.9, 5.4, roll); m.bun(HULL, 0, 0, 7, 10.4, 6, 4.4, 2.5); m.bun(team(side), 5, 0, 9.4, 5, 5, 3.6, 2.2); m.bun(GUNMETAL, -7, 0, 9.4, 4, 4.6, 3.6, 2.6); exhaust(m, -9.4, 2.8, 9, 4, 1.5); exhaust(m, -9.4, -2.8, 9, 4, 1.5);
+    bumper(m, 10, 4.4, 5, 1.6); headlamp(m, 9.2, 3, 9, 1.7); headlamp(m, 9.2, -3, 9, 1.7);
   },
   tank(m, side, roll) {
-    tracks(m, 25, 5.4, 9.6, 6.4, roll);
-    m.box(plate(side), -11, 11.6, -6.2, 6.2, 3, 8.6, { front: 5, back: 1.6 });
-    for (const s of [-1, 1]) m.box(team(side), -11, 9.4, s > 0 ? 5.6 : -9.8, s > 0 ? 9.8 : -5.6, 6.2, 7.6, { front: 1.5 });
-    m.box(DARK, -10.6, -5.6, -4, 4, 8.4, 9.4, { back: 0.8 }); m.rod(IRON, -10, 3, 8, -13, 3, 9, 1.1); m.rod(DARK, 0, 0, 8, 0, 0, 9.6, 6);
-    m.mark(10, 4, 6.4, LAMPS, LAMP_ON); m.mark(10, -4, 6.4, LAMPS, LAMP_ON);
+    track(m, 0, 8.4, 25, 5.4, 4.5, 9, roll, 2); m.bun(HULL, 0, 0, 8.8, 11.6, 8.4, 5.6, 2.7); bumper(m, 10.6, 4, 5.4, 1.7);
+    headlamp(m, 10, 4.2, 10, 1.9); headlamp(m, 10, -4.2, 10, 1.9); exhaust(m, -10, 3.6, 10, 5, 1.9); m.bun(team(side), 6.4, 0, 12.2, 4.4, 5.4, 2.6, 2);
   },
   bruiser(m, side, roll) {
-    tracks(m, 30, 6.6, 12, 7.6, roll);
-    m.box(plate(side), -13.6, 14, -7.6, 7.6, 3, 10.4, { front: 5.5, back: 1 }); m.box(STEEL, 11, 15, -7, 7, 3.4, 6.4, { front: 1.6 });
-    for (const s of [-1, 1]) { m.box(plate(side), -14, 12.6, s > 0 ? 6.6 : -12.4, s > 0 ? 12.4 : -6.6, 7.2, 9.2, { front: 2.5 }); m.box(STEEL, -12.6, -6.4, s > 0 ? 8 : -11.6, s > 0 ? 11.6 : -8, 9, 11.4); }
-    for (const y of [-3.4, 0, 3.4]) m.box(DARK, -13, -8, y - 1.1, y + 1.1, 10.2, 11.2);
-    for (const y of [-4.6, 4.6]) { m.rod(IRON, -13, y, 9, -15.6, y, 9.4, 1.5); m.rod(RUSTY, -15.6, y, 9.4, -15.8, y, 13, 1.4); }
-    m.rod(DARK, 0, 0, 10, 0, 0, 11.4, 7.4); m.mark(11.4, 5.4, 8.6, LAMPS, LAMP_ON); m.mark(11.4, -5.4, 8.6, LAMPS, LAMP_ON);
+    track(m, 0, 10, 30, 6.4, 5.2, 10, roll, 3); m.bun(HULL, 0, 0, 10.4, 14, 10.4, 6.6, 2.8); for (const a of [-1, 1]) m.bun(team(side), 2, a * 10, 12.8, 9.4, 4.6, 3.4, 2.5);
+    bumper(m, 13, 5.6, 6, 2.1); headlamp(m, 12.4, 5, 11.6, 2.2); headlamp(m, 12.4, -5, 11.6, 2.2); exhaust(m, -12, 5, 12, 6, 2.3); exhaust(m, -12, -5, 12, 6, 2.3); rivets(m, [[8, 11, 15.6], [-3, 11, 15.8], [8, -11, 15.6]], 1.1);
   },
-  // the heavy one: a second pair of tracks out in front, slab sides, smoke stacks
+  // the heavy one: two fat pairs of tracks, a belly like a boiler, smoke stacks
   crawler(m, side, roll) {
-    const mat = trackOf(15, roll), skirt = plate(side);
-    for (const s of [-1, 1]) for (const [a, b] of [[-18, -1], [1, 18]]) m.box(mat, a, b, s > 0 ? 8 : -15, s > 0 ? 15 : -8, 0, 9, { nose: 3.6, tail: 3.6, noseLow: 2.6, tailLow: 2.6 });
-    m.box(skirt, -16, 16, -9, 9, 4, 12.4, { front: 5, back: 1.4 });
-    for (const s of [-1, 1]) { m.box(skirt, -16.4, -2, s > 0 ? 8 : -15.6, s > 0 ? 15.6 : -8, 8.6, 11, { back: 2 }); m.box(skirt, 2, 16, s > 0 ? 8 : -15.6, s > 0 ? 15.6 : -8, 8.6, 11, { front: 3 }); }
-    m.box(STRIPES, 15, 18.4, -8, 8, 3, 7, { front: 1.6 }); for (const y of [-5.5, 5.5]) { m.rod(IRON, -15, y, 11, -15.4, y, 18, 1.9); m.rod(RUSTY, -15.4, y, 17, -15.5, y, 19, 2.3); }
-    m.box(DARK, -13, -8.6, -3, 3, 12, 13.2); m.rod(DARK, 0, 0, 12, 0, 0, 13.6, 9); m.mark(13.4, 6.4, 9.8, LAMPS, LAMP_ON); m.mark(13.4, -6.4, 9.8, LAMPS, LAMP_ON);
+    track(m, -9.4, 11.4, 18.6, 6.6, 5.8, 7, roll, 1); track(m, 9.4, 11.4, 18.6, 6.6, 5.8, 7, roll, 1); m.bun(HULL, 0, 0, 12, 16.6, 11.6, 8, 2.8);
+    for (const a of [-1, 1]) for (const x of [-9.4, 9.4]) m.bun(team(side), x, a * 11.6, 14, 7.6, 5, 3.4, 2.5); m.drum(STRIPES, 16, -7, 7, 16, 7, 7, 2.9, 2.9, 4);
+    headlamp(m, 15, 6, 13.4, 2.5); headlamp(m, 15, -6, 13.4, 2.5); for (const a of [-1, 1]) exhaust(m, -14.4, a * 6, 14, 9, 2.9); rivets(m, [[12, 12.6, 17], [-7, 12.6, 17], [12, -12.6, 17]], 1.2);
   },
+  // a bubble-nosed lorry
   rocketeer(m, side, roll) {
-    wheels(m, [-13, -5.6, 9.4], 6, 3.7, 4, roll);
-    m.box(DARK, -16, 15, -6, 6, 3.4, 6); m.box(plate(side), -16.4, 5, -8.4, 8.4, 6, 8.6, { back: 1 });
-    m.box(team(side), 5.4, 15.6, -7.6, 7.6, 5, 11, { front: 1, side: 0.5 }); m.box(team(side), 6, 12.4, -7, 7, 10.8, 16.4, { front: 2.4, side: 1 });
-    m.box(GLASS, 11, 12.6, -5.4, 5.4, 11.6, 15, { front: 1.5 }); for (const s of [-1, 1]) m.box(GLASS, 7.4, 10.6, s > 0 ? 6.2 : -7, s > 0 ? 7 : -6.2, 11.8, 14.8, { side: 0.3 });
-    m.mark(16, 5.4, 8, LAMPS, LAMP_ON); m.mark(16, -5.4, 8, LAMPS, LAMP_ON); m.box(STEEL, 15, 16.6, -7, 7, 4, 6.2); m.rod(IRON, 4.4, -7.6, 8, 4.4, -7.6, 18, 1.1);
-    m.rod(DARK, -3.6, 0, 8, -3.6, 0, 9.6, 6);
+    tyres(m, [-11.6, -1, 10.6], 7.8, 5, 5.6, roll); m.bun(HULL, -4, 0, 8.4, 12.6, 8.2, 4, 3); m.bun(team(side), 10.6, 0, 9.6, 6.6, 7.8, 5.6, 2.5); m.bun(team(side), 9, 0, 15, 5, 6.8, 5.4, 2.3); m.bun(GLASS, 11.4, 0, 15.2, 4.2, 5.6, 3.9, 2.3);
+    bumper(m, 16, 5.4, 6, 2); headlamp(m, 16, 4.8, 10.4, 2); headlamp(m, 16, -4.8, 10.4, 2); exhaust(m, 3.4, -7.4, 10, 9, 1.7);
   },
+  // a loaf on tracks with a row of portholes
   hauler(m, side, roll) {
-    tracks(m, 21, 7, 11, 7, roll);
-    for (const s of [-1, 1]) { m.rod(RUBBER, 12.6, s * 7, 3.8, 12.6, s * 11, 3.8, 3.8); m.rod(STEEL, 12.6, s * 11, 3.8, 12.6, s * 11.5, 3.8, 1.9); }
-    const wall = plain(SIDE_RAMP(side), 0, (x, y, z, nx, ny, nz) => {
-      let t = worn(x, y, z); if (nz > 0.8) return t + (near(x, 6) < 0.55 ? -1 : near(y, 8) < 0.5 && near(x + 1.5, 3) < 0.5 ? 1 : 0);
-      if (Math.abs(ny) > 0.6 && near(x + 4, 6) < 1.7 && z > 1 && z < 3) { swap = RAMPS.iron; return -1; } return t + (near(x + 1, 6) < 0.5 ? -0.8 : 0);
-    });
-    m.box(wall, -16, 9, -9.4, 9.4, 6, 17, { side: 1.8, back: 1, front: 1 }); m.box(team(side), 8, 17.4, -8, 8, 5, 11, { front: 2.4, side: 1 });
-    m.box(GLASS, 8.4, 9.9, -6.4, 6.4, 12, 15, { front: 0.5 }); m.box(STEEL, -12, -2, -4.6, 4.6, 16.8, 18, { corner: 1.4 }); m.box(DARK, -11, -3, -3.6, 3.6, 17.6, 18.3, { corner: 1 }); m.ball(STEEL, 4, 0, 17, 3, 3, 2);
-    for (let y = -5; y <= 5; y += 2.5) m.box(DARK, 16, 17, y - 0.7, y + 0.7, 5.6, 9); m.mark(16.4, 6.4, 9.4, LAMPS, LAMP_ON); m.mark(16.4, -6.4, 9.4, LAMPS, LAMP_ON);
+    track(m, -1, 9, 29, 5.4, 4.6, 10, roll, 3); m.bun(shell(side), -3.4, 0, 13, 13, 10, 8.4, 3, 7.4); m.bun(HULL, 10.4, 0, 10.4, 6.6, 8.2, 5.4, 2.4); m.bun(GLASS, 8.6, 0, 15.4, 4.4, 6.6, 3.6, 2.3);
+    for (const a of [-1, 1]) for (const x of [-11, -4.4, 2.2]) { m.drum(CHROME, x, a * 8.6, 13.6, x, a * 10.4, 13.6, 2.7, 2.6, 3); m.drum(shine(RAMPS.lamp, 3.2), x, a * 9, 13.6, x, a * 10.8, 13.6, 1.6, 1.5, 3); }
+    m.drum(LID, -6, 0, 20, -6, 0, 22.6, 5, 4.7, 3); m.ball(CHROME, -6, 0, 23, 1.3); bumper(m, 15.8, 5.4, 5.6, 2); headlamp(m, 15.6, 4.8, 10.6, 2); headlamp(m, 15.6, -4.8, 10.6, 2); exhaust(m, -15, 5, 15, 6, 2);
   },
+  // a breakdown truck: striped bed, round cab, a crane like a bent elbow with a hook
   fixer(m, side, roll) {
-    wheels(m, [-11.4, -4, 9.6], 5.4, 3.7, 3.8, roll);
-    m.box(DARK, -15, 15, -5.4, 5.4, 3.4, 6); m.box(STRIPES, -15.6, 4, -8, 8, 6, 8.4);
-    m.box(team(side), 4.6, 15, -7.4, 7.4, 5, 10.6, { front: 1, side: 0.4 }); m.box(team(side), 5, 11.6, -6.8, 6.8, 10.4, 16, { front: 2, side: 1 }); m.box(GLASS, 10.2, 11.8, -5.2, 5.2, 11.2, 14.6, { front: 1.4 });
-    for (const s of [-1, 1]) m.box(GLASS, 6.4, 9.4, s > 0 ? 6 : -6.8, s > 0 ? 6.8 : -6, 11.4, 14.4, { side: 0.3 });
-    m.box(shine(RAMPS.lamp, roll ? 5 : 2.6), 7, 9, -1.6, 1.6, 16, 18.2); m.box(RUSTY, -15, -10, -7, -2, 8.4, 11.6); m.box(team(side), -9, -3, 3.4, 7.4, 8.4, 11.4);
-    // the crane folds back over the bed
-    m.rod(DARK, -1, 0, 8, -1, 0, 12, 3.6); m.rod(YELLOW, -1, 0, 12, -14, 0, 21.4, 1.7, 1.2); m.rod(STEEL, -3, 0, 10, -8.6, 0, 16.4, 0.9); m.rod(IRON, -14.4, 0, 21, -14.4, 0, 14, 0.5); m.ball(RED, -14.4, 0, 14, 1.7); m.ball(YELLOW, -14.2, 0, 21.4, 1.8);
-    m.mark(15.4, 5, 7.6, LAMPS, LAMP_ON); m.mark(15.4, -5, 7.6, LAMPS, LAMP_ON);
+    tyres(m, [-11, -1.4, 9.6], 7.4, 4.8, 5.4, roll); m.bun(STRIPES, -5, 0, 8.4, 11.4, 8, 3.8, 3.4); m.bun(team(side), 9.6, 0, 9.4, 6.4, 7.6, 5.4, 2.5); m.bun(team(side), 8, 0, 14.8, 5, 6.6, 5.2, 2.3); m.bun(GLASS, 10.4, 0, 15, 4.2, 5.4, 3.8, 2.3);
+    bumper(m, 15, 5, 5.8, 1.9); headlamp(m, 15, 4.6, 10.2, 1.9); headlamp(m, 15, -4.6, 10.2, 1.9); m.bun(shine(RAMPS.lamp, roll === 0 || roll === 0.5 ? 2.8 : 5), 7.4, 0, 20, 2, 2, 2.2, 2); m.bun(team(side), -6, 4.4, 12.4, 4.4, 2.8, 2.4, 3);
+    m.ball(GUNMETAL, -2.4, -1, 13, 3.8); m.drum(YELLOW, -2.4, -1, 14, -9, -1, 23, 2.5, 2.2, 4); m.ball(CHROME, -9, -1, 23, 2.7); m.drum(YELLOW, -9, -1, 23, -16.4, -1, 21, 2.1, 1.7, 4); m.rod(IRON, -16.4, -1, 20, -16.4, -1, 15, 0.7); m.ball(RED, -16.4, -1, 14, 2.3);
   },
 };
-// z = how high the turret sits
+// what sits on top, its middle over the body's middle ; `k` how far the barrel is squashed back, `lid` how far the lid has jumped
+function hatch(m, x, y, z, r, lid, side) { m.drum(CHROME, x, y, z - 1.4, x, y, z + 1, r + 0.7, r + 0.5, 3); m.bun(side === undefined ? LID : team(side), x, y, z + 1 + lid, r, r, r * 0.55, 2.2); m.ball(CHROME, x, y, z + 1.4 + lid + r * 0.5, 0.9); }
 const TURRETS = {
-  buggy: { z: 8, make(m, side, k) { m.rod(DARK, -3, 0, 8, -3, 0, 13, 1.3); m.box(STEEL, -6 - k, 1 - k, -1.9, 1.9, 12.4, 15.6); m.rod(IRON, 1 - k, 0, 14.2, 9.4 - k, 0, 14.2, 1.05); m.box(team(side), -2.4, -1, -4, 4, 12, 17, { side: 1 }); m.box(BRASS, -5, -2, 2, 4, 12, 14.4); } },
-  tank: { z: 9, make(m, side, k) {
-    m.box(team(side), -6.4, 5.6, -5.2, 5.2, 9.2, 14, { front: 2.4, back: 1, side: 1.2, corner: 2.4 }); m.rod(IRON, 4 - k, 0, 11.6, 16 - k, 0, 11.8, 1.5); m.rod(STEEL, 14 - k, 0, 11.8, 17 - k, 0, 11.8, 2); m.box(STEEL, 3.4, 6.4, -2.2, 2.2, 10, 13.4);
-    m.rod(STEEL, -2.4, -1.6, 14, -2.4, -1.6, 15, 2.5); m.rod(DARK, -2.4, -1.6, 15, -2.4, -1.6, 15.4, 1.6); m.rod(IRON, -5, 3.4, 13, -6, 3.6, 21, 0.45); } },
-  bruiser: { z: 11, make(m, side, k) {
-    m.box(plate(side), -8.6, 7, -7, 7, 11, 17, { front: 3, back: 1, side: 1.6, corner: 3 }); m.box(STEEL, 4.6, 8, -3, 3, 12, 16.4, { front: 0.6 }); m.rod(IRON, 6 - k, 0, 14.2, 20 - k, 0, 14.4, 2.1); m.rod(STEEL, 17.4 - k, 0, 14.4, 21.4 - k, 0, 14.4, 2.8);
-    m.rod(STEEL, -3, -2.4, 17, -3, -2.4, 18.6, 3.1); m.rod(DARK, -3, -2.4, 18.6, -3, -2.4, 19, 2.1); m.box(DARK, -11, -8, -5, 5, 12, 15.4); m.mark(3, 4.6, 17.4, ['ba'], LAMP_ON); m.rod(IRON, -7, 5, 16, -8, 5.4, 25, 0.45); } },
-  crawler: { z: 13, make(m, side, k) {
-    m.box(plate(side), -11, 8, -9, 9, 13, 20, { front: 3.4, back: 1.4, side: 2, corner: 3.4 }); m.box(team(side), -7, 2, -4.6, 4.6, 19.6, 22.4, { corner: 1.6, side: 0.6 }); m.box(DARK, 1.4, 2.4, -3, 3, 20.4, 21.6);
-    for (const y of [-3.7, 3.7]) { const kick = y > 0 ? k : k * 0.3; m.box(STEEL, 5, 9, y - 2.5, y + 2.5, 14, 19, { front: 0.6 }); m.rod(IRON, 7 - kick, y, 16.6, 22 - kick, y, 16.8, 2); m.rod(STEEL, 19.4 - kick, y, 16.8, 23.4 - kick, y, 16.8, 2.7); }
-    m.rod(STEEL, -4.4, 0, 22.4, -4.4, 0, 23.4, 2.3); m.ball(shine(RAMPS.red, 4.6), -4.4, 0, 24, 1.1); } },
-  rocketeer: { z: 9, make(m, side, k) {
-    m.rod(DARK, -3, 0, 9, -3, 0, 13, 3); m.box(DARK, -9, 4, -2, 2, 11, 13.6);
-    for (const y of [-4.1, 4.1]) { m.rod(plain(RAMPS.concrete, 1.3), -11 - k, y, 15.4, 7 - k, y, 18.4, 3); m.rod(RED, 7 - k, y, 18.4, 12.4 - k, y, 19.3, 3, 0.7); m.rod(team(side), -2 - k, y, 16.9, 1 - k, y, 17.4, 3.3); m.box(RED, -12.4 - k, -8 - k, y - 0.6, y + 0.6, 12, 20.4, { front: 3 }); m.box(RED, -12 - k, -8 - k, y - 5, y + 5, 15, 16, { front: 2 }); } } },
+  buggy(m, side, k, lid) { m.bun(team(side), -1, 0, 14, 5, 4.9, 4.6, 2.2, 3); barrel(m, 0, 15, 2, 10, 2, k); hatch(m, -2.4, 0, 18, 2, lid); },
+  tank(m, side, k, lid) { m.bun(shell(side), -0.8, 0, 15, 8.4, 8, 7.4, 2.2, 4); barrel(m, 0, 16.4, 4, 15, 3, k); hatch(m, -3, -1, 21.6, 3, lid); m.rod(IRON, -5.6, 4, 18, -7.6, 4.6, 27, 0.55); m.ball(RED, -7.6, 4.6, 27.4, 1.2); },
+  bruiser(m, side, k, lid) { m.bun(shell(side), -1, 0, 18.4, 10.6, 10, 8.8, 2.3, 5); barrel(m, 0, 19.6, 5, 18.6, 4, k); hatch(m, -4, -2, 26.2, 3.6, lid); m.bun(GUNMETAL, -9.6, 0, 18, 3.6, 6, 3.6, 2.4); m.rod(IRON, -6.6, 6, 22, -8.6, 6.6, 32, 0.55); m.ball(RED, -8.6, 6.6, 32.4, 1.3); rivets(m, [[4, 7.4, 21], [4, -7.4, 21]], 1.1); },
+  crawler(m, side, k, lid) { m.bun(shell(side), -1, 0, 21.4, 12.6, 12, 9.6, 2.4, 5.4); for (const a of [-1, 1]) barrel(m, a * 5.2, 22, 6, 20, 3.9, a > 0 ? k : k * 0.35); m.bun(team(side), -4, 0, 30, 6, 6, 4.6, 2.2); m.bun(GLASS, 0, 0, 30.6, 2.6, 3.6, 2.2, 2.3); hatch(m, -5, 0, 34, 2.8, lid); m.bun(GUNMETAL, -12, 0, 21, 3.4, 7, 4, 2.4); },
+  rocketeer(m, side, k) {
+    m.drum(GUNMETAL, -3, 0, 11, -3, 0, 15, 6, 5, 3);
+    for (const a of [-1, 1]) { const y = a * 5, x = -2 - k; for (const [fy, fz] of [[0, 4.6], [a * 4.4, 0]]) m.bun(RED, x - 7, y + fy, 18 + fz, 3, fy ? 2 : 1.1, fz ? 2.6 : 1.1, 2.4); m.drum(TIP, x - 8, y, 18, x + 5, y, 19.6, 4.3, 4.7, 4); m.drum(team(side), x - 1, y, 18.8, x + 2.4, y, 19.2, 5, 5, 3); m.bun(RED, x + 6, y, 19.8, 5.4, 4.5, 4.5, 2.1); m.drum(GUNMETAL, x - 9.6, y, 17.8, x - 7.6, y, 18, 3, 3.6, 3); }
+  },
 };
-const KICK = { buggy: 1.2, tank: 2.4, bruiser: 3, crawler: 3.6, rocketeer: 1.5 };
+const KICK = { buggy: 2.4, tank: 4.4, bruiser: 5.4, crawler: 5.4, rocketeer: 2.4 };
 
 // ---------- guns ----------
-function mount(m, side, r) {
-  m.rod(IRON, 0, 0, 0, 0, 0, 2.4, r, r - 0.8); m.rod(team(side), 0, 0, 2.2, 0, 0, 3.8, r - 2); for (let a = 0; a < 6; a++) m.ball(STEEL, Math.cos(a * 1.0472 + 0.5) * (r - 1.3), Math.sin(a * 1.0472 + 0.5) * (r - 1.3), 2.4, 1);
-}
+// a fat ring of a base bolted to the ground, with a cushion in the side's colour
+function mount(m, side, r) { m.steady(() => { m.drum(GUNMETAL, 0, 0, 0, 0, 0, 4, r, r * 0.95, 3); for (let a = 0; a < 6; a++) m.ball(CHROME, Math.cos(a * 1.0472 + 0.5) * (r - 1.4), Math.sin(a * 1.0472 + 0.5) * (r - 1.4), 3.6, 1.25); }); m.bun(team(side), 0, 0, 4.4, r * 0.72, r * 0.72, 3, 2.3); }
 const GUNS = {
-  popper(m, side, k) {
-    mount(m, side, 9); m.rod(DARK, 0, 0, 3, 0, 0, 8, 2.6); m.box(STEEL, -5, 2, -3.4, 3.4, 7.4, 11.4, { back: 1 });
-    for (const y of [-2, 2]) { const kick = y > 0 ? k * 2 : 0; m.rod(IRON, 1 - kick, y, 9.8, 13 - kick, y, 10.4, 1.15); m.rod(STEEL, 11.4 - kick, y, 10.3, 13.6 - kick, y, 10.4, 1.6); }
-    m.box(team(side), 2, 3.4, -6.4, 6.4, 5, 14, { side: 1.6, front: -1 }); m.rod(BRASS, -3, -5.4, 8.6, -3, -3.4, 8.6, 2.6); m.box(DARK, -7, -4.4, -2, 2, 5, 6.6);
-  },
-  cannon(m, side, k) {
-    mount(m, side, 11); m.rod(DARK, 0, 0, 3, 0, 0, 7, 4); m.box(STEEL, -8 - k * 3, 2 - k * 3, -3.4, 3.4, 7, 13, { back: 1, edge: 1.4 });
-    m.rod(IRON, 1 - k * 3, 0, 10.4, 17 - k * 3, 0, 11.4, 2.5, 2.1); m.rod(STEEL, 14 - k * 3, 0, 11.2, 18 - k * 3, 0, 11.5, 3.1); m.box(plate(side), 2, 4, -8, 8, 4, 15, { side: 2, front: -1.4, corner: 0.6 }); m.box(STEEL, 3.4, 5.2, -3, 3, 7.4, 13.4);
-    m.box(team(side), -6, 1, 3.4, 5, 5, 11); m.box(team(side), -6, 1, -5, -3.4, 5, 11);
-  },
-  // a fat bucket of a mortar on two cheeks
-  lobber(m, side, k) {
-    mount(m, side, 11.5); for (const y of [-6, 6]) { m.box(team(side), -5, 5, y - 1.4, y + 1.4, 3, 11, { front: 3, back: 3 }); m.rod(BRASS, 0, y - 1.8, 9, 0, y + 1.8, 9, 1.6); }
-    const b = k * 2; m.ball(IRON, -3, 0, 7.6 - b * 0.6, 5, 4.6, 5); m.rod(IRON, -3, 0, 7 - b, 5.4, 0, 18 - b, 4.4, 4.9); m.rod(STEEL, 4, 0, 16.2 - b, 6, 0, 18.8 - b, 5.5); m.rod(shine(RAMPS.iron, 0), 5.6, 0, 18.3 - b, 6.15, 0, 19 - b, 3.6);
-    m.ball(DARK, -8, 6, 3.6, 2.2); m.ball(DARK, -8.6, 2.4, 3.6, 2.2); m.mark(-8.6, 5, 5, ['w'], EYES);
-  },
-  launcher(m, side, k) {
-    mount(m, side, 11); m.rod(DARK, 0, 0, 3, 0, 0, 9, 3.4); m.box(plate(side), -8 - k * 1.5, 6 - k * 1.5, -7, 7, 8, 18, { back: 1, edge: 1.2 }); m.box(DARK, 5 - k * 1.5, 7 - k * 1.5, -7.4, 7.4, 7.6, 18.4);
-    for (const y of [-3.6, 3.6]) for (const z of [10.5, 15.4]) { m.rod(shine(RAMPS.iron, 0), 6 - k * 1.5, y, z, 7.3 - k * 1.5, y, z, 2.5); if (!k || y > 0) m.rod(RED, 6, y, z, 10, y, z, 2.3, 0.6); }
-    m.box(DARK, -10, -7, -5, 5, 9, 15); m.mark(-1, 0, 18.8, ['ba'], LAMP_ON);
-  },
+  popper(m, side, k) { mount(m, side, 9.4); m.bun(shell(side), -1, 0, 10.4, 6, 6, 5.4, 2.2); for (const a of [-1, 1]) barrel(m, a * 3.2, 11, 2, 11.6, 1.9, a > 0 ? k * 2.6 : 0); m.drum(BRASS, -3, -7.6, 9, -3, -4.6, 9, 3.4, 3.4, 3); hatch(m, -2.4, 0, 15, 2.2, k); },
+  cannon(m, side, k) { mount(m, side, 11.4); m.bun(shell(side), -1.4, 0, 12, 8, 8.4, 7.4, 2.3); barrel(m, 0, 13, 3, 16.4, 4, k * 4.6, 0.08); for (const a of [-1, 1]) m.drum(CHROME, -1, a * 6.6, 10.6, -1, a * 9.4, 10.6, 3.4, 3.2, 3); hatch(m, -4, 0, 18.4, 2.8, k); },
+  // a pot-bellied mortar with its mouth to the sky
+  lobber(m, side, k) { const b = k * 2.6; mount(m, side, 11.6); m.bun(shell(side), -3, 0, 9, 7.6, 7.4, 6.6, 2.2); for (const a of [-1, 1]) m.drum(BRASS, -2, a * 6, 9.4, -2, a * 9.4, 9.4, 3.2, 3, 3); m.drum(GUNMETAL, -2.4, 0, 10 - b, 4.4, 0, 19.4 - b, 5.4, 5.8, 4); m.drum(CHROME, 3, 0, 17.4 - b, 5.4, 0, 20.8 - b, 7.4, 7.8, 3); m.drum(BORE, 4.8, 0, 20 - b, 5.9, 0, 21.5 - b, 5.2, 5.2); m.ball(DARK, -8, 7, 4.4, 2.8); m.mark(-8.4, 7.4, 6.4, ['W'], EYES, 3); },
+  // a fat pod with four red noses
+  launcher(m, side, k) { const b = k * 2; mount(m, side, 11.4); m.drum(GUNMETAL, 0, 0, 5, 0, 0, 9, 4.6, 4.6, 3); m.bun(shell(side), -1.4 - b, 0, 15.4, 9, 8.8, 7.8, 3); for (const y of [-3.9, 3.9]) for (const z of [11.8, 18.8]) { m.drum(CHROME, 4 - b, y, z, 8.2 - b, y, z, 3.7, 3.8, 3); m.drum(BORE, 7.6 - b, y, z, 8.6 - b, y, z, 2.9); if (!k || y > 0) m.bun(RED, 8 - b, y, z, 4, 2.8, 2.8, 2); } m.bun(GUNMETAL, -10 - b, 0, 15, 3, 5.4, 4.6, 2.4); },
 };
-function vehiclePad(kind, side, dir, frame, more) { const m = new Model(); VEHICLES[kind](m, side, frame ? 2 : 0); return render(m, Object.assign({ turn: dir * Math.PI / 4 }, more)).trim(); }
-function turretPad(kind, side, dir, recoil, more) {
-  const t = TURRETS[kind], m = new Model(); t.make(m, side, recoil ? KICK[kind] : 0);
-  const pad = render(m, Object.assign({ turn: dir * Math.PI / 4, shadow: false }, more));
-  return pad.trim();
-}
-function gunPad(kind, side, dir, recoil, more) { const m = new Model(); GUNS[kind](m, side, recoil ? 1 : 0); return render(m, Object.assign({ turn: dir * Math.PI / 4 }, more)).trim(); }
+const chug = (frame, pitch) => { const f = CHUG[frame & 3]; return { tall: f.tall, lift: f.lift, pitch: pitch ? f.pitch : 0 }; };
+function vehiclePad(kind, side, dir, frame, more) { const m = new Model(); VEHICLES[kind](m, side, (frame & 3) / 4); return render(m, Object.assign({ turn: dir * Math.PI / 4 }, chug(frame, true), more)).trim(); }
+function turretPad(kind, side, dir, recoil, frame, more) { const m = new Model(); TURRETS[kind](m, side, recoil ? KICK[kind] : 0, RATTLE[frame & 3]); return render(m, Object.assign({ turn: dir * Math.PI / 4, shadow: false }, chug(frame), more)).trim(); }
+function gunPad(kind, side, dir, recoil, more) { const m = new Model(); GUNS[kind](m, side, recoil ? 1 : 0); return render(m, Object.assign({ turn: dir * Math.PI / 4, tall: recoil ? 0.93 : 1 }, more)).trim(); }
 function wreckPad(kind) {
   const m = new Model(), dir = hash(kind.length, kind.charCodeAt(0), 3) % 3;
-  if (VEHICLES[kind]) { VEHICLES[kind](m, -1, 0); if (TURRETS[kind]) { const from = m.parts.length; TURRETS[kind].make(m, -1, 0); for (let i = from; i < m.parts.length; i++) { m.parts[i].cz -= 3; m.parts[i].cy += 3; } } } else (GUNS[kind] || GUNS.cannon)(m, -1, 0);
+  if (VEHICLES[kind]) { VEHICLES[kind](m, -1, 0); if (TURRETS[kind]) { const from = m.parts.length; TURRETS[kind](m, -1, 0, 0); for (let i = from; i < m.parts.length; i++) { m.parts[i].cz -= 3; m.parts[i].cy += 3; } } } else (GUNS[kind] || GUNS.cannon)(m, -1, 0);
   // bits are missing, the rest has sunk
-  const left = new Model(); left.parts = m.parts.filter((part, i) => i < 4 || hash(i, kind.length, 9) % 10 > 2);
+  const left = new Model(); left.parts = m.parts.filter((part, i) => part.reach > 7 || hash(i, kind.length, 9) % 10 > 3);
   const pad = render(left, { turn: dir * Math.PI / 4 + 0.16, burn: true, kz: 0.58 }), glow = RAMPS.hot;
   for (let i = 0; i < 5; i++) { const x = 6 + hash(i, 1, kind.length) % Math.max(1, pad.w - 12), y = 6 + hash(i, 2, kind.length) % Math.max(1, pad.h - 12); if (pad.get(x, y) >>> 24 === 255) { pad.set(x, y, glow[4]); if (pad.get(x + 1, y) >>> 24 === 255) pad.set(x + 1, y, glow[2]); } }
   return pad.trim();
@@ -683,8 +708,8 @@ function buildingPad(kind, side, state, frame) {
     } else if (thing.what === 'fan') {
       const turn = state ? 0.4 : frame * Math.PI / 8;
       for (let b = -thing.r; b <= thing.r; b++) for (let a = -thing.r; a <= thing.r; a++) { const d = Math.hypot(a, b / 0.98); if (d > thing.r - 0.4) continue; const wing = ((Math.atan2(b, a) + turn + 12.566) % 1.5708) / 1.5708; pad.set(x + a, y + b, d < 1.3 ? RAMPS.steel[5] : wing < 0.45 ? RAMPS.steel[a + b < 0 ? 4 : 3] : RAMPS.iron[0]); }
-    } else if (!state) for (let i = 0; i < 3; i++) {
-      const age = (i + frame / 4) / 3, r = thing.r * (0.45 + age * 0.75) * (age > 0.8 ? 0.7 : 1); cloud(pad, x + age * 7, y - 2 - age * 13, r, RAMPS.smoke, 3.4 + age, i * 7 + n);
+    } else if (!state) for (let i = 2; i >= 0; i--) {
+      const age = (i + frame / 4) / 3, r = thing.r * (0.45 + age * 0.75) * (age > 0.8 ? 0.7 : 1); bubble(pad, x + age * 7, y - 2 - age * 13, r * 1.15, RAMPS.smoke, 5 + age * 0.6, 2);
     }
   });
   if (kind === 'radar' && state < 2) { const dish = dishPad(side, state ? 3 : frame); pad.over(dish, Math.round(pad.ox + 32 - dish.ox), Math.round(pad.oy + 30 - 32 * RISE - dish.oy)); }
@@ -877,22 +902,26 @@ function fire(pad, cx, cy, r, heat, seed) {
     const core = Math.hypot(dx + r * 0.16, dy + r * 0.2) / r; pad.set(x, y, RAMPS.hot[clampTone(Math.round(heat - core * core * 4.2 + (n - 0.5) * 1.6))]);
   }
 }
-/* A blast: a flash, balls of fire thrown outwards, which cool into smoke that climbs and frays, with sparks and bits flying */
+// one glossy ball: a white-hot gleam top left, through the ramp to a black-red rim. `top` is its lightest shade, `fall` how fast it darkens
+function bubble(pad, cx, cy, r, ramp, top, fall) {
+  const shades = fine(ramp), hx = cx - r * 0.34, hy = cy - r * 0.4; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const px = x + 0.5, py = y + 0.5, d = Math.hypot(px - cx, py - cy) / r; if (d > 1.02) continue; const far = Math.hypot(px - hx, py - hy) / r, rim = d > 1 - 1 / Math.max(2.4, r) ? (px - cx + py - cy > 0 ? 2.2 : 0.9) : 0; pad.set(x, y, shades[fineTone(far < 0.2 && r > 2 ? top + 0.8 : top - far * far * fall - rim)]); }
+}
+/* A blast is a bunch of grapes on fire: glossy balls swell one after another, hang, and pop into sparks or sink into smoke balls that climb in
+   a column, with dark bits thrown out. The two biggest also send out a thick pale ring that grows and thins. */
 function boomPad(size, frame) {
-  const big = [11, 18, 27, 40][size - 1], half = Math.ceil(big * 1.5) + 8, pad = new Pad(half * 2, Math.round(half * 2.3), half, Math.round(half * 1.45)), roll = dice(size * 31), cx = pad.ox, cy = pad.oy, age = frame / 9;
-  const blobs = []; for (let i = 0; i < 7 + size * 3; i++) { const a = roll() * Math.PI * 2, far = Math.sqrt(roll()); blobs.push({ a, far, r: 0.34 + roll() * 0.3, born: far * 0.12 + roll() * 0.1, life: 0.55 + roll() * 0.4, seed: i * 3 + size }); }
-  const spread = 1 - Math.pow(1 - Math.min(1, age * 1.5 + 0.18), 2.4);
-  // the ground lit up, then the ring of dust
-  if (frame < 4) for (let a = 0; a < 6.28; a += 0.5 / big) { const r = big * (0.5 + frame * 0.27); if (blotch(a * 9 + 40, frame + 9, 1.3) > 0.42) { const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r * 0.62 + 2); pad.set(x, y, RAMPS.hot[5 - frame]); if (size > 2) pad.set(x + 1, y, RAMPS.hot[4 - frame]); } }
-  const drawn = blobs.map(b => { const t = (age - b.born) / b.life, x = cx + Math.cos(b.a) * b.far * big * 0.72 * spread, y = cy - big * 0.16 + Math.sin(b.a) * b.far * big * 0.5 * spread - Math.max(0, age - 0.25) * big * 0.75; return { b, t, x, y }; }).filter(d => d.t >= 0 && d.t < 1.15).sort((p, q) => q.t - p.t || p.y - q.y);
-  for (const { b, t, x, y } of drawn) {
-    const r = big * b.r * (t < 0.25 ? 0.55 + t * 2.1 : 1.08 - (t - 0.25) * 0.15) * (t > 0.75 ? Math.max(0.25, 1 - (t - 0.75) * 2) : 1);
-    if (t < 0.42) fire(pad, x, y, r, 6.9 - t * 4.4, b.seed); else if (t < 0.6) { cloud(pad, x, y, r, RAMPS.smoke, 1.4, b.seed); fire(pad, x + r * 0.05, y + r * 0.1, r * 0.72, 4.9 - (t - 0.4) * 9, b.seed + 1); } else cloud(pad, x, y, r, RAMPS.smoke, 1.5 + (t - 0.6) * 4, b.seed);
-  }
-  if (frame < 2) { const r = big * (frame ? 0.42 : 0.66); for (let y = -r * 1.5; y <= r * 1.5; y++) for (let x = -r * 1.5; x <= r * 1.5; x++) { const a = Math.atan2(y, x), d = Math.hypot(x, y), spike = r * (0.62 + 0.8 * Math.pow(Math.abs(Math.cos(a * 3 + 0.4)), 7)); if (d < spike) pad.set(Math.round(cx + x), Math.round(cy - big * 0.15 + y), RAMPS.hot[d < spike * 0.62 ? 6 : 5]); } }
-  // sparks and bits
-  for (let i = 0; i < 6 + size * 5; i++) { const a = roll() * 6.283, v = (0.7 + roll() * 0.75) * big, up = (0.5 + roll()) * big, wait = roll() * 0.2, t = Math.min(1, age * 1.35 + 0.1) - wait * 0.3, x = cx + Math.cos(a) * v * t, y = cy + Math.sin(a) * v * 0.6 * t - up * t * (1.25 - t * 1.25) * 1.5; if (age > 0.72 + wait) continue;
-    if (i % 3) { const tone = clampTone(6 - Math.floor(age * 6)); pad.set(x, y, RAMPS.hot[tone]); pad.set(x - Math.cos(a) * 1.4, y + 1, RAMPS.hot[Math.max(1, tone - 1)]); if (size > 1) pad.set(x - Math.cos(a) * 2.6, y + 2, RAMPS.hot[Math.max(1, tone - 3)]); } else { const turn = (frame + i) % 4; pad.rect(x | 0, y | 0, turn & 1 ? 3 : 2, turn & 2 ? 3 : 2, RAMPS.iron[1]); pad.set(x, y, RAMPS.iron[4]); } }
+  const big = [11, 18, 27, 40][size - 1], half = Math.ceil(big * 1.75) + 6, pad = new Pad(half * 2, Math.round(half * 2.4), half, Math.round(half * 1.5)), roll = dice(size * 31), cx = pad.ox, cy = pad.oy, age = frame / 9, hot = RAMPS.hot;
+  if (size > 2 && frame > 0 && frame < 7) { const far = big * (0.5 + 1.25 * Math.pow(frame / 6, 0.7)), thick = Math.max(1.2, big * 0.3 * (1 - frame / 7)), shades = fine(RAMPS.tan); for (let y = -far; y <= far; y++) for (let x = -far; x <= far; x++) { const d = Math.hypot(x, y * 1.45), into = (far - d) / thick; if (into < 0 || into > 1 || frame > 4 && blotch(x + 90, y + 90, 4) < (frame - 4) * 0.28) continue; pad.set(cx + x, cy + y + 2, shades[fineTone(6.5 - Math.abs(into - 0.35) * 4 - (x + y > 0 ? 0.8 : 0) - frame * 0.15)]); } }
+  const count = [9, 15, 24, 36][size - 1], balls = [];
+  for (let i = 0; i < count; i++) { const far = Math.sqrt((i + 0.4) / count), a = i * 2.4 + roll() * 0.7; balls.push({ x: Math.cos(a) * far, y: Math.sin(a) * far, r: big * (size < 2 ? 0.36 : 0.25) * (1.25 - far * 0.5) * (0.8 + roll() * 0.5), born: far * 0.13 + roll() * 0.1 - 0.08, life: 0.36 + roll() * 0.34, smoky: roll() < 0.62 }); }
+  const spread = 0.45 + 0.6 * (1 - Math.pow(1 - Math.min(1, age * 2), 2)), shown = [];
+  for (const b of balls) { const t = (age + 0.04 - b.born) / b.life, x = cx + b.x * big * 0.95 * spread, y = cy - big * 0.3 + b.y * big * 0.72 * spread; if (t < 0) continue;
+    if (t < 1) shown.push({ x, y: y - t * big * 0.12, r: b.r * (t < 0.3 ? 0.5 + t * 2.1 : 1.13 - (t - 0.3) * 0.25), hot: true, t }); else if (b.smoky) { const u = (t - 1) * b.life / 0.55; if (u < 1) shown.push({ x: cx + (x - cx) * (1 - u * 0.45), y: y - big * (0.14 + u * 0.95), r: b.r * (1.05 - u * 0.62), hot: false, t: u }); } else if (t < 1.35) for (let k = 0; k < 6; k++) { const a = k * 1.05 + b.born * 9; pad.set(x + Math.cos(a) * b.r * t, y + Math.sin(a) * b.r * t, hot[4 - (k & 1)]); } }
+  shown.sort((p, q) => (p.hot ? 1 : 0) - (q.hot ? 1 : 0) || p.y - q.y);
+  for (const s of shown) if (s.hot) bubble(pad, s.x, s.y, s.r, hot, 6.3 - s.t * 1.7, 2.9 + s.t * 1.6); else bubble(pad, s.x, s.y, s.r, RAMPS.smoke, 4.9 - s.t * 0.6, 2.3);
+  if (frame < 2) for (let y = -big; y <= big; y++) for (let x = -big; x <= big; x++) { const d = Math.hypot(x, y) / big, a = Math.atan2(y, x), spike = (frame ? 0.34 : 0.5) + 0.5 * Math.pow(Math.abs(Math.cos(a * 4 + 0.3)), 9) * (0.6 + 0.4 * Math.cos(a * 3)); if (d < spike) pad.set(cx + x, cy + y - big * 0.28, hot[d < spike * 0.6 ? 6 : d < spike * 0.84 ? 5 : 4]); }
+  // dark specks and sparks thrown out in arcs
+  for (let i = 0; i < 8 + size * 7; i++) { const a = roll() * 6.283, v = (0.9 + roll() * 0.8) * big, up = (0.6 + roll()) * big, t = frame < 1 ? 9 : Math.min(1, age * 1.3 + 0.12), x = cx + Math.cos(a) * v * t, y = cy + Math.sin(a) * v * 0.6 * t - up * t * (1.2 - t * 1.2) * 1.5; if (age > 0.55 + roll() * 0.35 || t > 2) continue;
+    if (i % 3) { const wide = size > 1 && i % 2 ? 2 : 1; pad.rect(x | 0, y | 0, wide, wide, INK); if (wide > 1) pad.set(x, y, RAMPS.iron[3]); } else { const tone = clampTone(6 - Math.floor(age * 6)); pad.set(x, y, hot[tone]); pad.set(x - Math.cos(a) * 1.4, y + 1, hot[Math.max(1, tone - 2)]); } }
   return pad.trim();
 }
 function flamePad(frame) {
@@ -900,7 +929,7 @@ function flamePad(frame) {
   for (let layer = 0; layer < 4; layer++) for (let x = -8 + layer * 1.6; x <= 8 - layer * 1.6; x++) { const edge = 1 - Math.pow(Math.abs(x) / (8.6 - layer * 1.7), 2), tongue = blotch(x + 60 + layer * 9, frame * 3.1 + 20, 2.6), tall = edge * (26 - layer * 6.5) * (0.35 + tongue * 0.9); for (let y = 0; y < tall; y++) { const sway = Math.round(Math.sin(y * 0.3 + frame * 1.57) * y * 0.07); pad.set(Math.round(12 + x + sway), 29 - y, RAMPS.hot[[2, 3, 4, 6][layer]]); } }
   for (let i = 0; i < 3; i++) { const y = 20 - ((frame * 5 + i * 7) % 20); pad.set(6 + (i * 5 + frame * 2) % 12, y, RAMPS.hot[4]); } return pad.trim();
 }
-const puffPad = frame => { const pad = new Pad(30, 34, 15, 20), r = [3, 5, 6.4, 7, 6, 3.6][frame]; if (frame > 3) { cloud(pad, 12, 16 - frame * 1.6, r * 0.7, RAMPS.smoke, 4.6, 4); cloud(pad, 19, 18 - frame * 1.6, r * 0.6, RAMPS.smoke, 4.4, 5); } else { cloud(pad, 15, 18 - frame * 1.6, r, RAMPS.smoke, 3 + frame * 0.45, 3); cloud(pad, 11, 20 - frame * 1.6, r * 0.6, RAMPS.smoke, 2.8 + frame * 0.45, 6); } return pad.trim(); };
+const puffPad = frame => { const pad = new Pad(30, 40, 15, 28), g = RAMPS.smoke, f = frame; for (const [x, late, r] of [[-2.6, 0, 3.4], [2.6, 0.6, 3.1], [0, 1.4, 4.2], [2, 2.6, 3.4]]) { const t = f - late; if (t < 0) continue; const grown = r * (t < 2 ? 0.55 + t * 0.28 : 1.1 - (t - 2) * 0.2); if (grown > 0.9) bubble(pad, 15 + x * (1 + t * 0.12), 27 - t * 3.6, grown, g, 5.2 + t * 0.12, 1.9); } return pad.trim(); };
 const sparkPad = frame => { const pad = new Pad(24, 24, 12, 12); for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2, v = 2 + (frame + 1) * (1.4 + (i * 5 % 4) * 0.5); for (let t = 0; t < 3 - (frame >> 1); t++) pad.set(12 + Math.cos(a) * (v - t), 12 + Math.sin(a) * (v - t) * 0.8 + frame * frame * 0.3, RAMPS.hot[clampTone(6 - t - frame)]); } if (frame < 2) cloudDot(pad, 12, 12, 2.4 - frame, RAMPS.hot[6]); return pad.trim(); };
 const splashPad = frame => { const pad = new Pad(30, 30, 15, 20), pale = RAMPS.snow; for (let a = 0; a < 6.28; a += 0.1) if (blotch(a * 4 + 20, 3, 1.2) > frame * 0.13) pad.set(Math.round(15 + Math.cos(a) * (4 + frame * 2.6)), Math.round(20 + Math.sin(a) * (2 + frame * 1.3)), pale[5 - (frame >> 1)]); for (let i = 0; i < 9; i++) { const a = i * 0.7, t = (frame + 1) / 4, x = 15 + Math.cos(a) * 9 * t, y = 20 + Math.sin(a) * 4 * t - (16 + i % 3 * 4) * t * (1.15 - t); pad.set(x, y, pale[6]); pad.set(x, y + 1, pale[4]); if (frame < 2) pad.set(x, y + 2, pale[3]); } return pad.trim(); };
 const muzzlePad = frame => { const pad = new Pad(20, 20, 10, 10), r = frame ? 3.4 : 5.4; for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) { const d = Math.hypot(x, y), spike = r * (0.5 + 0.9 * Math.pow(Math.abs(Math.cos(Math.atan2(y, x) * 2 + frame * 0.78)), 6)); if (d <= spike) pad.set(10 + x, 10 + y, RAMPS.hot[d < spike * 0.45 ? 6 : d < spike * 0.75 ? 5 : 3]); } return pad.trim(); };
@@ -925,6 +954,13 @@ function piecePad(side, n) {
 function scorchPad(n) {
   const r = [9, 14, 20][n % 3], pad = new Pad(r * 2 + 8, r * 2 + 4, r + 4, r + 2);
   for (let y = 0; y < pad.h; y++) for (let x = 0; x < pad.w; x++) { const dx = x - pad.ox, dy = (y - pad.oy) * 1.45, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / r, edge = 0.66 + 0.5 * blotch(a * 3.2 + 30, n + 5, 0.6); if (d < edge * 0.42) pad.set(x, y, RAMPS.burnt[dy > 0 && d > edge * 0.3 ? 2 : 0]); else if (d < edge * 0.55) pad.set(x, y, RAMPS.burnt[dy < 0 ? 1 : 3]); else if (d < edge) pad.set(x, y, SHADE); }
+  return pad.trim();
+}
+
+// a faint pair of tracks pressed into the ground, 10 pixels long, for stamping behind a vehicle
+function treadMarkPad(dir) {
+  const pad = new Pad(36, 36, 18, 18), a = dir * Math.PI / 4, co = Math.cos(a), si = Math.sin(a), dark = (78 << 24 | 0x0a060a) >>> 0, pale = (40 << 24 | 0xc8e0f0) >>> 0;
+  for (let y = -17; y < 18; y++) for (let x = -17; x < 18; x++) { const gy = y / 0.74, along = x * co + gy * si, side = Math.abs(-x * si + gy * co); if (along < -5 || along >= 5 || side < 6 || side > 11) continue; const bar = (along + 50) % 3.34; if (bar < 1.7) pad.set(18 + x, 18 + y, dark); else if (bar < 2.3 && side < 10) pad.set(18 + x, 18 + y, pale); }
   return pad.trim();
 }
 
@@ -1010,7 +1046,7 @@ function iconPad(kind, side) {
     if (ROBOTS[kind]) return robotPad(kind, side, 1, 'stand', 0, scale);
     if (GUNS[kind]) return gunPad(kind, side, 1, 0, { scale });
     const body = vehiclePad(kind, side, 1, 0, { scale }); if (!TURRETS[kind]) return body;
-    const top = turretPad(kind, side, 1, 0, { scale }), out = new Pad(120, 120, 60, 70); out.over(body, 60 - body.ox, 70 - body.oy); out.over(top, 60 - top.ox, 70 - top.oy); return out.trim();
+    const top = turretPad(kind, side, 1, 0, 0, { scale }), out = new Pad(120, 120, 60, 70); out.over(body, 60 - body.ox, 70 - body.oy); out.over(top, 60 - top.ox, 70 - top.oy); return out.trim();
   };
   let scale = Math.min(33 / make(1).w, 29 / make(1).h), pic = make(scale); while (pic.w > 34 || pic.h > 30) { scale *= 0.96; pic = make(scale); }
   const out = new Pad(34, 30, 0, 0); out.over(pic, (34 - pic.w) >> 1, (30 - pic.h) >> 1); return out;
@@ -1327,12 +1363,12 @@ const ScrapArt = {
     const n = ((s + 1) * 8 + d) * 32 + p * 4 + f, list = (kept.robot || (kept.robot = {}))[kind] || (kept.robot[kind] = []); return list[n] || (list[n] = store(robotPad(kind, s, d, POSES[p], f)));
   },
   vehicle(kind, side, dir, frame) {
-    const s = sideOf(side), d = mod(dir, 8), f = frame & 1, n = ((s + 1) * 8 + d) * 2 + f; kind = known(VEHICLES, kind, 'tank');
+    const s = sideOf(side), d = mod(dir, 8), f = frame & 3, n = ((s + 1) * 8 + d) * 4 + f; kind = known(VEHICLES, kind, 'tank');
     const list = (kept.vehicle || (kept.vehicle = {}))[kind] || (kept.vehicle[kind] = []); return list[n] || (list[n] = store(vehiclePad(kind, s, d, f)));
   },
-  turret(kind, side, dir, recoil) {
-    if (!TURRETS[kind]) return null; const s = sideOf(side), d = mod(dir, 8), k = recoil ? 1 : 0, n = ((s + 1) * 8 + d) * 2 + k;
-    const list = (kept.turret || (kept.turret = {}))[kind] || (kept.turret[kind] = []); return list[n] || (list[n] = store(turretPad(kind, s, d, k)));
+  turret(kind, side, dir, recoil, frame) {
+    if (!TURRETS[kind]) return null; const s = sideOf(side), d = mod(dir, 8), k = recoil ? 1 : 0, f = frame & 3, n = ((s + 1) * 8 + d) * 8 + k * 4 + f;
+    const list = (kept.turret || (kept.turret = {}))[kind] || (kept.turret[kind] = []); return list[n] || (list[n] = store(turretPad(kind, s, d, k, f)));
   },
   gun(kind, side, dir, recoil) {
     const s = sideOf(side), d = mod(dir, 8), k = recoil ? 1 : 0, n = ((s + 1) * 8 + d) * 2 + k; kind = known(GUNS, kind, 'cannon');
@@ -1358,6 +1394,7 @@ const ScrapArt = {
   piece: (side, n) => keep('piece', 'piece', (sideOf(side) + 1) * 12 + mod(n, 12), () => store(piecePad(sideOf(side), mod(n, 12)))),
   wreck: kind => keep('wreck', kind, 0, () => store(wreckPad(kind))),
   scorch: n => keep('scorch', 'scorch', mod(n, 3), () => store(scorchPad(mod(n, 3)))),
+  treadMark: dir => keep('treadMark', 'treadMark', mod(dir, 4), () => store(treadMarkPad(mod(dir, 4)))),
   ring: (size, side) => keep('ring', 'ring', Math.round(size) * 3 + sideOf(side) + 1, () => store(ringPad(size, sideOf(side)))),
   goMark: frame => keep('goMark', 'goMark', frame & 3, () => store(goMarkPad(frame & 3))),
   arrowTip: turn => keep('arrow', 'arrow', turn === undefined ? 4 : mod(turn, 16), () => store(arrowPad(turn === undefined ? 4 : mod(turn, 16)))),

@@ -30,23 +30,23 @@ const FAR = 65535;                                   // in a distance field: can
    versus = how well the weapon works on [robots, vehicles and guns, buildings]. worth = rough strength, for the computer's sums. grip = how many
    magnet pulls it takes to get the driver out. secs are with one territory; holding most of the map makes them about 2.3 times as short. */
 const KINDS = {
-  scout:     { name: 'Scout',     type: 'robot',   men: 3, hp: 22, speed: 2.7, range: 5,   damage: 3,  reload: 0.75, shot: 'bullet', versus: [1, 0.45, 0.4],  secs: 36,  worth: 3 },
-  rivet:     { name: 'Rivet',     type: 'robot',   men: 3, hp: 32, speed: 2.3, range: 5.5, damage: 4,  reload: 0.55, shot: 'rivet',  versus: [1, 0.5, 0.45],  secs: 50,  worth: 5 },
-  thumper:   { name: 'Thumper',   type: 'robot',   men: 2, hp: 55, speed: 1.8, range: 6.5, damage: 24, reload: 2.4,  shot: 'rocket', splash: 0.9, versus: [0.5, 1.25, 1.1], secs: 66, worth: 8 },
-  magnet:    { name: 'Magnet',    type: 'robot',   men: 2, hp: 36, speed: 2.2, range: 9,   damage: 0,  reload: 6,    shot: 'pull',   versus: [0, 1, 0],       secs: 66,  worth: 7, side: { shot: 'bullet', range: 5, damage: 4, reload: 0.8, versus: [1, 0.3, 0.4] } },
-  scorcher:  { name: 'Scorcher',  type: 'robot',   men: 2, hp: 60, speed: 2.3, range: 3.2, damage: 6,  reload: 0.3,  shot: 'flame',  versus: [0.9, 1.3, 1.5],  secs: 74,  worth: 9 },
-  beamer:    { name: 'Beamer',    type: 'robot',   men: 2, hp: 62, speed: 2,   range: 7,   damage: 36, reload: 2.2,  shot: 'beam',   versus: [0.9, 1.1, 1],   secs: 96,  worth: 14 },
-  buggy:     { name: 'Buggy',     type: 'vehicle', men: 1, hp: 105, speed: 4.2, range: 5.5, damage: 5, reload: 0.35, shot: 'bullet', versus: [1, 0.4, 0.35],  secs: 52,  worth: 6, grip: 1 },
-  tank:      { name: 'Tank',      type: 'vehicle', men: 1, hp: 200, speed: 3.1, range: 6,   damage: 22, reload: 1.5, shot: 'shell', splash: 1.1, versus: [0.8, 1, 0.9],  secs: 76,  worth: 10, grip: 1 },
-  bruiser:   { name: 'Bruiser',   type: 'vehicle', men: 1, hp: 330, speed: 2.6, range: 6.5, damage: 34, reload: 1.8, shot: 'shell', splash: 1.2, versus: [0.8, 1, 0.9],  secs: 108, worth: 17, grip: 2 },
-  crawler:   { name: 'Crawler',   type: 'vehicle', men: 1, hp: 540, speed: 2,   range: 7,   damage: 54, reload: 2.2, shot: 'shell', splash: 1.4, versus: [0.8, 1, 1],    secs: 156, worth: 27, grip: 3 },
-  rocketeer: { name: 'Rocketeer', type: 'vehicle', men: 1, hp: 230, speed: 1.8, range: 11,  damage: 95, reload: 5.5, shot: 'rocket', splash: 2, versus: [0.7, 1, 1.5], secs: 146, worth: 20, grip: 1, still: true },
-  hauler:    { name: 'Hauler',    type: 'vehicle', men: 1, hp: 380, speed: 3.2, range: 0,   damage: 0,  reload: 1,   shot: null, versus: [0, 0, 0], secs: 84, worth: 8, grip: 2 },
-  fixer:     { name: 'Fixer',     type: 'vehicle', men: 1, hp: 230, speed: 2.8, range: 0,   damage: 0,  reload: 1,   shot: null, versus: [0, 0, 0], secs: 70, worth: 2, grip: 1, mends: 24 },
-  popper:    { name: 'Popper',    type: 'gun',     men: 1, hp: 130, speed: 0, range: 7,  damage: 5,  reload: 0.3, shot: 'bullet', versus: [1, 0.45, 0.35], secs: 44,  worth: 7, grip: 1 },
-  cannon:    { name: 'Cannon',    type: 'gun',     men: 1, hp: 210, speed: 0, range: 8,  damage: 32, reload: 1.9, shot: 'shell', splash: 1.2, versus: [0.8, 1, 0.9], secs: 70, worth: 12, grip: 1 },
-  lobber:    { name: 'Lobber',    type: 'gun',     men: 1, hp: 180, speed: 0, range: 12, least: 2.5, damage: 46, reload: 3.8, shot: 'mortar', splash: 1.8, versus: [1, 0.9, 1], secs: 96, worth: 13, grip: 1 },
-  launcher:  { name: 'Launcher',  type: 'gun',     men: 1, hp: 240, speed: 0, range: 11, damage: 84, reload: 4.6, shot: 'rocket', splash: 1.9, versus: [0.7, 1, 1.2], secs: 124, worth: 19, grip: 1 },
+  scout:     { name: 'Scout',     type: 'robot',   men: 3, hp: 39, speed: 2.7, range: 5,   damage: 3,  reload: 0.75, shot: 'bullet', versus: [1, 0.45, 0.4],  secs: 72,  worth: 3 },
+  rivet:     { name: 'Rivet',     type: 'robot',   men: 3, hp: 57, speed: 2.3, range: 5.5, damage: 4,  reload: 0.55, shot: 'rivet',  versus: [1, 0.5, 0.45],  secs: 100,  worth: 5 },
+  thumper:   { name: 'Thumper',   type: 'robot',   men: 2, hp: 97, speed: 1.8, range: 6.5, damage: 24, reload: 2.4,  shot: 'rocket', splash: 0.9, versus: [0.5, 1.25, 1.1], secs: 132, worth: 8 },
+  magnet:    { name: 'Magnet',    type: 'robot',   men: 2, hp: 63, speed: 2.2, range: 9,   damage: 0,  reload: 6,    shot: 'pull',   versus: [0, 1, 0],       secs: 132,  worth: 7, side: { shot: 'bullet', range: 5, damage: 4, reload: 0.8, versus: [1, 0.3, 0.4] } },
+  scorcher:  { name: 'Scorcher',  type: 'robot',   men: 2, hp: 105, speed: 2.3, range: 3.2, damage: 6,  reload: 0.3,  shot: 'flame',  versus: [0.9, 1.3, 1.5],  secs: 148,  worth: 9 },
+  beamer:    { name: 'Beamer',    type: 'robot',   men: 2, hp: 109, speed: 2,   range: 7,   damage: 36, reload: 2.2,  shot: 'beam',   versus: [0.9, 1.1, 1],   secs: 192,  worth: 14 },
+  buggy:     { name: 'Buggy',     type: 'vehicle', men: 1, hp: 184, speed: 4.2, range: 5.5, damage: 5, reload: 0.35, shot: 'bullet', versus: [1, 0.4, 0.35],  secs: 104,  worth: 6, grip: 1 },
+  tank:      { name: 'Tank',      type: 'vehicle', men: 1, hp: 351, speed: 3.1, range: 6,   damage: 22, reload: 1.5, shot: 'shell', splash: 1.1, versus: [0.8, 1, 0.9],  secs: 152,  worth: 10, grip: 1 },
+  bruiser:   { name: 'Bruiser',   type: 'vehicle', men: 1, hp: 579, speed: 2.6, range: 6.5, damage: 34, reload: 1.8, shot: 'shell', splash: 1.2, versus: [0.8, 1, 0.9],  secs: 216, worth: 17, grip: 2 },
+  crawler:   { name: 'Crawler',   type: 'vehicle', men: 1, hp: 948, speed: 2,   range: 7,   damage: 54, reload: 2.2, shot: 'shell', splash: 1.4, versus: [0.8, 1, 1],    secs: 312, worth: 27, grip: 3 },
+  rocketeer: { name: 'Rocketeer', type: 'vehicle', men: 1, hp: 404, speed: 1.8, range: 11,  damage: 95, reload: 5.5, shot: 'rocket', splash: 2, versus: [0.7, 1, 1.5], secs: 292, worth: 20, grip: 1, still: true },
+  hauler:    { name: 'Hauler',    type: 'vehicle', men: 1, hp: 667, speed: 3.2, range: 0,   damage: 0,  reload: 1,   shot: null, versus: [0, 0, 0], secs: 168, worth: 8, grip: 2 },
+  fixer:     { name: 'Fixer',     type: 'vehicle', men: 1, hp: 404, speed: 2.8, range: 0,   damage: 0,  reload: 1,   shot: null, versus: [0, 0, 0], secs: 140, worth: 2, grip: 1, mends: 24 },
+  popper:    { name: 'Popper',    type: 'gun',     men: 1, hp: 228, speed: 0, range: 7,  damage: 5,  reload: 0.3, shot: 'bullet', versus: [1, 0.45, 0.35], secs: 88,  worth: 7, grip: 1 },
+  cannon:    { name: 'Cannon',    type: 'gun',     men: 1, hp: 369, speed: 0, range: 8,  damage: 32, reload: 1.9, shot: 'shell', splash: 1.2, versus: [0.8, 1, 0.9], secs: 140, worth: 12, grip: 1 },
+  lobber:    { name: 'Lobber',    type: 'gun',     men: 1, hp: 316, speed: 0, range: 12, least: 2.5, damage: 46, reload: 3.8, shot: 'mortar', splash: 1.8, versus: [1, 0.9, 1], secs: 192, worth: 13, grip: 1 },
+  launcher:  { name: 'Launcher',  type: 'gun',     men: 1, hp: 421, speed: 0, range: 11, damage: 84, reload: 4.6, shot: 'rocket', splash: 1.9, versus: [0.7, 1, 1.2], secs: 248, worth: 19, grip: 1 },
 };
 // tiles a second. Bullets, rivets, flames and beams land on whoever they were fired at if he's still about there; the rest burst where they fall
 const SHOT_SPEED = { bullet: 20, rivet: 17, flame: 11, beam: 90, pull: 13, shell: 11, rocket: 8.5, mortar: 6.5, bomb: 6 };
@@ -63,24 +63,25 @@ const LOOKS = { easy: ['scrap', 'jungle', 'frost'], all: ['scrap', 'ember', 'fro
    bold: how much stronger than the defenders it wants to be (lower = bolder); pace: its factories' speed against the player's (1 = the same). */
 const BRAINS = {
   1: { think: 6,   orders: 1,  fronts: 1, fort: false, defend: false, grab: false, counter: false, home: false, bold: 1.6, pace: 0.6 },
-  2: { think: 5,   orders: 1,  fronts: 2, fort: true,  defend: false, grab: false, counter: false, home: true, bold: 1.5, pace: 0.7 },
-  3: { think: 3.5, orders: 2,  fronts: 3, fort: true,  defend: true,  grab: true,  counter: false, home: true, bold: 1.35, pace: 0.85 },
-  4: { think: 2,   orders: 4,  fronts: 5, fort: true,  defend: true,  grab: true,  counter: true,  home: true, bold: 1.25, pace: 1 },
+  2: { think: 6,   orders: 1,  fronts: 2, fort: true,  defend: false, grab: false, counter: false, home: true, bold: 1.5, pace: 0.55 },
+  3: { think: 4, orders: 2,  fronts: 2, fort: true,  defend: true,  grab: true,  counter: false, home: true, bold: 1.45, pace: 0.78 },
+  4: { think: 3,   orders: 3,  fronts: 4, fort: true,  defend: true,  grab: true,  counter: true,  home: true, bold: 1.25, pace: 0.95 },
   5: { think: 1,   orders: 10, fronts: 9, fort: true,  defend: true,  grab: true,  counter: true,  home: true, bold: 1.15, pace: 1 },
 };
-/* fort: hit points of the fort and of each of its two guns, and what those do. look: how far idle units look for something to do (player, computer).
+/* go: how fast everything walks and drives (slower for small children).
+   fort: hit points of the fort and of each of its two guns, and what those do. look: how far idle units look for something to do (player, computer).
    start: what each side has; empty: vehicles lying about for each half; guns likewise; more in the generator. */
 const LEVELS = {
-  1: { w: 48, h: 30, cols: [19, 10, 19], rows: [15, 15], zones: 6, robots: ['scout', 'rivet'], vehicles: ['buggy'], guns: [], cap: 8, lose: false, looks: LOOKS.easy, look: [12, 5],
-    fort: { hp: 420, gun: 60, damage: 2, reload: 0.9, range: 6, shot: 'bullet' }, start: ['rivet', 'scout', 'rivet'], foe: ['scout', 'scout'], works: ['motorworks', 'robotworks'], empty: [], emptyGuns: [], rocks: 2, drums: 0, crates: 0, cliffs: 0.12, bridges: 0, brain: BRAINS[1] },
-  2: { w: 60, h: 54, cols: [20, 20, 20], rows: [18, 18, 18], zones: 9, robots: ['scout', 'rivet', 'thumper'], vehicles: ['buggy', 'tank'], guns: ['popper'], cap: 14, lose: false, looks: LOOKS.easy, look: [8, 6],
-    fort: { hp: 800, gun: 130, damage: 4, reload: 0.5, range: 7, shot: 'bullet' }, start: ['rivet', 'scout', 'rivet'], works: ['motorworks', 'robotworks', 'motorworks'], empty: ['buggy', 'tank'], emptyGuns: ['popper'], rocks: 6, drums: 0, crates: 0, cliffs: 0.4, bridges: 0, brain: BRAINS[2] },
-  3: { w: 84, h: 80, cols: [28, 28, 28], rows: [20, 20, 20, 20], zones: 12, robots: ['scout', 'rivet', 'thumper', 'magnet'], vehicles: ['buggy', 'tank', 'bruiser'], guns: ['popper', 'cannon'], cap: 20, lose: true, looks: LOOKS.all, look: [7, 7],
-    fort: { hp: 1250, gun: 220, damage: 14, reload: 1.1, range: 7.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'buggy'], works: ['motorworks', 'robotworks', 'motorworks', 'garage', 'robotworks'], empty: ['tank', 'buggy'], emptyGuns: ['popper', 'cannon'], rocks: 8, drums: 5, crates: 2, cliffs: 0.55, bridges: 2, brain: BRAINS[3] },
-  4: { w: 104, h: 104, cols: [26, 26, 26, 26], rows: [26, 26, 26, 26], zones: 14, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher'], vehicles: ['buggy', 'tank', 'bruiser', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber'], cap: 25, lose: true, looks: LOOKS.all, look: [7, 7],
-    fort: { hp: 1600, gun: 300, damage: 17, reload: 1, range: 8, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'radar', 'garage', 'robotworks'], empty: ['tank', 'bruiser', 'hauler'], emptyGuns: ['popper', 'cannon', 'lobber'], rocks: 12, drums: 8, crates: 3, cliffs: 0.6, bridges: 3, broken: 1, brain: BRAINS[4] },
-  5: { w: 128, h: 128, cols: [32, 32, 32, 32], rows: [32, 32, 32, 32], zones: 16, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher', 'beamer'], vehicles: ['buggy', 'tank', 'bruiser', 'crawler', 'rocketeer', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber', 'launcher'], cap: 30, lose: true, looks: LOOKS.all, look: [7, 7],
-    fort: { hp: 2000, gun: 360, damage: 20, reload: 0.9, range: 8.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'scout', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'robotworks', 'motorworks', 'radar', 'garage'], empty: ['crawler', 'bruiser', 'tank', 'rocketeer'], emptyGuns: ['popper', 'cannon', 'lobber', 'launcher'], rocks: 18, drums: 12, crates: 4, cliffs: 0.65, bridges: 4, broken: 1, brain: BRAINS[5] },
+  1: { go: 0.36, w: 48, h: 30, cols: [19, 10, 19], rows: [15, 15], zones: 6, robots: ['scout', 'rivet'], vehicles: ['buggy'], guns: [], cap: 8, lose: false, looks: LOOKS.easy, look: [12, 5],
+    fort: { hp: 1500, gun: 300, damage: 2, reload: 0.9, range: 6, shot: 'bullet' }, start: ['rivet', 'scout', 'rivet'], foe: ['scout', 'scout'], works: ['motorworks', 'robotworks'], empty: [], emptyGuns: [], rocks: 2, drums: 0, crates: 0, cliffs: 0.12, bridges: 0, brain: BRAINS[1] },
+  2: { go: 0.42, w: 60, h: 54, cols: [20, 20, 20], rows: [18, 18, 18], zones: 9, robots: ['scout', 'rivet', 'thumper'], vehicles: ['buggy', 'tank'], guns: ['popper'], cap: 14, lose: false, looks: LOOKS.easy, look: [8, 6],
+    fort: { hp: 6000, gun: 1900, damage: 9, reload: 0.5, range: 7, shot: 'bullet' }, start: ['rivet', 'scout', 'rivet'], works: ['motorworks', 'robotworks', 'motorworks'], empty: ['buggy', 'tank'], emptyGuns: ['popper'], rocks: 6, drums: 0, crates: 0, cliffs: 0.4, bridges: 0, brain: BRAINS[2] },
+  3: { go: 0.52, w: 84, h: 80, cols: [28, 28, 28], rows: [20, 20, 20, 20], zones: 12, robots: ['scout', 'rivet', 'thumper', 'magnet'], vehicles: ['buggy', 'tank', 'bruiser'], guns: ['popper', 'cannon'], cap: 20, lose: true, looks: LOOKS.all, look: [7, 7],
+    fort: { hp: 12000, gun: 4000, damage: 36, reload: 1.1, range: 7.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'buggy'], works: ['motorworks', 'robotworks', 'motorworks', 'garage', 'robotworks'], empty: ['tank', 'buggy'], emptyGuns: ['popper', 'cannon'], rocks: 8, drums: 5, crates: 2, cliffs: 0.55, bridges: 2, brain: BRAINS[3] },
+  4: { go: 0.6, w: 104, h: 104, cols: [26, 26, 26, 26], rows: [26, 26, 26, 26], zones: 14, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher'], vehicles: ['buggy', 'tank', 'bruiser', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber'], cap: 25, lose: true, looks: LOOKS.all, look: [7, 7],
+    fort: { hp: 20000, gun: 7000, damage: 48, reload: 1, range: 8, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'radar', 'garage', 'robotworks'], empty: ['tank', 'bruiser', 'hauler'], emptyGuns: ['popper', 'cannon', 'lobber'], rocks: 12, drums: 8, crates: 3, cliffs: 0.6, bridges: 3, broken: 1, brain: BRAINS[4] },
+  5: { go: 0.56, w: 128, h: 128, cols: [32, 32, 32, 32], rows: [32, 32, 32, 32], zones: 16, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher', 'beamer'], vehicles: ['buggy', 'tank', 'bruiser', 'crawler', 'rocketeer', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber', 'launcher'], cap: 30, lose: true, looks: LOOKS.all, look: [7, 7],
+    fort: { hp: 28000, gun: 10000, damage: 60, reload: 0.9, range: 8.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'scout', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'robotworks', 'motorworks', 'radar', 'garage'], empty: ['crawler', 'bruiser', 'tank', 'rocketeer'], emptyGuns: ['popper', 'cannon', 'lobber', 'launcher'], rocks: 18, drums: 12, crates: 4, cliffs: 0.65, bridges: 4, broken: 1, brain: BRAINS[5] },
 };
 
 // ------------------------------------------------------------------------------------------------------------------------------ small helpers
@@ -372,7 +373,7 @@ function check(map) {
 function makeWorld(map, options) {
   options = options || {}; const L = LEVELS[map.level], seed = mix(map.seed + 11, map.level * 31);
   const world = { version: VERSION, t: 0, tick: 0, level: map.level, map, units: [], buildings: [], zones: map.zones.map(z => ({ ...z, flag: { ...z.flag }, taken: 0 })),
-    rocks: map.rocks.map(r => ({ x: r.x, y: r.y, hp: ROCK_HP })), drums: map.drums.map(r => ({ x: r.x, y: r.y, hp: DRUM_HP })), crates: map.crates.map(r => ({ x: r.x, y: r.y })), gone: [],
+    rocks: map.rocks.map(r => ({ x: r.x, y: r.y, hp: ROCK_HP })), drums: map.drums.map(r => ({ x: r.x, y: r.y, hp: DRUM_HP })), crates: map.crates.map(r => ({ x: r.x, y: r.y })), gone: [], lose: options.lose === undefined ? L.lose : !!options.lose,
     bridges: map.bridges.map(b => ({ ...b, hp: b.broken ? 0 : BRIDGE_HP, maxHp: BRIDGE_HP })), shots: [], news: [], over: null, radar: [false, false],
     counts: { flags: [0, 0], smashed: [0, 0], lost: [0, 0], made: [0, 0] }, brains: [null, null], nextId: 1, dice: seed, weak: [0, 0], alarmAt: [-99, -99] };
   const given = options.brains || [null, true]; for (let s = 0; s < 2; s++) { const b = given[s]; world.brains[s] = b ? { ...L.brain, ...(b === true ? {} : b), next: 1 + s * 0.5 } : null; }
@@ -397,7 +398,7 @@ function tell(world, what, x, y, side, more) { const n = { what, x, y, side }; i
 function addUnit(world, kind, side, x, y, men) {
   const K = KINDS[kind], robot = K.type === 'robot', m = robot ? men || K.men : 1, hp = K.hp * m, facing = side === 1 ? 2 : side === 0 ? 0 : (world.nextId * 3) & 7;
   const u = { id: world.nextId++, kind, type: K.type, side, x, y, px: x, py: y, dir: facing, head: facing * Math.PI / 4, aim: facing, moving: false, men: m, hp, maxHp: K.hp * (robot ? K.men : 1), driver: !robot && side >= 0 ? 'rivet' : null, riders: 0, riderKind: null, riderHp: 0, bombs: 0,
-    state: 'idle', firing: 99, flash: 0, spots: [], target: null, order: null, want: false, cool: 0, bombCool: 0, scanAt: 0, mindAt: 0, seeB: 0, wayX: x, wayY: y, wayT: 0, jamX: x, jamY: y, jamT: 0, jam: 0, ghost: 0, pulled: 0, pulledAt: 0, hurtAt: -99, hurtBy: 0, dodgeX: 0, dodgeY: 0, dodgeT: 0 };
+    state: 'idle', firing: 99, flash: 0, spots: [], target: null, order: null, want: false, cool: 0, bombCool: 0, scanAt: 0, mindAt: 0, seeB: 0, wayX: x, wayY: y, wayT: 0, jamX: x, jamY: y, jamT: 0, jam: 0, ghost: 0, pulled: 0, pulledAt: 0, hurtAt: -99, hurtBy: 0, dodgeX: 0, dodgeY: 0, dodgeT: 0, pushX: 0, pushY: 0, vx: 0, vy: 0, facing: false, shooter: 0, nearT: 0 };
   if (robot) for (let i = 0; i < m; i++) { const o = PLACES[m][i]; u.spots.push({ x: x + o[0], y: y + o[1], px: x + o[0], py: y + o[1], dir: facing, moving: false }); }
   world.units.push(u); world._.byId.set(u.id, u); return u;
 }
@@ -460,11 +461,13 @@ function findWay(world, u, x, y, straight) {
     if (to < 0) break; trail[n++] = to; at = to; }
   // the farthest of those tiles that it can walk to in a straight line, over nothing worse than the way itself
   let k = 0; for (let i = 0; i < n; i++) { dear = Math.max(dear, c[trail[i]]); const tx = trail[i] % s - 0.5, ty = (trail[i] / s | 0) - 0.5; if (clearWalk(g, cls, u.x, u.y, tx, ty, dear)) k = i + 1; else if (i > k + 2) break; }
+  // none: first to the middle of its own tile, and from there the next tile is always free (it slides along the edge)
+  if (!k && n && Math.hypot(here % s - 0.5 - u.x, (here / s | 0) - 0.5 - u.y) < 0.3) k = 1;
   const to = k ? trail[k - 1] : here; u.wayX = to % s - 0.5; u.wayY = (to / s | 0) - 0.5; return true;
 }
 // roughly how many seconds the way to a flag takes, by its field if there is one
 function secondsTo(world, u, x, y) {
-  const g = world._.grid, cls = u.type === 'robot' ? 0 : 1, speed = KINDS[u.kind].speed || 1, tile = tileAt(g, x, y), f = fieldTo(world, cls, tile), gap = Math.hypot(x - u.x, y - u.y); if (!f) return gap * 1.35 / speed;
+  const g = world._.grid, cls = u.type === 'robot' ? 0 : 1, speed = (KINDS[u.kind].speed || 1) * LEVELS[world.level].go, tile = tileAt(g, x, y), f = fieldTo(world, cls, tile), gap = Math.hypot(x - u.x, y - u.y); if (!f) return gap * 1.35 / speed;
   const d = f[tileAt(g, u.x, u.y)]; return d === FAR ? 1e9 : d / 10 / speed;
 }
 
@@ -530,7 +533,7 @@ function firstChoice(world, b) { const c = b.choices; return b.kind === 'robotwo
 function landSpeed(world, side) { const n = world.counts.flags[side], all = world.zones.length; return 1 + 1.5 * clamp((n - 1) / (all - 1), 0, 1); }
 function secsOf(world, b) {
   if (b.side < 0 || !b.making || b.wrecked) return 0; const brain = world.brains[b.side]; let speed = landSpeed(world, b.side) * (brain ? brain.pace : 1); const health = b.hp / b.maxHp; if (health < 0.66) speed *= 0.5 + health * 0.75;
-  if (b.kind === 'fort') speed *= 0.5; return KINDS[b.making].secs / speed;   // a fort is half as quick, so nobody is ever left with nothing
+  if (b.kind === 'fort') speed *= unitsOf(world, b.side) < 3 ? 1.5 : 0.5; return KINDS[b.making].secs / speed;   // a fort is half as quick, but hurries when hardly anybody is left
 }
 function setMaking(world, id, kind) {
   const b = buildingOf(world, id); if (!b || !b.choices.includes(kind) || b.making === kind) return;
@@ -546,7 +549,7 @@ function stepBuildings(world) {
       if (b.left >= 1 && (news || !b.full)) finish(world, b, L);
     }
     // everything owned mends itself very slowly (a wreck works again after about a minute and a half), a fort on the easy levels quicker
-    if (b.hp < b.maxHp && b.side >= 0 && world.t - b.hurtAt > 12) { const kind = b.kind === 'fort' && !L.lose && b.side === 0 ? 0.02 : 0.0035; mend(world, b, b.maxHp * kind * STEP); if (b.guns) for (const q of b.guns) if (q.hp < q.maxHp) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.01 * STEP); } }
+    if (b.hp < b.maxHp && b.side >= 0 && world.t - b.hurtAt > 12) { const kind = b.kind === 'fort' && !world.lose && b.side === 0 ? 0.02 : 0.0035; mend(world, b, b.maxHp * kind * STEP); if (b.guns) for (const q of b.guns) if (q.hp < q.maxHp) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.01 * STEP); } }
     if (b.kind === 'fort') stepFort(world, b, L);
   }
 }
@@ -605,7 +608,7 @@ function land(world, s) {
 /* An explosion: everything within `splash` tiles is hurt, less towards the edge; squads lose men all over. side: whose it was (they aren't hurt by it); -1 hurts everybody. */
 function burst(world, x, y, damage, splash, versus, side, from, size, aimedAt) {
   tell(world, 'boom', x, y, side, { size }); const ground = world.map.ground[clamp(Math.floor(y), 0, world.map.h - 1) * world.map.w + clamp(Math.floor(x), 0, world.map.w - 1)]; if (ground === WATER) tell(world, 'splash', x, y, side);
-  for (let i = world.units.length - 1; i >= 0; i--) { const u = world.units[i]; if (u.side === side && side >= 0) continue; const d = Math.hypot(u.x - x, u.y - y), r = splash + (u.type === 'robot' ? 0.5 : 0.7); if (d >= r) continue; const k = d < 0.6 ? 1 : 1 - 0.75 * (d - 0.6) / (r - 0.6); harm(world, u, damage * k * versus[u.type === 'robot' ? 0 : 1] * (u.side < 0 ? 0.4 : 1) * (u.type === 'robot' && u.men > 1 ? 1.25 : 1), side, from); }
+  for (const u of world.units.slice()) { if (u.hp <= 0 || (u.side === side && side >= 0)) continue; const d = Math.hypot(u.x - x, u.y - y), r = splash + (u.type === 'robot' ? 0.5 : 0.7); if (d >= r) continue; const k = d < 0.6 ? 1 : 1 - 0.75 * (d - 0.6) / (r - 0.6); harm(world, u, damage * k * versus[u.type === 'robot' ? 0 : 1] * (u.side < 0 ? 0.4 : 1) * (u.type === 'robot' && u.men > 1 ? 1.25 : 1), side, from); }
   for (const b of world.buildings) if (b.side !== side || side < 0) { const d = rectGap(b, x, y); if (d < splash * 0.6) harmBuilding(world, b, damage * versus[2] * (b.id === aimedAt ? 1 : 0.4) * (1 - d / (splash + 0.01) * 0.6), side, x, y); }
   for (const r of world.rocks) if (r.hp > 0 && Math.abs(r.x - x) < splash && Math.abs(r.y - y) < splash) r.hp -= damage; for (const r of world.drums) if (r.hp > 0 && Math.abs(r.x - x) < splash && Math.abs(r.y - y) < splash) r.hp -= damage;
   for (const b of world.bridges) if (!b.broken && rectGap(b, x, y) < 0.3) { b.hp -= damage * 0.5; if (b.hp <= 0) bridgeDown(world, b); }
@@ -623,7 +626,7 @@ function deckOf(world, b, on) { const g = world._.grid; for (let y = b.y; y < b.
 function bridgeDown(world, b) {
   b.broken = true; b.hp = 0; deckOf(world, b, 0); tell(world, 'bridgeDown', b.x + b.w / 2, b.y + b.h / 2, -1, { bridge: b.id });
   // whoever was on it: tracks and deep holes don't mix; robots can wade if it's water
-  const g = world._.grid; for (let i = world.units.length - 1; i >= 0; i--) { const u = world.units[i]; if (u.x > b.x - 0.5 && u.x < b.x + b.w + 0.5 && u.y > b.y - 0.5 && u.y < b.y + b.h + 0.5 && !canStand(g, u.type === 'robot' ? 0 : 1, u.x, u.y)) { const tile = g.base[u.type === 'robot' ? 0 : 1][tileAt(g, u.x, u.y)]; if (tile) { u.x = u.px = Math.floor(u.x) + 0.5; u.y = u.py = Math.floor(u.y) + 0.5; } else harm(world, u, 1e6, -1, 0); } }
+  const g = world._.grid; for (const u of world.units.slice()) { if (u.hp > 0 && u.x > b.x - 0.5 && u.x < b.x + b.w + 0.5 && u.y > b.y - 0.5 && u.y < b.y + b.h + 0.5 && !canStand(g, u.type === 'robot' ? 0 : 1, u.x, u.y)) { const tile = g.base[u.type === 'robot' ? 0 : 1][tileAt(g, u.x, u.y)]; if (tile) { u.x = u.px = Math.floor(u.x) + 0.5; u.y = u.py = Math.floor(u.y) + 0.5; } else harm(world, u, 1e6, -1, 0); } }
 }
 function bridgeUp(world, b) { b.broken = false; b.hp = b.maxHp; deckOf(world, b, 1); tell(world, 'bridgeUp', b.x + b.w / 2, b.y + b.h / 2, -1, { bridge: b.id }); }
 
@@ -644,12 +647,12 @@ function pullOut(world, u, s) {
   const was = u.side; u.pulled = 0; tell(world, 'pulled', u.x, u.y, was, { unit: u.id, kind: u.driver, by: s.side }); u.driver = null; u.side = -1; u.order = null; u.target = null; u.want = false; u.moving = false; u.state = 'idle'; world.counts.lost[was]++; world.counts.smashed[s.side]++;
 }
 function harmBuilding(world, b, much, side, x, y) {
-  if (b.wrecked && b.kind !== 'fort' || b.hp <= 0) return; const L = LEVELS[world.level]; b.hurtAt = world.t;
+  if (b.wrecked && b.kind !== 'fort' || b.hp <= 0) return; b.hurtAt = world.t;
   if (b.kind === 'fort') {
     if (b.side >= 0 && world.t - world.alarmAt[b.side] > 8) { world.alarmAt[b.side] = world.t; tell(world, 'alarm', b.x + b.w / 2, b.y + b.h / 2, b.side, { building: b.id }); }
     // most of what hits a fort goes to the nearest of its guns while there is one
     let q = null, d = 1e9; for (const o of b.guns) if (o.hp > 0) { const e = Math.hypot(o.x - x, o.y - y); if (e < d) { d = e; q = o; } } if (q) { q.hp = Math.max(0, q.hp - much * 0.7); if (q.hp <= 0) tell(world, 'boom', q.x, q.y, -1, { size: 2 }); much *= 0.5; }
-    if (!L.lose && b.side === 0) { b.hp = Math.max(b.hp - much, Math.min(b.hp, b.maxHp * 0.2)); setState(world, b); return; }
+    if (!world.lose && b.side === 0) { b.hp = Math.max(b.hp - much, Math.min(b.hp, b.maxHp * 0.2)); setState(world, b); return; }
   }
   b.hp -= much; if (b.hp <= 0) { b.hp = 0; b.wrecked = true; }
   setState(world, b); if (b.kind === 'fort' && b.hp <= 0) win(world, 1 - b.side, 'destroyed');
@@ -683,7 +686,7 @@ function shoot(world, u, K) {
   if (u.bombs && u.bombCool <= 0 && d < BOMB.range && (b || spot || (v && v.type !== 'robot'))) { u.bombCool = BOMB.reload; u.bombs--; u.firing = 0; fire(world, u.x, u.y - 0.3, v, b, 'bomb', BOMB.damage, BOMB.splash, BOMB.versus, u.side, u.id, atX, atY); tell(world, 'shot', u.x, u.y, u.side, { kind: 'bomb', unit: u.id }); return true; }
   if (u.cool > 0 || (K.still && u.moving) || (spot && !BURSTS[K.shot])) return true; let W = K, men = u.riders || u.men;
   if (K.shot === 'pull') { if (!v || v.type === 'robot' || v.riders) { W = K.side; if (d > W.range) return false; } else men = 1; }
-  if (!W.shot) return false; u.cool = W.reload / men * (0.92 + world._.rnd() * 0.16); u.firing = 0; let x = u.x, y = u.y - 0.35; if (u.type === 'robot' && u.spots.length) { const s = u.spots[u.shooter = ((u.shooter || 0) + 1) % u.spots.length]; x = s.x; y = s.y - 0.5; }
+  if (!W.shot) return false; u.cool = W.reload / men * (0.92 + world._.rnd() * 0.16); u.firing = 0; let x = u.x, y = u.y - 0.35; if (u.type === 'robot' && u.spots.length) { const s = u.spots[u.shooter = (u.shooter + 1) % u.spots.length]; x = s.x; y = s.y - 0.5; }
   fire(world, x, y, v, b, W.shot, W.damage, W.splash || 0, W.versus, u.side, u.id, atX, atY); tell(world, 'shot', x, y, u.side, { kind: W.shot, unit: u.id }); return true;
 }
 function boardNow(world, u, v) {
@@ -706,7 +709,7 @@ function follow(world, u, K) {
     case 'board': { const v = unitOf(world, o.id); if (!v) return done(); const ride = v.kind === 'hauler' && v.side === u.side && !v.riders; if (v.side >= 0 && !ride) { if (v.side !== u.side && !o.own) { o.to = 'hit'; return true; } return done(); }
       goalX = v.x; goalY = v.y; if (Math.hypot(v.x - u.x, v.y - u.y) < 1.45) { boardNow(world, u, v); return false; } return true; }
     case 'siege': { const b = buildingOf(world, o.id), d = doorOf(b); if (b.side === u.side || b.side < 0 || (b.wrecked && b.kind !== 'fort')) return done(); goalX = d.x; goalY = d.y; const gap = rectGap(b, u.x, u.y);
-      if (b.kind === 'fort' && u.type === 'robot' && b.open && (LEVELS[world.level].lose || b.side === 1)) { const e = Math.hypot(d.x - u.x, d.y - u.y); if (e < 1) { tell(world, 'inside', d.x, d.y, u.side, { unit: u.id }); win(world, u.side, 'captured'); return false; } return true; }
+      if (b.kind === 'fort' && u.type === 'robot' && b.open && (world.lose || b.side === 1)) { const e = Math.hypot(d.x - u.x, d.y - u.y); if (e < 1) { tell(world, 'inside', d.x, d.y, u.side, { unit: u.id }); win(world, u.side, 'captured'); return false; } return true; }
       const r = K.shot === 'pull' ? K.side.range : K.range || 3; return gap > r * 0.85; }
     case 'blast': { goalX = o.x; goalY = o.y; if (o.bridge) { const b = world.bridges.find(q => q.id === o.bridge); if (!b || b.broken) return done(); } else if (solidAt(world, o.x, o.y) < 2) return done(); if (!u.bombs && !BURSTS[K.shot]) return done(); return Math.hypot(o.x - u.x, o.y - u.y) > (u.bombs ? BOMB.range : K.range) * 0.85; }
     case 'garage': { const b = buildingOf(world, o.id), d = doorOf(b); goalX = d.x; goalY = d.y + 0.3; if (b.side !== u.side || b.wrecked || u.hp >= u.maxHp) return done(); return Math.hypot(goalX - u.x, goalY - u.y) > 1.2; }
@@ -718,7 +721,7 @@ function follow(world, u, K) {
 
 /* The units' own ideas, only when they have no order: go for an enemy just out of range, drive to the garage, climb into something, take a flag, pick up a crate. */
 function mind(world, u, K) {
-  u.mindAt = world.t + 0.7 + world._.rnd() * 0.5; if (u.type === 'gun' || world.t < 1) return; const L = LEVELS[world.level], look = L.look[u.side] , x = u.x, y = u.y;
+  u.mindAt = world.t + 0.7 + world._.rnd() * 0.5; if (u.type === 'gun' || world.t < 1) return; const L = LEVELS[world.level], look = L.look[world.brains[u.side] ? 1 : 0], x = u.x, y = u.y;
   let foes = 0, pals = 0, near = null, gap = look; for (const v of world.units) { if (v.side < 0 || !manned(v)) continue; const d = Math.hypot(v.x - x, v.y - y); if (d > look + 4) continue; if (v.side === u.side) pals += worth(v); else { foes += worth(v); if (d < gap) { gap = d; near = v; } } }
   const g = world._.grid, cls = u.type === 'robot' ? 0 : 1, part = partsNow(world)[cls], here = part[tileAt(g, x, y)], hurt = u.type === 'vehicle' && u.hp < u.maxHp * 0.45;
   if (u.type === 'vehicle' && u.hp < u.maxHp * 0.7) for (const b of world.buildings) if (b.kind === 'garage' && b.side === u.side && !b.wrecked) { const d = doorOf(b); if (Math.hypot(d.x - x, d.y - y) < (hurt ? 30 : 12)) { setOrder(world, u, { to: 'garage', id: b.id, own: true }); return; } }
@@ -746,13 +749,13 @@ function stepUnit(world, u) {
     u.wayT -= STEP; if (u.wayT <= 0 || Math.hypot(u.wayX - u.x, u.wayY - u.y) < 0.25) walk = findWay(world, u, goalX, goalY, false);
     const dx = u.wayX - u.x, dy = u.wayY - u.y, d = Math.sqrt(dx * dx + dy * dy);
     if (!walk && u.order) { // as near as it can get: that's where this order ends
-      u.want = false; u.nearT = (u.nearT || 0) + STEP; if (u.nearT > 2) { u.nearT = 0; u.order = null; } } else u.nearT = 0;
-    if (d > 0.02) { const code = g.deck[tileAt(g, u.x, u.y)] ? ROAD : world.map.ground[Math.floor(u.y) * g.w + Math.floor(u.x)]; let speed = KINDS[u.kind].speed * PACE[cls][code];
+      u.want = false; u.nearT = u.nearT + STEP; if (u.nearT > 2) { u.nearT = 0; u.order = null; } } else u.nearT = 0;
+    if (d > 0.02) { const code = g.deck[tileAt(g, u.x, u.y)] ? ROAD : world.map.ground[Math.floor(u.y) * g.w + Math.floor(u.x)]; let speed = KINDS[u.kind].speed * PACE[cls][code] * LEVELS[world.level].go;
       if (!robot) { let turn = Math.atan2(dy, dx) - u.head; while (turn > Math.PI) turn -= Math.PI * 2; while (turn < -Math.PI) turn += Math.PI * 2; const most = (u.kind === 'buggy' ? 7 : 4.5) * STEP; u.head += clamp(turn, -most, most); speed *= Math.max(0.2, Math.cos(clamp(turn, -1.57, 1.57))); u.dir = Math.round(u.head / (Math.PI / 4)) & 7; } else u.head = Math.atan2(dy, dx);
       speed = Math.min(speed, d / STEP); vx = dx / d * speed; vy = dy / d * speed; }
   } else if (u.dodgeT > 0 && robot) { u.dodgeT -= STEP; vx = u.dodgeX * 2.6; vy = u.dodgeY * 2.6; }
   // others lean on it; a little to the side too, so that two who meet go round each other
-  const sx = u.pushX || 0, sy = u.pushY || 0; let mx = vx, my = vy; if (u.type !== 'gun') { mx += sx; my += sy; if (walk) { mx -= sy * 0.6; my += sx * 0.6; } }
+  const sx = u.pushX, sy = u.pushY; let mx = vx, my = vy; if (u.type !== 'gun') { mx += sx; my += sy; if (walk) { mx -= sy * 0.6; my += sx * 0.6; } }
   u.pushX = u.pushY = 0; u.vx = vx; u.vy = vy; u.moving = Math.abs(vx) + Math.abs(vy) > 0.15;
   if (Math.abs(mx) + Math.abs(my) > 0.04) { const nx = u.x + mx * STEP, ny = u.y + my * STEP; if (canStand(g, cls, nx, ny)) { u.x = nx; u.y = ny; } else if (canStand(g, cls, nx, u.y)) u.x = nx; else if (canStand(g, cls, u.x, ny)) u.y = ny; else if (canStand(g, cls, u.x + vx * STEP, u.y + vy * STEP)) { u.x += vx * STEP; u.y += vy * STEP; } else u.wayT = 0; }
   if (u.ghost > 0) u.ghost -= STEP;
@@ -763,7 +766,7 @@ function stepUnit(world, u) {
 function takeCrate(world, u) { const list = world.crates; if (!list.length || u.bombs >= BOMB.each) return; for (let i = 0; i < list.length; i++) { const c = list[i]; if (Math.abs(c.x - u.x) < 0.9 && Math.abs(c.y - u.y) < 0.9) { list.splice(i, 1); u.bombs = BOMB.each; world.gone.push({ x: c.x, y: c.y, at: world.t + CRATE_BACK }); tell(world, 'crate', c.x, c.y, u.side, { unit: u.id }); return; } } }
 // each man goes to his own place beside the middle; if that place is a wall, to the middle itself
 function walkMen(world, u, g, fights) {
-  const places = PLACES[u.spots.length]; if (!places) return; const c = Math.cos(u.head), s = Math.sin(u.head), fast = KINDS[u.kind].speed * 1.35;
+  const places = PLACES[u.spots.length]; if (!places) return; const c = Math.cos(u.head), s = Math.sin(u.head), fast = KINDS[u.kind].speed * 1.35 * LEVELS[world.level].go;
   for (let i = 0; i < u.spots.length; i++) {
     const m = u.spots[i], o = places[i]; m.px = m.x; m.py = m.y; const sway = (u.id * 7 + i * 3) % 5 * 0.07 - 0.14; let tx = u.x + o[0] * c - o[1] * s + sway, ty = u.y + o[0] * s + o[1] * c - sway; if (!canStand(g, 0, tx, ty)) { tx = u.x; ty = u.y; }
     const dx = tx - m.x, dy = ty - m.y, d = Math.sqrt(dx * dx + dy * dy); if (d < (m.moving ? 0.06 : 0.3)) { m.moving = u.moving; if (u.moving) m.dir = u.dir; else if (fights) m.dir = u.aim; if (!u.moving) continue; }
@@ -781,7 +784,7 @@ function pushApart(world) {
       let d = Math.sqrt(d2), ux, uy; if (d < 0.05) { const q = a.id * 2.4; ux = Math.cos(q); uy = Math.sin(q); d = 0.05; } else { ux = dx / d; uy = dy / d; } const p = Math.min(1.5, (r - d) / r * 3.2);
       // who stands makes way for who goes, if they're friends
       let wa = fixA ? 0 : 1, wb = fixB ? 0 : 1; if (wa && wb && a.side === b.side) { if (a.want && !b.want) { wa = 0.35; wb = 1.4; } else if (b.want && !a.want) { wa = 1.4; wb = 0.35; } }
-      a.pushX = (a.pushX || 0) - ux * p * wa; a.pushY = (a.pushY || 0) - uy * p * wa; b.pushX = (b.pushX || 0) + ux * p * wb; b.pushY = (b.pushY || 0) + uy * p * wb; } }
+      a.pushX = a.pushX - ux * p * wa; a.pushY = a.pushY - uy * p * wa; b.pushX = b.pushX + ux * p * wb; b.pushY = b.pushY + uy * p * wb; } }
 }
 function stepFlags(world) {
   for (const z of world.zones) { let who = -1, other = false; const fx = z.flag.x, fy = z.flag.y; for (const u of world.units) { if (u.side < 0 || u.type === 'gun') continue; const dx = u.x - fx, dy = u.y - fy; if (dx > 1.1 || dx < -1.1 || dy > 1.1 || dy < -1.1) continue; if (who < 0) who = u.side; else if (who !== u.side) other = true; }
@@ -799,10 +802,10 @@ function step(world) {
   if (!world.over) { stepFlags(world); stepEnd(world); }
   stepShots(world); stepThings(world); makeFields(world);
 }
-// a side with no units and no factory that works is out of the game, after a moment
+// a side with no units and no factory that works is out of the game, unless its fort makes it a new squad within 20 s
 function stepEnd(world) {
-  if (world.tick % 10) return; for (let s = 0; s < 2; s++) { if (s === 0 && !LEVELS[world.level].lose) continue; let any = false; for (const u of world.units) if (u.side === s && u.type !== 'gun') { any = true; break; } if (!any) for (const b of world.buildings) if (b.side === s && b.kind !== 'fort' && MAKES[b.kind] && !b.wrecked) { any = true; break; }
-    if (any) world.weak[s] = 0; else if ((world.weak[s] += 0.5) > 5) { win(world, 1 - s, 'wiped'); return; } }
+  if (world.tick % 10) return; for (let s = 0; s < 2; s++) { if (s === 0 && !world.lose) continue; let any = false; for (const u of world.units) if (u.side === s && u.type !== 'gun') { any = true; break; } if (!any) for (const b of world.buildings) if (b.side === s && b.kind !== 'fort' && MAKES[b.kind] && !b.wrecked) { any = true; break; }
+    if (any) world.weak[s] = 0; else if ((world.weak[s] += 0.5) > 20) { win(world, 1 - s, 'wiped'); return; } }
 }
 
 // --------------------------------------------------------------------------------------------------------- the computer's commander
@@ -818,14 +821,14 @@ function pick(world, b, brain) {
 function listJobs(world, side, brain) {
   const jobs = [], foe = 1 - side, L = LEVELS[world.level], n = world.zones.length, mine = world.counts.flags[side], theirs = world.counts.flags[foe];
   let own = 0, other = 0; for (const u of world.units) if (u.side >= 0 && manned(u) && u.type !== 'gun') { if (u.side === side) own += worth(u); else other += worth(u); }
-  const late = clamp((world.t - 420) / 600, 0, 1);   // the longer it lasts, the bolder
+  const late = clamp((world.t - 900) / 600, 0, 1);   // the longer it lasts, the bolder
   for (const z of world.zones) {
     const near = danger(world, side, z.flag.x, z.flag.y, 9);
     if (z.side !== side) { if (!brain.fort && z.home === foe) continue; let v = 10; for (const b of world.buildings) if (b.zone === z.id) v += b.kind === 'motorworks' ? 7 + 4 * b.left : b.kind === 'robotworks' ? 6 + 3 * b.left : b.kind === 'radar' ? 4 : b.kind === 'garage' ? 3 : 0; if (z.side === foe) v *= 1.25; jobs.push({ to: { zone: z.id }, x: z.flag.x, y: z.flag.y, value: v, need: near * brain.bold, sent: 0, most: 1 + Math.ceil(near / 8), flag: z.id }); }
-    else if (brain.defend && near > 1) jobs.push({ to: { zone: z.id }, x: z.flag.x, y: z.flag.y, value: z.home === side ? 34 : 17, need: near * 1.1, sent: 0, most: 1 + Math.ceil(near / 5), guard: true, flag: z.id });
+    else if (brain.defend && near > 1) jobs.push({ to: { zone: z.id }, x: z.flag.x, y: z.flag.y, value: z.home === side ? 40 : 17, need: near * 1.1, sent: 0, most: 1 + Math.ceil(near / 4), guard: true, flag: z.id, home: z.home === side });
   }
   const fort = world.buildings.find(b => b.kind === 'fort' && b.side === foe);
-  if (brain.fort && fort) { const d = doorOf(fort), near = danger(world, side, d.x, d.y, 11), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if (land > 0.6 || lead > 1.5 || world.t > 600) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.5 * late) + (fort.open ? 3 : 18), sent: 0, most: 30, fort: true }); }
+  if (brain.fort && fort) { const d = doorOf(fort), near = danger(world, side, d.x, d.y, 11), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if ((land > 0.66 && lead > 1.15) || lead > 2.2 || world.t > 900) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.5 * late) + (fort.open ? 3 : 18), sent: 0, most: 30, fort: true }); }
   if (brain.grab) for (const v of world.units) if (v.side < 0) { const gun = v.type === 'gun', w = KINDS[v.kind].worth; if (gun && zoneAt(world, v.x, v.y).side === foe) continue; const near = danger(world, side, v.x, v.y, 7); jobs.push({ to: { unit: v.id }, x: v.x, y: v.y, value: gun ? 2 + w * 0.3 : 3 + w * 1.1, need: near * 0.7, sent: 0, most: 1, robots: true, board: v.id, worth: w }); }
   for (const b of world.bridges) if (b.broken) jobs.push({ to: { bridge: b.id }, x: b.x + b.w / 2, y: b.y + b.h / 2, value: 20, need: 0, sent: 0, most: 1, fixer: true }); for (const b of world.buildings) if (b.side === side && b.hp < b.maxHp * 0.8) jobs.push({ to: { building: b.id }, x: b.x + b.w / 2, y: b.y + b.h + 1, value: b.wrecked ? 30 : 15, need: 0, sent: 0, most: 1, fixer: true });
   // fight their army where it stands, if nothing better offers
@@ -842,12 +845,13 @@ function plan(world, side, brain, free) {
   pairs.sort((a, b) => b.s - a.s || a.u.id - b.u.id); const used = new Set(), out = [];
   // a job nobody has the strength for is left alone: add up who would come
   const could = new Map(); for (const p of pairs) { const c = could.get(p.j) || 0; could.set(p.j, c + worth(p.u)); }
-  for (const p of pairs) { const j = p.j; if (used.has(p.u) || j.most <= 0 || (j.sent > 0 && j.sent >= j.need && !j.fort)) continue; if (j.sent + (could.get(j) || 0) < j.need) continue; if (!busy.has(j)) { if (fronts >= brain.fronts) continue; busy.add(j); fronts++; } used.add(p.u); j.sent += worth(p.u); j.most--; for (const q of pairs) if (q.u === p.u && q.j !== j) could.set(q.j, could.get(q.j) - worth(p.u)); let o = out.find(x => x.job === j); if (!o) out.push(o = { job: j, ids: [], target: j.to }); o.ids.push(p.u.id); }
+  for (const p of pairs) { const j = p.j; if (used.has(p.u) || j.most <= 0 || (j.sent > 0 && j.sent >= j.need && !j.fort)) continue; if (j.sent + (could.get(j) || 0) < j.need && !j.home) continue; if (!busy.has(j)) { if (fronts >= brain.fronts) continue; busy.add(j); fronts++; } used.add(p.u); j.sent += worth(p.u); j.most--; for (const q of pairs) if (q.u === p.u && q.j !== j) could.set(q.j, could.get(q.j) - worth(p.u)); let o = out.find(x => x.job === j); if (!o) out.push(o = { job: j, ids: [], target: j.to }); o.ids.push(p.u.id); }
   return out;
 }
 function think(world, side, brain) {
-  const free = []; for (const u of world.units) { if (u.side !== side || u.type === 'gun') continue; const o = u.order;
-    if (!o) { if (!u.target || world._.rnd() < 0.3) free.push(u); continue; } if (o.out || o.to === 'garage') continue;
+  const free = [], yard = world.zones.find(z => z.home === side).flag, called = brain.defend && danger(world, side, yard.x, yard.y, 9) > 6;   // the home is under attack: whoever is only out for a flag comes back
+  for (const u of world.units) { if (u.side !== side || u.type === 'gun') continue; const o = u.order;
+    if (!o) { if (!u.target || world._.rnd() < 0.3) free.push(u); continue; } if (o.out || o.to === 'garage') continue; if (called && o.own && !o.guard && o.to === 'flag' && world.t - o.at > 4) { free.push(u); continue; }
     if (o.to === 'flag' && world.zones[o.id].side === side && !o.guard) free.push(u);                      // somebody was there first
     else if (o.to === 'hit' && o.own && !o.leash && world.t - o.at > 20) free.push(u); }
   if (!free.length) return; const jobs = plan(world, side, brain, free); let n = 0;

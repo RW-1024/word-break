@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Scrap art: every sprite</title>
+<style>body{margin:12px;background:#2a2830;color:#eee;font:14px system-ui}h2{margin:18px 0 6px;font-size:16px}canvas{image-rendering:pixelated;display:block;max-width:none}button{font:inherit;margin-right:6px}</style>
+<h1>Scrap art: every sprite, 3 times its size</h1>
+<p>Ground colour and looks: <span id="looks"></span></p><div id="sheet"></div>
+<script src="scrap-art.js"></script>
+<script>
+const A = ScrapArt, sheet = document.getElementById('sheet'), SIDES = [0, 1, -1], BIG = 3, moving = [];
+let look = location.hash.slice(1) || 'scrap';
+// one titled block: `cells` is a list of functions (frame) -> sprite or list of sprites laid over each other
+function block(title, cells, w, h, across) {
+  const head = document.createElement('h2'), cv = document.createElement('canvas'); head.textContent = title; across = across || Math.min(cells.length, Math.max(1, Math.floor(400 / w))); cv.width = across * w; cv.height = Math.ceil(cells.length / across) * h;
+  cv.style.width = cv.width * BIG + 'px'; sheet.append(head, cv); const c = cv.getContext('2d'), back = A.mapColours(look).ground;
+  const paint = frame => { c.fillStyle = back; c.fillRect(0, 0, cv.width, cv.height); cells.forEach((cell, i) => { const x0 = i % across * w, y0 = Math.floor(i / across) * h; for (const s of [].concat(cell(frame))) if (s) { const body = [].concat(cell(0))[0]; A.draw(c, s, x0 + Math.round((w - body.w) / 2) + body.ox, y0 + Math.round((h - body.h) / 2) + body.oy); } }); };
+  paint(0); moving.push(paint);
+}
+const DIRS = [0, 1, 2, 3, 4, 5, 6, 7], each = (list, make) => list.flatMap(make);
+function build() {
+  sheet.textContent = ''; moving.length = 0; A.setLook(look);
+  const land = document.createElement('canvas'), w = 37, h = 20, g = new Uint8Array(w * h), put = (x, y, a, b, k) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) g[j * w + i] = k; };
+  put(20, 0, 3, 20, 2); put(0, 12, 37, 2, 1); put(13, 0, 2, 20, 1); put(1, 1, 10, 8, 6); put(28, 0, 9, 4, 3); put(4, 15, 5, 3, 3); put(28, 6, 6, 4, 4); put(16, 3, 3, 4, 5); put(25, 15, 8, 3, 5);
+  land.width = w * 16; land.height = h * 16; land.style.width = land.width * 2 + 'px'; A.paintGround(land.getContext('2d'), { look, w, h, ground: g, seed: 1 }, 0, 0, w, h); sheet.append(land);
+  for (const side of SIDES) {
+    const name = ['nobody, grey', 'orange', 'teal'][side + 1];
+    for (const kind of A.ROBOTS) block(kind + ', ' + name, [...DIRS.map(d => f => A.robot(kind, side, d, 'walk', f)), ...['stand', 'shoot', 'cheer', 'wade'].map(p => f => A.robot(kind, side, 1, p, f))], 32, 40, 12);
+    for (const kind of A.VEHICLES) block(kind + ', ' + name, DIRS.map(d => f => [A.vehicle(kind, side, d, f & 3), A.turret(kind, side, d, 0, f & 3)]), 56, 56, 8);
+    for (const kind of A.GUNS) block(kind + ', ' + name, DIRS.map(d => f => A.gun(kind, side, d, f % 4 === 0)), 48, 46, 8);
+    block('buildings, ' + name, each(A.BUILDINGS, kind => [0, 1, 2].map(state => f => A.building(kind, side, state, f))), 176, 156, 3);
+    block('menu pictures, ' + name, [...A.ROBOTS, ...A.VEHICLES, ...A.GUNS].map(kind => () => A.icon(kind, side)), 38, 34);
+    block('talking heads, ' + name, each([...A.ROBOTS, 'boss'], kind => ['calm', 'shout', 'worry', 'happy'].map(mood => f => A.portrait(kind, side, mood, f))), 44, 44, 8);
+    block('flag, bits and rings, ' + name, [f => A.flag(side, f), ...Array.from({ length: 12 }, (_, n) => () => A.piece(side, n)), () => A.ring(24, side)], 30, 42);
+  }
+  block('rocks, drum, crate, decor', [0, 1, 2, 3].map(n => () => A.rock(n)).concat([() => A.drum(), () => A.crate()], DIRS.map(n => () => A.decor(n))), 36, 40);
+  block('wrecks and scorches', [...A.VEHICLES, ...A.GUNS].map(kind => () => A.wreck(kind)).concat([0, 1, 2].map(n => () => A.scorch(n))), 56, 50);
+  block('bridges', each(['h', 'v'], way => [0, 1].map(broken => () => A.bridge(way, way === 'h' ? 4 : 2, way === 'h' ? 2 : 4, broken))), 76, 84);
+  for (const kind of ['bullet', 'rivet', 'rocket', 'pull', 'flame', 'beam', 'shell', 'mortar', 'bomb']) block('shot: ' + kind, Array.from({ length: 16 }, (_, t) => f => A.shot(kind, t, f & 3)), 26, 26, 16);
+  for (let size = 1; size < 5; size++) block('blast ' + size, Array.from({ length: 10 }, (_, f) => () => A.boom(size, f)), [40, 64, 96, 136][size - 1], [40, 64, 96, 136][size - 1], 10);
+  block('smoke, flame, spark, splash, muzzle, go mark, arrow', [...[0, 1, 2, 3, 4, 5].map(f => () => A.puff(f)), ...each(['flame', 'spark', 'splash', 'muzzle', 'goMark'], what => [0, 1, 2, 3].map(f => () => A[what](f))), () => A.arrowTip()], 34, 36);
+  block('panels', ['plain', 'inset', 'button', 'pressed'].map(kind => () => A.panel(90, 60, kind)), 98, 68);
+  block('letters', ['ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '0123456789 !?.,:/%+-'].map(t => () => A.letters(t, '#ffe9a0')), 160, 14, 1);
+}
+for (const name of A.LOOKS) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { look = name; location.hash = name; build(); }; document.getElementById('looks').append(b); }
+build(); let tick = 0; setInterval(() => { tick++; moving.forEach(paint => paint(tick)); }, 220);
+</script>
