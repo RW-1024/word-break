@@ -326,8 +326,8 @@ const SCRAP_FIELDS = [
   ['scrapHint', 'Help when they\'re stuck', 'check', 'After a while with nobody touching it, an arrow shows a good move: 9 seconds on level 1, 15 on level 2, 45 on the rest'],
 ];
 const SCRAP_LEVELS = [
-  ['1', 'First battle', 'A small, open map with 6 territories. Tapping a flag is enough: the nearest robots run there. The other side only goes for flags, one squad at a time, and never for the fort, so it can\'t be lost. About 5 minutes.'],
-  ['2', 'Easy', '9 territories. Rocket robots, the first tanks, guns to climb into and empty tanks to grab. Their fort mends itself, so it\'s very hard to lose.'],
+  ['1', 'First battle', 'A small, open map with 6 territories. Tapping a flag is enough: the nearest robots run there. The other side only goes for flags, one squad at a time, and never for the fort, so it can\'t be lost. A few minutes.'],
+  ['2', 'Easy', '9 territories. Rocket robots, the first tanks, guns to climb into and empty tanks to grab. Their own fort can\'t be knocked down, so it still can\'t be lost.'],
   ['3', 'Medium', '12 territories, with rivers, bridges, bombs to pick up and magnet robots that pull the driver out of a tank. It can be lost.'],
   ['4', 'Hard', '14 territories on a big map. Flame robots, carriers, crane trucks that mend bridges, long-range guns, and a radar that shows the other side on the small map.'],
   ['5', 'Full strength', 'A full-size war for a grown-up: 16 territories, 12 factories, every robot, tank and gun, and an opponent that attacks on several sides at once, by the same rules as the player.'],

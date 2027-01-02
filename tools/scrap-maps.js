@@ -7,7 +7,7 @@
      node tools/scrap-maps.js 0 40 5 even only one part: maps, even, child, players or save
 
    maps     every map has to pass ScrapRules.check, come out the same from the same seed, and be made quickly
-   even     the computer against itself with the same brain on both sides: neither side may win much more than the other, and the game has to take a fair time
+   even     the computer against itself with the same brain on both sides (without the mercy it shows a small player on levels 2 and 3): neither side may win much more than the other, and the game has to take a fair time
    child    level 1: somebody who only taps the nearest flag that isn't theirs every 8 seconds, and the enemy fort when all are
    players  three scripted players against the level's own computer: weak (one hint followed every 9 s, factories left alone), medium (every 3 s, and it picks
             what the factories make), strong (the level 5 brain)
@@ -47,7 +47,7 @@ for (const level of ONLY) {
   }
   if (part('even') && GAMES && level > 1) {
     const won = [0, 0], how = {}, times = []; let open = 0, stuck = 0; const t = { steps: 0, time: 0, slowest: 0, units: 0 };
-    for (let seed = FROM; seed < FROM + GAMES; seed++) { const { w, seen } = play(level, seed, [true, true], { lose: true }); add(seen); stuck += seen.stuck; t.steps += seen.steps; t.time += seen.time; t.slowest = Math.max(t.slowest, seen.slowest); t.units = Math.max(t.units, seen.units); if (!w.over) { open++; continue; } won[w.over.won]++; how[w.over.how] = (how[w.over.how] || 0) + 1; times.push(w.t); }
+    for (let seed = FROM; seed < FROM + GAMES; seed++) { const { w, seen } = play(level, seed, [{ mercy: 0 }, { mercy: 0 }], { lose: true }); add(seen); stuck += seen.stuck; t.steps += seen.steps; t.time += seen.time; t.slowest = Math.max(t.slowest, seen.slowest); t.units = Math.max(t.units, seen.units); if (!w.over) { open++; continue; } won[w.over.won]++; how[w.over.how] = (how[w.over.how] || 0) + 1; times.push(w.t); }
     const s = times.slice().sort((a, b) => a - b); console.log(`level ${level}: computer against itself ${won[0]} : ${won[1]}${open ? `, ${open} without an end` : ''}; ${s.length ? `${min(s[0])} to ${min(s[s.length - 1])} min, middle ${min(middle(s))}, most between ${min(s[Math.floor(s.length * 0.1)])} and ${min(s[Math.floor(s.length * 0.9)])}` : ''}; ${JSON.stringify(how)}; ${stuck} stuck; ${(t.time / t.steps).toFixed(2)} ms a step, ${t.slowest.toFixed(1)} at most, up to ${t.units} units`);
     if (open) fault(`level ${level}: ${open} games without an end`); const n = won[0] + won[1]; if (Math.abs(won[0] - n / 2) > 0.05 * n + 2 * Math.sqrt(n) / 2) fault(`level ${level}: one side wins too often`); if (GAMES > 3 && s.length && (middle(s) < SPAN[level][0] * 60 || middle(s) > SPAN[level][1] * 60)) fault(`level ${level}: games take ${min(middle(s))} minutes`);
   }
