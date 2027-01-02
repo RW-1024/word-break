@@ -380,8 +380,8 @@ function makeWorld(map, options) {
   for (const b of map.buildings) {
     const side = map.zones[b.zone].side, hp = b.kind === 'fort' ? L.fort.hp : BUILDINGS[b.kind].hp, now = { id: b.id, kind: b.kind, zone: b.zone, x: b.x, y: b.y, w: b.w, h: b.h, side, hp, maxHp: hp, wrecked: false, making: null, left: 0, secs: 0, full: false, hurtAt: -99, state: 0,
       choices: b.kind === 'fort' ? L.robots.slice(0, 2) : b.kind === 'robotworks' ? [...L.robots, ...L.guns] : b.kind === 'motorworks' ? L.vehicles.slice() : [] };
-    // a fort's two guns stand on its front corners; they have to be silenced before robots can get in
-    if (b.kind === 'fort') { now.open = false; now.guns = [0.9, b.w - 0.9].map(x => ({ x: b.x + x, y: b.y + b.h - 1.2, hp: L.fort.gun, maxHp: L.fort.gun, cool: 0, aim: 2, firing: 99, target: 0 })); }
+    // a fort's two guns stand half way down its sides, where they cover the same ground whichever way the fort faces the enemy; they have to be silenced before robots can get in
+    if (b.kind === 'fort') { now.open = false; now.guns = [0.9, b.w - 0.9].map(x => ({ x: b.x + x, y: b.y + b.h / 2, hp: L.fort.gun, maxHp: L.fort.gun, cool: 0, aim: 2, firing: 99, target: 0 })); }
     world.buildings.push(now);
   }
   attach(world, options.rnd);
@@ -828,7 +828,7 @@ function listJobs(world, side, brain) {
     else if (brain.defend && near > 1) jobs.push({ to: { zone: z.id }, x: z.flag.x, y: z.flag.y, value: z.home === side ? 40 : 17, need: near * 1.1, sent: 0, most: 1 + Math.ceil(near / 4), guard: true, flag: z.id, home: z.home === side });
   }
   const fort = world.buildings.find(b => b.kind === 'fort' && b.side === foe);
-  if (brain.fort && fort) { const d = doorOf(fort), near = danger(world, side, d.x, d.y, 11), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if ((land > 0.66 && lead > 1.15) || lead > 2.2 || world.t > 900) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.5 * late) + (fort.open ? 3 : 18), sent: 0, most: 30, fort: true }); }
+  if (brain.fort && fort) { const d = { x: fort.x + fort.w / 2, y: fort.y + fort.h / 2 }, near = danger(world, side, d.x, d.y, 12), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if ((land > 0.66 && lead > 1.15) || lead > 2.2 || world.t > 900) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.5 * late) + (fort.open ? 3 : 18), sent: 0, most: 30, fort: true, doorX: doorOf(fort).x, doorY: doorOf(fort).y }); }
   if (brain.grab) for (const v of world.units) if (v.side < 0) { const gun = v.type === 'gun', w = KINDS[v.kind].worth; if (gun && zoneAt(world, v.x, v.y).side === foe) continue; const near = danger(world, side, v.x, v.y, 7); jobs.push({ to: { unit: v.id }, x: v.x, y: v.y, value: gun ? 2 + w * 0.3 : 3 + w * 1.1, need: near * 0.7, sent: 0, most: 1, robots: true, board: v.id, worth: w }); }
   for (const b of world.bridges) if (b.broken) jobs.push({ to: { bridge: b.id }, x: b.x + b.w / 2, y: b.y + b.h / 2, value: 20, need: 0, sent: 0, most: 1, fixer: true }); for (const b of world.buildings) if (b.side === side && b.hp < b.maxHp * 0.8) jobs.push({ to: { building: b.id }, x: b.x + b.w / 2, y: b.y + b.h + 1, value: b.wrecked ? 30 : 15, need: 0, sent: 0, most: 1, fixer: true });
   // fight their army where it stands, if nothing better offers
@@ -841,7 +841,7 @@ function plan(world, side, brain, free) {
   for (const u of world.units) if (u.side === side && u.order && !free.includes(u)) { const j = jobOf(jobs, u.order); if (j) { j.sent += worth(u); j.most--; if (!busy.has(j)) { busy.add(j); fronts++; } } }
   const pairs = []; for (const u of free) for (const j of jobs) {
     if ((j.fixer ? u.kind !== 'fixer' : u.kind === 'fixer') || (j.robots && u.type !== 'robot')) continue; if (j.board && (j.worth < KINDS[u.kind].worth * 0.8 || (u.men < 2 && j.worth < 8))) continue; if (u.type === 'vehicle' && j.fort !== true && u.hp < u.maxHp * 0.3) continue;
-    const s = secondsTo(world, u, j.x, j.y); if (s > 1e8) continue; let v = j.value; if (j.fort && u.kind === 'scout') v *= 0.6; if (j.flag !== undefined && !j.need && KINDS[u.kind].worth > 15) v *= 0.7; if (j.hunt && u.type === 'robot') v *= KINDS[u.kind].versus[1]; pairs.push({ u, j, s: v / (9 + s) }); }
+    const s = secondsTo(world, u, j.doorX || j.x, j.doorY || j.y); if (s > 1e8) continue; let v = j.value; if (j.fort && u.kind === 'scout') v *= 0.6; if (j.flag !== undefined && !j.need && KINDS[u.kind].worth > 15) v *= 0.7; if (j.hunt && u.type === 'robot') v *= KINDS[u.kind].versus[1]; pairs.push({ u, j, s: v / (9 + s) }); }
   pairs.sort((a, b) => b.s - a.s || a.u.id - b.u.id); const used = new Set(), out = [];
   // a job nobody has the strength for is left alone: add up who would come
   const could = new Map(); for (const p of pairs) { const c = could.get(p.j) || 0; could.set(p.j, c + worth(p.u)); }

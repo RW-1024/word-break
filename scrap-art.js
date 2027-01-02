@@ -28,7 +28,7 @@ const RAMPS = {
   track: ramp('0a090d 17161a 27252a 3a373a 514d4c 6f6a61 969080'),
   rust: ramp('240f12 47201b 723822 9c562a c27a38 e0a655 f7d48c'),
   brass: ramp('2e180d 5e3612 925e16 c38d22 e8ba3b fbe070 fff8c2'),
-  red: ramp('2e0817 5f0f1d 961c1c c93421 ea5a35 fb8c5c ffc79c'),
+  red: ramp('2a0614 5a0b1a 931418 c8231b ea4427 fb7a48 ffc79c'),
   hot: ramp('3a0a14 86170f cf3708 f8700a ffae22 ffe45e fffcdc'),
   smoke: ramp('1a151a 302a2e 4c4547 6f6663 958a82 bcb0a2 e4dac8'),
   glass: ramp('0a1830 12355c 1a5f93 2b95c6 5fcbe8 a8f0f6 f2ffff'),
@@ -379,7 +379,7 @@ const LAMP_ON = { a: RAMPS.lamp[5], b: RAMPS.lamp[3], k: INK, w: 0xffffffff >>> 
 
 const BORE = shine(RAMPS.iron, 0), GUNMETAL = plain(RAMPS.iron, 1.1), CHROME = plain(RAMPS.steel, 0.5), TYRE = plain(RAMPS.track, 0.9), LID = plain(RAMPS.steel, 0.3);
 // painted armour: the side's colour, glossy, chipped here and there down to the metal
-const shellOf = side => plain(SIDE_RAMP(side), 0.5, (x, y, z) => { const chip = z < 5 ? blotch(x * 1.2 + 33, y * 1.2 + 47, 2.4) + blotch(x + 90, z + 47, 2.4) : 0; if (chip > 1.62) { swap = RAMPS.hull; return -0.4; } return chip > 1.55 ? -0.9 : 0; });
+const shellOf = side => plain(SIDE_RAMP(side), 0.5, (x, y, z) => { const chip = z < 5 ? blotch(x * 1.2 + 33, y * 1.2 + 47, 2.4) + blotch(x + 90, z + 47, 2.4) : 0; if (chip > 1.74) { swap = RAMPS.hull; return -0.4; } return chip > 1.69 ? -0.9 : 0; });
 const SHELL = [-1, 0, 1].map(shellOf), shell = side => SHELL[side + 1];
 // bare hulls: dark olive metal with brown patches
 const HULL = plain(RAMPS.hull, 0.5, (x, y, z) => { if (blotch(x + 61, y + z + 23, 6) > 0.62) swap = RAMPS.mud; return 0; });
@@ -473,9 +473,9 @@ const ROBOTS = {
     for (const a of [-1, 1]) arm(m, CHROME, GUNMETAL, 0, a * 4.9, 9.6, 2.4 + a * s.swing * 0.5, a * 6.2, 5.8, 1.4);
   },
 };
-function robotPad(kind, side, dir, pose, frame, scale) {
+function robotPad(kind, side, dir, pose, frame, scale, shadow) {
   const m = new Model(), s = stance(pose, frame); s.turn = dir * Math.PI / 4; ROBOTS[kind](m, side, s);
-  const pad = render(m, { turn: s.turn, scale: scale || 1, tall: s.tall, lift: s.lift, roll: s.roll, pitch: s.pitch });
+  const pad = render(m, { turn: s.turn, scale: scale || 1, shadow, tall: s.tall, lift: s.lift, roll: s.roll, pitch: s.pitch });
   if (pose !== 'wade') return pad.trim();
   // a ring of water round the legs
   const water = [0xffe8d8b8 >>> 0, 0xffc9a878 >>> 0], rx = (kind === 'thumper' ? 12 : 9) + frame, out = new Pad(pad.w + 8, pad.h + 8, pad.ox + 4, pad.oy + 4);
@@ -506,7 +506,7 @@ const bumper = (m, x, y, z, r) => m.drum(CHROME, x, -y, z, x, y, z, r, r, 4);
 const VEHICLES = {
   // a jumping bean on four balloons
   buggy(m, side, roll) {
-    tyres(m, [-7, 7], 7, 4.9, 5.4, roll); m.bun(HULL, 0, 0, 7, 10.4, 6, 4.4, 2.5); m.bun(team(side), 5, 0, 9.4, 5, 5, 3.6, 2.2); m.bun(GUNMETAL, -7, 0, 9.4, 4, 4.6, 3.6, 2.6); exhaust(m, -9.4, 2.8, 9, 4, 1.5); exhaust(m, -9.4, -2.8, 9, 4, 1.5);
+    tyres(m, [-7, 7], 7, 4.9, 5.4, roll); m.bun(HULL, 0, 0, 7, 10.4, 6, 4.4, 2.5); m.bun(shell(side), 3.6, 0, 9.4, 6.6, 6.2, 4.2, 2.2); m.bun(GUNMETAL, -7, 0, 9.4, 4, 4.6, 3.6, 2.6); exhaust(m, -9.4, 2.8, 9, 4, 1.5); exhaust(m, -9.4, -2.8, 9, 4, 1.5);
     bumper(m, 10, 4.4, 5, 1.6); headlamp(m, 9.2, 3, 9, 1.7); headlamp(m, 9.2, -3, 9, 1.7);
   },
   tank(m, side, roll) {
@@ -544,7 +544,7 @@ const VEHICLES = {
 // what sits on top, its middle over the body's middle ; `k` how far the barrel is squashed back, `lid` how far the lid has jumped
 function hatch(m, x, y, z, r, lid, side) { m.drum(CHROME, x, y, z - 1.4, x, y, z + 1, r + 0.7, r + 0.5, 3); m.bun(side === undefined ? LID : team(side), x, y, z + 1 + lid, r, r, r * 0.55, 2.2); m.ball(CHROME, x, y, z + 1.4 + lid + r * 0.5, 0.9); }
 const TURRETS = {
-  buggy(m, side, k, lid) { m.bun(team(side), -1, 0, 14, 5, 4.9, 4.6, 2.2, 3); barrel(m, 0, 15, 2, 10, 2, k); hatch(m, -2.4, 0, 18, 2, lid); },
+  buggy(m, side, k, lid) { m.bun(shell(side), -1, 0, 14, 5.8, 5.6, 5.2, 2.2, 3); barrel(m, 0, 15, 2, 10.6, 2, k); hatch(m, -2.4, 0, 18.6, 2, lid); },
   tank(m, side, k, lid) { m.bun(shell(side), -0.8, 0, 15, 8.4, 8, 7.4, 2.2, 4); barrel(m, 0, 16.4, 4, 15, 3, k); hatch(m, -3, -1, 21.6, 3, lid); m.rod(IRON, -5.6, 4, 18, -7.6, 4.6, 27, 0.55); m.ball(RED, -7.6, 4.6, 27.4, 1.2); },
   bruiser(m, side, k, lid) { m.bun(shell(side), -1, 0, 18.4, 10.6, 10, 8.8, 2.3, 5); barrel(m, 0, 19.6, 5, 18.6, 4, k); hatch(m, -4, -2, 26.2, 3.6, lid); m.bun(GUNMETAL, -9.6, 0, 18, 3.6, 6, 3.6, 2.4); m.rod(IRON, -6.6, 6, 22, -8.6, 6.6, 32, 0.55); m.ball(RED, -8.6, 6.6, 32.4, 1.3); rivets(m, [[4, 7.4, 21], [4, -7.4, 21]], 1.1); },
   crawler(m, side, k, lid) { m.bun(shell(side), -1, 0, 21.4, 12.6, 12, 9.6, 2.4, 5.4); for (const a of [-1, 1]) barrel(m, a * 5.2, 22, 6, 20, 3.9, a > 0 ? k : k * 0.35); m.bun(team(side), -4, 0, 30, 6, 6, 4.6, 2.2); m.bun(GLASS, 0, 0, 30.6, 2.6, 3.6, 2.2, 2.3); hatch(m, -5, 0, 34, 2.8, lid); m.bun(GUNMETAL, -12, 0, 21, 3.4, 7, 4, 2.4); },
@@ -602,92 +602,86 @@ const BRICKS = lift => plain(RAMPS.brick, lift, (x, y, z, nx, ny, nz) => { if (n
 const SHUTTER = plain(RAMPS.steel, 0.5, (x, y, z) => (z + 200) % 3 < 1.45 ? -1.1 : 0.2);
 const SLAB = plain(RAMPS.concrete, -0.3, (x, y, z, nx, ny, nz) => nz > 0.7 ? (near(x, 16) < 0.5 || near(y, 16) < 0.5 ? -1 : 0) + (blotch(x + 200, y + 200, 9) > 0.66 ? -0.8 : 0) + (chance(Math.round(x) + 300, Math.round(y) + 300, 1) > 0.975 ? -1 : 0) : -0.3);
 
+// roofs in the side's colour: fat glossy vaults with ribs pressed into them
+const vaultOf = side => plain(SIDE_RAMP(side), 0.5, (x, y, z) => { const v = (x + 400) % 9; return (v < 1 ? -1.6 : v < 2 ? 0.8 : 0) + (blotch(x + 70, y + z + 70, 5) > 0.84 ? (swap = RAMPS.hull, -0.3) : 0); });
+const VAULT = [-1, 0, 1].map(vaultOf), vault = side => VAULT[side + 1];
+const PLASTER = plain(RAMPS.concrete, 0.3, (x, y, z) => (blotch(x + 90, y + z + 90, 6) > 0.72 ? -0.8 : 0) + (chance(Math.round(x + 300), 5, 5) > 0.86 && z < 2 ? -0.7 : 0));
 class Site extends Model {
-  constructor(w, h, side) { super(); this.wide = w; this.deep = h; this.side = side; this.live = []; this.trim = team(side); this.box(SLAB, 1, w - 1, 2, h - 0.5, 0, 2.6); }
+  constructor(w, h, side) { super(); this.wide = w; this.deep = h; this.side = side; this.live = []; this.trim = shell(side); this.box(SLAB, 1, w - 1, 2, h - 0.5, 0, 2.6); }
   lamp(x, y, z, ramp, beat) { this.live.push({ what: 'lamp', x, y: y - z * RISE, ramp, beat: beat || 0 }); return this; }
-  fan(x, y, z, r) { this.rod(STEEL, x, y, z - 3, x, y, z, r + 1.6); this.rod(shine(RAMPS.iron, 0.3), x, y, z, x, y, z + 0.3, r); this.live.push({ what: 'fan', x, y: y - z * RISE, r }); return this; }
-  chimney(x, y, z, top, r, mat) { this.rod(mat || BRICKS(0), x, y, z, x, y, top, r, r * 0.8); this.rod(STEEL, x, y, top - 3, x, y, top, r * 0.8 + 0.9); this.rod(shine(RAMPS.iron, 0), x, y, top, x, y, top + 0.3, r * 0.62); this.live.push({ what: 'smoke', x, y: y - top * RISE, r }); return this; }
-  pipe(points, r, mat) { for (let i = 1; i < points.length; i++) { const a = points[i - 1], b = points[i]; this.rod(mat || RUSTY, a[0], a[1], a[2], b[0], b[1], b[2], r); this.ball(mat || RUSTY, b[0], b[1], b[2], r + 0.5); } return this; }
-  // a way in: frame, shutter, warning stripes on the sill, a lamp at each side
+  fan(x, y, z, r) { this.drum(CHROME, x, y, z - 5, x, y, z, r + 2.4, r + 2, 3); this.drum(BORE, x, y, z - 1, x, y, z + 0.4, r, r); this.live.push({ what: 'fan', x, y: y - z * RISE, r }); return this; }
+  // pot-bellied stacks with a fat lip
+  chimney(x, y, z, top, r, mat) { this.drum(mat || BRICKS(0.6), x, y, z - 2, x, y, top, r * 1.25, r * 0.85, 4); this.drum(CHROME, x, y, top - 4, x, y, top + 0.6, r * 1.25, r * 1.3, 3); this.drum(this.trim, x, y, top - 11, x, y, top - 7, r * 1.15, r * 1.1, 4); this.drum(BORE, x, y, top - 1, x, y, top + 1, r * 0.8, r * 0.8); this.live.push({ what: 'smoke', x, y: y - top * RISE, r }); return this; }
+  pipe(points, r, mat) { for (let i = 1; i < points.length; i++) { const a = points[i - 1], b = points[i]; this.rod(mat || RUSTY, a[0], a[1], a[2], b[0], b[1], b[2], r * 1.3); this.ball(CHROME, b[0], b[1], b[2], r * 1.3 + 0.9); } return this; }
+  // a way in: fat posts in the side's colour, a striped roll over the top, a shutter, lamps
   door(x, y, half, high, z) {
     z = z || 2.6;
-    this.box(STEEL, x - half - 4, x + half + 4, y - 3, y + 2.5, z, z + high + 4); this.box(SHUTTER, x - half, x + half, y, y + 2.8, z, z + high); this.box(STRIPES, x - half - 4, x + half + 4, y + 2, y + 3.4, z + high, z + high + 4);
-    this.box(this.trim, x - half - 4, x - half, y + 1, y + 3.2, z, z + high); this.box(this.trim, x + half, x + half + 4, y + 1, y + 3.2, z, z + high);
-    this.lamp(x - half - 2, y + 3, z + high - 2, RAMPS.red, 0); this.lamp(x + half + 2, y + 3, z + high - 2, RAMPS.red, 2); return this;
+    this.box(DARK, x - half - 2, x + half + 2, y - 4, y + 0.6, z, z + high + 2); this.box(SHUTTER, x - half, x + half, y, y + 1.4, z, z + high);
+    for (const a of [-1, 1]) { this.drum(this.trim, x + a * (half + 2.4), y + 1, z - 1, x + a * (half + 2.4), y + 1, z + high + 2, 3.8, 3.5, 4); this.ball(CHROME, x + a * (half + 2.4), y + 1, z + high + 3, 3); this.lamp(x + a * (half + 2.4) - 0.5, y + 4.4, z + high - 3, RAMPS.red, a + 1); }
+    this.drum(STRIPES, x - half - 1, y + 1, z + high + 2, x + half + 1, y + 1, z + high + 2, 3, 3, 4); return this;
   }
-  tank(x, y, r, z0, z1, mat) { this.rod(mat || STEEL, x, y, z0, x, y, z1, r); this.ball(mat || STEEL, x, y, z1, r, r, r * 0.45); this.rod(this.trim, x, y, (z0 + z1) / 2 - 1.5, x, y, (z0 + z1) / 2 + 1.5, r + 0.4); return this; }
-  sign(x, y, z, rows) { this.box(DARK, x - rows[0].length / 2 - 2, x + rows[0].length / 2 + 2, y - 1, y, z - rows.length / 2 / RISE - 2.6, z + rows.length / 2 / RISE + 2.6); const ramp = SIDE_RAMP(this.side); this.mark(x, y, z, rows, { o: ramp[4], O: ramp[6], d: ramp[2], y: RAMPS.lamp[5], s: RAMPS.steel[5], k: INK, r: RAMPS.red[4] }, 3); return this; }
+  tank(x, y, r, z0, z1, mat) { this.bun(mat || CHROME, x, y, (z0 + z1) / 2, r * 1.15, r * 1.15, (z1 - z0) / 2 + r * 0.5, 3); this.drum(this.trim, x, y, (z0 + z1) / 2 - 2, x, y, (z0 + z1) / 2 + 2, r * 1.28, r * 1.28, 3); this.ball(CHROME, x, y, z1 + r * 0.4, 1.6); return this; }
+  sign(x, y, z, rows) { const w = rows[0].length / 2 + 4, h = rows.length / 2 / RISE + 4; this.puff(CHROME, x - w, x + w, y - 3, y, z - h, z + h, 4); this.box(DARK, x - w + 2, x + w - 2, y - 1, y + 0.3, z - h + 2, z + h - 2); const ramp = SIDE_RAMP(this.side); this.mark(x, y + 0.4, z, rows, { o: ramp[4], O: ramp[6], d: ramp[2], y: RAMPS.lamp[5], s: RAMPS.steel[5], k: INK, r: RAMPS.red[4] }, 4); return this; }
+  dome(mat, x, y, z, r, high) { this.drum(CHROME, x, y, z - 1.5, x, y, z + 1.5, r + 1.6, r + 1.6, 3); return this.bun(mat, x, y, z, r, r, high, 2, 2); }
 }
 const SIGN_ROBOT = ['....OO....', '.oooooooo.', '.oyyooyyo.', '.oyyooyyo.', 'dooooooood', '.odddddoo.', '.oooooooo.'];
 const SIGN_WHEEL = ['..ssssss..', '.sskkkkss.', 'sskkookkss', 'sskookkoss', 'sskoookkss', '.sskkkkss.', '..ssssss..'];
 const SIGN_WRENCH = ['ss.....ss', 'sss...sss', '.ssssss..', '...sss...', '.ssssss..', 'sss...sss', 'ss.....ss'];
 
 const BUILDINGS = {
-  // home: a squat iron stronghold, four corner drums, a big gate under a command deck
+  // home: a squat iron stronghold, four fat drums under domes, a great dome of a command deck and a big gate
   fort(side) {
-    const m = new Site(144, 112, side), hull = wall(RAMPS.concrete, 0, null, 12), keep = wall(SIDE_RAMP(side), 0, { from: -3, to: 2.4, every: 11, wide: 5 });
-    m.box(hull, 12, 132, 12, 98, 2, 20, { side: 2, front: 0 });
-    m.box(ribs(RAMPS.iron, 0.9, 4, true), 18, 126, 18, 92, 19, 21);
-    for (let x = 30; x <= 114; x += 12) if (x < 50 || x > 94) m.box(hull, x - 4, x + 4, 91, 98, 20, 25);
-    for (const [x, y, top] of [[15, 21, 26], [129, 21, 26], [17, 92, 31], [127, 92, 31]]) {
-      m.rod(hull, x, y, 2, x, y, top, 14.5, 13); m.rod(STEEL, x, y, top - 1, x, y, top + 2, 14.6); m.rod(m.trim, x, y, top + 1, x, y, top + 8, 11.5, 5); m.ball(STEEL, x, y, top + 8, 4.4, 4.4, 2.6);
-      m.rod(STRIPES, x, y, top - 7, x, y, top - 4, 13.9);
-    }
-    for (const x of [17, 127]) { m.box(DARK, x - 4, x + 4, 102, 106, 14, 20); m.rod(IRON, x - 2, 104, 17, x - 2, 112, 15, 1.4); m.rod(IRON, x + 2, 104, 17, x + 2, 112, 15, 1.4); }
-    // the command deck
-    m.box(keep, 42, 102, 26, 74, 20, 36, { side: 2, front: 2 }); m.box(STEEL, 40, 104, 24, 76, 35, 37.6, { corner: 4 }); m.box(wall(RAMPS.iron, 1, { from: -1.6, to: 3, every: 6, wide: 4 }), 53, 91, 34, 64, 37, 47, { side: 2, front: 2, corner: 3 }); m.box(m.trim, 51, 93, 32, 66, 46, 49, { corner: 5, side: 2, front: 2 });
-    m.ball(GLASS, 72, 47, 48, 9, 9, 6); m.rod(STEEL, 86, 38, 48, 86, 38, 66, 0.9); m.lamp(86, 38, 67, RAMPS.red, 1); m.rod(STEEL, 58, 38, 48, 58, 38, 60, 0.9); m.box(STEEL, 54, 62, 37.4, 38.6, 56, 57.4);
+    const m = new Site(144, 112, side), hull = wall(RAMPS.hull, 0.5, null, 12);
+    m.puff(PLASTER, 8, 136, 10, 102, -14, 22, 4); m.box(ribs(RAMPS.hull, 0.2, 4, true), 22, 122, 22, 90, 20, 22.4);
+    for (const [x, y, top] of [[17, 23, 25], [127, 23, 25], [18, 92, 29], [126, 92, 29]]) { m.drum(hull, x, y, 0, x, y, top, 16.4, 15, 4); m.drum(STRIPES, x, y, top - 9, x, y, top - 5, 16, 16, 4); m.dome(shell(side), x, y, top, 13, 11); m.ball(CHROME, x, y, top + 11, 2.6); }
+    for (const x of [18, 126]) { m.ball(GUNMETAL, x, 105, 15, 5.4); for (const a of [-2.6, 2.6]) { m.drum(GUNMETAL, x + a, 106, 15, x + a, 113, 13, 2, 2.2, 4); m.drum(CHROME, x + a, 111, 13.6, x + a, 114, 12.8, 2.9, 3, 3); } }
+    // the command deck: a fat collar with lit windows, and the dome
+    m.drum(wall(RAMPS.hull, 0.8, { from: -3, to: 4, every: 9, wide: 6 }), 72, 48, 20, 72, 48, 34, 33, 31, 4); m.drum(CHROME, 72, 48, 32, 72, 48, 36, 32.5, 32, 3); m.bun(shell(side), 72, 48, 35, 28, 27, 20, 2, 2);
+    m.drum(CHROME, 72, 46, 52, 72, 46, 55, 11, 11, 3); m.bun(GLASS, 72, 46, 54, 9.4, 9.4, 7.4, 2, 2); m.rod(CHROME, 92, 34, 46, 94, 33, 66, 1); m.lamp(94, 33, 67, RAMPS.red, 1); for (const a of [-18, 18]) m.ball(CHROME, 72 + a, 62, 46, 2);
     // the gate
-    m.box(hull, 48, 96, 88, 106, 2, 27, { front: 1.4 }); m.door(72, 105, 13, 17); m.box(STEEL, 46, 98, 87, 107, 26, 29); m.sign(72, 107.4, 26.6, ['oo.oooo.oo', '.oooooooo.', '..yyooyy..', '..oooooo..', '...o..o...']);
-    m.fan(31, 44, 22, 6); m.fan(31, 66, 22, 6); m.box(STEEL, 108, 124, 36, 72, 20, 27, { side: 1 }); for (let y = 41; y < 70; y += 6) m.box(DARK, 110, 122, y, y + 2.6, 26.8, 27.6);
-    m.pipe([[104, 46, 20], [104, 46, 29], [112, 46, 29], [112, 46, 24]], 1.8); m.pipe([[24, 78, 20], [24, 78, 25], [44, 78, 25], [44, 74, 25]], 1.8); m.chimney(116, 30, 20, 40, 4.4, RUSTY);
-    m.lamp(36, 99, 12, RAMPS.lamp, 0); m.lamp(108, 99, 12, RAMPS.lamp, 0); return m;
+    m.puff(hull, 44, 100, 80, 107, -12, 31, 4); m.door(72, 106.4, 14, 17); m.sign(72, 105, 33, ['oo..oooo..oo', '.oooooooooo.', '..oyyooyyo..', '...oooooo...', '....o..o....']);
+    m.fan(28, 48, 25, 6); m.fan(28, 67, 25, 6); m.tank(114, 62, 7, 20, 30); m.chimney(116, 40, 20, 42, 5, RUSTY); m.pipe([[104, 52, 24], [110, 52, 26], [114, 56, 24]], 1.8); m.pipe([[28, 78, 20], [28, 80, 26], [46, 74, 26]], 1.8);
+    m.lamp(38, 102.6, 10, RAMPS.lamp, 0); m.lamp(105, 102.6, 10, RAMPS.lamp, 0); return m;
   },
-  // robots come from here: a brick hall with a saw-tooth glass roof and two stacks
+  // robots come from here: a brick hall under three fat vaults, and two stacks
   robotworks(side) {
-    const m = new Site(96, 80, side), hall = BRICKS(0.2);
-    m.chimney(12, 15, 2, 46, 6); m.chimney(27, 12, 2, 40, 5);
-    m.box(hall, 6, 90, 18, 68, 2, 21); m.box(STEEL, 4.6, 91.4, 16.6, 69.4, 20, 22.4);
-    for (let i = 0; i < 3; i++) { const y = 21 + i * 15; m.box(ribs(SIDE_RAMP(side), 0, 4), 9, 62, y, y + 14, 22, 33, { left: 11 }); m.box(shine(RAMPS.glass, 3), 11, 60, y + 13.4, y + 14.4, 23.6, 31.4); for (let x = 19; x < 60; x += 8) m.box(STEEL, x, x + 1.4, y + 13.6, y + 15, 23, 32); }
-    m.box(wall(RAMPS.iron, 1), 66, 87, 22, 52, 22, 32, { side: 1, front: 1 }); m.fan(76.5, 31, 33.6, 6); m.fan(76.5, 45, 33.6, 4.6);
-    for (const x of [16, 80]) { m.box(shine(RAMPS.lamp, 3.4), x - 5, x + 5, 68, 69, 9, 16); m.box(STEEL, x - 6, x + 6, 68, 70, 7.4, 9); m.box(STEEL, x - 0.7, x + 0.7, 68, 69.8, 9, 16); m.box(STEEL, x - 5, x + 5, 68, 69.6, 12, 13); }
-    m.box(wall(RAMPS.concrete, 0), 28, 68, 62, 74, 2, 25); m.box(STEEL, 26.6, 69.4, 61, 75, 24, 26.4); m.door(48, 73, 10, 14); m.sign(48, 75.8, 27, SIGN_ROBOT);
-    m.pipe([[92, 30, 3], [92, 30, 15], [92, 60, 15], [92, 60, 3]], 2); m.pipe([[4, 40, 3], [4, 40, 17], [4, 62, 17], [4, 62, 3]], 2, IRON); m.tank(83, 62, 6, 20, 32); m.lamp(76, 60, 24, RAMPS.green, 1); return m;
+    const m = new Site(96, 80, side), hall = BRICKS(0.5);
+    m.chimney(13, 15, 2, 47, 6); m.chimney(29, 12, 2, 41, 5); m.box(hall, 6, 90, 18, 67, 2, 20); m.drum(CHROME, 5, 67, 20, 91, 67, 20, 2.4, 2.4, 4);
+    for (let i = 0; i < 3; i++) { const y = 24 + i * 15; m.drum(vault(side), 8, y, 21, 62, y, 21, 9.4, 9.4, 4); for (const x of [18, 35, 52]) { m.bun(CHROME, x, y + 4, 27, 6.4, 5, 4.4, 3); m.bun(GLASS, x, y + 5.4, 27.6, 5, 4.6, 3.8, 3); } }
+    m.puff(HULL, 64, 89, 20, 53, 8, 30, 4); m.fan(76.5, 30, 32, 6.4); m.fan(76.5, 45, 32, 4.6); m.tank(83, 62, 6.4, 18, 30);
+    for (const x of [15, 81]) { m.puff(CHROME, x - 7, x + 7, 65, 69.4, 5, 17, 4); m.box(shine(RAMPS.lamp, 3.6), x - 4.6, x + 4.6, 69, 69.8, 7, 15); m.box(DARK, x - 0.6, x + 0.6, 69, 70, 7, 15); m.box(DARK, x - 4.6, x + 4.6, 69, 70, 10.4, 11.4); }
+    m.puff(PLASTER, 27, 69, 56, 74, -8, 27, 4); m.door(48, 73.4, 10, 14); m.sign(48, 73, 29, SIGN_ROBOT);
+    m.pipe([[92, 30, 3], [92, 30, 15], [92, 58, 15], [92, 58, 3]], 2); m.lamp(75, 62, 24, RAMPS.green, 1); return m;
   },
-  // vehicles come from here: a wide iron shed with a gantry on its roof and a big roller door
+  // vehicles come from here: one huge ribbed vault, a gantry, a big roller door
   motorworks(side) {
-    const m = new Site(112, 80, side), hall = wall(RAMPS.steel, -0.3, { from: 2, to: 6.4, every: 9, wide: 5 });
-    m.box(hall, 6, 86, 14, 68, 2, 25); m.box(ribs(SIDE_RAMP(side), 0, 5), 4, 88, 12, 42, 24, 33, { left: 24 }); m.box(ribs(SIDE_RAMP(side), 0, 5), 4, 88, 42, 71, 24, 33, { right: 22 }); m.box(STEEL, 3, 89, 38, 46, 31.5, 34);
-    m.box(hall, 86, 107, 24, 64, 2, 17); m.box(ribs(RAMPS.iron, 1, 4, true), 85, 108.5, 22, 65.6, 16, 18.4);
-    m.chimney(98, 31, 17, 47, 4.6, RUSTY); m.chimney(98, 45, 17, 40, 4, RUSTY); m.fan(97, 57, 20, 4);
-    // the gantry
-    for (const x of [14, 78]) { m.box(YELLOW, x - 2, x + 2, 28, 31, 28, 43); m.box(YELLOW, x - 2, x + 2, 52, 55, 28, 43); m.box(YELLOW, x - 2, x + 2, 26, 57, 42, 45); } m.box(STRIPES, 12, 80, 38, 43, 44, 48); m.box(DARK, 54, 63, 36, 45, 43, 50); m.rod(IRON, 58, 46, 46, 58, 46, 38, 0.6); m.ball(RED, 58, 46, 37, 1.8);
-    m.box(wall(RAMPS.concrete, 0), 22, 90, 60, 74, 2, 27); m.box(STEEL, 20.6, 91.4, 59, 75, 26, 28.6); m.door(56, 73, 18, 17); m.sign(56, 75.8, 29.6, SIGN_WHEEL);
-    for (const [x, y, n] of [[100, 72, 3], [108, 70, 2]]) for (let i = 0; i < n; i++) m.rod(RUBBER, x, y, 2.6 + i * 3, x, y, 5.2 + i * 3, 4.2), m.rod(DARK, x, y, 5.2 + i * 3, x, y, 5.4 + i * 3, 2);
-    m.tank(12, 73, 5.4, 2, 15, RUSTY); m.lamp(31, 75, 14, RAMPS.lamp, 1); m.lamp(81, 75, 14, RAMPS.lamp, 1); m.pipe([[109, 30, 2], [109, 30, 12], [109, 56, 12], [109, 56, 2]], 1.7); return m;
+    const m = new Site(112, 80, side), hall = wall(RAMPS.hull, 0.6, { from: 1, to: 6, every: 9, wide: 5 });
+    m.box(hall, 6, 86, 14, 67, 2, 19); m.drum(vault(side), 3, 40, 9, 89, 40, 9, 28, 28, 4); for (const x of [5, 87]) m.drum(CHROME, x - 2, 40, 9, x + 2, 40, 9, 29, 29, 4);
+    m.puff(HULL, 86, 109, 22, 66, -10, 19, 4); m.chimney(98, 32, 17, 48, 5, RUSTY); m.chimney(98, 47, 17, 41, 4.4, RUSTY); m.fan(98, 59, 21, 4);
+    for (const x of [20, 72]) { m.drum(YELLOW, x, 24, 28, x, 24, 46, 2.4, 2.4, 4); m.drum(YELLOW, x, 54, 24, x, 54, 46, 2.4, 2.4, 4); m.drum(YELLOW, x, 22, 46, x, 56, 46, 2.6, 2.6, 4); } m.drum(STRIPES, 16, 40, 48, 76, 40, 48, 3.2, 3.2, 4); m.puff(GUNMETAL, 52, 64, 34, 46, 43, 54, 3); m.rod(IRON, 58, 46, 46, 58, 46, 39, 0.7); m.ball(RED, 58, 46, 38, 2.4);
+    m.puff(PLASTER, 20, 92, 54, 74, -8, 29, 4); m.door(56, 73.4, 19, 16); m.sign(56, 73, 31, SIGN_WHEEL);
+    for (const [x, y, n] of [[101, 73, 3], [108, 70, 1]]) for (let i = 0; i < n; i++) { m.drum(TYRE, x, y, 2.4 + i * 3.6, x, y, 6.2 + i * 3.6, 5, 5, 3); m.drum(BORE, x, y, 5 + i * 3.6, x, y, 6.5 + i * 3.6, 2.2); }
+    m.tank(11, 72, 5.6, 2, 14, RUSTY); m.lamp(27, 75, 15, RAMPS.lamp, 1); m.lamp(84, 75, 15, RAMPS.lamp, 1); return m;
   },
-  // a blockhouse with a turning dish (the dish is drawn on top, see DISH)
+  // a round blockhouse with a turning dish (the dish is drawn on top, see dishPad)
   radar(side) {
     const m = new Site(64, 64, side);
-    m.box(wall(RAMPS.concrete, 0, { from: 0, to: 4.4, every: 9, wide: 5 }), 7, 57, 12, 52, 2, 17, { side: 1 }); m.box(STEEL, 5.6, 58.4, 10.6, 53.4, 16, 18.4, { corner: 3 }); m.box(ribs(SIDE_RAMP(side), 0, 4), 10, 54, 15, 49, 18, 20, { corner: 3 });
-    m.rod(wall(RAMPS.iron, 1), 32, 30, 18, 32, 30, 27, 12, 9); m.rod(m.trim, 32, 30, 26, 32, 30, 29, 10); m.rod(STEEL, 32, 30, 29, 32, 30, 33, 3);
-    m.box(wall(RAMPS.iron, 1), 42, 56, 38, 54, 2, 24, { front: 1 }); m.box(shine(RAMPS.green, 3.2), 44.5, 53.5, 54, 54.6, 15, 21); m.door(24, 53, 6, 11); m.rod(STEEL, 12, 19, 18, 12, 19, 40, 0.8); m.box(STEEL, 8, 16, 18.6, 19.4, 34, 35.4); m.box(STEEL, 9.4, 14.6, 18.6, 19.4, 30, 31.4); m.lamp(12, 19, 41, RAMPS.red, 0);
-    m.pipe([[50, 46, 24], [50, 46, 28], [40, 34, 28], [38, 32, 24]], 1.3, IRON); m.lamp(49, 55, 11, RAMPS.lamp, 1); return m;
+    m.puff(PLASTER, 5, 59, 9, 55, -10, 18, 4); m.drum(wall(RAMPS.hull, 0.8, { from: -2, to: 3, every: 8, wide: 5 }), 31, 31, 15, 31, 31, 24, 21, 20, 4); m.bun(shell(side), 31, 31, 23, 18.4, 18, 10, 2, 2); m.drum(CHROME, 32, 30, 30, 32, 30, 35, 5, 4, 3);
+    m.puff(HULL, 42, 58, 38, 56, -4, 23, 4); m.box(shine(RAMPS.green, 3.2), 45, 55, 56, 56.6, 9, 15); m.door(24, 55, 7, 11); m.rod(CHROME, 10, 17, 14, 9, 16, 42, 1); m.box(CHROME, 5, 14, 15.6, 16.6, 35, 36.6); m.box(CHROME, 6, 13, 15.6, 16.6, 30, 31.6); m.lamp(9, 16, 43, RAMPS.red, 0);
+    m.pipe([[52, 44, 20], [52, 42, 26], [44, 34, 27]], 1.4, IRON); m.lamp(49, 57, 20, RAMPS.lamp, 1); return m;
   },
-  // open-fronted repair shed: awning, lift, pump, spares
+  // open-fronted repair shed under a fat vault: lift, pump, spares
   garage(side) {
     const m = new Site(80, 64, side);
-    m.box(BRICKS(0), 5, 58, 10, 24, 2, 25); m.box(BRICKS(0), 5, 10, 10, 50, 2, 25); m.box(BRICKS(0), 53, 58, 10, 50, 2, 25);
-    m.box(shine(RAMPS.iron, 0.8), 10, 53, 24, 50, 2.6, 3); m.box(STRIPES, 12, 51, 46, 50, 2.8, 4); m.box(ribs(SIDE_RAMP(side), 0, 6), 3, 60, 8, 46, 25, 31, { left: 4, right: 12 });
-    m.box(STEEL, 2, 61, 45, 51, 22.6, 27); m.sign(31.5, 51.6, 27, SIGN_WRENCH); for (const x of [5, 58]) m.box(m.trim, x - 3, x + 3, 48, 52, 2, 23);
-    m.box(YELLOW, 20, 24, 40, 50, 3, 7); m.box(YELLOW, 39, 43, 40, 50, 3, 7); m.rod(STEEL, 31.5, 45, 3, 31.5, 45, 15, 1.8);
-    m.box(wall(RAMPS.concrete, 0, { from: -2, to: 3, every: 8, wide: 5 }), 60, 77, 16, 40, 2, 17); m.box(ribs(RAMPS.rust, 0.3, 4, true), 59, 78.4, 14.6, 41.6, 16.4, 18.6); m.fan(68, 26, 21, 4.6);
-    m.box(RED, 64, 71, 50, 55, 2, 13); m.box(shine(RAMPS.lamp, 4.4), 65.4, 69.6, 55, 55.5, 8.4, 11.6); m.rod(RUBBER, 72, 53, 11, 74, 56, 4, 0.8); for (let i = 0; i < 3; i++) m.rod(RUBBER, 72, 45, 2.6 + i * 3, 72, 45, 5.2 + i * 3, 4);
-    m.lamp(10, 52, 20, RAMPS.lamp, 0); m.lamp(53, 52, 20, RAMPS.lamp, 2); m.chimney(48, 16, 25, 41, 3, RUSTY); return m;
+    m.box(BRICKS(0.4), 5, 58, 10, 24, 2, 22); m.box(BRICKS(0.4), 5, 10, 10, 50, 2, 22); m.box(BRICKS(0.4), 53, 58, 10, 50, 2, 22); m.box(shine(RAMPS.iron, 0.6), 10, 53, 24, 50, 2.6, 3); m.box(STRIPES, 12, 51, 47, 51, 2.8, 4);
+    m.drum(vault(side), 2, 28, 16, 61, 28, 16, 21, 21, 4); for (const x of [4, 59]) m.drum(CHROME, x - 1.6, 28, 16, x + 1.6, 28, 16, 21.8, 21.8, 4); m.drum(CHROME, 2, 49, 23, 61, 49, 23, 3, 3, 4); for (const x of [5.4, 57.6]) m.drum(shell(side), x, 50, 1, x, 50, 21, 3.8, 3.4, 4);
+    m.drum(YELLOW, 20, 44, 5, 20, 52, 5, 2.6, 2.6, 4); m.drum(YELLOW, 43, 44, 5, 43, 52, 5, 2.6, 2.6, 4); m.drum(CHROME, 31.5, 45, 3, 31.5, 45, 14, 2.6, 2.6, 4); m.sign(31.5, 51, 27, SIGN_WRENCH);
+    m.puff(PLASTER, 60, 78, 14, 42, -8, 19, 4); m.fan(69, 26, 23, 5); m.puff(RED, 62, 71, 48, 56, 0, 15, 4); m.box(shine(RAMPS.lamp, 4.4), 64, 69, 56, 56.4, 8, 12); m.rod(RUBBER, 71, 53, 11, 74, 57, 4, 0.9); for (let i = 0; i < 3; i++) { m.drum(TYRE, 74, 46, 2.4 + i * 3.6, 74, 46, 6.2 + i * 3.6, 4.4, 4.4, 3); m.drum(BORE, 74, 46, 5 + i * 3.6, 74, 46, 6.5 + i * 3.6, 1.9); }
+    m.lamp(12, 52, 16, RAMPS.lamp, 0); m.lamp(50, 52, 16, RAMPS.lamp, 2); m.chimney(50, 14, 20, 42, 3.4, RUSTY); return m;
   },
 };
 function dishPad(side, frame) {
-  const m = new Model(); m.rod(DARK, 0, 0, 0, 0, 0, 5, 2.4); m.rod(STEEL, -3, 0, 6, 1, 0, 9, 3); m.rod(team(side), -1, 0, 8, 4.6, 0, 12.6, 2, 11); m.rod(plain(RAMPS.concrete, 1.4, (x, y, z) => near(Math.hypot(y, z), 4) < 0.6 ? -1 : 0), 4.4, 0, 12.4, 5, 0, 12.9, 11, 11.2); m.rod(STEEL, 5, 0, 13, 11, 0, 18, 0.9); m.ball(RED, 11, 0, 18, 1.8);
+  const m = new Model(); m.ball(GUNMETAL, 0, 0, 3, 3.6); m.drum(CHROME, -4, 0, 6, 1, 0, 9, 3.4, 3.4, 3); m.drum(shell(side), -2, 0, 7.6, 5, 0, 12.8, 3, 12.6, 4); m.drum(CHROME, 3.8, 0, 12, 5.2, 0, 13, 13, 13.2, 3); m.drum(plain(RAMPS.concrete, 2.2), 4.4, 0, 12.4, 5.7, 0, 13.4, 10.8, 11); m.rod(CHROME, 5, 0, 13, 11, 0, 18, 1); m.ball(RED, 11.4, 0, 18.3, 2.3);
   return render(m, { turn: frame * Math.PI / 4, ky: 0.8, kz: 0.8, shadow: false });
 }
 const buildingBase = {};   // the still picture for each kind, side and state, kept while its frames are made
@@ -712,7 +706,7 @@ function buildingPad(kind, side, state, frame) {
       const age = (i + frame / 4) / 3, r = thing.r * (0.45 + age * 0.75) * (age > 0.8 ? 0.7 : 1); bubble(pad, x + age * 7, y - 2 - age * 13, r * 1.15, RAMPS.smoke, 5 + age * 0.6, 2);
     }
   });
-  if (kind === 'radar' && state < 2) { const dish = dishPad(side, state ? 3 : frame); pad.over(dish, Math.round(pad.ox + 32 - dish.ox), Math.round(pad.oy + 30 - 32 * RISE - dish.oy)); }
+  if (kind === 'radar' && state < 2) { const dish = dishPad(side, state ? 3 : frame); pad.over(dish, Math.round(pad.ox + 32 - dish.ox), Math.round(pad.oy + 30 - 35 * RISE - dish.oy)); }
   return pad.trim();
 }
 // a lumpy round puff, lit from the top left
@@ -731,15 +725,15 @@ function ruin(m, box, side) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const z = at(x, y); if (z < 4) { cut[y * w + x] = Math.min(z, 2.6) + (blotch(x, y, 4) > 0.78 ? 2.5 : 0); continue; }
     const rim = at(x - 3, y) < z - 9 || at(x + 3, y) < z - 9 || at(x, y - 3) < z - 9 || at(x, y + 3) < z - 9, jag = blotch(x + 31, y + 17, 13);
-    cut[y * w + x] = Math.min(z, rim ? 4 + 30 * jag * jag + 3 * chance(x >> 1, y >> 1, 6) : 3 + 7 * blotch(x, y, 5) + 7 * blotch(x + 60, y, 16) * (chance(x >> 2, y >> 2, 8) > 0.6 ? 1 : 0.2));
+    cut[y * w + x] = Math.min(z, rim ? 4 + 32 * jag * jag + 2 * chance(x >> 2, y >> 2, 6) : 3 + 5 * Math.round(3 * blotch(x, y, 9)) / 3 + 9 * blotch(x + 60, y, 17) * (chance(x / 5 | 0, y / 4 | 0, 8) > 0.72 ? 1 : 0.35));
   }
   const get = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : cut[y * w + x];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const z = get(x, y); if (z <= 0) continue;
-    const pick = blotch(x + 9, y + 77, 6), ramp = pick > 0.72 ? RAMPS.rust : pick > 0.45 && mats[y * w + x] ? mats[y * w + x] : z < 3 ? RAMPS.concrete : RAMPS.burnt, sx = box.ox + x, top = Math.round(box.oy + y - z * RISE), foot = box.oy + y;
+    const pick = blotch(x + 9, y + 77, 12), own = mats[y * w + x], ramp = z < 3 ? RAMPS.concrete : pick > 0.66 && own ? own : pick < 0.2 ? RAMPS.rust : pick < 0.45 ? RAMPS.hull : RAMPS.burnt, sx = box.ox + x, top = Math.round(box.oy + y - z * RISE), foot = box.oy + y;
     const lit = (z - get(x - 1, y)) * 0.35 + (z - get(x, y - 1)) * 0.3, black = blotch(x + 5, y + 5, 15) > 0.56 ? 1 : 0;
     for (let b = top + 1; b <= foot; b++) pad.set(sx, b, ramp[clampTone(Math.round(1.3 - black + ((b + x) % 5 === 0 ? -1 : 0)))]);
-    pad.set(sx, top, ramp[clampTone(Math.round(2.9 + Math.max(-1.6, Math.min(1.7, lit)) - black * 0.9))]);
+    pad.set(sx, top, ramp[clampTone(Math.round(2.3 + Math.max(-1.6, Math.min(2.2, lit)) - black * 1.3))]);
   }
   // bent girders and embers
   const roll = dice(w + h), beams = new Model(); for (let i = 0; i < w / 14; i++) { const x = 14 + roll() * (w - 28), y = 18 + roll() * (h - 34), a = roll() * 6.3, long = 7 + roll() * 9; beams.rod(i % 3 ? RUSTY : IRON, x, y, 4, x + Math.cos(a) * long, y + Math.sin(a) * long * 0.6, 10 + roll() * 15, 1.3); }
@@ -917,7 +911,7 @@ function boomPad(size, frame) {
   for (const b of balls) { const t = (age + 0.04 - b.born) / b.life, x = cx + b.x * big * 0.95 * spread, y = cy - big * 0.3 + b.y * big * 0.72 * spread; if (t < 0) continue;
     if (t < 1) shown.push({ x, y: y - t * big * 0.12, r: b.r * (t < 0.3 ? 0.5 + t * 2.1 : 1.13 - (t - 0.3) * 0.25), hot: true, t }); else if (b.smoky) { const u = (t - 1) * b.life / 0.55; if (u < 1) shown.push({ x: cx + (x - cx) * (1 - u * 0.45), y: y - big * (0.14 + u * 0.95), r: b.r * (1.05 - u * 0.62), hot: false, t: u }); } else if (t < 1.35) for (let k = 0; k < 6; k++) { const a = k * 1.05 + b.born * 9; pad.set(x + Math.cos(a) * b.r * t, y + Math.sin(a) * b.r * t, hot[4 - (k & 1)]); } }
   shown.sort((p, q) => (p.hot ? 1 : 0) - (q.hot ? 1 : 0) || p.y - q.y);
-  for (const s of shown) if (s.hot) bubble(pad, s.x, s.y, s.r, hot, 6.3 - s.t * 1.7, 2.9 + s.t * 1.6); else bubble(pad, s.x, s.y, s.r, RAMPS.smoke, 4.9 - s.t * 0.6, 2.3);
+  for (const s of shown) if (s.hot) bubble(pad, s.x, s.y, s.r, hot, 6.9 - s.t * 1.9, 3.7 + s.t * 1.2); else bubble(pad, s.x, s.y, s.r, RAMPS.smoke, 4.9 - s.t * 0.6, 2.3);
   if (frame < 2) for (let y = -big; y <= big; y++) for (let x = -big; x <= big; x++) { const d = Math.hypot(x, y) / big, a = Math.atan2(y, x), spike = (frame ? 0.34 : 0.5) + 0.5 * Math.pow(Math.abs(Math.cos(a * 4 + 0.3)), 9) * (0.6 + 0.4 * Math.cos(a * 3)); if (d < spike) pad.set(cx + x, cy + y - big * 0.28, hot[d < spike * 0.6 ? 6 : d < spike * 0.84 ? 5 : 4]); }
   // dark specks and sparks thrown out in arcs
   for (let i = 0; i < 8 + size * 7; i++) { const a = roll() * 6.283, v = (0.9 + roll() * 0.8) * big, up = (0.6 + roll()) * big, t = frame < 1 ? 9 : Math.min(1, age * 1.3 + 0.12), x = cx + Math.cos(a) * v * t, y = cy + Math.sin(a) * v * 0.6 * t - up * t * (1.2 - t * 1.2) * 1.5; if (age > 0.55 + roll() * 0.35 || t > 2) continue;
@@ -940,15 +934,16 @@ function piecePad(side, n) {
   return [
     () => cog(4, RAMPS.brass, 7), () => cog(3, RAMPS.steel, 6),
     () => { const pad = new Pad(16, 16, 8, 8); pad.stamp(['.aab.....', 'a...b....', '.ccab....', '..a..b...', '..cca.b..', '....a..b.', '....ccab.'], 3, 4, { a: RAMPS.steel[5], b: RAMPS.steel[2], c: RAMPS.steel[4] }); return pad.outline(INK).trim(); },
-    () => made(m => { m.rod(STEEL, -2, 0, 2, 3, 1, 2, 1); m.rod(STEEL, -3, 0, 2, -2, 0, 2, 2); }),
-    () => made(m => { m.box(t, -4, 4, -4.4, 4.4, 0, 7, { side: 0.8, corner: 1.2 }); m.box(DARK, 3.4, 4.4, -3.2, 3.2, 2, 5.4); m.mark(4.8, 0, 3.8, ['wk.wk', 'ww.ww'], EYES, 6); for (const p of m.parts) { [p.cx, p.cy] = [-p.cy, p.cx]; if (p.planes) for (let i = 0; i < p.planes.length; i += 4) { const a = p.planes[i]; p.planes[i] = -p.planes[i + 1]; p.planes[i + 1] = a; } } m.marks[0].x = 0; m.marks[0].y = 4.8; }),
-    () => made(m => { m.rod(IRON, -3, 0, 2, 2, 1, 2, 1.1); m.ball(t, -3.4, 0, 2, 2); m.ball(STEEL, 3, 1, 2, 1.7); }),
-    () => made(m => { m.box(t, -2.6, 3.4, -2, 2, 0, 3, { front: 2 }); m.rod(IRON, -1, 0, 3, -1.6, 0, 6, 1); }),
-    () => made(m => { m.box(plate(side), -4, 4, -3, 3, 0, 1.4, { corner: 1 }); }),
-    () => made(m => { m.rod(RUBBER, 0, -1, 3, 0, 1.4, 3, 3.4); m.rod(STEEL, 0, 1.4, 3, 0, 1.8, 3, 1.6); }),
-    () => made(m => { for (let i = -2; i <= 2; i++) m.box(plain(RAMPS.track, 1.2), i * 2.2 - 0.9, i * 2.2 + 0.9, -2, 2, 2 - Math.abs(i) * 0.7, 3.4 - Math.abs(i) * 0.7); }),
-    () => made(m => { m.rod(IRON, -3, 0, 1, 3, -2, 3, 0.6); m.ball(shine(RAMPS.red, 4.4), 3.4, -2, 3.4, 1.3); }),
-    () => made(m => { m.rod(t, -2, 0, 2.4, 2, 0.4, 2.4, 2.6); m.rod(DARK, 2, 0.4, 2.4, 2.5, 0.4, 2.4, 1.7); }),
+    () => made(m => { m.drum(CHROME, -2, 0, 2, 3.4, 1, 2, 1.3); m.drum(CHROME, -3.6, 0, 2, -1.8, 0, 2, 2.6, 2.6, 3); }),
+    // a head, knocked off its shoulders, looking surprised about it
+    () => { const pad = made(m => { m.drum(GUNMETAL, 0, 0, 0, 0, 0, 2.6, 3, 3, 3); m.bun(shell(side), 0, 0, 7, 5.8, 5.6, 5.6, 2, 5); m.drum(CHROME, 0, 0, 4, 0, 0, 5.4, 6, 6, 3); m.rod(IRON, -2, 0, 11, -4.4, 0, 15, 0.7); m.ball(RED, -4.4, 0, 15, 1.4); }), x = pad.ox, y = pad.oy - 6, w = EYES.W; pad.stamp(['.ww...ww.', 'wwww.wwww', 'wkkw.wwkk', 'wkkw.wwkk', '.ww...ww.'], x - 4, y - 2, { w, k: INK }); return pad; },
+    () => made(m => { m.drum(IRON, -3, 0, 2.4, 2, 1, 2.4, 1.3); m.ball(CHROME, -3.4, 0, 2.4, 2.3); m.ball(GUNMETAL, 3, 1, 2.4, 2.3); }),
+    () => made(m => { m.bun(CHROME, 1, 0, 1.8, 3.9, 2.8, 2.6, 2, 1.8); m.drum(IRON, -0.6, 0, 3, -1.4, 0, 7, 1.5); }),
+    () => made(m => { m.bun(shell(side), 0, 0, 1.6, 5, 3.8, 1.9, 3); m.ball(CHROME, 2, 1, 3, 0.9); m.ball(CHROME, -2, -1, 3, 0.9); }),
+    () => made(m => { m.drum(TYRE, 0, -1.4, 3.6, 0, 1.8, 3.6, 4, 4, 3); m.drum(CHROME, 0, 1, 3.6, 0, 2.3, 3.6, 2.1, 1.9, 3); }),
+    () => made(m => { for (let i = -2; i <= 2; i++) m.drum(i & 1 ? GUNMETAL : TYRE, i * 2.3, -2.4, 2.6 - Math.abs(i) * 0.6, i * 2.3, 2.4, 2.6 - Math.abs(i) * 0.6, 1.5); }),
+    () => made(m => { m.rod(IRON, -3, 0, 1, 3, -2, 3, 0.7); m.ball(shine(RAMPS.red, 4.4), 3.4, -2, 3.4, 1.7); m.ball(CHROME, -3, 0, 1, 1.3); }),
+    () => made(m => { m.bun(shell(side), 0, 0, 2.6, 4, 3.2, 3.2, 2); m.drum(DARK, 2.4, 0.4, 2.6, 4, 0.4, 2.6, 2, 2, 3); }),
   ][n % 12]();
 }
 function scorchPad(n) {
@@ -990,44 +985,44 @@ const MOUTHS = {
 const face = ramp => ({ w: ramp[6], k: INK, c: ramp[5], d: ramp[3], r: RAMPS.red[3] });
 const HEADS = {
   scout(m, side, mood, frame) { // one big eye
-    m.rod(STEEL, 0, 0, 0, 0, 0, 6, 5); m.box(team(side), -7, 7, -12, 12, -4, 2, { side: 3 }); m.ball(team(side), 0, 0, 16, 12, 13, 13); m.rod(IRON, 6, 0, 17, 12.6, 0, 17, 9.4, 8.6); m.rod(shine(RAMPS.concrete, 6), 12, 0, 17, 13, 0, 17, 7.4);
-    m.rod(IRON, -2, -8, 24, -3, -11, 36, 1); m.ball(shine(RAMPS.red, frame ? 5.4 : 4), -3, -11.4, 36.6, 2.2); for (const y of [-13, 13]) m.rod(BRASS, 0, y * 0.9, 16, 0, y * 1.1, 16, 3.6);
+    m.drum(CHROME, 0, 0, 0, 0, 0, 6, 5); m.puff(shell(side), -7, 7, -12, 12, -4, 2, 4); m.ball(shell(side), 0, 0, 16, 12, 13, 13); m.rod(IRON, 6, 0, 17, 12.6, 0, 17, 9.4, 8.6); m.rod(shine(RAMPS.concrete, 6), 12, 0, 17, 13, 0, 17, 7.4);
+    m.rod(IRON, -2, -8, 24, -3, -11, 36, 1); m.ball(shine(RAMPS.red, frame ? 5.4 : 4), -3, -11.4, 36.6, 2.2); for (const y of [-13, 13]) m.drum(BRASS, 0, y * 0.9, 16, 0, y * 1.1, 16, 3.6);
     const iris = RAMPS.glass, rows = { calm: ['.cccc.', 'ccCCcc', 'cCkkCc', 'cCkkCc', 'ccCCcc', '.cccc.'], shout: ['.cccc.', 'cCkkCc', 'cCkkCc', 'ccCCcc', '.cccc.'], worry: ['.cc.', 'cCCc', 'cCkc', '.cc.'], happy: ['.cccc.', 'cCkkCc', 'cCkkWc', 'ccCCcc', '.cccc.'] }[mood];
     m.mark(14, mood === 'worry' ? 1.5 : 0, 17, rows, { c: iris[3], C: iris[4], k: INK, W: iris[6] }, 9);
     const lid = { shout: ['kkkkk......', '.kkkkkkk...', '...kkkkkkk.', '.....kkkkkk'], worry: ['....kkkk...', '..kkkkkkk..'], happy: null, calm: ['..kkkkkkk..', '.kkkkkkkkk.'] }[mood]; if (lid) m.mark(14, 0, 23.4, lid, { k: SIDE_RAMP(side)[1] }, 9); else m.mark(14, 0, 11, ['.kkkkkkkkk.', '..kkkkkkk..'], { k: SIDE_RAMP(side)[3] }, 9);
     m.mark(10, 0, 5.4, MOUTHS[mood][frame], face(RAMPS.lamp), 9);
   },
-  rivet(m, side, mood, frame) { // bucket lid, brows of steel
-    m.rod(STEEL, 0, 0, 0, 0, 0, 6, 7); m.rod(team(side), 0, 0, -6, 0, 0, 1, 14, 11); m.box(team(side), -10, 10, -12, 12, 3, 25, { side: 1.6, front: 1.4, corner: 3 }); m.box(STEEL, -11, 11.6, -13.4, 13.4, 24, 29, { corner: 4, side: 1 }); m.box(STEEL, -6, 6, -7, 7, 29, 31.4, { corner: 3 });
-    for (const y of [-9, -3, 3, 9]) m.ball(BRASS, 11, y, 26.6, 1.3); m.box(DARK, 9, 11, -10, 10, 13, 22); m.mark(13, 5, 17.6, LOOKS[mood][1], face(RAMPS.lamp), 9); m.mark(13, -5, 17.6, LOOKS[mood][0], face(RAMPS.lamp), 9); m.box(STEEL, 9, 11.4, -7, 7, 4.6, 10.6); m.mark(13, 0, 7.6, MOUTHS[mood][frame], face(RAMPS.lamp), 9); for (const y of [-13.4, 13.4]) m.rod(BRASS, 0, y * 0.9, 15, 0, y * 1.1, 15, 3);
+  rivet(m, side, mood, frame) { // a dome of a helmet with a grey rim, over a round jaw
+    m.drum(CHROME, 0, 0, 0, 0, 0, 6, 7); m.bun(shell(side), 0, 0, -6, 14, 17, 8, 3); m.bun(shell(side), 0, 0, 13, 11.4, 13, 13, 3); m.bun(shell(side), 0, 0, 24, 12.4, 13.4, 12, 2, 3); m.drum(CHROME, 0, 0, 22.4, 0, 0, 26.4, 14.4, 14, 3); m.ball(CHROME, 0, 0, 36, 2.4);
+    for (const y of [-9, -3, 3, 9]) m.ball(BRASS, 13, y, 24.8, 1.3); m.box(DARK, 9, 11, -10, 10, 13, 22); m.mark(13, 5, 17.6, LOOKS[mood][1], face(RAMPS.lamp), 9); m.mark(13, -5, 17.6, LOOKS[mood][0], face(RAMPS.lamp), 9); m.puff(CHROME, 9, 11.4, -7, 7, 4.6, 10.6, 4); m.mark(13, 0, 7.6, MOUTHS[mood][frame], face(RAMPS.lamp), 9); for (const y of [-13.4, 13.4]) m.drum(BRASS, 0, y * 0.9, 15, 0, y * 1.1, 15, 3);
   },
-  thumper(m, side, mood, frame) { // jaw like a digger bucket
-    m.box(team(side), -9, 9, -19, 19, -6, 6, { side: 2, corner: 4 }); for (const y of [-15, 15]) m.ball(STEEL, 0, y, 7, 6.4, 5, 6); m.box(team(side), -9, 8, -10, 10, 6, 27, { side: 2, front: 2, corner: 2 }); m.box(team(side), 4, 11, -11, 11, 21.4, 25, { front: -1 }); m.box(IRON, 4, 9, -9, 9, 14, 21.4); m.box(STEEL, -6, 13, -12.4, 12.4, 2.4, 12.6, { front: -1.4, side: -1, corner: 2.4 });
+  thumper(m, side, mood, frame) { // a boulder of a head with a jaw like a digger bucket
+    m.bun(shell(side), 0, 0, -3, 11, 20, 9, 3); for (const y of [-16, 16]) m.bun(CHROME, 0, y, 5, 7, 6, 7, 2); m.bun(shell(side), 0, 0, 18, 10, 12, 12.6, 2.4); m.bun(GUNMETAL, 5, 0, 17.6, 5, 9.6, 5, 3); m.bun(shell(side), 5, 0, 23.6, 6.6, 11, 3, 3); m.bun(CHROME, 4, 0, 7, 10, 13.4, 6.6, 3);
     m.mark(15, 4.8, 18, LOOKS[mood][1].slice(1, 5), face(RAMPS.lamp), 9); m.mark(15, -4.8, 18, LOOKS[mood][0].slice(1, 5), face(RAMPS.lamp), 9); m.mark(16, 0, 7.4, MOUTHS[mood][frame], face(RAMPS.lamp), 9); m.rod(IRON, -14, 15, 24, 14, 15, 24, 5); m.rod(YELLOW, 11, 15, 24, 14.4, 15, 24, 5.8); m.ball(RED, 14, 15, 24, 3.2); for (const y of [-9.6, 9.6]) m.ball(BRASS, 13, y, 10.4, 1.2);
   },
   magnet(m, side, mood, frame) { // tall lampshade head, pale eyes, the horseshoe behind
-    m.rod(STEEL, 0, 0, -4, 0, 0, 5, 3.4); m.box(team(side), -6, 6, -10, 10, -6, 0, { side: 2 });
-    for (const y of [-1, 1]) { m.rod(RED, -6, 13 + y * 5, 21, -6, 13 + y * 5, 30, 2.6); m.rod(TIP, -6, 13 + y * 5, 29, -6, 13 + y * 5, 34, 2.7); } m.rod(RED, -6, 9, 20, -6, 17, 20, 2.6); m.rod(IRON, -6, 13, -4, -6, 13, 19, 1.5);
-    m.rod(team(side), 0, 0, 3, 0, 0, 28, 11.4, 6); m.rod(STEEL, 0, 0, 2.4, 0, 0, 4.4, 12); m.ball(STEEL, 0, 0, 28, 6, 6, 4); m.rod(BRASS, 0, 0, 30, 0, 0, 34, 1.2);
+    m.drum(CHROME, 0, 0, -4, 0, 0, 5, 3.4); m.puff(shell(side), -6, 6, -10, 10, -6, 0, 4);
+    m.drum(RED, -6, 5, 21, -6, 16, 21, 3.4, 3.4, 4); for (const y of [5.6, 15.6]) { m.drum(RED, -6, y, 19.6, -6, y, 29, 3.4, 3.4, 4); m.drum(TIP, -6, y, 27.6, -6, y, 35, 3.6, 3.6, 4); } m.rod(IRON, -6, 13, -4, -6, 13, 19, 1.5);
+    m.drum(shell(side), 0, 0, 3, 0, 0, 28, 11.4, 6); m.drum(CHROME, 0, 0, 2.4, 0, 0, 4.4, 12); m.ball(STEEL, 0, 0, 28, 6, 6, 4); m.drum(BRASS, 0, 0, 30, 0, 0, 34, 1.2);
     const pale = { w: RAMPS.glass[6], k: INK, c: RAMPS.glass[4], d: RAMPS.glass[3], r: RAMPS.red[3] }; m.mark(10, 4, 18, LOOKS[mood][1], pale, 9); m.mark(10, -4, 18, LOOKS[mood][0], pale, 9); m.mark(12, 0, 9, MOUTHS[mood][frame], pale, 9);
   },
   scorcher(m, side, mood, frame) { // welder's mask, fuel bottles behind
-    m.ball(team(side), 0, 0, -4, 12, 17, 9); for (const y of [-12, 12]) { m.rod(TIP, -8, y, -4, -8, y, 20, 5); m.ball(RED, -8, y, 20, 5); m.rod(BRASS, -8, y, 23, -8, y, 28, 2); m.rod(RED, -8, y, 8, -8, y, 12, 5.3); }
-    m.ball(team(side), 0, 0, 16, 11, 11.6, 12); m.box(IRON, 2, 12, -9.6, 9.6, 5, 24, { front: 2, side: 0.6, corner: 3, nose: 2 }); for (const y of [-10.6, 10.6]) m.rod(BRASS, 3, y * 0.9, 16, 3, y * 1.1, 16, 2.6);
+    m.ball(shell(side), 0, 0, -4, 12, 17, 9); for (const y of [-12, 12]) { m.drum(TIP, -8, y, -4, -8, y, 20, 5); m.ball(RED, -8, y, 20, 5); m.drum(BRASS, -8, y, 23, -8, y, 28, 2); m.drum(RED, -8, y, 8, -8, y, 12, 5.3); }
+    m.ball(shell(side), 0, 0, 16, 11, 11.6, 12); m.puff(GUNMETAL, 2, 12, -9.6, 9.6, 5, 24, 4); for (const y of [-10.6, 10.6]) m.drum(BRASS, 3, y * 0.9, 16, 3, y * 1.1, 16, 2.6);
     m.mark(14, 0, 17.4, { calm: ['cccccccccccccc', 'wwwkkwwwwkkwww', 'wwwkkwwwwkkwww', 'dddddddddddddd'], shout: ['kkcccccccccckk', 'wwkkkwwwwkkkww', 'wwwkkwwwwkkwww', 'dddddddddddddd'], worry: ['ccccckkkkccccc', 'wwkwwwwwwwwkww', 'wwwwwwwwwwwwww', '..dddddddddd..'], happy: ['..cccc..cccc..', '.cwwwwccwwwwc.', 'cww..wwww..wwc', 'cc....cc....cc'] }[mood], face(RAMPS.hot), 9);
     for (let i = 0; i < 3; i++) m.mark(14, 0, 11 - i * 2.6, [frame && i < 3 ? 'oyyyyyyo' : 'd.d.dd.d.d'], { o: RAMPS.hot[3], y: RAMPS.hot[mood === 'worry' ? 3 : 5], d: RAMPS.iron[5] }, 9);
   },
   beamer(m, side, mood, frame) { // a lens with shutters for brows
-    m.rod(STEEL, 0, 0, -2, 0, 0, 5, 4); m.box(team(side), -7, 7, -13, 13, -6, 1, { side: 3 }); m.box(STEEL, -9, -6, -14, 14, 6, 30, { side: 2 }); m.box(STEEL, -5, -2, -13, 13, 7, 31, { side: 2 }); m.rod(team(side), -8, 0, 17, 8, 0, 17, 9, 12.4); m.rod(STEEL, 7, 0, 17, 10, 0, 17, 13); m.ball(shine(RAMPS.glass, 3.4), 8, 0, 17, 5, 10.4, 10.4);
+    m.drum(CHROME, 0, 0, -2, 0, 0, 5, 4); m.puff(shell(side), -7, 7, -13, 13, -6, 1, 4); m.puff(CHROME, -9, -6, -14, 14, 6, 30, 4); m.puff(CHROME, -5, -2, -13, 13, 7, 31, 4); m.drum(shell(side), -8, 0, 17, 8, 0, 17, 9, 12.4); m.drum(CHROME, 7, 0, 17, 10, 0, 17, 13); m.ball(shine(RAMPS.glass, 3.4), 8, 0, 17, 5, 10.4, 10.4);
     const pupil = mood === 'worry' ? 3 : mood === 'shout' ? 2.4 : 4, rows = []; for (let y = -5; y <= 5; y++) { let row = ''; for (let x = -5; x <= 5; x++) { const d = Math.hypot(x, y); row += d < pupil ? 'w' : d < pupil + 1.4 ? 'c' : '.'; } rows.push(row); } m.mark(14, 0, 17, rows, { w: 0xffffffff >>> 0, c: RAMPS.glass[5] }, 9);
     const iron = { k: RAMPS.iron[1], s: RAMPS.steel[4] }, top = { calm: ['.kkkkkkkkkkkkk.', 'sssssssssssssss'], shout: ['kkk.........kkk', 'skkkk.....kkkks', '.sskkkk.kkkkss.', '...sskkkkkss...', '.....sssss.....'], worry: ['.....kkkkk.....', '..kkkkkkkkkkk..', 'kkkksssssssskkk', 'sss.........sss'], happy: null }[mood]; if (top) m.mark(14, 0, 24.6, top, iron, 9); else m.mark(14, 0, 9.4, ['..sssssssssss..', '.kkkkkkkkkkkkk.', '...kkkkkkkkk...'], iron, 9);
     m.mark(9, 0, 2, frame ? ['cccccccc', 'cwcwcwcc', 'cccccccc'] : ['cdcdcdcd', 'dcdcdcdc'], { c: RAMPS.glass[4], d: RAMPS.glass[2], w: RAMPS.glass[6] }, 12);
   },
   // the old tin general: a kettle for a helmet, one eyeglass, a moustache off a wire brush, medals
   boss(m, side, mood, frame) {
-    m.box(team(side), -8, 8, -17, 17, -8, 2, { side: 3, corner: 2 }); for (const y of [-14, 14]) { m.box(BRASS, -5, 7, y - 4, y + 4, 0, 3, { corner: 1 }); for (let i = -3; i <= 3; i += 2) m.rod(BRASS, 7, y + i, 1, 7.4, y + i, -3, 0.8); }
-    m.box(plain(RAMPS.concrete, 0.9, (x, y, z) => blotch(x + y * 1.3 + 30, z + 30, 5) > 0.68 ? (swap = RAMPS.rust, 0) : 0), -9, 9, -10, 10, 1, 21, { corner: 3, side: -0.6 }); m.box(STEEL, 8.4, 9.6, 5, 9.6, 15, 20); m.ball(STEEL, 10, 0, 11.4, 2.6, 2.6, 2.2);
-    const tin = plain(RAMPS.steel, 0.4, worn); m.rod(tin, 0, 0, 19, 0, 0, 22, 13.4, 12.6); m.rod(tin, 0, 0, 21, 0, 0, 29, 11.6, 7.4); m.rod(m.parts.length ? team(side) : tin, 0, 0, 22.4, 0, 0, 24.4, 11.6, 11); m.ball(BRASS, 0, 0, 31, 1.8); m.rod(tin, 0, 10, 23, 0, 17.4, 30, 2.6, 1.5); m.rod(IRON, 0, -10.6, 27.6, 0, -16, 26.4, 1.1); m.rod(IRON, 0, -16, 26.4, 0, -16, 21.4, 1.1); m.rod(IRON, 0, -16, 21.4, 0, -11.6, 20.8, 1.1);
+    m.puff(shell(side), -8, 8, -17, 17, -8, 2, 4); for (const y of [-14, 14]) { m.puff(BRASS, -5, 7, y - 4, y + 4, 0, 3, 4); for (let i = -3; i <= 3; i += 2) m.drum(BRASS, 7, y + i, 1, 7.4, y + i, -3, 0.8); }
+    m.puff(plain(RAMPS.concrete, 0.9, (x, y, z) => blotch(x + y * 1.3 + 30, z + 30, 5) > 0.68 ? (swap = RAMPS.rust, 0) : 0), -9, 9, -10, 10, 1, 21, 4); m.puff(CHROME, 8.4, 9.6, 5, 9.6, 15, 20, 4); m.ball(STEEL, 10, 0, 11.4, 2.6, 2.6, 2.2);
+    const tin = plain(RAMPS.steel, 0.4, worn); m.drum(tin, 0, 0, 19, 0, 0, 22, 13.4, 12.6); m.drum(tin, 0, 0, 21, 0, 0, 29, 11.6, 7.4); m.drum(shell(side), 0, 0, 22.4, 0, 0, 24.4, 11.6, 11); m.ball(BRASS, 0, 0, 31, 1.8); m.drum(tin, 0, 10, 23, 0, 17.4, 30, 2.6, 1.5); m.rod(IRON, 0, -10.6, 27.6, 0, -16, 26.4, 1.1); m.rod(IRON, 0, -16, 26.4, 0, -16, 21.4, 1.1); m.rod(IRON, 0, -16, 21.4, 0, -11.6, 20.8, 1.1);
     m.mark(13, 4.6, 16, LOOKS[mood][1], face(RAMPS.lamp), 9); m.mark(13, -4.6, 16, LOOKS[mood][0], face(RAMPS.lamp), 9);
     m.mark(13.4, -4.6, 16, ['..bbbb..', '.b....b.', 'b......b', 'b......b', 'b......b', 'b......b', '.b....b.', '..bbbb..', '..b.....', '.b......'], { b: RAMPS.brass[5] }, 9);
     m.mark(13, 0, 3.4, MOUTHS[mood][frame], face(RAMPS.lamp), 9); m.mark(13.5, 0, 8.6, frame ? ['..ggggssgggg..', 'gGgGgGggGgGgGg', 'G.G.G....G.G.G'] : ['..gggssssggg..', '.gGgGgGGgGgGg.', 'gG.G.G..G.G.Gg', 'G............G'], { g: RAMPS.bark[5], s: RAMPS.bark[6], G: RAMPS.bark[3] }, 9);
@@ -1039,13 +1034,13 @@ function portraitPad(kind, side, mood, frame) {
   // behind: a control room, dark at the edges, with a glow behind the head and a row of lights
   for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { const glow = 2.1 - Math.hypot(x - 20, y - 17) / 13 + ((x + y & 1) ? 0.22 : -0.22); out.set(x, y, glow > 1.3 ? ramp[2] : glow > 0.55 ? ramp[1] : glow > -0.1 ? ramp[0] : RAMPS.iron[0]); if (y % 8 === 7 && glow <= 0.55) out.set(x, y, INK); }
   for (let i = 0; i < 4; i++) { out.rect(2, 4 + i * 5, 3, 2, (i + (frame ? 1 : 0)) % 3 ? RAMPS.green[3] : RAMPS.red[4]); out.rect(35, 4 + i * 5, 3, 2, (i + (frame ? 2 : 0)) % 3 ? RAMPS.lamp[3] : RAMPS.iron[3]); }
-  const head = render(m, { turn: Math.PI / 2 + 0.26, ky: 0.3, kz: 0.94, shadow: false }); out.over(head, 20 - head.ox, 37 - head.oy + (open && frame ? -1 : 0)); return out;
+  const head = render(m, { turn: Math.PI / 2 + 0.26, ky: 0.3, kz: 0.94, shadow: false }); out.over(head, 20 - head.ox, (kind === 'boss' ? 35 : 37) - head.oy + (open && frame ? -1 : 0)); return out;
 }
 function iconPad(kind, side) {
   const make = scale => {
-    if (ROBOTS[kind]) return robotPad(kind, side, 1, 'stand', 0, scale);
-    if (GUNS[kind]) return gunPad(kind, side, 1, 0, { scale });
-    const body = vehiclePad(kind, side, 1, 0, { scale }); if (!TURRETS[kind]) return body;
+    if (ROBOTS[kind]) return robotPad(kind, side, 1, 'stand', 0, scale, false);
+    if (GUNS[kind]) return gunPad(kind, side, 1, 0, { scale, shadow: false });
+    const body = vehiclePad(kind, side, 1, 0, { scale, shadow: false }); if (!TURRETS[kind]) return body;
     const top = turretPad(kind, side, 1, 0, 0, { scale }), out = new Pad(120, 120, 60, 70); out.over(body, 60 - body.ox, 70 - body.oy); out.over(top, 60 - top.ox, 70 - top.oy); return out.trim();
   };
   let scale = Math.min(33 / make(1).w, 29 / make(1).h), pic = make(scale); while (pic.w > 34 || pic.h > 30) { scale *= 0.96; pic = make(scale); }
@@ -1056,8 +1051,8 @@ function iconPad(kind, side) {
 function panelPad(w, h, kind) {
   w = Math.max(6, Math.round(w)); h = Math.max(6, Math.round(h)); const pad = new Pad(w, h), pressed = kind === 'pressed', button = kind === 'button' || pressed, inset = kind === 'inset', ramp = button ? RAMPS.steel : RAMPS.iron, base = inset ? 0 : button ? (pressed ? 2 : 3) : 2;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    let t = base + (blotch(x + w * 3, y * 2.2 + h, 11) > 0.66 ? (inset ? 1 : -1) : 0); const line = chance(y, w, 4); if (!inset && line > 0.9 && blotch(x + y * 31, y, 16) > 0.62) t += 1;
-    pad.px[y * w + x] = !inset && !button && blotch(x + 400, y + w, 6) > 0.84 ? RAMPS.rust[2] : ramp[clampTone(t)];
+    let t = base + (blotch(x + w * 3, y * 2.2 + h, 13) > (inset ? 9 : 0.8) ? -1 : 0); const line = chance(y, w, 4); if (!inset && line > 0.93 && blotch(x + y * 31, y, 16) > 0.7) t += 1;
+    pad.px[y * w + x] = !inset && !button && Math.min(x, y, w - 1 - x, h - 1 - y) < 8 && blotch(x + 400, y + w, 5) > 0.9 ? RAMPS.rust[1] : ramp[clampTone(t)];
   }
   const frame = (n, lit, dark) => { for (let x = n; x < w - n; x++) { pad.set(x, n, lit); pad.set(x, h - 1 - n, dark); } for (let y = n; y < h - n; y++) { pad.set(n, y, y === h - 1 - n ? dark : lit); pad.set(w - 1 - n, y, y === n ? lit : dark); } };
   frame(0, INK, INK);
@@ -1105,13 +1100,13 @@ const LOOKS_OF_LAND = {
       '35323a 49464b 5b5859 6b6765 7b7670 8f897f a69f91 c2baa8', '241a1c 362728 4a3633 5e4640 735850 8a6d62 a28678 bda392', YELLOW_PAINT, WHITE_PAINT, '3a1a10 5c2b12 874417 b0641f cf8a30 e5ae4e f4ce7c fdeab4', RUST_ODD],
     warp: 3.2, face: 11, deep: 'chasm', patches: 0.6 },
   ember: {
-    ramps: ['1d1620 2c222f 392d3b 463845 544550 66555c 7d6b6e 998785', '271a1e 38272a 483433 57413d 684e47 7c6055 957868 b29785', '141018 1f1a23 2b242d 373039 453c45 564b51 6c6063 877a7a', '0d2029 143340 1d4a56 295f67 3a777b 5a9691 8cb9ac cfe2cc',
+    ramps: ['1d1620 2c222f 392d3b 463845 544550 66555c 7d6b6e 998785', '271a1e 38272a 483433 57413d 684e47 7c6055 957868 b29785', '1f1c20 342f32 484144 595153 6a605f 7c716d 978b84 b5aaa0', '0d2029 143340 1d4a56 295f67 3a777b 5a9691 8cb9ac cfe2cc',
       '2e222b 46353f 5d4850 735d62 8a7374 a18a87 b9a49c d4c2b4', '120b12 21141c 341f27 492c31 5e3b3b 754e49 8f665b aa8271', '4a0d10 8c1a0c c43a08 ea6408 fb9518 ffc23a ffe574 fffbd0', '1a131b 2c212b 40323d 54444f 695863 826f76 9c8a8d b9a9a7',
       '2b2831 3c3842 4c4751 5b555e 6b656b 7f787b 978e8c b3a9a2', '16090d 260f12 3a1617 501f1c 682b23 82392a a04c32 c2663e', YELLOW_PAINT, WHITE_PAINT, '4a0d10 7a1a10 a92f10 d1500f ee7a18 fca636 ffcf63 fff0ad', '3b2430 563544 71495a 8b6070 a57a87 bf989f d9babb eedcd8'],
     warp: 3.6, face: 12, deep: 'lava', patches: 0.58 },
   frost: {
-    ramps: ['6484b4 84a3ca a2bfdd bbd4ea d0e3f2 e1eef8 f0f8fc ffffff', '587db0 7397c5 8fb2d8 a8c8e6 bfdaf0 d3e8f6 e6f3fb f8fdff', '3c4257 505a70 667187 7a8799 8d9aa9 a3b0bb bcc8cf d8e0e2', '143257 1c4a78 276294 367baa 4c95c0 73b7d6 a8d8ea def4f8',
-      '6c8cb8 90add0 b0cae2 c9deee dcebf6 eaf4fa f6fbfe ffffff', '1b2238 28324f 384667 4b5d80 627699 7d92b0 9db1c8 c4d4e2', '050d24 091838 0f264f 173766 214b7e 316498 4a82b2 6ea6cc', '43618e 5a7ba7 7597c0 93b3d4 aecae2 c7ddee deedf7 f4fbff',
+    ramps: ['5878ac 7596c2 92b1d6 a9c5e4 bcd4ee d0e3f6 e6f2fd ffffff', '587db0 7397c5 8fb2d8 a8c8e6 bfdaf0 d3e8f6 e6f3fb f8fdff', '3c4257 505a70 667187 7a8799 8d9aa9 a3b0bb bcc8cf d8e0e2', '143257 1c4a78 276294 367baa 4c95c0 73b7d6 a8d8ea def4f8',
+      '6c8cb8 90add0 aec8e4 c6dcf0 d8e8f8 e8f3fc f6fbfe ffffff', '1b2238 28324f 384667 4b5d80 627699 7d92b0 9db1c8 c4d4e2', '050d24 091838 0f264f 173766 214b7e 316498 4a82b2 6ea6cc', '43618e 5a7ba7 7597c0 93b3d4 aecae2 c7ddee deedf7 f4fbff',
       '363d50 495165 5b6477 6c7687 7d8896 949fa9 b0b9be d0d7d8', '2a4a78 3b6294 4f7cae 6a98c4 8ab4d8 accfe8 cde6f4 ecf8fc', YELLOW_PAINT, '8aa9cd a6c2de bed6ea d2e4f2 e3eff8 f1f8fc ffffff ffffff', '2f5f92 4079ac 5695c4 74b2d8 98cde8 bfe4f3 e0f5fa ffffff', '3a3330 524640 6b5b50 847163 9d8978 b6a391 cfc0ae e6dccd'],
     warp: 3.2, face: 12, deep: 'water', patches: 0.56 },
   jungle: {
@@ -1121,7 +1116,7 @@ const LOOKS_OF_LAND = {
     warp: 3.6, face: 12, deep: 'water', patches: 0.63 },
   city: {
     ramps: ['34333b 464549 575557 666363 76726f 8a857e a19b90 beb8aa', '33292a 473936 594842 69574d 7b675a 917c6a ab957f c6b29c', '16171d 20222a 2a2c34 34373f 40434b 53565d 6b6e73 8b8d8e', '10202c 17313f 204351 2a5661 386a72 558887 82aa9f b8ccb8',
-      '403e45 58555a 6f6b6d 85807e 9a948e afa89e c5beb0 dcd6c6', '24151a 3c2325 553031 6d3f3d 864f49 a0675d ba8475 d5a796', '0a1a10 123018 1b4a1c 2b6b1e 47932a 74bb38 abdd58 e2f79a', '29282f 3d3b41 525054 676467 7c7877 938e89 aca69c c8c1b3',
+      '403e45 58555a 6f6b6d 85807e 9a948e afa89e c5beb0 dcd6c6', '24151a 3c2325 553031 6d3f3d 864f49 a0675d ba8475 d5a796', '0a140e 112316 1a3619 284d1e 3f6c26 62913a 97bb55 d6ec94', '29282f 3d3b41 525054 676467 7c7877 938e89 aca69c c8c1b3',
       '2a2f39 39404c 485160 576171 677281 7e8996 9aa5ad bcc4c7', '181a1a 262926 363a33 484d41 5d6351 757b64 90967c afb49a', YELLOW_PAINT, WHITE_PAINT, '2b6b1e 47932a 74bb38 abdd58 e2f79a ffffd0 ffffff ffffff', RUST_ODD],
     warp: 0, face: 12, deep: 'ooze', patches: 0.66, square: true },
 };
@@ -1148,10 +1143,14 @@ function cobbles(size, seed, jitter) {
   }
   return { ids, edge, lit };
 }
-// little hand-made marks scattered over a texture: a = 2 darker, b = 1 darker, c = 1 lighter, d = 2 lighter
-const STEP_OF = { a: -2, b: -1, c: 1, d: 2, e: 3 };
+// little hand-made marks scattered over a texture: A = 3 darker, a = 2 darker, b = 1 darker, c = 1 lighter, d = 2 lighter, e = 3 lighter
+const STEP_OF = { A: -3, a: -2, b: -1, c: 1, d: 2, e: 3 };
 const MARKS = {
   pebble: [['cd.', 'dcb', '.ba'], ['dc', 'ba'], ['.dd.', 'dccb', 'bbaa'], ['d', 'a'], ['cdc.', 'ccbb', '.aaa']],
+  // stood up from the ground or dented into it: lit top left, shadow bottom right, or the other way about
+  boss: [['.ee..', 'edca.', 'dcba.', '.baA.', '..AA.'], ['.ed.', 'edca', 'dbaA', '.AA.'], ['ed.', 'daA', '.A.'], ['.eed..', 'eddcb.', 'dccbaA', '.baaA.', '..AAA.'], ['ee.', 'dbA', '.AA'], ['e.', 'cA']],
+  pock: [['.aa..', 'aAb..', 'ab.d.', '..dd.'], ['aa.', 'Abd', '.d.'], ['.AAa..', 'AAab..', 'Aab..d', 'ab..dd', '..ddd.'], ['ad']],
+  tuft: [['d.e.d', 'cdcdc', 'AcbcA', '.AAA.'], ['e..d', '.dc.', '.bAA'], ['.e.', 'dcd', 'AbA'], ['d.d', '.bA']],
   ripple: [['..cccc..', 'cc....bb', 'bb......'], ['.ccccc', 'bbbbb.'], ['cccc...', '.bbbccc', '....bbb'], ['ccc', 'bbb']],
   dust: [['cc', 'c.'], ['bb', '.b'], ['ccc'], ['bb'], ['b.b'], ['c']],
   crack: [['a.......', '.aa...a.', '..caaa..', '....cba.', '......ca'], ['..a', '.ab', '.ac', 'aac', 'ac.'], ['aa...', '.caaa', '...cc']],
@@ -1174,7 +1173,7 @@ function patchy(ramp, base, seed, coarse, fine, steps) {
   const a = wrapNoise(coarse, seed), b = wrapNoise(fine, seed + 1), tex = new Uint8Array(65536);
   for (let i = 0; i < 65536; i++) { const v = a[i] * 0.6 + b[i] * 0.4; let t = base; for (const [cut, by] of steps) if (cut < 0.5 ? v < cut : v > cut) t += by; tex[i] = ramp * 8 + t; } return tex;
 }
-const SOFT = [[0.34, -1], [0.66, 1]], BUSY = [[0.4, -1], [0.27, -1], [0.6, 1], [0.74, 1]];
+const SOFT = [[0.33, -1], [0.68, 1]], BUSY = [[0.38, -1], [0.62, 1]];
 // slabs w x h with lit and dark edges, each a shade of its own, chipped here and there
 function slabs(ramp, base, w, h, seed, rivets) {
   const tex = new Uint8Array(65536), dirt = wrapNoise(20, seed), chips = wrapNoise(64, seed + 3), broad = wrapNoise(6, seed + 5);
@@ -1192,11 +1191,17 @@ function stones(tex, size, seed, ramp, share, base) { // loose stones laid over 
   for (let i = 0; i < 65536; i++) { const own = (c.ids[i] >>> 0) % 1000 / 1000; if (own > share) continue; const e = c.edge[i]; if (e < 1.1) { tex[i] = tint(tex[i], -2); continue; } const l = c.lit[i]; tex[i] = ramp * 8 + clampTone7(Math.round(base + (own * 7919 % 1 - 0.5) * 1.4 + (l > 0.2 ? 1.5 : l < -0.2 ? -1.3 : 0) + (e < 2.2 ? (l > 0 ? 0.6 : -0.6) : 0))); }
   return tex;
 }
+const QUIET = { scrap: [0.74, 0.76], ember: [0.9, 0.86], frost: [0.62, 0.62], jungle: [0.78, 0.74], city: [0.8, 0.8] };
+function calmer(colour, middle, light, pull, mate) {
+  const part = (c, shift) => c >> shift & 255, grey = (part(colour, 0) + part(colour, 8) * 2 + part(colour, 16)) / 4; let out = 0xff000000;
+  for (const shift of [0, 8, 16]) { let v = part(colour, shift); if (mate) v = v * 0.55 + part(mate, shift) * 0.45; v += (part(middle, shift) - v) * pull; v += (grey - v) * 0.1; out |= Math.round(Math.min(255, v * light)) << shift; } return out >>> 0;
+}
 const lands = {};
 function landOf(name) {
   if (lands[name]) return lands[name];
   const info = LOOKS_OF_LAND[name], land = { name, info, table: new Uint32Array(256), tex: [] }, tex = land.tex; let soil, soil2, way, wet, top, pit, rubble, yard;
-  info.ramps.forEach((text, r) => ramp(text).forEach((colour, t) => { land.table[r * 8 + t] = colour; }));
+  // the ground stays quieter than what stands on it: darker, a little greyer, and neighbouring shades brought closer together
+  info.ramps.forEach((text, r) => { const list = ramp(text); list.forEach((colour, t) => { land.table[r * 8 + t] = r === PAINT || r === GLOW || (r === PIT && info.deep !== 'chasm') ? colour : calmer(colour, list[4], QUIET[name][r === SOIL2 ? 1 : 0], r === SOIL || r === SOIL2 || r === WAY || r === YARD ? 0.16 : 0, r === SOIL2 ? ramp(info.ramps[SOIL])[t] : 0); }); });
   const wave = scatter(patchy(WET, 2, 41, 10, 30, [[0.36, -1], [0.68, 1]]), 'wave', 420, 42);
   if (name === 'scrap') {
     soil = scatter(scatter(scatter(patchy(SOIL, 4, 1, 9, 34, SOFT), 'ripple', 260, 2), 'dust', 420, 3), 'pebble', 190, 4); scatter(soil, 'crack', 26, 5); scatter(soil, 'scrap', 14, 6, ODD);
@@ -1223,12 +1228,13 @@ function landOf(name) {
     rubble = scatter(stones(patchy(SOIL2, 2, 12, 12, 40, SOFT), 9, 14, RUBBLE, 0.7, 4), 'scrap', 90, 15, FACE); top = scatter(scatter(slabs(TOP, 4, 32, 16, 16), 'crack', 60, 17), 'stain', 90, 18); yard = scatter(scatter(slabs(YARD, 4, 32, 32, 19, true), 'stain', 110, 20), 'dust', 120, 21);
     const plates = cobbles(13, 50, 0.95); pit = patchy(PIT, 3, 51, 9, 28, SOFT); for (let i = 0; i < 65536; i++) { const own = (plates.ids[i] >>> 0) % 100; if (own < 24) { const d = plates.edge[i]; if (d > 5) pit[i] = PIT * 8 + (plates.lit[i] > 0.1 ? 6 : 5); else if (d > 3.6) pit[i] = PIT * 8 + 2; } }
   }
-  way = scatter(scatter(patchy(WAY, name === 'city' ? 3 : 4, 31, 11, 40, name === 'city' ? SOFT : BUSY), 'dust', 420, 32), name === 'city' ? 'stain' : 'pebble', name === 'city' ? 70 : 150, 33); scatter(way, 'crack', name === 'city' ? 50 : 24, 34);
+  const extra = { scrap: [300, 110, 60], ember: [300, 130, 0], frost: [90, 90, 50], jungle: [130, 50, 420], city: [110, 120, 26] }[name]; for (const [t, at] of [[soil, 1], [soil2, 1.2], [rubble, 0.5], [top, 0.6]]) { scatter(t, 'pock', extra[1] * at | 0, 80); scatter(t, 'boss', extra[0] * at | 0, 81); if (extra[2]) scatter(t, 'tuft', extra[2] * at | 0, 82, name === 'scrap' ? ODD : undefined); }
+  way = scatter(scatter(patchy(WAY, name === 'city' ? 3 : 4, 31, 11, 40, name === 'city' ? SOFT : BUSY), 'dust', 420, 32), name === 'city' ? 'stain' : 'pebble', name === 'city' ? 70 : 150, 33); scatter(way, 'crack', name === 'city' ? 50 : 24, 34); scatter(way, 'pock', 60, 35); scatter(way, 'boss', name === 'city' ? 16 : 70, 36);
   if (!pit) pit = name === 'scrap' ? patchy(PIT, 1, 51, 12, 40, SOFT) : scatter(patchy(PIT, 2, 51, 9, 28, SOFT), 'wave', 200, 52);
   tex[GROUND] = soil; tex[ROAD] = way; tex[WATER] = wave; tex[CLIFF] = top; tex[DEEP] = pit; tex[ROUGH] = rubble; tex[PAVED] = yard; land.soil2 = soil2;
   // the face of a cliff: upright ribs of rock, or brickwork in the city
   const face = land.face = new Uint8Array(65536), ribs1 = wrapNoise(44, 60, 5), ribs2 = wrapNoise(90, 61, 20), ledge = wrapNoise(18, 62, 64);
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y << 8 | x; if (name === 'city') { const row = y % 12 / 3 | 0, mortar = y % 3 === 2 || (x + (row & 1) * 3) % 6 === 0, own = chance((x + (row & 1) * 3) / 6 | 0, y / 3 | 0, 63); face[i] = mortar ? 2 : own > 0.8 ? 5 : own < 0.2 ? 3 : 4; } else { const here = ribs1[i] * 0.7 + ribs2[i] * 0.3, next = ribs1[y << 8 | (x + 2 & 255)] * 0.7 + ribs2[y << 8 | (x + 2 & 255)] * 0.3; face[i] = clampTone7(Math.round(3.4 + (here - next) * 11 + (ledge[i] > 0.72 ? 1 : ledge[i] < 0.25 ? -1 : 0))); } }
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y << 8 | x; if (name === 'city') { const row = y % 12 / 3 | 0, mortar = y % 3 === 2 || (x + (row & 1) * 3) % 6 === 0, own = chance((x + (row & 1) * 3) / 6 | 0, y / 3 | 0, 63); face[i] = mortar ? 2 : own > 0.8 ? 5 : own < 0.2 ? 3 : 4; } else { const lean = Math.round((ribs1[i] - 0.5) * 9), f = (x + lean + 512) % 7, own = chance((x + lean + 512) / 7 | 0, 5, 64); face[i] = clampTone7([0, 5, 6, 4, 4, 3, 1][f] + (own > 0.7 ? 1 : own < 0.3 ? -1 : 0) + (ledge[i] > 0.74 ? 1 : ledge[i] < 0.2 ? -2 : 0) + (ribs2[i] > 0.75 ? -1 : 0)); } }
   // where edges wander, and the slow noises that choose between soils
   const wx1 = wrapNoise(14, 70), wx2 = wrapNoise(52, 71), wy1 = wrapNoise(14, 72), wy2 = wrapNoise(52, 73); land.wx = new Float32Array(65536); land.wy = new Float32Array(65536); land.broad = wrapNoise(7, 74); land.ragged = wrapNoise(48, 75);
   const roam = info.square ? 1.1 : info.warp * 2; for (let i = 0; i < 65536; i++) { land.wx[i] = ((wx1[i] - 0.5) * 0.9 + (wx2[i] - 0.5) * 0.75) * roam; land.wy[i] = ((wy1[i] - 0.5) * 0.9 + (wy2[i] - 0.5) * 0.75) * roam; }
@@ -1239,27 +1245,36 @@ function landOf(name) {
 const roadPlans = new WeakMap();
 function roadPlan(map) {
   const known = roadPlans.get(map.ground); if (known) return known;
-  const { w, h, ground } = map, way = new Uint8Array(w * h), mid = new Int16Array(w * h), is = (x, y) => x >= 0 && y >= 0 && x < w && y < h && ground[y * w + x] === ROAD;
+  // a single paving slab with road on all four sides is painted as road, or roads side by side get a string of little islands between them
+  const { w, h } = map, ground = Uint8Array.from(map.ground, (k, i) => { const x = i % w, all = map.ground; return (k === GROUND || k === ROUGH) && x > 0 && x < w - 1 && all[i - 1] === ROAD && all[i + 1] === ROAD && all[i - w] === ROAD && all[i + w] === ROAD ? ROAD : k; }), way = new Uint8Array(w * h), mid = new Int16Array(w * h), is = (x, y) => x >= 0 && y >= 0 && x < w && y < h && ground[y * w + x] === ROAD;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (is(x, y)) {
     let l = 0, r = 0, u = 0, d = 0; while (l < 9 && is(x - l - 1, y)) l++; while (r < 9 && is(x + r + 1, y)) r++; while (u < 9 && is(x, y - u - 1)) u++; while (d < 9 && is(x, y + d + 1)) d++;
-    const wide = l + r + 1, tall = u + d + 1, i = y * w + x; if (wide >= tall + 2 && tall <= 3) { way[i] = 1; mid[i] = (y - u) * 16 + tall * 8; } else if (tall >= wide + 2 && wide <= 3) { way[i] = 2; mid[i] = (x - l) * 16 + wide * 8; }
+    const wide = l + r + 1, tall = u + d + 1, i = y * w + x; if (wide >= 5 && tall <= 3) { way[i] = 1; mid[i] = (y - u) * 16 + tall * 8; } else if (tall >= 5 && wide <= 3) { way[i] = 2; mid[i] = (x - l) * 16 + wide * 8; }
   }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (way[i] === 1 && ((is(x + 1, y) && way[i + 1] === 0) || (is(x - 1, y) && way[i - 1] === 0))) way[i] |= 4; else if (way[i] === 2 && ((is(x, y + 1) && way[i + w] === 0) || (is(x, y - 1) && way[i - w] === 0))) way[i] |= 4; }
-  const plan = { way, mid }; roadPlans.set(map.ground, plan); return plan;
+  // one crossing to a straight stretch of 5 or more, where it meets a junction
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if ((way[i] & 3) === 1 && (x === 0 || (way[i - 1] & 3) !== 1)) { let n = 1; while (x + n < w && (way[i + n] & 3) === 1) n++; if (n >= 5) { if (is(x - 1, y)) way[i] |= 4; else if (is(x + n, y)) way[i + n - 1] |= 4; } } if ((way[i] & 3) === 2 && (y === 0 || (way[i - w] & 3) !== 2)) { let n = 1; while (y + n < h && (way[i + n * w] & 3) === 2) n++; if (n >= 5) { if (is(x, y - 1)) way[i] |= 4; else if (is(x, y + n)) way[i + (n - 1) * w] |= 4; } } }
+    // stairs of any one kind whose corners are to be cut off at 45 degrees: a bit for each corner (1 top left, 2 top right, 4 bottom left, 8 bottom right)
+  const cut = new Uint8Array(w * h), at = (x, y) => ground[(y < 0 ? 0 : y >= h ? h - 1 : y) * w + (x < 0 ? 0 : x >= w ? w - 1 : x)];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let q = 0; q < 4; q++) { const sx = q & 1 ? 1 : -1, sy = q & 2 ? 1 : -1, k = at(x, y), o = at(x + sx, y); if (o === k || at(x, y + sy) !== o || k === PAVED || o === PAVED || at(x + sx, y + sy) !== o && !((k === GROUND || k === ROUGH) && o !== GROUND && o !== ROUGH)) continue; const stairs = at(x - sx, y + sy) === k || at(x + sx, y - sy) === k || at(x - 2 * sx, y + sy) === k || at(x + sx, y - 2 * sy) === k; if (stairs) cut[y * w + x] |= 1 << q; }
+  const plan = { way, mid, cut, ground }; roadPlans.set(map.ground, plan); return plan;
 }
 
-const EDGE = 16;   // pixels worked out beyond the piece on every side, so that shadows and cliffs know what's next door
+const EDGE = 26;   // pixels worked out beyond the piece on every side, so that shadows and cliffs know what's next door
 const LEAN = [0, 0.05, 0, 0.1, 0.02, 0, 0.03];   // kinds that win a close contest for a pixel
 let scratch = null;
 function paintGround(c, map, tx, ty, tw, th) {
-  const land = landOf(map.look || look), { info, table } = land, mw = map.w, mh = map.h, ground = map.ground, plan = roadPlan(map), W = tw * 16, H = th * 16, PW = W + EDGE * 2, PH = H + EDGE * 2, X0 = tx * 16 - EDGE, Y0 = ty * 16 - EDGE;
+  const land = landOf(map.look || look), { info, table } = land, mw = map.w, mh = map.h, plan = roadPlan(map), ground = plan.ground, W = tw * 16, H = th * 16, PW = W + EDGE * 2, PH = H + EDGE * 2, X0 = tx * 16 - EDGE, Y0 = ty * 16 - EDGE;
   if (!scratch || scratch.size < PW * PH) { const size = PW * PH; scratch = { size, kind: new Uint8Array(size), other: new Uint8Array(size), dist: new Uint8Array(size), drop: new Uint8Array(size), from: new Uint8Array(size), dark: new Uint8Array(size) }; }
   const { kind, other, dist, drop, from, dark } = scratch, { wx, wy, broad, ragged } = land, votes = new Float32Array(8), at = (x, y) => ground[(y < 0 ? 0 : y >= mh ? mh - 1 : y) * mw + (x < 0 ? 0 : x >= mw ? mw - 1 : x)];
+  const cutAt = (a, b, corner) => a >= 0 && b >= 0 && a < mw && b < mh && plan.cut[b * mw + a] >> corner & 1;
   // 1. what's at each pixel, what's the nearest other kind, and how far off it is (in eighths of a pixel, 64 = not near)
   for (let y = 0, i = 0; y < PH; y++) for (let x = 0; x < PW; x++, i++) {
     const gx = X0 + x, gy = Y0 + y, n = (gy & 255) << 8 | (gx & 255), fx = gx + 0.5 + wx[n], fy = gy + 0.5 + wy[n];
     if (info.square) {
-      const a = Math.floor(fx / 16), b = Math.floor(fy / 16), lx = fx - a * 16, ly = fy - b * 16, k = at(a, b), sx = lx < 8 ? -1 : 1, sy = ly < 8 ? -1 : 1, ex = lx < 8 ? lx : 16 - lx, ey = ly < 8 ? ly : 16 - ly, kx = at(a + sx, b), ky = at(a, b + sy); let d = 8, o = k;
+      const a = Math.floor(fx / 16), b = Math.floor(fy / 16), lx = fx - a * 16, ly = fy - b * 16, k = at(a, b), sx = lx < 8 ? -1 : 1, sy = ly < 8 ? -1 : 1, ex = lx < 8 ? lx : 16 - lx, ey = ly < 8 ? ly : 16 - ly, kx = at(a + sx, b), ky = at(a, b + sy); let d = 8, o = k; const q = (sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0);
+      if (kx !== k && kx === ky && cutAt(a, b, q)) { const s = (ex + ey - 8) * 0.707; kind[i] = s < 0 ? kx : k; other[i] = s < 0 ? k : kx; dist[i] = Math.min(64, Math.abs(s) * 8); continue; }
+      if (kx !== k && ky === k && cutAt(a + sx, b, q ^ 1)) { kind[i] = k; other[i] = kx; dist[i] = Math.min(64, (8 - ey + ex) * 5.6); continue; }
+      if (ky !== k && kx === k && cutAt(a, b + sy, q ^ 2)) { kind[i] = k; other[i] = ky; dist[i] = Math.min(64, (8 - ex + ey) * 5.6); continue; }
       if (kx !== k && ex < d) { d = ex; o = kx; } if (ky !== k && ey < d) { d = ey; o = ky; } if (kx === k && ky === k) { const kd = at(a + sx, b + sy), e = Math.max(ex, ey); if (kd !== k && e < d) { d = e; o = kd; } }
       kind[i] = k; other[i] = o; dist[i] = d * 8; continue;
     }
@@ -1274,7 +1289,7 @@ function paintGround(c, map, tx, ty, tw, th) {
   for (let x = 0; x < PW; x++) { let run = 0; for (let y = PH - 1, i = y * PW + x; y >= 0; y--, i -= PW) { run = kind[i] === CLIFF ? Math.min(40, run + 1) : 0; drop[i] = run; } run = 40; for (let y = 0, i = x; y < PH; y++, i += PW) { const k = kind[i]; run = k === DEEP || k === WATER ? (y && kind[i - PW] === k ? Math.min(40, run + 1) : y ? 1 : 40) : 0; from[i] = run; } }
   for (let y = 0, i = 0; y < PH; y++) for (let x = 0; x < PW; x++, i++) { const before = x && y ? dark[i - PW - 1] : 0; dark[i] = kind[i] === CLIFF ? 9 : before ? before - 1 : 0; }
   // 3. shade
-  const out = new Uint8Array(W * H), { tex, soil2, face } = land, high = info.face, name = land.name, lava = info.deep === 'lava', chasm = info.deep === 'chasm', ooze = info.deep === 'ooze', city = name === 'city', frost = name === 'frost';
+  const out = new Uint8Array(W * H), { tex, soil2, face } = land, tall = info.face, name = land.name, lava = info.deep === 'lava', chasm = info.deep === 'chasm', ooze = info.deep === 'ooze', city = name === 'city', frost = name === 'frost';
   for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) {
     const i = (y + EDGE) * PW + x + EDGE, gx = tx * 16 + x, gy = ty * 16 + y, n = (gy & 255) << 8 | (gx & 255), k = kind[i], near2 = other[i], d = dist[i], rough = ragged[n]; let v = tex[k][n];
     if (k === GROUND || k === ROUGH) {
@@ -1291,7 +1306,7 @@ function paintGround(c, map, tx, ty, tw, th) {
       const t = (gy >> 4) * mw + (gx >> 4), way = (gx >> 4) < mw && (gy >> 4) < mh && gx >= 0 && gy >= 0 ? plan.way[t] : 0;
       if (way & 3) {
         const across = (way & 3) === 1 ? gy - plan.mid[t] : gx - plan.mid[t], along = (way & 3) === 1 ? gx : gy, side = across < 0 ? -across - 1 : across, wander = city ? 0 : Math.round((broad[(along & 255) | 7680] - 0.5) * 5);
-        if (way & 4 && city) { if (along % 5 < 3 === false ? false : side < 13 && (along & 15) > 3 && (along & 15) < 12) { /* crossing bars run along the road */ } if (side < 14 && (along & 15) > 3 && (along & 15) < 12 && ((across + 400) % 5) < 3 && rough > 0.25) v = PALE * 8 + (rough > 0.5 ? 5 : 4); }
+        if (way & 4 && city) { if (side < 14 && (along & 15) > 3 && (along & 15) < 12 && ((across + 400) % 5) < 3 && rough > 0.25) v = PALE * 8 + (rough > 0.5 ? 5 : 4); }
         else {
           if (!city) { const lane = Math.abs(Math.abs(across + wander) - 4.5); if (lane < 1.6) { v = tint(v, lane < 0.9 ? ((along + (across > 0 ? 2 : 0)) % 4 < 2 ? -2 : -1) : rough > 0.45 ? 1 : 0); } }
           if (side < 1 && along % 12 < 7 && (city ? rough > 0.2 : rough > 0.42) && name !== 'jungle') v = (city || name === 'ember' ? PAINT : PALE) * 8 + (rough > 0.6 ? 5 : 4) - (name === 'scrap' ? 1 : 0);
@@ -1304,10 +1319,10 @@ function paintGround(c, map, tx, ty, tw, th) {
     } else if (k === PAVED) {
       if (d < 64) { if (d < 8) v = tint(v, -2); else if (d < 15) v = tint(v, 1); else if (d >= 24 && d < 36 && name !== 'jungle' && near2 !== ROAD && rough > 0.3) v = PAINT * 8 + (rough > 0.62 ? 5 : 4) - (name === 'scrap' || name === 'ember' ? 1 : 0); if (!city && d < 16 && rough > 0.64) v = tint(tex[GROUND][n], -1); }
     } else if (k === CLIFF) {
-      const under = drop[i];
+      const under = drop[i], high = tall + (city ? 0 : face[(gx & 255) | 9728] >> 1) - (city ? 0 : 2);
       if (under <= high) { // the face, seen from below
         const up = high - under; v = FACE * 8 + clampTone7(face[((gy - y - EDGE + y + up) & 255) << 8 | (gx & 255)] + (up < 2 ? 1 : up > high - 4 ? -2 : up > high - 7 ? -1 : 0)); if (city && up < 3) v = TOP * 8 + (up === 0 ? 6 : up === 1 ? 4 : 1); if (frost && up < 3 + rough * 5) v = TOP * 8 + (up < 2 ? 6 : 3); if (name === 'jungle' && up < 1 + rough * 7) v = TOP * 8 + (up < 2 ? 5 : 2);
-        if (kind[i + 1] !== CLIFF || kind[i + 2] !== CLIFF) v = tint(v, -2); else if (kind[i - 1] !== CLIFF) v = tint(v, 1); if (under === 1) v = FACE * 8;
+        if (kind[i + 1] !== CLIFF || kind[i + 2] !== CLIFF) v = tint(v, -2); else if (kind[i - 1] !== CLIFF) v = tint(v, 1); if (under === 1 || !city && under < 4 && (face[(gx & 255) | 5120] < 3)) v = FACE * 8;
       } else { const left = kind[i - 1] !== CLIFF || kind[i - PW] !== CLIFF, left2 = kind[i - 2] !== CLIFF || kind[i - PW * 2] !== CLIFF; if (left) v = TOP * 8 + 7; else if (left2) v = tint(v, 1 + (rough > 0.5 ? 1 : 0)); else if (kind[i + 1] !== CLIFF) v = FACE * 8 + 1; else if (kind[i + 2] !== CLIFF || kind[i + 3] !== CLIFF) v = FACE * 8 + 3; else if (under === high + 1) v = TOP * 8 + 7; else if (under === high + 2) v = tint(v, 1); else if (under < high + 6 && rough > 0.55) v = tint(v, -1); }
     } else { // DEEP
       const f = from[i], wall = chasm ? 15 : lava ? 6 : ooze ? 8 : 5;
@@ -1340,11 +1355,11 @@ function bigMark(out, W, H, cx, cy, roll, k, land) {
   }
 }
 const mapColoursOf = {
-  scrap: { ground: '#97623b', road: '#55433b', water: '#3d6850', cliff: '#dbc09b', deep: '#1a141d', rough: '#78402d', paved: '#8f897f' },
+  scrap: { ground: '#7a5238', road: '#45382f', water: '#2b5040', cliff: '#a8906f', deep: '#120e14', rough: '#5c3527', paved: '#6a665f' },
   ember: { ground: '#4a3b48', road: '#221c26', water: '#3a777b', cliff: '#a18a87', deep: '#ea6408', rough: '#69505c', paved: '#7f787b' },
-  frost: { ground: '#d0e3f2', road: '#7a8799', water: '#4c95c0', cliff: '#627699', deep: '#0f264f', rough: '#a8c8e6', paved: '#949fa9' },
-  jungle: { ground: '#4a7836', road: '#75553c', water: '#338376', cliff: '#aacb70', deep: '#0b3242', rough: '#2a5229', paved: '#888c73' },
-  city: { ground: '#76726f', road: '#2e3038', water: '#2a5661', cliff: '#c5beb0', deep: '#47932a', rough: '#7b675a', paved: '#677281' },
+  frost: { ground: '#7f93ab', road: '#4c5460', water: '#2c5f84', cliff: '#c8d6e6', deep: '#0f264f', rough: '#6784a4', paved: '#5c636a' },
+  jungle: { ground: '#35592a', road: '#75553c', water: '#338376', cliff: '#aacb70', deep: '#0b3242', rough: '#2a5229', paved: '#888c73' },
+  city: { ground: '#5f5c5a', road: '#2e3038', water: '#2a5661', cliff: '#c5beb0', deep: '#47932a', rough: '#7b675a', paved: '#677281' },
 };
 
 // ---------- what the game calls ----------
@@ -1404,6 +1419,19 @@ const ScrapArt = {
   letters(text, colour) {
     text = String(text); const shelf = kept.letters || (kept.letters = { count: 0, by: {} }), list = shelf.by[colour] || (shelf.by[colour] = {}); if (list[text]) return list[text];
     if (++shelf.count > 500) { kept.letters = null; return ScrapArt.letters(text, colour); } return (list[text] = alone(lettersPad(text, colour)));
+  },
+  /* Makes pictures ahead of time so that none is made in the middle of play: wanted = { robots, vehicles, guns, buildings: lists of kinds, sides }.
+     Works for about `ms`, answers true once everything is ready ; call it once a frame, or behind a loading screen, until it does. */
+  prepare(wanted, ms) {
+    const until = performance.now() + (ms || 8), sides = wanted.sides || [0, 1], late = () => performance.now() > until;
+    for (const kind of wanted.buildings || []) for (const side of sides) for (let f = 0; f < (kind === 'radar' ? 8 : 4); f++) { ScrapArt.building(kind, side, 0, f); if (late()) return false; }
+    for (const side of sides) {
+      for (const kind of wanted.robots || []) for (let d = 0; d < 8; d++) { for (let f = 0; f < 4; f++) { ScrapArt.robot(kind, side, d, 'walk', f); if (late()) return false; } for (const pose of ['stand', 'shoot']) { ScrapArt.robot(kind, side, d, pose, 0); ScrapArt.robot(kind, side, d, pose, 1); if (late()) return false; } }
+      for (const kind of wanted.vehicles || []) for (let d = 0; d < 8; d++) for (let f = 0; f < 4; f++) { ScrapArt.vehicle(kind, side, d, f); ScrapArt.turret(kind, side, d, 0, f); if (late()) return false; ScrapArt.turret(kind, side, d, 1, f); if (late()) return false; }
+      for (const kind of wanted.guns || []) for (let d = 0; d < 8; d++) { ScrapArt.gun(kind, side, d, 0); ScrapArt.gun(kind, side, d, 1); if (late()) return false; }
+    }
+    for (let size = 1; size < 5; size++) for (let f = 0; f < 10; f++) { ScrapArt.boom(size, f); if (late()) return false; }
+    return true;
   },
   paintGround,
   mapColours: name => mapColoursOf[name || look] || mapColoursOf.scrap,

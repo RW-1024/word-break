@@ -116,6 +116,10 @@
     if (w) { s.played = old.played || 0; s.tries = old.tries || 1; s.tally = old.tally || s.tally; } else { forget(); s.played = 0; s.tally = { flags: 0 }; w = R().makeWorld(R().make(s.level, seed ?? s.o.seed ?? floor(rnd() * 1e9)), { brains: brains(s.level) }); }
     Object.assign(s, { w, mode: 'load', loadAt: s.clock, loaded: 0, picked: new Set(), menu: null, bits: [], marks: [], wrecks: [], glows: [], ending: null, help: null, acc: 0, shake: 0, urged: false }); cover(s, null); A().setLook(w.map.look); ground(s);
     const fort = w.buildings.find(b => b.kind === 'fort' && b.side === 0) || { x: w.map.w / 2, y: w.map.h / 2, w: 0, h: 0 }, away = fort.y > w.map.h / 2 ? -1 : 1; look(s, fort.x + fort.w / 2, fort.y + fort.h / 2 + away * 3, true);
+    // buildings are big pictures, so every one on this map is made behind the title; the small ones after it, a few at a time while it's played
+    const L = R().LEVELS[s.level], own = w.buildings.map(b => b.kind); s.jobs = []; for (const kind of new Set(own)) for (const side of kind === 'fort' ? [0, 1] : [0, 1, -1]) for (const state of [0, 1, 2]) s.jobs.push(() => { for (let f = 0; f < (kind === 'radar' ? 8 : 4); f++) A().building(kind, side, state, f); });
+    for (const u of w.units) for (let f = 0; f < 4; f++) s.jobs.push(() => { if (u.type === 'robot') A().robot(u.kind, u.side, u.dir | 0, 'walk', f); else if (u.type === 'vehicle') { A().vehicle(u.kind, u.side, u.dir | 0, f); A().turret(u.kind, u.side, u.aim | 0, 0, f); } }); s.jobCount = s.jobs.length || 1;
+    const wanted = { robots: L.robots, vehicles: L.vehicles, guns: L.guns, buildings: [], sides: [0, 1] }; s.art = () => A().prepare(wanted, s.plain ? 2 : 4);
     for (const name in SOUNDS) if (s.o.sounds !== false && window.readyNow) s.todo.push(() => readyNow('scrap ' + name, SOUNDS[name][0], waveOf(name)));
   }
   // a saved battle: carry on with it, or a new one?
@@ -347,12 +351,19 @@
     const gap = s.last ? now - s.last : 16; s.last = now; if (++s.frames % 30 === 0 && !s.wrap.offsetParent) { s.last = 0; return; }   // covered up: nothing moves
     const dt = min(gap, 120) / 1000; s.clock += dt;
     if (!s.w || s.mode === 'ask') { s.c.fillStyle = '#17130f'; s.c.fillRect(0, 0, s.vw, s.vh); s.p.setTransform(1, 0, 0, 1, 0, 0); s.p.fillStyle = '#17130f'; s.p.fillRect(0, 0, s.side.width, s.side.height); flush(s); return; }
-    if (s.mode === 'load') { const from = performance.now(); let more = true; while (more && performance.now() - from < 22) more = s.partsLeft ? paintNext(s) : false; if (!more && s.clock - s.loadAt > .5) { s.mode = 'play'; s.touched = s.clock; s.savedAt = s.clock; if (s.w.t < 5) say(s, 'start', 0); } }
+    if (s.mode === 'load') { const from = performance.now(); let more = true; while (more && performance.now() - from < 40) { if (s.jobs.length) s.jobs.shift()(); else more = s.partsLeft ? paintNext(s) : false; } if (!more && s.clock - s.loadAt > 1.6) { s.mode = 'play'; s.touched = s.clock; s.savedAt = s.clock; if (s.w.t < 5) say(s, 'start', 0); } }
     else if (!s.held) {
-      if (s.partsLeft && s.frames % 2) paintNext(s); else if (s.todo.length) s.todo.shift()();
+      if (s.partsLeft && s.frames % 2) paintNext(s); else if (s.todo.length) s.todo.shift()(); else if (s.art && s.frames % 2 && !s.fingers.size && s.art()) s.art = null;
       turn(s, dt); if (st !== s) return;
     }
+    if (s.mode === 'load') { title(s); flush(s); return; }
     draw(s); if (s.clock - s.panelAt > (s.fingers.size || s.glide || s.fling.x ? .05 : .12)) drawPanel(s); flush(s); if (s.mode === 'play' && !s.held) tooSlow(s, gap);
+  }
+  // while it's being got ready: the name, the boss, and a bar that fills
+  function title(s) {
+    const { c } = s, mid = (s.vw + s.pw / s.z) / 2, t = s.clock - s.loadAt, q = A().letters('SCRAPYARD SCRAMBLE', '#ffc14d'), z = max(1, floor(s.vw / q.w * .8 * 2) / 2), x = round(mid - q.w * z / 2), y = round(s.vh * .2); c.fillStyle = '#17130f'; c.fillRect(0, 0, s.vw, s.vh); s.p.setTransform(1, 0, 0, 1, 0, 0); s.p.fillStyle = '#17130f'; s.p.fillRect(0, 0, s.side.width, s.side.height); s.panelAt = -9;
+    c.save(); c.translate(x, y); c.scale(z, z); put(c, q, 0, 0); c.restore(); const big = max(1, floor(s.vh / 130)), mx = round(mid - 22 * big), my = round(s.vh * .38); c.save(); c.translate(mx, my); c.scale(big, big); A().draw(c, A().panel(44, 44, 'inset'), 0, 0); put(c, A().portrait('boss', 0, 'shout', floor(t * 7) % 2), 2, 2); c.restore();
+    const wide = round(s.vw * .5), k = min(t / 1.6, 1 - .96 * s.jobs.length / s.jobCount); bar(c, round(mid - wide / 2), round(s.vh * .84), wide, k, '#ffc14d'); bar(c, round(mid - wide / 2), round(s.vh * .84) + 3, wide, k, '#d98a24');
   }
   // sounds and speech come after the picture, so a touch shows at once
   function flush(s) { if (!s.toPlay.length) return; const list = s.toPlay; s.toPlay = []; for (const [name, secs, volume] of list) playNow('scrap ' + name, secs, waveOf(name), volume); }
@@ -403,7 +414,7 @@
     for (const g of s.glows) if (g.zone) { c.globalAlpha = .28 * (1 - (t - g.t) / 1.1); c.fillStyle = g.side < 0 ? '#fff' : SIDE_INK[g.side]; c.fillRect(X(g.zone.x), Y(g.zone.y), g.zone.w * TILE, g.zone.h * TILE); c.globalAlpha = 1; } else { const u = unitOf(s, g.id); if (u && floor(t * 9) % 2) show(art.ring(34, 0), u.x, u.y); }
     for (const f of s.fingers.values()) if (f.kind === 'order') { const u = unitOf(s, f.unit); if (u) { const to = tileAt(s, f.x, f.y); arrow(s, X(u.x), Y(u.y), X(to.x), Y(to.y)); const what = R().whatAt(w, to.x, to.y, reach(s)) || {}, z = what.zone !== undefined && w.zones.find(q => q.id === (what.zone.id ?? what.zone)); if (z) show(art.ring(30, 0), z.flag.x, z.flag.y); } }
     if (s.box) { const [x0, y0, x1, y1] = s.box.map(v => round(v / s.z)); c.strokeStyle = '#fff3c4'; c.lineWidth = 1; c.setLineDash([4, 3]); c.strokeRect(min(x0, x1) + .5, min(y0, y1) + .5, abs(x1 - x0), abs(y1 - y0)); c.setLineDash([]); }
-    if (s.help && !s.ending) helpNow(s, X, Y, show); if (s.menu) drawMenu(s); if (s.ending) banner(s); if (s.mode === 'load') { c.globalAlpha = lim(1 - (t - s.loadAt - .2) * 1.6, 0, 1); c.fillStyle = '#17130f'; c.fillRect(0, 0, s.vw, s.vh); c.globalAlpha = 1; }
+    if (s.help && !s.ending) helpNow(s, X, Y, show); if (s.menu) drawMenu(s); if (s.ending) banner(s);
   }
   // dashes along the edges of each territory, in the colour of whoever holds it
   function borders(s, X, Y, seen) {
