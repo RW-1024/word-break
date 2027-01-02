@@ -114,7 +114,7 @@
   function open(s, old, seed) {
     let w = null; if (old) { try { w = R().load(old.world); } catch (e) {} }
     if (w) { s.played = old.played || 0; s.tries = old.tries || 1; s.tally = old.tally || s.tally; } else { forget(); s.played = 0; s.tally = { flags: 0 }; w = R().makeWorld(R().make(s.level, seed ?? s.o.seed ?? floor(rnd() * 1e9)), { brains: brains(s.level) }); }
-    Object.assign(s, { w, mode: 'load', loadAt: s.clock, loaded: 0, picked: new Set(), menu: null, bits: [], marks: [], wrecks: [], glows: [], ending: null, help: null, acc: 0, shake: 0 }); cover(s, null); A().setLook(w.map.look); ground(s);
+    Object.assign(s, { w, mode: 'load', loadAt: s.clock, loaded: 0, picked: new Set(), menu: null, bits: [], marks: [], wrecks: [], glows: [], ending: null, help: null, acc: 0, shake: 0, urged: false }); cover(s, null); A().setLook(w.map.look); ground(s);
     const fort = w.buildings.find(b => b.kind === 'fort' && b.side === 0) || { x: w.map.w / 2, y: w.map.h / 2, w: 0, h: 0 }, away = fort.y > w.map.h / 2 ? -1 : 1; look(s, fort.x + fort.w / 2, fort.y + fort.h / 2 + away * 3, true);
     for (const name in SOUNDS) if (s.o.sounds !== false && window.readyNow) s.todo.push(() => readyNow('scrap ' + name, SOUNDS[name][0], waveOf(name)));
   }
@@ -372,6 +372,7 @@
     for (const id of s.picked) { const u = unitOf(s, id); if (!alive(u) || u.side !== 0) { s.picked.delete(id); s.panelAt = -9; } }
     if (s.clock - s.savedAt > SAVE_SECS && !s.fingers.size && !s.ending) save(s);
     if (s.o.mins && s.played > s.o.mins * 60 + (s.startedAt ?? (s.startedAt = s.played)) && !s.ending && !s.fingers.size) { save(s); done(s, false, true); return; }
+    if (!s.urged && !s.ending && w.zones.filter(z => z.side === 0).length >= w.zones.length - (s.level < 3 ? 1 : 0) - floor(s.level / 4)) { s.urged = true; say(s, 'attack', 0); const fort = w.buildings.find(b => b.kind === 'fort' && b.side === 1); if (fort) { s.trouble = { x: fort.x + fort.w / 2, y: fort.y + fort.h / 2, t: s.clock }; s.touched = -99; } }   // nearly all the land is theirs: time for the fort
     if (s.o.hint !== false && !s.ending && s.clock - s.touched > (s.level === 1 ? 9 : s.level === 2 ? 15 : 45) && s.clock - (s.helpAt || 0) > 2) { s.helpAt = s.clock; const q = R().suggest(w, 0); s.help = q && q.ids.length ? q : null; }
   }
   function aim(s, target) {   // where a target is, in tiles

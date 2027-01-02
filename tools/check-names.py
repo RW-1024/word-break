@@ -12,7 +12,7 @@ import glob, os, re, subprocess, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 # clashes that were there before this check (1 Jan 2027) and do no harm at the moment; take one off when it's renamed
 KNOWN = {('first.js', 'row'), ('spell.js', 'shake'), ('spell.js', 'tile')}
-NOT_GAMES = {'GLYPHS', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'PlaygroundThings', 'readyNow', 'hushNow', 'playNow', 'playClip'}   # window globals that aren't learning games
+NOT_GAMES = {'GLYPHS', 'ScrapArt', 'PICTURES', 'LittleWorld', 'SceneVisitors', 'PlaygroundThings', 'readyNow', 'hushNow', 'playNow', 'playClip'}   # window globals that aren't learning games
 SHARED = {'PlaygroundThings'}   # filled by several files on purpose
 
 def app_text(read, files): return '\n'.join(read(file) for file in ['index.html', *files])
