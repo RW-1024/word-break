@@ -132,14 +132,14 @@
     s.cover.innerHTML = ''; s.cover.hidden = !list; if (!list) return; const row = document.createElement('div'); row.className = 'scrapChoices'; s.cover.appendChild(row);
     for (const [[key, words, picture], act] of list) {
       const b = document.createElement('button'), cv = document.createElement('canvas'), zoom = max(2, floor(min(s.W / 300, s.H / 200))); b.className = 'scrapButton'; b.dataset.key = key; b.setAttribute('aria-label', words); b.appendChild(cv); cv.width = 108; cv.height = 96; Object.assign(cv.style, { width: 108 * zoom + 'px', height: 96 * zoom + 'px' });
-      const c = cv.getContext('2d'), paint = on => { c.clearRect(0, 0, 108, 96); A().draw(c, A().panel(108, 96, on ? 'pressed' : 'button'), 0, 0); c.fillStyle = '#1b1410'; c.fillRect(8, 72, 92, 15); glyph(c, picture, 56, 42 + on, 9, '#1b1410'); glyph(c, picture, 54, 40 + on, 9, '#ffc14d'); word(c, words, 54, 75, '#ffe6b8'); };
+      const c = cv.getContext('2d'), size = floor(56 / SIGNS[picture].length), paint = on => { c.clearRect(0, 0, 108, 96); A().draw(c, A().panel(108, 96, on ? 'pressed' : 'button'), 0, 0); c.fillStyle = '#1b1410'; c.fillRect(8, 72, 92, 15); glyph(c, picture, 56, 42 + on, size, '#1b1410'); glyph(c, picture, 54, 40 + on, size, '#ffc14d'); word(c, words, 54, 75, '#ffe6b8'); };
       paint(0); b.addEventListener('pointerdown', e => { e.preventDefault(); paint(1); }); b.addEventListener('pointercancel', () => paint(0));
       b.addEventListener('pointerup', () => { if (st === s) { sound(s, 'press'); flush(s); act(); } }); row.appendChild(b);
     }
   }
   function word(c, text, x, y, colour) { const q = A().letters(text, colour); A().draw(c, q, round(x - q.w / 2 + q.ox), y + q.oy); }
   // small signs made of blocks, n dots to a block
-  const SIGNS = { play: ['10000', '11100', '11111', '11100', '10000'], new: ['01110', '10001', '10111', '10010', '01101'], house: ['00100', '01110', '11111', '01010', '01110'], pause: ['11011', '11011', '11011', '11011', '11011'], cross: ['10001', '01010', '00100', '01010', '10001'] };
+  const SIGNS = { play: ['1000', '1100', '1110', '1111', '1110', '1100', '1000'], new: ['0111010', '1000110', '1001110', '1000000', '1000001', '1000010', '0111100'], house: ['0001000', '0011100', '0111110', '1111111', '0111110', '0110110', '0110110'], pause: ['11011', '11011', '11011', '11011', '11011'], cross: ['10001', '01010', '00100', '01010', '10001'] };
   function glyph(c, name, x, y, n, colour = '#2b1a10') { const sign = SIGNS[name]; c.fillStyle = colour; sign.forEach((line, j) => [...line].forEach((q, i) => { if (q === '1') c.fillRect(round(x + (i - line.length / 2) * n), round(y + (j - sign.length / 2) * n), n, n); })); }
 
   /* ---------- the ground: sheets of 32 x 32 tiles, painted in parts of 8 x 8, the nearest to the middle of the screen first ---------- */
