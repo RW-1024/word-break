@@ -252,6 +252,14 @@ async function prepareBlast() {
   const level = +S.blastLevel || 1;
   return { about: r => `level ${level}: ${r.booms} booms, ${r.goblins} goblins`, options: { level, goblins: S.blastGoblins, hint: S.blastHint, sounds: S.sounds, say: clipSay } };
 }
+/* Scrapyard Scramble. Picked from the menu it can be left with its battle kept, and nothing has to be finished first. Between other
+   things (a break in a show, games first) a whole battle is too long: it's 3 minutes at a time of the same battle. */
+const SCRAP_BREAK_MINS = 3;
+async function prepareScrap() {
+  const level = clamp(+S.scrapLevel || 1, 1, 5), picked = playOnly && chosen();
+  return { about: r => `level ${level}: ${r.left ? 'part of a battle' : r.won ? 'won' : 'lost'}, ${r.flags} flags, ${r.smashed} smashed`,
+    options: { level, speed: S.scrapSpeed, hint: S.scrapHint, sounds: S.sounds, say: clipSay, mins: picked ? 0 : SCRAP_BREAK_MINS, leave: picked ? () => { setChoice(null); stopPlayOnly(); renderHome(); show('home'); } : null } };
+}
 // crazy contraptions: the machines of a level in order the first time round, then any but the last four
 async function prepareContraptions() {
   const level = +S.contraptionLevel || 1, all = Contraptions.list(level), key = 'contraptionsPlayed' + level, played = ((await get('kv', key)) || []).filter(id => all.includes(id));

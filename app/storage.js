@@ -176,6 +176,10 @@ const DEFAULTS = {
   diggerLevel: '1',      //   '1' 6 gems, '2' 9, '3' 12 in a bigger mine, with an order to fetch
   diggerGoblins: true,   //   goblins that come after him and pinch a gem
   diggerHint: true,      //   after 20 s without finding one, sparks lead to the nearest gem that's wanted
+  gameScrap: true,      // Scrapyard Scramble: two robot armies, flags, factories and forts on a map that scrolls
+  scrapLevel: '1',       //   '1' flags only and can't be lost, up to '5' the full-size war
+  scrapSpeed: 'normal',  //   how fast everything goes: 'slow', 'normal', 'fast'
+  scrapHint: true,       //   after a while with nobody touching it, an arrow shows a good move
   gameBlast: true,      // Boom Cave: blow up loose rocks with fizzpots, and walls with pots that add up, through a cave to the treasure chest
   blastLevel: '1',       //   '1' a blast never costs a heart, '2' three hearts and more goblins, '3' quicker, with a key and a gate
   blastGoblins: true,    //   goblins that wander about, chase him or put out fuses; off: only the one with a gem
