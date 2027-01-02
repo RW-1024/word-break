@@ -28,7 +28,7 @@ function play(level, seed, brains, options, each, most = 45) {
     if (each) w = each(w) || w; const a = clock(); R.step(w); const d = clock() - a; seen.time += d; if (d > 8) seen.slow++; if (d > seen.slowest) seen.slowest = d; seen.steps++; seen.units = Math.max(seen.units, w.units.length); w.news.length = 0;
     if (w.tick % 20 === 0) for (const u of w.units) {
       if (!Number.isFinite(u.x + u.y + u.hp + u.px + u.head + u.cool)) { fault(`level ${level}, seed ${seed}: a bad number in a ${u.kind}`); return { w, seen }; } for (const m of u.spots) if (!Number.isFinite(m.x + m.y)) fault(`level ${level}, seed ${seed}: a man has a bad place`); if (u.type === 'robot' && u.men !== u.spots.length) fault('men and spots differ');
-      const k = watch.get(u.id); if (!u.want || !k || Math.hypot(u.x - k.x, u.y - k.y) > 1) watch.set(u.id, { x: u.x, y: u.y, t: w.t }); else if (w.t - k.t > 20) { seen.stuck++; fault(`level ${level}: stuck for 20 s`); if (process.env.SHOW) console.log('   stuck', level, seed, Math.round(w.t), u.kind, u.x.toFixed(1), u.y.toFixed(1), JSON.stringify(u.order)); watch.delete(u.id); } }
+      const k = watch.get(u.id); if (!u.want || !k || k.at !== (u.order && u.order.at) || Math.hypot(u.x - k.x, u.y - k.y) > 1) watch.set(u.id, { x: u.x, y: u.y, t: w.t, at: u.order && u.order.at }); else if (w.t - k.t > 20) { seen.stuck++; fault(`level ${level}: stuck for 20 s`); if (process.env.SHOW) console.log('   stuck', level, seed, Math.round(w.t), u.kind, u.x.toFixed(1), u.y.toFixed(1), JSON.stringify(u.order)); watch.delete(u.id); } }
     if (w.tick % 200 === 0) for (const b of w.buildings) if (!Number.isFinite(b.left + b.hp + b.secs)) fault(`a bad number in a ${b.kind}`);
   }
   return { w, seen };

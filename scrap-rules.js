@@ -60,13 +60,13 @@ const LOOKS = { easy: ['scrap', 'jungle', 'frost'], all: ['scrap', 'ember', 'fro
 
 /* What the computer's commander is like.
    think: seconds between thoughts; orders: most jobs it starts at each; fronts: most places it goes for at once; fort: whether it goes for the fort;
-   bold: how much stronger than the defenders it wants to be (lower = bolder); pace: its factories' speed against the player's (1 = the same). */
+   gather: big attacks meet at a flag of their own first; guard: the most of its units (a share) that it posts at its factories; bold: how much stronger than the defenders it wants to be (lower = bolder); pace: its factories' speed against the player's (1 = the same). */
 const BRAINS = {
-  1: { think: 6,   orders: 1,  fronts: 1, fort: false, defend: false, grab: false, counter: false, home: false, bold: 1.6, pace: 0.6 },
-  2: { think: 6,   orders: 1,  fronts: 2, fort: true,  defend: false, grab: false, counter: false, home: true, bold: 1.5, pace: 0.55 },
-  3: { think: 4, orders: 2,  fronts: 2, fort: true,  defend: true,  grab: true,  counter: false, home: true, bold: 1.45, pace: 0.78 },
-  4: { think: 3,   orders: 3,  fronts: 4, fort: true,  defend: true,  grab: true,  counter: true,  home: true, bold: 1.25, pace: 0.95 },
-  5: { think: 1,   orders: 10, fronts: 9, fort: true,  defend: true,  grab: true,  counter: true,  home: true, bold: 1.15, pace: 1 },
+  1: { think: 6,   orders: 1,  fronts: 1, fort: false, defend: false, grab: false, counter: false, gather: false, guard: 0, home: false, bold: 1.6, pace: 0.6 },
+  2: { think: 6,   orders: 1,  fronts: 2, fort: true,  defend: false, grab: false, counter: false, gather: false, guard: 0, home: true, bold: 1.5, pace: 0.55 },
+  3: { think: 4, orders: 2,  fronts: 2, fort: true,  defend: true,  grab: true,  counter: false, gather: false, guard: 0, home: true, bold: 1.45, pace: 0.78 },
+  4: { think: 3,   orders: 3,  fronts: 4, fort: true,  defend: true,  grab: true,  counter: true,  gather: true, guard: 0, home: true, bold: 1.25, pace: 0.95 },
+  5: { think: 1,   orders: 10, fronts: 9, fort: true,  defend: true,  grab: true,  counter: true,  gather: true, guard: 0.25, home: true, bold: 1.15, pace: 1 },
 };
 /* go: how fast everything walks and drives (slower for small children).
    fort: hit points of the fort and of each of its two guns, and what those do. look: how far idle units look for something to do (player, computer).
@@ -79,9 +79,9 @@ const LEVELS = {
   3: { go: 0.52, w: 84, h: 80, cols: [28, 28, 28], rows: [20, 20, 20, 20], zones: 12, robots: ['scout', 'rivet', 'thumper', 'magnet'], vehicles: ['buggy', 'tank', 'bruiser'], guns: ['popper', 'cannon'], cap: 20, lose: true, looks: LOOKS.all, look: [7, 7],
     fort: { hp: 12000, gun: 4000, damage: 36, reload: 1.1, range: 7.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'buggy'], works: ['motorworks', 'robotworks', 'motorworks', 'garage', 'robotworks'], empty: ['tank', 'buggy'], emptyGuns: ['popper', 'cannon'], rocks: 8, drums: 5, crates: 2, cliffs: 0.55, bridges: 2, brain: BRAINS[3] },
   4: { go: 0.6, w: 104, h: 104, cols: [26, 26, 26, 26], rows: [26, 26, 26, 26], zones: 14, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher'], vehicles: ['buggy', 'tank', 'bruiser', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber'], cap: 25, lose: true, looks: LOOKS.all, look: [7, 7],
-    fort: { hp: 20000, gun: 7000, damage: 48, reload: 1, range: 8, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'radar', 'garage', 'robotworks'], empty: ['tank', 'bruiser', 'hauler'], emptyGuns: ['popper', 'cannon', 'lobber'], rocks: 12, drums: 8, crates: 3, cliffs: 0.6, bridges: 3, broken: 1, brain: BRAINS[4] },
+    fort: { hp: 22000, gun: 8000, damage: 55, reload: 1, range: 8, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'radar', 'garage', 'robotworks'], empty: ['tank', 'bruiser', 'hauler'], emptyGuns: ['popper', 'cannon', 'lobber'], rocks: 12, drums: 8, crates: 3, cliffs: 0.6, bridges: 3, broken: 1, brain: BRAINS[4] },
   5: { go: 0.56, w: 128, h: 128, cols: [32, 32, 32, 32], rows: [32, 32, 32, 32], zones: 16, robots: ['scout', 'rivet', 'thumper', 'magnet', 'scorcher', 'beamer'], vehicles: ['buggy', 'tank', 'bruiser', 'crawler', 'rocketeer', 'hauler', 'fixer'], guns: ['popper', 'cannon', 'lobber', 'launcher'], cap: 30, lose: true, looks: LOOKS.all, look: [7, 7],
-    fort: { hp: 28000, gun: 10000, damage: 60, reload: 0.9, range: 8.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'scout', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'robotworks', 'motorworks', 'radar', 'garage'], empty: ['crawler', 'bruiser', 'tank', 'rocketeer'], emptyGuns: ['popper', 'cannon', 'lobber', 'launcher'], rocks: 18, drums: 12, crates: 4, cliffs: 0.65, bridges: 4, broken: 1, brain: BRAINS[5] },
+    fort: { hp: 40000, gun: 16000, damage: 85, reload: 0.9, range: 8.5, shot: 'shell' }, start: ['rivet', 'scout', 'rivet', 'thumper', 'scout', 'tank'], works: ['motorworks', 'robotworks', 'motorworks', 'robotworks', 'motorworks', 'radar', 'garage'], empty: ['crawler', 'bruiser', 'tank', 'rocketeer'], emptyGuns: ['popper', 'cannon', 'lobber', 'launcher'], rocks: 18, drums: 12, crates: 4, cliffs: 0.65, bridges: 4, broken: 1, brain: BRAINS[5] },
 };
 
 // ------------------------------------------------------------------------------------------------------------------------------ small helpers
@@ -376,7 +376,7 @@ function makeWorld(map, options) {
     rocks: map.rocks.map(r => ({ x: r.x, y: r.y, hp: ROCK_HP })), drums: map.drums.map(r => ({ x: r.x, y: r.y, hp: DRUM_HP })), crates: map.crates.map(r => ({ x: r.x, y: r.y })), gone: [], lose: options.lose === undefined ? L.lose : !!options.lose,
     bridges: map.bridges.map(b => ({ ...b, hp: b.broken ? 0 : BRIDGE_HP, maxHp: BRIDGE_HP })), shots: [], news: [], over: null, radar: [false, false],
     counts: { flags: [0, 0], smashed: [0, 0], lost: [0, 0], made: [0, 0] }, brains: [null, null], nextId: 1, dice: seed, weak: [0, 0], alarmAt: [-99, -99] };
-  const given = options.brains || [null, true]; for (let s = 0; s < 2; s++) { const b = given[s]; world.brains[s] = b ? { ...L.brain, ...(b === true ? {} : b), next: 1 + s * 0.5 } : null; }
+  const given = options.brains || [null, true]; for (let s = 0; s < 2; s++) { const b = given[s]; world.brains[s] = b ? { ...L.brain, ...(b === true ? {} : b), next: 1 + s * 0.5, raids: [], raidId: 1 } : null; }
   for (const b of map.buildings) {
     const side = map.zones[b.zone].side, hp = b.kind === 'fort' ? L.fort.hp : BUILDINGS[b.kind].hp, now = { id: b.id, kind: b.kind, zone: b.zone, x: b.x, y: b.y, w: b.w, h: b.h, side, hp, maxHp: hp, wrecked: false, making: null, left: 0, secs: 0, full: false, hurtAt: -99, state: 0,
       choices: b.kind === 'fort' ? L.robots.slice(0, 2) : b.kind === 'robotworks' ? [...L.robots, ...L.guns] : b.kind === 'motorworks' ? L.vehicles.slice() : [] };
@@ -398,7 +398,7 @@ function tell(world, what, x, y, side, more) { const n = { what, x, y, side }; i
 function addUnit(world, kind, side, x, y, men) {
   const K = KINDS[kind], robot = K.type === 'robot', m = robot ? men || K.men : 1, hp = K.hp * m, facing = side === 1 ? 2 : side === 0 ? 0 : (world.nextId * 3) & 7;
   const u = { id: world.nextId++, kind, type: K.type, side, x, y, px: x, py: y, dir: facing, head: facing * Math.PI / 4, aim: facing, moving: false, men: m, hp, maxHp: K.hp * (robot ? K.men : 1), driver: !robot && side >= 0 ? 'rivet' : null, riders: 0, riderKind: null, riderHp: 0, bombs: 0,
-    state: 'idle', firing: 99, flash: 0, spots: [], target: null, order: null, want: false, cool: 0, bombCool: 0, scanAt: 0, mindAt: 0, seeB: 0, wayX: x, wayY: y, wayT: 0, jamX: x, jamY: y, jamT: 0, jam: 0, ghost: 0, pulled: 0, pulledAt: 0, hurtAt: -99, hurtBy: 0, dodgeX: 0, dodgeY: 0, dodgeT: 0, pushX: 0, pushY: 0, vx: 0, vy: 0, facing: false, shooter: 0, nearT: 0 };
+    state: 'idle', firing: 99, flash: 0, spots: [], target: null, order: null, want: false, cool: 0, bombCool: 0, scanAt: 0, mindAt: 0, seeB: 0, wayX: x, wayY: y, wayT: 0, jamX: x, jamY: y, jamT: 0, jam: 0, ghost: 0, pulled: 0, pulledAt: 0, hurtAt: -99, hurtBy: 0, dodgeX: 0, dodgeY: 0, dodgeT: 0, pushX: 0, pushY: 0, vx: 0, vy: 0, facing: false, shooter: 0, nearT: 0, raid: 0, post: -1, postAt: 0 };
   if (robot) for (let i = 0; i < m; i++) { const o = PLACES[m][i]; u.spots.push({ x: x + o[0], y: y + o[1], px: x + o[0], py: y + o[1], dir: facing, moving: false }); }
   world.units.push(u); world._.byId.set(u.id, u); return u;
 }
@@ -473,7 +473,7 @@ function secondsTo(world, u, x, y) {
 
 // --------------------------------------------------------------------------------------------------------- orders
 /* unit.order: { to: 'go'|'flag'|'hit'|'board'|'siege'|'mend'|'span'|'garage'|'blast', x, y, id, own, at }. own: its own idea or the brain's wish, not a player's order. */
-function setOrder(world, u, o) { o.at = world.t; u.order = o; u.wayT = 0; u.jam = 0; u.jamT = 0; u.ghost = 0; u.dodgeT = 0; u.jamX = u.x; u.jamY = u.y; u.target = null; }
+function setOrder(world, u, o) { o.at = world.t; u.order = o; if (!o.raid) { u.raid = 0; u.post = -1; } u.wayT = 0; u.jam = 0; u.jamT = 0; u.ghost = 0; u.dodgeT = 0; u.jamX = u.x; u.jamY = u.y; u.target = null; }
 function order(world, ids, target) { giveOrder(world, ids, target, false); }
 function giveOrder(world, ids, target, own) {
   if (world.over || !target) return; if (!Array.isArray(ids)) ids = [ids];
@@ -533,7 +533,7 @@ function firstChoice(world, b) { const c = b.choices; return b.kind === 'robotwo
 function landSpeed(world, side) { const n = world.counts.flags[side], all = world.zones.length; return 1 + 1.5 * clamp((n - 1) / (all - 1), 0, 1); }
 function secsOf(world, b) {
   if (b.side < 0 || !b.making || b.wrecked) return 0; const brain = world.brains[b.side]; let speed = landSpeed(world, b.side) * (brain ? brain.pace : 1); const health = b.hp / b.maxHp; if (health < 0.66) speed *= 0.5 + health * 0.75;
-  if (b.kind === 'fort') speed *= unitsOf(world, b.side) < 3 ? 1.5 : 0.5; return KINDS[b.making].secs / speed;   // a fort is half as quick, but hurries when hardly anybody is left
+  if (b.kind === 'fort') speed *= unitsOf(world, b.side) < 4 ? 2 : world.counts.flags[b.side] < 4 ? 1 : 0.5; return KINDS[b.making].secs / speed;   // a fort is half as quick, but hurries when little land or hardly anybody is left
 }
 function setMaking(world, id, kind) {
   const b = buildingOf(world, id); if (!b || !b.choices.includes(kind) || b.making === kind) return;
@@ -548,6 +548,8 @@ function stepBuildings(world) {
       if (news || !b.secs) b.secs = secsOf(world, b); if (b.left < 1) b.left = Math.min(1, b.left + STEP / b.secs);
       if (b.left >= 1 && (news || !b.full)) finish(world, b, L);
     }
+    // forts mend themselves too, but no more after a quarter of an hour: a long war has to end
+    if (b.kind === 'fort' && world.t > 900 && world.lose) { stepFort(world, b, L); continue; }
     // everything owned mends itself very slowly (a wreck works again after about a minute and a half), a fort on the easy levels quicker
     if (b.hp < b.maxHp && b.side >= 0 && world.t - b.hurtAt > 12) { const kind = b.kind === 'fort' && !world.lose && b.side === 0 ? 0.02 : 0.0035; mend(world, b, b.maxHp * kind * STEP); if (b.guns) for (const q of b.guns) if (q.hp < q.maxHp) { q.hp = Math.min(q.maxHp, q.hp + q.maxHp * 0.01 * STEP); } }
     if (b.kind === 'fort') stepFort(world, b, L);
@@ -649,6 +651,7 @@ function pullOut(world, u, s) {
 function harmBuilding(world, b, much, side, x, y) {
   if (b.wrecked && b.kind !== 'fort' || b.hp <= 0) return; b.hurtAt = world.t;
   if (b.kind === 'fort') {
+    if (world.t > 900) much *= 1 + (world.t - 900) / 420;   // and they get brittle: twice as easy to hurt after 22 minutes, three times after 29
     if (b.side >= 0 && world.t - world.alarmAt[b.side] > 8) { world.alarmAt[b.side] = world.t; tell(world, 'alarm', b.x + b.w / 2, b.y + b.h / 2, b.side, { building: b.id }); }
     // most of what hits a fort goes to the nearest of its guns while there is one
     let q = null, d = 1e9; for (const o of b.guns) if (o.hp > 0) { const e = Math.hypot(o.x - x, o.y - y); if (e < d) { d = e; q = o; } } if (q) { q.hp = Math.max(0, q.hp - much * 0.7); if (q.hp <= 0) tell(world, 'boom', q.x, q.y, -1, { size: 2 }); much *= 0.5; }
@@ -721,7 +724,7 @@ function follow(world, u, K) {
 
 /* The units' own ideas, only when they have no order: go for an enemy just out of range, drive to the garage, climb into something, take a flag, pick up a crate. */
 function mind(world, u, K) {
-  u.mindAt = world.t + 0.7 + world._.rnd() * 0.5; if (u.type === 'gun' || world.t < 1) return; const L = LEVELS[world.level], look = L.look[world.brains[u.side] ? 1 : 0], x = u.x, y = u.y;
+  u.mindAt = world.t + 0.7 + world._.rnd() * 0.5; if (u.type === 'gun' || u.raid || world.t < 1) return; const L = LEVELS[world.level], look = L.look[world.brains[u.side] ? 1 : 0], x = u.x, y = u.y;
   let foes = 0, pals = 0, near = null, gap = look; for (const v of world.units) { if (v.side < 0 || !manned(v)) continue; const d = Math.hypot(v.x - x, v.y - y); if (d > look + 4) continue; if (v.side === u.side) pals += worth(v); else { foes += worth(v); if (d < gap) { gap = d; near = v; } } }
   const g = world._.grid, cls = u.type === 'robot' ? 0 : 1, part = partsNow(world)[cls], here = part[tileAt(g, x, y)], hurt = u.type === 'vehicle' && u.hp < u.maxHp * 0.45;
   if (u.type === 'vehicle' && u.hp < u.maxHp * 0.7) for (const b of world.buildings) if (b.kind === 'garage' && b.side === u.side && !b.wrecked) { const d = doorOf(b); if (Math.hypot(d.x - x, d.y - y) < (hurt ? 30 : 12)) { setOrder(world, u, { to: 'garage', id: b.id, own: true }); return; } }
@@ -802,10 +805,10 @@ function step(world) {
   if (!world.over) { stepFlags(world); stepEnd(world); }
   stepShots(world); stepThings(world); makeFields(world);
 }
-// a side with no units and no factory that works is out of the game, unless its fort makes it a new squad within 20 s
+// a side with no units and no factory that works is out of the game, unless its fort makes it a new squad within 45 s
 function stepEnd(world) {
   if (world.tick % 10) return; for (let s = 0; s < 2; s++) { if (s === 0 && !world.lose) continue; let any = false; for (const u of world.units) if (u.side === s && u.type !== 'gun') { any = true; break; } if (!any) for (const b of world.buildings) if (b.side === s && b.kind !== 'fort' && MAKES[b.kind] && !b.wrecked) { any = true; break; }
-    if (any) world.weak[s] = 0; else if ((world.weak[s] += 0.5) > 20) { win(world, 1 - s, 'wiped'); return; } }
+    if (any) world.weak[s] = 0; else if ((world.weak[s] += 0.5) > 45) { win(world, 1 - s, 'wiped'); return; } }
 }
 
 // --------------------------------------------------------------------------------------------------------- the computer's commander
@@ -828,7 +831,7 @@ function listJobs(world, side, brain) {
     else if (brain.defend && near > 1) jobs.push({ to: { zone: z.id }, x: z.flag.x, y: z.flag.y, value: z.home === side ? 40 : 17, need: near * 1.1, sent: 0, most: 1 + Math.ceil(near / 4), guard: true, flag: z.id, home: z.home === side });
   }
   const fort = world.buildings.find(b => b.kind === 'fort' && b.side === foe);
-  if (brain.fort && fort) { const d = { x: fort.x + fort.w / 2, y: fort.y + fort.h / 2 }, near = danger(world, side, d.x, d.y, 12), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if ((land > 0.66 && lead > 1.15) || lead > 2.2 || world.t > 900) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.5 * late) + (fort.open ? 3 : 18), sent: 0, most: 30, fort: true, doorX: doorOf(fort).x, doorY: doorOf(fort).y }); }
+  if (brain.fort && fort) { const d = { x: fort.x + fort.w / 2, y: fort.y + fort.h / 2 }, near = danger(world, side, d.x, d.y, 12), lead = own / (other + 1), land = mine / (theirs + mine + 0.01); let v = 0; if ((land > 0.7 && lead > 1.3) || lead > 3 || world.t > 900) v = 14 + 50 * Math.max(0, land - 0.55) + 12 * clamp(lead - 1.2, 0, 3) + 14 * late; if (fort.open) v += 25; if (brain.siege) v = Math.max(v, 5); if (v) jobs.push({ to: { building: fort.id }, x: d.x, y: d.y, value: v, need: near * brain.bold * (1 - 0.6 * late) + (fort.open ? 3 : 18) * (brain.siege ? 0 : 1), sent: 0, most: 30, fort: true, doorX: doorOf(fort).x, doorY: doorOf(fort).y }); }
   if (brain.grab) for (const v of world.units) if (v.side < 0) { const gun = v.type === 'gun', w = KINDS[v.kind].worth; if (gun && zoneAt(world, v.x, v.y).side === foe) continue; const near = danger(world, side, v.x, v.y, 7); jobs.push({ to: { unit: v.id }, x: v.x, y: v.y, value: gun ? 2 + w * 0.3 : 3 + w * 1.1, need: near * 0.7, sent: 0, most: 1, robots: true, board: v.id, worth: w }); }
   for (const b of world.bridges) if (b.broken) jobs.push({ to: { bridge: b.id }, x: b.x + b.w / 2, y: b.y + b.h / 2, value: 20, need: 0, sent: 0, most: 1, fixer: true }); for (const b of world.buildings) if (b.side === side && b.hp < b.maxHp * 0.8) jobs.push({ to: { building: b.id }, x: b.x + b.w / 2, y: b.y + b.h + 1, value: b.wrecked ? 30 : 15, need: 0, sent: 0, most: 1, fixer: true });
   // fight their army where it stands, if nothing better offers
@@ -839,6 +842,7 @@ function jobOf(jobs, o) { for (const j of jobs) if ((o.to === 'flag' && j.flag =
 function plan(world, side, brain, free) {
   const jobs = listJobs(world, side, brain), busy = new Set(); let fronts = 0;
   for (const u of world.units) if (u.side === side && u.order && !free.includes(u)) { const j = jobOf(jobs, u.order); if (j) { j.sent += worth(u); j.most--; if (!busy.has(j)) { busy.add(j); fronts++; } } }
+  if (brain.raids) for (const raid of brain.raids) { const j = jobs.find(q => !q.fixer && ((raid.target.zone !== undefined && q.flag === raid.target.zone) || (raid.target.building && q.fort))); if (!j) continue; for (const id of raid.ids) { const u = unitOf(world, id); if (u && u.raid === raid.id) { j.sent += worth(u); j.most--; } } if (!busy.has(j)) { busy.add(j); fronts++; } }
   const pairs = []; for (const u of free) for (const j of jobs) {
     if ((j.fixer ? u.kind !== 'fixer' : u.kind === 'fixer') || (j.robots && u.type !== 'robot')) continue; if (j.board && (j.worth < KINDS[u.kind].worth * 0.8 || (u.men < 2 && j.worth < 8))) continue; if (u.type === 'vehicle' && j.fort !== true && u.hp < u.maxHp * 0.3) continue;
     const s = secondsTo(world, u, j.doorX || j.x, j.doorY || j.y); if (s > 1e8) continue; let v = j.value; if (j.fort && u.kind === 'scout') v *= 0.6; if (j.flag !== undefined && !j.need && KINDS[u.kind].worth > 15) v *= 0.7; if (j.hunt && u.type === 'robot') v *= KINDS[u.kind].versus[1]; pairs.push({ u, j, s: v / (9 + s) }); }
@@ -850,12 +854,41 @@ function plan(world, side, brain, free) {
 }
 function think(world, side, brain) {
   const free = [], yard = world.zones.find(z => z.home === side).flag, called = brain.defend && danger(world, side, yard.x, yard.y, 9) > 6;   // the home is under attack: whoever is only out for a flag comes back
-  for (const u of world.units) { if (u.side !== side || u.type === 'gun') continue; const o = u.order;
-    if (!o) { if (!u.target || world._.rnd() < 0.3) free.push(u); continue; } if (o.out || o.to === 'garage') continue; if (called && o.own && !o.guard && o.to === 'flag' && world.t - o.at > 4) { free.push(u); continue; }
+  if (brain.gather) stepRaids(world, side, brain, called);
+  for (const u of world.units) {
+    if (u.side !== side || u.type === 'gun' || u.raid) continue; const o = u.order;
+    if (u.post >= 0) { if (!called && world.zones[u.post].side === side && world.t - u.postAt < 100) continue; u.post = -1; }
+    if (!o) { if (!u.target || world._.rnd() < 0.3) free.push(u); continue; } if (!o.own || o.out || o.to === 'garage') continue; if (called && !o.guard && o.to === 'flag' && world.t - o.at > 4) { free.push(u); continue; }
     if (o.to === 'flag' && world.zones[o.id].side === side && !o.guard) free.push(u);                      // somebody was there first
-    else if (o.to === 'hit' && o.own && !o.leash && world.t - o.at > 20) free.push(u); }
-  if (!free.length) return; const jobs = plan(world, side, brain, free); let n = 0;
-  for (const j of jobs) { if (n >= brain.orders) break; n++; giveOrder(world, j.ids, j.target, true); if (j.job.guard) for (const id of j.ids) { const u = unitOf(world, id); if (u && u.order) u.order.guard = true; } }
+    else if (o.to === 'hit' && !o.leash && world.t - o.at > 20) free.push(u); }
+  if (!free.length) return; const jobs = plan(world, side, brain, free); let n = 0; const used = new Set();
+  for (const j of jobs) {
+    if (n >= brain.orders) break; for (const id of j.ids) used.add(id); n++;
+    // a big attack meets first; two or three stragglers don't go for a fort on their own
+    if (brain.gather && !j.job.guard && (j.job.fort || j.job.need > 9)) { if (called) continue; if (j.ids.length > 2) { startRaid(world, side, brain, j); continue; } if (j.job.fort && j.job.sent < j.job.need * 1.5) continue; }
+    giveOrder(world, j.ids, j.target, true); if (j.job.guard) for (const id of j.ids) { const u = unitOf(world, id); if (u && u.order) u.order.guard = true; } }
+  if (brain.guard && world.t > 90) postGuards(world, side, brain, free, used);
+}
+/* An attack by a group: { id, ids, target, x, y (where they meet), until, going }. It sets off when three quarters of it are there, or when it has waited long
+   enough: the tanks first, everybody on foot a few seconds behind them. */
+function startRaid(world, side, brain, j) {
+  let meet = null, score = 1e9; for (const z of world.zones) if (z.side === side) { const d = Math.hypot(z.flag.x - j.job.x, z.flag.y - j.job.y) + danger(world, side, z.flag.x, z.flag.y, 9) * 3; if (d < score) { score = d; meet = z; } }
+  if (!meet) { giveOrder(world, j.ids, j.target, true); return; } const raid = { id: brain.raidId++, ids: j.ids.slice(), target: j.target, x: meet.flag.x, y: meet.flag.y, until: world.t + 40, going: 0 }; brain.raids.push(raid);
+  j.ids.forEach((id, i) => { const u = unitOf(world, id); goTo(world, u, raid.x, raid.y, i + 1, true); u.order.raid = raid.id; u.raid = raid.id; u.post = -1; });
+}
+function stepRaids(world, side, brain, called) {
+  for (let i = brain.raids.length - 1; i >= 0; i--) {
+    const raid = brain.raids[i], list = []; for (const id of raid.ids) { const u = unitOf(world, id); if (u && u.side === side && u.raid === raid.id) list.push(u); }
+    const z = raid.target.zone !== undefined ? world.zones[raid.target.zone] : null, off = called || !list.length || (z && z.side === side); if (off) { for (const u of list) { u.raid = 0; u.order = null; } brain.raids.splice(i, 1); continue; }
+    if (!raid.going) { let here = 0, all = 0; for (const u of list) { const w = worth(u); all += w; if (Math.hypot(u.x - raid.x, u.y - raid.y) < 5.5) here += w; } if (here < all * 0.75 && world.t < raid.until) continue; raid.going = world.t; const lead = list.filter(u => u.type === 'vehicle' && !KINDS[u.kind].still); if (lead.length) { giveOrder(world, lead.map(u => u.id), raid.target, true); continue; } }
+    if (world.t - raid.going < 3) continue; giveOrder(world, list.map(u => u.id), raid.target, true); brain.raids.splice(i, 1);
+  }
+}
+// somebody to look after each factory and the fort, as long as that doesn't take too many
+function postGuards(world, side, brain, free, used) {
+  let posted = 0, all = 0; const has = new Set(); for (const u of world.units) if (u.side === side && u.type !== 'gun') { all++; if (u.post >= 0) { posted++; has.add(u.post); } }
+  const zones = world.zones.filter(z => z.side === side && !has.has(z.id)).map(z => { let v = z.home === side ? 9 : 0; for (const b of world.buildings) if (b.zone === z.id && MAKES[b.kind]) v += 4; return { z, v }; }).filter(o => o.v).sort((a, b) => b.v - a.v);
+  for (const { z } of zones) { if (posted + 1 > all * brain.guard) return; let best = null, score = 30; for (const u of free) { if (used.has(u.id) || u.order || u.kind === 'fixer') continue; const s = secondsTo(world, u, z.flag.x, z.flag.y) + (u.kind === 'scout' ? 10 : 0); if (s < score) { score = s; best = u; } } if (!best) continue; used.add(best.id); posted++; goTo(world, best, z.flag.x, z.flag.y, 2, true); best.post = z.id; best.postAt = world.t; }
 }
 
 // --------------------------------------------------------------------------------------------------------- what the screen asks
@@ -871,10 +904,12 @@ function whatAt(world, x, y, radius) {
   for (const z of world.zones) { const d = Math.hypot(z.flag.x - x, z.flag.y - 0.7 - y) - 0.4; if (d < score) { score = d; best = { zone: z.id }; } } if (best) return best;
   for (const b of world.buildings) if (x >= b.x && x <= b.x + b.w && y >= b.y - 1 && y <= b.y + b.h) return { building: b.id }; for (const b of world.bridges) if (rectGap(b, x, y) < 0.2) return { bridge: b.id }; return null;
 }
-// a sensible next move for this side, for hints and for tests
+// A sensible next move for this side, for hints and for tests. If nothing looks wise, the least bad thing; null only when nobody is free at all
 function suggest(world, side) {
-  if (world.over) return null; const free = world.units.filter(u => u.side === side && u.type !== 'gun' && (!u.order || u.order.own)); if (!free.length) return null;
-  const L = LEVELS[world.level], jobs = plan(world, side, { ...L.brain, fort: true, defend: true, grab: true, home: false, fronts: 99, bold: 1.1 }, free); return jobs.length ? { ids: jobs[0].ids, target: jobs[0].target } : null;
+  if (world.over) return null; const mine = world.units.filter(u => u.side === side && u.type !== 'gun'); if (!mine.length) return null; let free = mine.filter(u => !u.order || u.order.own); const L = LEVELS[world.level];
+  if (!free.length) free = mine.filter(u => world.t - u.order.at > 25); if (!free.length) return null;
+  for (const bold of [1.1, 0]) { const jobs = plan(world, side, { ...L.brain, fort: true, siege: bold === 0, defend: true, grab: true, home: false, fronts: 99, bold, raids: null }, free); if (jobs.length) return { ids: jobs[0].ids, target: jobs[0].target }; }
+  return null;
 }
 
 // --------------------------------------------------------------------------------------------------------- keeping a game
