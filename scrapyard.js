@@ -44,6 +44,7 @@
     spring: [.5, () => t => tone(420 + sin(t * 60) * 160 * fade(t, 4) + t * 300, t) * fade(t, 6) * .8, .3], hit: [.12, () => clank([2100, 3150], 40), .16],
     flag: [.42, () => tune([523, 659, 784, 1047], .09), .4], lostFlag: [.4, () => tune([440, 349, 262], .12), .34], made: [.3, () => tune([392, 587], .12), .3], won: [1.7, () => tune([523, 523, 523, 659, 784, 659, 784, 1047, 1047], .17), .5], lost: [1.3, () => tune([392, 370, 349, 262, 262], .24), .42],
     pick: [.06, () => t => square(880, t) * fade(t, 40) * .5, .25], go: [.14, () => t => square(t < .06 ? 660 : 990, t) * .4 * fade(t, 9), .25], press: [.07, () => t => noise() * fade(t, 80) * .5 + tone(240, t) * fade(t, 40), .35], no: [.2, () => t => square(150, t) * .4 * fade(t, 10), .25],
+    chug: [.1, () => { const r = rumble(() => .2, t => fade(t, 45) * 1.6); return t => r(t) + tone(88 - t * 300, t) * fade(t, 38) * .8; }, .2],
     board: [.35, () => t => clank([620, 930], 18)(t) + (t > .15 ? tone(80 + t * 240, t) * .8 * fade(t - .15, 6) : 0), .4], crate: [.3, () => tune([660, 880, 1175], .07), .3], alarm: [.9, () => t => square(t % .3 < .15 ? 620 : 470, t) * .35 * (t < .88 ? 1 : 0), .3], mend: [.4, () => t => clank([1250, 1900], 26)(t % .18), .25],
   };
   for (const [kind, low, high, seed] of [['scout', 700, 1300, 1], ['rivet', 420, 800, 2], ['thumper', 130, 260, 3], ['magnet', 520, 1100, 4], ['scorcher', 260, 520, 5], ['beamer', 900, 1700, 6], ['motor', 90, 180, 7]]) SOUNDS['talk ' + kind] = [.35, () => chatter(low, high, 5, seed), .22];
@@ -77,7 +78,7 @@
     const wrap = document.createElement('div'); wrap.className = 'scrapYard'; wrap.innerHTML = '<canvas class="scrapField"></canvas><canvas class="scrapPanel"></canvas><div class="scrapCover" hidden></div>'; o.root.appendChild(wrap);
     const [field, side] = wrap.querySelectorAll('canvas'), level = lim(round(+o.level) || 1, 1, 5);
     const s = st = { o, wrap, field, side, cover: wrap.lastChild, c: field.getContext('2d', { alpha: false }), p: side.getContext('2d', { alpha: false }), level, w: null, mode: 'load', clock: 0, acc: 0, rate: 1, last: 0, raf: 0, paused: false, held: false, tries: 1, played: 0, savedAt: 0, began: performance.now(),
-      cam: { x: 0, y: 0 }, fling: { x: 0, y: 0 }, glide: null, view: { l: 0, t: 0, r: 0, b: 0 }, fingers: new Map(), picked: new Set(), box: null, menu: null, bits: [], marks: [], wrecks: [], sheets: [], todo: [], toPlay: [], saidAt: -99, saidKey: {}, boss: null, shake: 0, touched: 0, help: null, glows: [], ending: null, buttons: [], mini: null, miniAt: -9, panelAt: -9, frames: 0, late: 0, looked: 0, tally: { flags: 0, smashed: 0, lost: 0 } };
+      cam: { x: 0, y: 0 }, fling: { x: 0, y: 0 }, glide: null, view: { l: 0, t: 0, r: 0, b: 0 }, fingers: new Map(), picked: new Set(), box: null, menu: null, bits: [], marks: [], wrecks: [], sheets: [], todo: [], toPlay: [], saidAt: -99, saidKey: {}, boss: null, shake: 0, touched: 0, help: null, glows: [], ending: null, buttons: [], mini: null, miniAt: -9, panelAt: -9, frames: 0, late: 0, looked: 0, tally: { flags: 0 } };
     s.onSize = () => { if (st === s && wrap.clientWidth && (wrap.clientWidth !== s.W || wrap.clientHeight !== s.H)) layout(s); }; addEventListener('resize', s.onSize);
     s.onHide = () => { s.fingers.clear(); s.box = null; s.last = 0; if (document.hidden) save(s); }; document.addEventListener('visibilitychange', s.onHide);
     for (const el of [field, side]) { el.addEventListener('pointerdown', e => down(s, e, el)); el.addEventListener('pointermove', e => moved(s, e, el)); el.addEventListener('pointerup', e => up(s, e, el)); el.addEventListener('pointercancel', e => { s.fingers.delete(e.pointerId); s.box = null; }); }
@@ -112,7 +113,7 @@
   const brains = level => [null, { level }];
   function open(s, old, seed) {
     let w = null; if (old) { try { w = R().load(old.world); } catch (e) {} }
-    if (w) { s.played = old.played || 0; s.tries = old.tries || 1; s.tally = old.tally || s.tally; } else { forget(); s.played = 0; s.tally = { flags: 0, smashed: 0, lost: 0 }; w = R().makeWorld(R().make(s.level, seed ?? s.o.seed ?? floor(rnd() * 1e9)), { brains: brains(s.level) }); }
+    if (w) { s.played = old.played || 0; s.tries = old.tries || 1; s.tally = old.tally || s.tally; } else { forget(); s.played = 0; s.tally = { flags: 0 }; w = R().makeWorld(R().make(s.level, seed ?? s.o.seed ?? floor(rnd() * 1e9)), { brains: brains(s.level) }); }
     Object.assign(s, { w, mode: 'load', loadAt: s.clock, loaded: 0, picked: new Set(), menu: null, bits: [], marks: [], wrecks: [], glows: [], ending: null, help: null, acc: 0, shake: 0 }); cover(s, null); A().setLook(w.map.look); ground(s);
     const fort = w.buildings.find(b => b.kind === 'fort' && b.side === 0) || { x: w.map.w / 2, y: w.map.h / 2, w: 0, h: 0 }, away = fort.y > w.map.h / 2 ? -1 : 1; look(s, fort.x + fort.w / 2, fort.y + fort.h / 2 + away * 3, true);
     for (const name in SOUNDS) if (s.o.sounds !== false && window.readyNow) s.todo.push(() => readyNow('scrap ' + name, SOUNDS[name][0], waveOf(name)));
@@ -218,7 +219,7 @@
   function command(s, x, y, except) {
     const what = R().whatAt(s.w, x, y, reach(s)) || {}, idOf = q => q.id ?? q; let target = null, mark = { x, y };
     if (what.unit !== undefined) { const u = unitOf(s, idOf(what.unit)); if (u && !(except && except.has(u.id)) && !(u.side === 0 && u.kind !== 'hauler')) { target = { unit: u.id }; mark = { x: u.x, y: u.y }; } }
-    if (!target && what.zone !== undefined) { const z = s.w.zones.find(q => q.id === idOf(what.zone)); if (z) { target = { zone: z.id }; mark = { x: z.flag.x + .5, y: z.flag.y + .5 }; } }
+    if (!target && what.zone !== undefined) { const z = s.w.zones.find(q => q.id === idOf(what.zone)); if (z) { target = { zone: z.id }; mark = { x: z.flag.x, y: z.flag.y }; } }
     if (!target && what.building !== undefined) { const b = s.w.buildings.find(q => q.id === idOf(what.building)); if (b && (b.side === 1 || b.kind === 'garage' || b.hp < b.maxHp)) { target = { building: b.id }; mark = { x: b.x + b.w / 2, y: b.y + b.h - .5 }; } }
     if (!target && what.bridge !== undefined) target = { bridge: idOf(what.bridge) };
     const ids = [...s.picked].filter(id => alive(unitOf(s, id)) && unitOf(s, id).side === 0);
@@ -309,7 +310,7 @@
       case 'hit': if (near) bit(s, { what: 'spark', x: n.x, y: n.y, z: .5, life: .2 }); soundAt(s, 'hit', n.x, n.y, 1, .08); break;
       case 'splash': if (near) bit(s, { what: 'splash', x: n.x, y: n.y, life: .35 }); break;
       case 'boom': bang(s, n.x, n.y, lim(n.size || 1, 1, 4)); if (n.side === 0) s.trouble = { x: n.x, y: n.y, t: s.clock }; break;
-      case 'scrap': { const big = K[n.kind] && K[n.kind].type !== 'robot'; burst(s, n.x, n.y, n.side, big ? 16 : 8); if (big) s.wrecks.push({ kind: n.kind, x: n.x, y: n.y, t: s.clock }); if (n.side === 1) { s.tally.smashed++; if (near) say(s, rnd() < .5 ? 'smash' : 'boom', 2); } else if (n.side === 0) { s.tally.lost++; s.trouble = { x: n.x, y: n.y, t: s.clock }; } break; }
+      case 'scrap': { const big = K[n.kind] && K[n.kind].type !== 'robot'; burst(s, n.x, n.y, n.side, big ? 16 : 8); if (big) s.wrecks.push({ kind: n.kind, x: n.x, y: n.y, t: s.clock }); if (n.side === 1) { if (near) say(s, rnd() < .5 ? 'smash' : 'boom', 2); } else if (n.side === 0) { s.trouble = { x: n.x, y: n.y, t: s.clock }; } break; }
       case 'flag': {
         s.miniAt = s.panelAt = -9; const z = w.zones.find(q => q.id === (n.zone.id ?? n.zone)); s.glows.push({ zone: z, t: s.clock, side: n.side }); for (let k = 0; k < 10; k++) bit(s, { what: 'star', side: n.side, x: n.x, y: n.y, z: 1, vx: (rnd() - .5) * 6, vy: (rnd() - .5) * 3, vz: 4 + rnd() * 4, life: .9 });
         if (n.side === 0) { s.tally.flags++; sound(s, 'flag', 1); say(s, w.buildings.some(b => b.zone === z.id && b.choices && b.choices.length) ? 'factory' : 'flag', 1); } else if (n.from === 0) { sound(s, 'lostFlag'); s.trouble = { x: n.x, y: n.y, t: s.clock }; say(s, 'lostFlag', 1); } break;
@@ -337,7 +338,7 @@
     if (e.won || !s.o.again && s.o.mins) { done(s, e.won); return; }
     say(s, 'again', 0); const { seed } = s.w.map; cover(s, [[['again', 'Try again', 'new'], () => { s.tries++; const tries = s.tries; open(s, null, seed); s.tries = tries; }], [['stop', 'Stop here', 'house'], () => done(s, false)]]);
   }
-  function done(s, won, left) { const { tally } = s, ms = round(s.played * 1000), onDone = s.o.onDone; if (s.over) return; s.over = true; s.silent = true; stop(); onDone && onDone({ won, left: !!left, level: s.level, flags: tally.flags, smashed: tally.smashed, lost: tally.lost, ms, tries: s.tries }); }
+  function done(s, won, left) { const { tally, w } = s, ms = round(s.played * 1000), onDone = s.o.onDone; if (s.over) return; s.over = true; s.silent = true; stop(); onDone && onDone({ won, left: !!left, level: s.level, flags: tally.flags, smashed: w.counts.smashed[0], lost: w.counts.lost[0], ms, tries: s.tries }); }
 
   /* ---------- each frame ---------- */
   function loop(s, now) {
@@ -373,7 +374,7 @@
     if (s.o.hint !== false && !s.ending && s.clock - s.touched > (s.level === 1 ? 9 : s.level === 2 ? 15 : 45) && s.clock - (s.helpAt || 0) > 2) { s.helpAt = s.clock; const q = R().suggest(w, 0); s.help = q && q.ids.length ? q : null; }
   }
   function aim(s, target) {   // where a target is, in tiles
-    const { w } = s; if (!target) return null; if (target.unit !== undefined) { const u = unitOf(s, target.unit); return u && { x: u.x, y: u.y }; } if (target.zone !== undefined) { const z = w.zones.find(q => q.id === target.zone); return z && { x: z.flag.x + .5, y: z.flag.y + .5 }; }
+    const { w } = s; if (!target) return null; if (target.unit !== undefined) { const u = unitOf(s, target.unit); return u && { x: u.x, y: u.y }; } if (target.zone !== undefined) { const z = w.zones.find(q => q.id === target.zone); return z && { x: z.flag.x, y: z.flag.y }; }
     if (target.building !== undefined) { const b = w.buildings.find(q => q.id === target.building); return b && { x: b.x + b.w / 2, y: b.y + b.h - .6 }; } if (target.bridge !== undefined) { const b = w.bridges.find(q => q.id === target.bridge); return b && { x: b.x + b.w / 2, y: b.y + b.h / 2 }; } return target.x !== undefined ? target : null;
   }
 
@@ -384,10 +385,10 @@
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#17130f'; c.fillRect(0, 0, s.vw, s.vh); const size = SHEET * TILE;
     for (let j = max(0, floor(oy / size)); j * size < oy + s.vh; j++) for (let i = max(0, floor(ox / size)); i * size < ox + s.vw && i < s.across; i++) { const q = s.sheets[j * s.across + i]; if (q) { const sx = max(0, ox - i * size), sy = max(0, oy - j * size), sw = min(q.width - sx, ox + s.vw - i * size - sx), sh = min(q.height - sy, oy + s.vh - j * size - sy); if (sw > 0 && sh > 0) c.drawImage(q, sx, sy, sw, sh, i * size + sx - ox, j * size + sy - oy, sw, sh); } }
     const X = x => round(x * TILE) - ox, Y = y => round(y * TILE) - oy, seen = (x, y, m = 40) => x * TILE > l - m && x * TILE < r + m && y * TILE > top - m && y * TILE < bottom + m, show = (q, x, y) => q && art.draw(c, q, X(x), Y(y)); list.length = 0;
-    borders(s, X, Y, seen); for (const q of w.bridges) if (seen(q.x + q.w / 2, q.y + q.h / 2, 90)) show(art.bridge(q.way, q.w, q.h, q.broken || q.hp <= 0), q.x, q.y); for (const q of w.map.decor) if (seen(q.x, q.y)) show(art.decor(q.n), q.x + .5, q.y + .5);
+    borders(s, X, Y, seen); for (const q of w.bridges) if (seen(q.x + q.w / 2, q.y + q.h / 2, 90)) show(art.bridge(q.way, q.w, q.h, q.broken || q.hp <= 0), q.x, q.y); for (const q of w.map.decor) if (seen(q.x, q.y)) show(art.decor(q.n), q.x, q.y);
     for (const q of s.wrecks) if (seen(q.x, q.y)) { const left = 14 - (t - q.t); if (left > 2 || floor(t * 8) % 2) show(art.wreck(q.kind), q.x, q.y); if (left > 4 && floor(t * 3 + q.x * 7) % 5 === 0 && rnd() < .2) bit(s, { what: 'puff', x: q.x, y: q.y, z: .5, vz: 1.3, vx: .3, life: 1.1 }); }
-    for (const q of w.crates) if (seen(q.x, q.y)) later(q.y + .9, () => show(art.crate(), q.x + .5, q.y + .5)); for (const q of w.drums) if (seen(q.x, q.y)) later(q.y + .9, () => show(art.drum(), q.x + .5, q.y + .5)); for (const q of w.rocks) if (seen(q.x, q.y)) later(q.y + .9, () => show(art.rock((q.x * 7 + q.y * 3) & 3), q.x + .5, q.y + .5));
-    for (const z of w.zones) if (seen(z.flag.x, z.flag.y)) later(z.flag.y + .8, () => show(art.flag(z.side, floor(t * 7 + z.id) % 4), z.flag.x + .5, z.flag.y + .8));
+    for (const q of w.crates) if (seen(q.x, q.y)) later(q.y + .4, () => show(art.crate(), q.x, q.y)); for (const q of w.drums) if (seen(q.x, q.y)) later(q.y + .4, () => show(art.drum(), q.x, q.y)); for (const q of w.rocks) if (seen(q.x, q.y)) later(q.y + .4, () => show(art.rock(floor(q.x * 7 + q.y * 3) & 3), q.x, q.y));
+    for (const z of w.zones) if (seen(z.flag.x, z.flag.y)) later(z.flag.y + .3, () => show(art.flag(z.side, floor(t * 7 + z.id) % 4), z.flag.x, z.flag.y + .3));
     for (const b of w.buildings) if (seen(b.x + b.w / 2, b.y + b.h / 2, 120)) later(b.y + b.h - .3, drawBuilding, b); const ring = [];
     for (const u of w.units) { if (!alive(u) && u.hp <= 0) continue; const x = mix(u.px ?? u.x, u.x, k), y = mix(u.py ?? u.y, u.y, k); if (!seen(x, y, 50)) continue; if (s.picked.has(u.id)) ring.push([u, x, y]); drawUnit(s, u, x, y, k, show); }
     for (const [u, x, y] of ring) show(art.ring(u.type === 'robot' ? 30 : 38, 0), x, y); list.sort((a, b) => a.y - b.y); for (const q of list) q.fn(q.a, q.b);
@@ -398,7 +399,7 @@
     for (const b of s.bits) if (b.t >= 0 && seen(b.x, b.y)) drawBit(s, b, show, X, Y);
     for (const m of s.marks) { const q = (t - m.t) / .7; if (m.no) { c.save(); c.translate(X(m.x), Y(m.y)); glyph(c, 'cross', 0, 0, 2, '#ff5a3c'); c.restore(); } else show(art.goMark(min(3, floor(q * 4))), m.x, m.y); }
     for (const g of s.glows) if (g.zone) { c.globalAlpha = .28 * (1 - (t - g.t) / 1.1); c.fillStyle = g.side < 0 ? '#fff' : SIDE_INK[g.side]; c.fillRect(X(g.zone.x), Y(g.zone.y), g.zone.w * TILE, g.zone.h * TILE); c.globalAlpha = 1; } else { const u = unitOf(s, g.id); if (u && floor(t * 9) % 2) show(art.ring(34, 0), u.x, u.y); }
-    for (const f of s.fingers.values()) if (f.kind === 'order') { const u = unitOf(s, f.unit); if (u) { const to = tileAt(s, f.x, f.y); arrow(s, X(u.x), Y(u.y), X(to.x), Y(to.y)); const what = R().whatAt(w, to.x, to.y, reach(s)) || {}, z = what.zone !== undefined && w.zones.find(q => q.id === (what.zone.id ?? what.zone)); if (z) show(art.ring(30, 0), z.flag.x + .5, z.flag.y + .5); } }
+    for (const f of s.fingers.values()) if (f.kind === 'order') { const u = unitOf(s, f.unit); if (u) { const to = tileAt(s, f.x, f.y); arrow(s, X(u.x), Y(u.y), X(to.x), Y(to.y)); const what = R().whatAt(w, to.x, to.y, reach(s)) || {}, z = what.zone !== undefined && w.zones.find(q => q.id === (what.zone.id ?? what.zone)); if (z) show(art.ring(30, 0), z.flag.x, z.flag.y); } }
     if (s.box) { const [x0, y0, x1, y1] = s.box.map(v => round(v / s.z)); c.strokeStyle = '#fff3c4'; c.lineWidth = 1; c.setLineDash([4, 3]); c.strokeRect(min(x0, x1) + .5, min(y0, y1) + .5, abs(x1 - x0), abs(y1 - y0)); c.setLineDash([]); }
     if (s.help && !s.ending) helpNow(s, X, Y, show); if (s.menu) drawMenu(s); if (s.ending) banner(s); if (s.mode === 'load') { c.globalAlpha = lim(1 - (t - s.loadAt - .2) * 1.6, 0, 1); c.fillStyle = '#17130f'; c.fillRect(0, 0, s.vw, s.vh); c.globalAlpha = 1; }
   }
@@ -414,11 +415,13 @@
         later(my, () => { show(art.robot(u.kind, u.side, (firing && !q.moving ? u.aim ?? q.dir : q.dir ?? u.dir) | 0, pose, pose === 'walk' ? beat % 4 : pose === 'stand' ? 0 : floor(beat / 2) % 2), mx, my); if (u.flash > 0 && beat % 2) show(art.spark(beat % 4), mx, my - .5); }); });
     } else {
       const dir = u.dir | 0, turned = (u.aim ?? u.dir) | 0, kick = firing ? 1 : 0;
-      later(y + .35, () => { if (u.type === 'gun') show(art.gun(u.kind, u.side, turned, kick), x, y); else { const jolt = u.moving && floor(t * 10 + u.id) % 2 ? 1 / TILE : 0; show(art.vehicle(u.kind, u.side, dir, u.moving ? floor(t * 8) % 2 : 0), x, y); const top = art.turret(u.kind, u.side, turned, kick); if (top) show(top, x, y - jolt); } if (u.flash > 0 && floor(t * 20) % 2) show(art.spark(floor(t * 12) % 4), x, y - .5); if (u.hp < u.maxHp * .35 && rnd() < .05) bit(s, { what: 'puff', x, y, z: .7, vz: 1.5, life: .9 }); });
+      later(y + .35, () => { if (u.type === 'gun') show(art.gun(u.kind, u.side, turned, kick), x, y); else { const beat = u.moving ? floor(t * 11 + u.id * .7) % 4 : 0; show(art.vehicle(u.kind, u.side, dir, beat), x, y); const top = art.turret(u.kind, u.side, turned, kick, beat); if (top) show(top, x, y); if (u.moving && u.driver) chug(s, u, x, y, dir, beat); } if (u.flash > 0 && floor(t * 20) % 2) show(art.spark(floor(t * 12) % 4), x, y - .5); if (u.hp < u.maxHp * .35 && rnd() < .05) bit(s, { what: 'puff', x, y, z: .7, vz: 1.5, life: .9 }); });
       if (u.side < 0 && u.hp > 0) later(y + 9, () => { const up = round(abs(sin(t * 3 + u.id)) * 3); show(art.arrowTip(), x, y - 1.5 - up / TILE); });   // empty: anyone's
     }
     if (u.side >= 0 && (s.picked.has(u.id) || u.hp < u.maxHp * .99 && u.type !== 'robot')) later(y + 8, () => { c.save(); bar(c, round(x * TILE) - round(s.cam.x) - 10, round(y * TILE) - round(s.cam.y) + 8, 20, u.hp / u.maxHp); c.restore(); }); void K;
   }
+  // pat, pat, pat: a small puff from the back and a soft thump each time the body comes down
+  function chug(s, u, x, y, dir, beat) { if (beat === u.beat) return; u.beat = beat; if (beat & 1) return; const a = dir * TAU / 8; if (!s.plain) bit(s, { what: 'puff', x: x - cos(a) * .8, y: y - sin(a) * .6, z: .5, vx: -cos(a) * .7, vy: -sin(a) * .5, vz: .9, life: .4 }); soundAt(s, 'chug', x, y, .7, .08); }
   const onBridge = (w, x, y) => w.bridges.some(b => !b.broken && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   function drawBit(s, b, show, X, Y) {
     const art = A(), { c } = s, q = b.t / b.life; if (b.what === 'boom') show(art.boom(b.size, min(9, floor(q * 10))), b.x, b.y); else if (b.what === 'puff') show(art.puff(min(5, floor(q * 6))), b.x, b.y - b.z); else if (b.what === 'spark') show(art.spark(min(3, floor(q * 4))), b.x, b.y - b.z); else if (b.what === 'splash') show(art.splash(min(3, floor(q * 4))), b.x, b.y);
